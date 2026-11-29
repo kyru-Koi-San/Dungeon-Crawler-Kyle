@@ -435,6 +435,32 @@ function fieldManual(){
  '<p>Pencil mark at X '+r.x+', Y '+r.y+'.</p>'+button('pinRelay',r.pinned?'Remove map pin':'Pin fixture to map'));
  $('#pinRelay').onclick=()=>{r.pinned=!r.pinned;persistCampaign();closeModal();render()};persistCampaign();
 }
+const broadcastTeams=[
+ {name:'The Meridian Company',tag:'TACTICAL UNIT',colors:['#55735e','#4f697b','#8b7659'],skin:[4,5,3],members:3,dogs:0,story:['A squad of former soldiers from Nairobi and Accra holds a narrow passage while injured crawlers evacuate.','The company turns a collapsing bridge into an orderly escape route. The audience rewards their discipline.','The squad is running out of supplies. They refuse to abandon their wounded.']},
+ {name:'Marisol Vega & the Rescue Pack',tag:'AUDIENCE FAVORITES',colors:['#9a394b'],skin:[3],members:1,dogs:3,story:['Marisol and her three rescued pit bulls find a lost crawler and escort him to shelter.','The rescue pack distracts a patrol while Marisol retrieves a medical crate.','Marisol shares her sponsor parcel with injured crawlers. The audience is divided between admiration and outrage.']},
+ {name:'The Neon Cartographers',tag:'EXPLORATION SPECIALISTS',colors:['#697da0','#7961a2'],skin:[1,4],members:2,dogs:0,story:['Two surveyors publish a map of a hidden corridor, saving dozens of crawlers precious minutes.','The cartographers discover an illegal shortcut and narrowly escape the floor’s enforcers.','Their final transmission contains a route to a sealed chamber.']},
+ {name:'The Ash Choir',tag:'CONTROVERSIAL RIVALS',colors:['#78615e','#ab8863'],skin:[2,5],members:2,dogs:0,story:['A pair of opportunists steals a sponsor cache while a rival party fights a miniboss.','The Choir broadcasts a duel challenge to every crawler on the floor.','Their alliance fractures over a premium loot box. Viewership spikes.']}
+];
+function recapScene(g,team,frame){
+ g.fillStyle='#111c2a';g.fillRect(0,0,320,144);
+ for(let i=0;i<12;i++){g.fillStyle=i%2?'#263746':'#202b38';g.fillRect(i*30,0,28,95)}
+ g.fillStyle='#3c4244';g.fillRect(0,95,320,49);g.fillStyle='#20292d';for(let i=0;i<12;i++)g.fillRect(i*30,119,28,2);
+ for(let i=0;i<team.members;i++){
+ const x=65+i*45+Math.sin(frame*.08+i)*12,y=91+i%2*8;
+ const art=crawlerPose('side',Math.floor(frame/3)%16,{skin:team.skin[i],race:'Human',hair:'Crop',shirt:'Long sleeve',shirtColor:team.colors[i],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});g.drawImage(art,x,y-52,39,52);
+ }
+ for(let i=0;i<team.dogs;i++){const x=135+i*40+Math.sin(frame*.11+i)*8,y=110+i%2*7;g.save();g.translate(x,y);g.scale(1.5,1.5);g.fillStyle=['#b28363','#8c817a','#d0bda5'][i];g.fillRect(-9,-12,20,10);g.fillRect(6,-17,11,12);g.fillRect(12,-13,8,6);g.fillRect(7,-21,4,7);g.fillRect(-7,-3,4,7);g.fillRect(7,-3,4,7);g.fillStyle='#1a1b24';g.fillRect(14,-15,2,2);g.fillStyle='#b64548';g.fillRect(5,-10,4,3);g.restore()}
+ g.fillStyle='#ffda8a';g.fillRect(7,7,5,5);g.font='bold 9px monospace';g.fillText('REC / UNDERFLOOR NETWORK',17,12);
+}
+function rivalBroadcast(f,back=closeModal){
+ if(state.chapter!=='mine'||state.dead||bossFight)return;
+ const s=season();s.episodes??={};const key=String(f);
+ const ep=s.episodes[key]??={team:(f-1)%broadcastTeams.length,part:Math.min(2,Math.floor((f-1)/6)),fans:120+f*90+Math.floor(Math.random()*150)};
+ const team=broadcastTeams[ep.team];delete state.pendingRivalRecap;persistCampaign();
+ showModal('<section class="tv-recap"><small>UNDERFLOOR NETWORK · FLOOR '+f+' · AUDIENCE RECAP</small><h2>'+safeAttr(team.name)+'</h2><canvas id="rivalScene" width="320" height="144" aria-label="Animated rival crawler broadcast"></canvas><div class="tv-lower"><b>'+team.tag+'</b><span>'+ep.fans.toLocaleString()+' viewers</span></div><p>'+safeAttr(team.story[ep.part])+'</p><p class="tv-commentary">AI: And that, viewers, is how you make the sponsorship department pay attention.</p>'+button('recapExit','Return to your crawl')+'</section>');
+ const canvas=$('#rivalScene'),g=canvas.getContext('2d');g.imageSmoothingEnabled=false;let frame=0;
+ const advance=()=>{if(!canvas.isConnected||!modalOpen())return;recapScene(g,team,frame++);if(!ambientMotion.matches)setTimeout(advance,85)};advance();$('#recapExit').onclick=back;
+}
 function replayHighlights(){
  const clips=season().highlights.slice(0,3).reverse();if(!clips.length)return;
  const started=performance.now();
@@ -450,14 +476,16 @@ function onAir(){
  showModal('<small>GUILD SHORTWAVE · AUDIENCE FEED</small><h2>On air</h2><p>'+s.fans+' followers</p><h3>Last broadcast</h3>'+
  (s.highlights.length?s.highlights.slice(0,3).map(h=>'<p>F'+h.floor+' · '+safeAttr(h.line)+'</p>').join(''):'<p>The recorder is waiting for your first field report.</p>')+
  (s.highlights.length?button('playRecap','Play ten-second recap'):'')+(s.medical?button('fanGift','Claim fan-voted medical parcel'):'')+
- '<h3>Open-channel sponsor</h3><p>Broadcast your position. Patrols can detect you from farther away until you defeat a roaming miniboss. Payment is a Gold loot box.</p>'+
+ button('rivalRecap','Watch rival crawler broadcast')+button('questJournal','Campaign objectives')+'<h3>Open-channel sponsor</h3><p>Broadcast your position. Patrols can detect you from farther away until you defeat a roaming miniboss. Payment is a Gold loot box.</p>'+
  button('liveDeal',contract==='live'?'Cancel broadcast':contract==='paid'?'Contract paid':'Accept broadcast contract',contract==='paid')+button('fieldBook','Read shift notes'));
  if($('#playRecap'))$('#playRecap').onclick=replayHighlights;
+ $('#rivalRecap').onclick=()=>rivalBroadcast(state.floor,onAir);$('#questJournal').onclick=campaignJournal;
  $('#liveDeal').onclick=()=>{s.contract=contract==='live'?'off':'live';persistCampaign();onAir()};
  if($('#fanGift'))$('#fanGift').onclick=()=>{if(!s.medical)return;s.medical=false;giveItem('tonic',2);persistCampaign();onAir()};
  $('#fieldBook').onclick=()=>fieldManual();
 }
 function broadcastKill(e){
+ if(state.chapter==='mine')campaignRecord().kills++;
  if(state.floor===2)hatchGrub(e);
  if(!e.chief)return;
  const s=season();highlight(e.name+' defeated on camera.',24);
@@ -727,6 +755,58 @@ function surfaceTile(x,y,t){
   if(y===22)fill(0,12,32,20,'#141d25');
   if(x===10&&[8,12,16].includes(y)){fill(4,7,3,20,'#3a342e');fill(1,3,9,8,'#42392d');fill(3,4,5,5,'#ffc978')}
 }
+const campaignActs=['The Lost Shift','Signal in the Dark','The Drowned Network','The Furnace Circuit','The Last Bargain','The Final Broadcast'];
+const campaignStories=[
+ ['The missing rope keeper','Find Iven and restore the bell vault. His crew is trapped below.'],
+ ['The flooded rescue','Restore the pump and try to escort Tess to safety.'],
+ ['The broken cage','Release the brake and defeat the guardian holding the miners.'],
+ ['A new identity','Register your race and class with Rowan and transmit a rescue signal.'],
+ ['Records of the lost','Recover the archive map and search for hidden evidence.'],
+ ['A voice above','Ground the sky relay and defeat the guardian to reconnect the city.'],
+ ['The locked waterways','Open the lock gates and break the patrol network.'],
+ ['Borrowed time','Raise the bridge and recover supplies for the next descent.'],
+ ['The mirror witness','Find the mirror well and defeat the guardian hiding the truth.'],
+ ['The furnace rebellion','Vent the kiln and fight the dungeon’s enforcers.'],
+ ['The evacuation line','Sound the platform chime and search the abandoned stations.'],
+ ['The court of fire','Use the cinder cistern and defeat the Inquisitor.'],
+ ['Rowan’s last floor','Uncover the brine map where Rowan’s expedition ended.'],
+ ['The surviving signal','Light the beacon and seek the remaining crawlers.'],
+ ['The iron contract','Stamp the emergency stay and defeat the Magistrate.'],
+ ['The last supply line','Drain the turbine and secure resources for the final push.'],
+ ['Names in the crypt','Light the crypt lantern and uncover a final secret.'],
+ ['The final transmission','Sound the last bell and defeat the final guardian.']
+];
+function campaignRecord(){
+ const records=state.campaignObjectives??={};
+ return records[state.floor]??={kills:0,finds:0,claimed:{},entered:true};
+}
+function campaignTasks(){
+ const f=state.floor,r=campaignRecord(),relay=state.relay;
+ return [
+ {id:'station',label:'Activate '+relayName(),value:relay?.used?1:0,need:1},
+ {id:'hunt',label:'Defeat hostile mobs',value:r.kills,need:Math.min(10,3+Math.floor(f/2))},
+ {id:'explore',label:'Investigate discoveries or hidden sites',value:r.finds,need:2},
+ ...(f===1?[{id:'story',label:'Meet Iven',value:state.foundKeeper?1:0,need:1}]:f===2?[{id:'story',label:'Rescue Tess',value:state.season?.crew==='saved'?1:0,need:1}]:f===4?[{id:'story',label:'Register your identity',value:state.identityLocked?1:0,need:1}]:f%3===0?[{id:'story',label:'Defeat the guardian',value:state.guardianRecord?.some(v=>v.floor===f)?1:0,need:1}]:[])
+ ];
+}
+function claimCampaignTask(id){
+ if(state.chapter!=='mine'||state.dead||bossFight)return false;
+ const r=campaignRecord(),task=campaignTasks().find(t=>t.id===id);
+ if(!task||r.claimed[id]||task.value<task.need)return false;
+ r.claimed[id]=true;const gold=15+state.floor*5;state.gold+=gold;state.xp+=20+state.floor*8;awardBox(id==='story'||state.floor>=10?'Silver':'Bronze');checkLevel();highlight('Objective complete: '+task.label,15+state.floor*3);persistCampaign();return true;
+}
+function campaignJournal(){
+ if(state.chapter!=='mine'||state.dead||bossFight)return;
+ const f=state.floor,r=campaignRecord(),[title,story]=campaignStories[f-1];
+ showModal('<small>ACT '+Math.ceil(f/3)+' · '+campaignActs[Math.floor((f-1)/3)]+'</small><h2>'+title+'</h2><p>'+story+'</p><p>Floor '+f+' / 18 · Optional field objectives earn XP, gold and loot boxes. Claim before descending.</p>'+campaignTasks().map(t=>'<div class="campaign-task"><b>'+safeAttr(t.label)+'</b><small>'+Math.min(t.value,t.need)+' / '+t.need+'</small><button class="widebtn" data-campaign-task="'+t.id+'" '+(r.claimed[t.id]||t.value<t.need?'disabled':'')+'>'+(r.claimed[t.id]?'Reward claimed':t.value>=t.need?'Claim XP, gold & loot box':'In progress')+'</button></div>').join('')+button('campaignRecap','Watch audience recap')+button('campaignClose','Return to crawl'));
+ $$('[data-campaign-task]').forEach(b=>b.onclick=()=>{if(claimCampaignTask(b.dataset.campaignTask)){render();campaignJournal()}});
+ $('#campaignRecap').onclick=()=>rivalBroadcast(f,campaignJournal);$('#campaignClose').onclick=closeModal;
+}
+function settleCampaignFloor(){
+ if(state.chapter!=='mine')return;
+ for(const t of campaignTasks())if(t.value>=t.need)claimCampaignTask(t.id);
+ const r=campaignRecord();if(!r.cleared){r.cleared=true;state.gold+=10+state.floor*3;state.xp+=15+state.floor*5;checkLevel();persistCampaign()}
+}
 function expeditionGoal(floor,guardianAlive,won,identityLocked){
  if(won)return 'Campaign complete · All 18 floors cleared.';
  if(floor>=4&&!identityLocked)return 'Register your race and class with Guild Master Rowan.';
@@ -750,6 +830,7 @@ function chapterHUD(){
     if(state.campaignWon){$('#objective').textContent='CAMPAIGN COMPLETE';$('#collapseClock').textContent='ALL CLEAR';return}
     $('#objective').textContent=state.floor>=4&&!state.identityLocked?'REGISTER AT THE GUILD':'FIND THE STAIRS • SURVIVE';
     if(state.chapter==='mine'){
+      const rec=campaignRecord(),tasks=campaignTasks();$('#goals').insertAdjacentHTML('afterbegin','<div class="goal"><b>'+safeAttr(campaignStories[state.floor-1][0])+'</b> · '+tasks.filter(t=>t.value>=t.need).length+'/'+tasks.length+' objectives</div><button class="smallbtn" id="campaignObjectives">Campaign objectives</button>');$('#campaignObjectives').onclick=campaignJournal;
       const goal=state.foundKeeper?'Reach the third-floor guardian and free the miners’ cage.':'Find the rope keeper on the first floor. Stand beside him and tap Interact to talk.';
       if(state.floor===1||state.foundKeeper&&state.floor<=3&&!state.minersFree)$('#goals').insertAdjacentHTML('afterbegin','<div class="goal">'+goal+'</div>');
     }
@@ -1789,6 +1870,7 @@ else if(it.effect==='boon'){if(state.mp<5){notify('Requires 5 MP.');return}state
 else if(id.startsWith('box-')){it.qty--;const tier=id.slice(4),reward=rollReward(tier);showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2><div class="reward-chest">'+reward.icon+'</div><h3>'+reward.name+'</h3><p>'+reward.desc+'</p><button class="widebtn" id="inspectReward">Inspect reward</button><button class="widebtn" id="rewardDone">Back to backpack</button></div>');$('#inspectReward').onclick=()=>inspectOwned(reward);$('#rewardDone').onclick=backpack;feed('Unboxed '+reward.name+'.')}else if(id==='tonic'){let v=Math.min(tonicHealing(),state.maxHp-state.hp);if(!v&&!conditionText()){notify('Health already full.');return}restoreHealth(v);it.qty--;feed('Health potion restores '+v+' HP and treats injuries.')}else if(id==='shard'){let v=Math.min(20,state.maxMp-state.mp);if(!v){notify('Mana already full.');return}state.mp+=v;it.qty--;feed('Mana shard restores '+v+' MP.')}else if(id==='torch'){state.torchTurns=40;it.qty--;reveal();feed('You light a torch. The shadows retreat.')}save();render();if(!quick&&!id.startsWith('box-'))openTab('inventory')}
 function nextFloor(){if(state.chapter==='surface'){buildEntranceHallway();return}
 if(partyGuest()){notify('Wait for the party host to descend.');return}if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}if(state.floor>=4&&!state.identityLocked){notify('Register your race and class at the guild before descending.');return}if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
+settleCampaignFloor();
 if(state.floor>=FINAL_FLOOR){
   if(!state.campaignWon){state.campaignWon=true;feed('The last bell rings. Seattle hears the all-clear.');persistCampaign();sendPartyWorld()}
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
@@ -1807,8 +1889,8 @@ if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us 
 if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign for the lift on 4.':'Nell came up alone. The second bunk is still made.';
 if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
 if(reports[state.floor])caption(...reports[state.floor],true);
-if(state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q);guildIdentity()}
-save()}
+if(state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+save();if(!state.hall&&!awardShowing&&!modalOpen())rivalBroadcast(state.floor,closeModal);else state.pendingRivalRecap=state.floor;persistCampaign()}
 function openDeath(){showModal(`<h2>THE DUNGEON CLAIMS YOU</h2><p>You reached floor ${state.floor}, defeated ${state.kills} enemies, and reached level ${state.level}.</p><p>Your run can continue, but the dungeon will take a toll.</p><button class="widebtn" id="reviveBtn">REVIVE AT ENTRANCE</button><button class="widebtn danger" id="resetBtn">START A NEW RUN</button>`);$('#reviveBtn').onclick=()=>{if(state.collapsed){campaignMenu();return}state.dead=false;state.wounds={};state.hp=Math.min(state.maxHp,Math.max(30,Math.floor(state.maxHp*.5)));bossFight=null;step=null;state.hall=null;state.x=state.safe?.x??state.x;state.y=state.safe?.y??state.y;if(state.chapter==='mine')chooseLanding();visualX=state.x;visualY=state.y;cameraX=null;state.retreatGrace=6;clearMovement();reveal();feed('You claw your way back from the brink.');render();save();closeModal()};$('#resetBtn').onclick=campaignMenu}
 let switchingCampaign=false;
 const slotKey=i=>saveKey+'-slot-'+i;
@@ -3042,7 +3124,7 @@ if(step){
   visualX=step.x+(step.nx-step.x)*progress;
   visualY=step.y+(step.ny-step.y)*progress;
 }
-}}if(state.hall)advanceRowan(dt);if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
+}}if(state.hall)advanceRowan(dt);if(state.pendingRivalRecap&&!state.hall&&!step&&!modalOpen()&&!bossFight&&!awardShowing&&!state.dead)rivalBroadcast(state.pendingRivalRecap,closeModal);if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!load()){startStory()}else{if(!state.sanctuaries?.length&&state.safe)state.sanctuaries=[state.safe];if(state.hall&&!state.sanctuaries?.[state.hall.index]?.door)state.hall=null;
   if(!state.hall&&!state.dead){const q=sanctuaryAt(state.x,state.y);if(q?.door)enterHall(q)}
