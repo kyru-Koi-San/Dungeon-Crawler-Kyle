@@ -892,7 +892,7 @@ function chapterHUD(){
   $('#roomName').textContent='PIONEER SQUARE · SEATTLE';
   $('#floorTag').textContent='SURFACE';$('#depthStat').textContent='0';
   $('#collapseClock').textContent='2:17 AM';
-  $('#goals').textContent='Navigate the shattered streets south to the illuminated dungeon entrance.';
+  $('#goals').textContent='Optional: speak to survivors and listen to the emergency radio ('+Object.keys(state.surfaceChoices||{}).length+'/3). Reach the illuminated entrance to descend.';
   $('#objective').textContent='REACH THE DUNGEON ENTRANCE';
 }
 
@@ -1069,7 +1069,22 @@ function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   g.restore();
 }
 
+function surfaceEncounters(){return [{id:'eli',x:10,y:8,name:'Eli',line:'I was waiting for a ride. The whole building folded. Did you see those doors come out of the street?',reply:'I need to find my sister.'},{id:'mara',x:14,y:13,name:'Mara',line:'My brother Iven went toward the entrance. He tied blue cloth to a rope. I cannot get past the rubble.',reply:'If you find Iven, tell him I am still here.'},{id:'radio',x:11,y:18,name:'Emergency radio',line:'Static. Structural damage across Seattle. Seek open ground. No further information available.',reply:'The signal fades.'}]}
+function surfaceTalk(p){
+ const finish=()=>{state.surfaceChoices??={};state.surfaceChoices[p.id]=true;if(p.id==='mara')state.heardRope=true;closeModal();caption(p.name,p.reply,true);persistCampaign();render()};
+ if(p.id==='radio'){showModal('<h2>Emergency radio</h2><p>'+safeAttr(p.line)+'</p><button class="widebtn" id="radioDone">Keep moving</button>');$('#radioDone').onclick=finish;return}
+ dialogueFrame(p.name,p.line,crawlerProfile(1,p.id==='mara'?5:2),[{label:p.id==='mara'?'Promise to look for Iven':'Ask about the collapse',run:finish},{label:'Keep moving',run:finish}],'SEATTLE · SURVIVOR');
+}
+function drawSurfaceEncounters(visible){
+ if(state.chapter!=='surface')return;
+ for(const p of surfaceEncounters()){if(!visible(p.x,p.y))continue;const x=p.x*TILE,y=p.y*TILE;
+ if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}
+ else ctx.drawImage(crawlerPose('down',0,crawlerProfile(1,p.id==='mara'?5:2),{}),x+4,y-5,24,32);
+ ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
+}
 function interactionTarget(){
+ if(state.chapter==='surface'){const site=surfaceEncounters().find(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6);if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
+
  if(!state.hall&&state.chapter==='mine'){const site=(state.worksites||[]).find(p=>near(p,1.65));if(site)return {kind:'worksite',label:site.kind==='grub'?'Grub community':'Crafting table',site};}
   if(state.hall){const s=guildStation();return s&&{kind:'hall',label:s.kind==='master'?'Talk to Rowan':s.label}}
   if(state.chapter==='descent')return;
@@ -1092,6 +1107,7 @@ function interact(){
   if(state.dead||bossFight||modalOpen()||activeLoot||remoteLoot)return;
   const target=interactionTarget();
   if(!target){notify('Move beside a person, sign, or doorway.');return}
+  if(target.kind==='surfaceWitness'){surfaceTalk(target.site);return}
   if(target.kind==='worksite'){worksiteMenu(target.site);return}
   if(target.kind==='stairs'){nextFloor();return}
   if(target.kind==='relay'){if(partyGuest())notify('The host operates field stations.');else useRelay();return}
@@ -1463,8 +1479,12 @@ if(entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;
 if(state.chapter==='descent'){state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
 if(state.chapter==='surface'){
 setPetTile(state);state.x=nx;state.y=ny;
-if(ny>=12&&!state.heardRope){state.heardRope=true;caption('Mara','My brother tied blue cloth to the rope. If you find it, tell him the lamps are still lit.',true)}
-if(tile(nx,ny)===3)nextFloor();else persistCampaign();
+state.surfaceBeats??={};
+ if(ny>=9&&!state.surfaceBeats.shock){state.surfaceBeats.shock=true;caption('Internal monologue','This cannot be real. There was a building here a minute ago.',true);beep(55,.35,'triangle')}
+ if(ny>=15&&!state.surfaceBeats.silence){state.surfaceBeats.silence=true;caption('Internal monologue','No sirens now. Just that voice. Where is everybody?',true)}
+ if(ny>=20&&!state.surfaceBeats.threshold){state.surfaceBeats.threshold=true;caption('The Underfloor AI','That entrance is open. The city is not getting any safer.',true)}
+
+if(tile(nx,ny)===3){persistCampaign();showModal('<h2>Cross the threshold?</h2><p>Behind you, Seattle lies in ruins. Ahead, the stairs disappear into darkness. Once you enter, you cannot return to the surface.</p><button class="widebtn" id="surfaceEnter">Descend into the dungeon</button><button class="widebtn" id="surfaceStay">Stay on the surface</button>');$('#surfaceEnter').onclick=()=>{closeModal();nextFloor()};$('#surfaceStay').onclick=()=>{state.y=21;visualY=21;step=null;closeModal();persistCampaign();render()};}else persistCampaign();
 return}
 const shelter=state.sanctuaries?.find(q=>(q.door?.x===nx&&q.door.y===ny)||q.room&&q.door&&sanctuaryAt(nx,ny)===q||!q.room&&q.x===nx&&q.y===ny);if(shelter){enterHall(shelter);return}let wasSafe=sanctuaryAt(state.x,state.y);if(state.relay)state.relay.trail={x:state.x,y:state.y};rememberAllyStep(state.x,state.y);setPetTile(state);state.x=nx;state.y=ny;rideWear();triggerHazard(nx,ny);if(state.dead)return;expeditionStep();if(wasSafe&&!sanctuaryAt(nx,ny))notify('LEFT SAFE ROOM');if(!wasSafe&&sanctuaryAt(nx,ny)){notify('SAFE ROOM — ATTACKS DISABLED');ridiculous('Even Cowards Need a Break')}walkUntil=performance.now()+340;state.steps++;if(state.steps===50)ridiculous('Congratulations, You Have Legs');if(state.steps===1000)ridiculous('Certified Corridor Enthusiast','Legendary');if(state.steps===250)ridiculous('The Dungeon Is Not a Treadmill','Silver');if(Math.random()<.002)ridiculous('Suspiciously Competent Wandering');if(state.torchTurns>0)state.torchTurns--;reveal();if(tile(nx,ny)===3){nextFloor();return}if(Math.random()<.05)ai(quips[Math.floor(Math.random()*quips.length)]);render();}
 function nearby(){return entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=1.65).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0]}
@@ -2615,7 +2635,7 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
 for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;if(e.type==='loot'&&e.alive){drawFieldLoot(e)}else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)}for(const q of state.sanctuaries||[state.safe].filter(Boolean))drawGuildEntrance(q);if(state.npc&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
- const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
+ const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawSurfaceEncounters(visible);drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
 for(const p of particles){
  const x=p.x*TILE+16,y=p.y*TILE+16,t=Math.max(0,p.t),still=ambientMotion.matches;
  ctx.save();
