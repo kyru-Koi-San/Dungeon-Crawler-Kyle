@@ -723,13 +723,19 @@ function drawHall(){
   g.restore();
 }
 
+function surfaceWalkable(x,y){
+ const main=y>=4&&y<=22&&Math.abs(x-12)<=(y<11?3:y<18?2:1);
+ const west=y>=8&&y<=14&&x>=4&&x<=10&&((y>=10&&y<=12)||x<=7);
+ const east=y>=12&&y<=19&&x>=14&&x<=21&&((y>=13&&y<=15)||x>=18);
+ return main||west||east;
+}
 function startStory(){
   if(window.DCKNet?.inRoom)window.DCKNet.leave();
   state=fresh();state.chapter='create';bossFight=null;step=null;visualX=null;
   W=25;H=28;state.x=12;state.y=6;state.sanctuaries=[];entities=[];particles=[];
   tiles=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{
     if(y===22&&x===12)return 3;
-    return y>=4&&y<=22&&Math.abs(x-12)<=(y<11?3:y<18?2:1)?1:2;
+    return surfaceWalkable(x,y)?1:2;
   }));
   seen=tiles.map(row=>row.map(()=>true));state.collapseLeft=900;state.warned=[];
   render();persistCampaign();showCreator();
@@ -926,10 +932,10 @@ function chapterHUD(){
     }
     return;
   }
-  $('#roomName').textContent='PIONEER SQUARE · SEATTLE';
+  $('#roomName').textContent=state.x<=8?'PIONEER SQUARE · WEST PLAZA':state.x>=17?'PIONEER SQUARE · EAST ALLEY':'PIONEER SQUARE · SEATTLE';
   $('#floorTag').textContent='SURFACE';$('#depthStat').textContent='0';
   $('#collapseClock').textContent='2:17 AM';
-  $('#goals').textContent='Optional: speak to survivors and listen to the emergency radio ('+Object.keys(state.surfaceChoices||{}).length+'/3). Reach the illuminated entrance to descend.';
+  $('#goals').textContent='Optional: speak to survivors and listen to the emergency radio ('+Object.keys(state.surfaceChoices||{}).length+'/'+surfaceEncounters().length+'). Reach the illuminated entrance to descend.';
   $('#objective').textContent='REACH THE DUNGEON ENTRANCE';
 }
 
@@ -1106,11 +1112,15 @@ function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   g.restore();
 }
 
-function surfaceEncounters(){return [{id:'eli',x:10,y:8,name:'Eli',line:'I was waiting for a ride. The whole building folded. Did you see those doors come out of the street?',reply:'I need to find my sister.'},{id:'mara',x:14,y:13,name:'Mara',line:'My brother Iven went toward the entrance. He tied blue cloth to a rope. I cannot get past the rubble.',reply:'If you find Iven, tell him I am still here.'},{id:'radio',x:11,y:18,name:'Emergency radio',line:'Static. Structural damage across Seattle. Seek open ground. No further information available.',reply:'The signal fades.'}]}
+function surfaceEncounters(){const list=[{id:'eli',x:10,y:8,name:'Eli',line:'I was waiting for a ride. The whole building folded. Did you see those doors come out of the street?',reply:'I need to find my sister.'},{id:'mara',x:14,y:13,name:'Mara',line:'My brother Iven went toward the entrance. He tied blue cloth to a rope. I cannot get past the rubble.',reply:'If you find Iven, tell him I am still here.'},{id:'radio',x:11,y:18,name:'Emergency radio',line:'Static. Structural damage across Seattle. Seek open ground. No further information available.',reply:'The signal fades.'}];
+ if(state.surfaceExpanded!==false&&tile(6,9)===1)list.push({id:'plaza',x:6,y:9,name:'Nell',line:'I counted six people here before the ground moved. Now I can only find two. I am staying in the open.',reply:'There is another group near the old alley to the east.'});
+ if(state.surfaceExpanded!==false&&tile(19,17)===1)list.push({id:'alley',x:19,y:17,name:'Drew',line:'The road is gone. That purple doorway appeared right through the asphalt. Nobody knows what is down there.',reply:'I am not ready to go. Good luck.'});
+ return list.map(p=>{if(p.id==='eli'&&state.surfaceChoices?.eli&&tile(9,9)===1)return {...p,x:9,y:9};if(p.id==='plaza'&&state.surfaceChoices?.plaza)return {...p,x:7,y:10};return p});
+}
 function surfaceTalk(p){
  const finish=()=>{state.surfaceChoices??={};state.surfaceChoices[p.id]=true;if(p.id==='mara')state.heardRope=true;closeModal();caption(p.name,p.reply,true);persistCampaign();render()};
  if(p.id==='radio'){showModal('<h2>Emergency radio</h2><p>'+safeAttr(p.line)+'</p><button class="widebtn" id="radioDone">Keep moving</button>');$('#radioDone').onclick=finish;return}
- dialogueFrame(p.name,p.line,crawlerProfile(1,p.id==='mara'?5:2),[{label:p.id==='mara'?'Promise to look for Iven':'Ask about the collapse',run:finish},{label:'Keep moving',run:finish}],'SEATTLE · SURVIVOR');
+ dialogueFrame(p.name,p.line,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),[{label:p.id==='mara'?'Promise to look for Iven':'Ask about the collapse',run:finish},{label:'Keep moving',run:finish}],'SEATTLE · SURVIVOR');
 }
 let surfaceSirenAt=0;
 function surfaceAtmosphere(now,visible){
@@ -1143,11 +1153,11 @@ function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
  for(const p of surfaceEncounters()){if(!visible(p.x,p.y))continue;const x=p.x*TILE,y=p.y*TILE;
  if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}
- else ctx.drawImage(crawlerPose('down',0,crawlerProfile(1,p.id==='mara'?5:2),{}),x+4,y-5,24,32);
+ else ctx.drawImage(crawlerPose('down',0,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{}),x+4,y-5,24,32);
  ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
 }
 function interactionTarget(){
- if(state.chapter==='surface'){const site=surfaceEncounters().find(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6);if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
+ if(state.chapter==='surface'){const site=surfaceEncounters().filter(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
 
  if(!state.hall&&state.chapter==='mine'){const site=(state.worksites||[]).find(p=>near(p,1.65));if(site)return {kind:'worksite',label:site.kind==='grub'?'Grub community':'Crafting table',site};}
   if(state.hall){const s=guildStation();return s&&{kind:'hall',label:s.kind==='master'?'Talk to Rowan':s.label}}
