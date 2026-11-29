@@ -80,6 +80,7 @@ function crawlerIntro(page=state.introPage??0){
  ['THE RULES','Every crawler begins with only the clothes they were wearing. No weapons, gold or supplies. Each floor has a collapse timer. Once you descend, there is no going back. What awaits below? Discover it yourself.'],
  ['THE AUDIENCE','Fight monsters, search rooms, loot equipment and earn achievements. Exceptional accomplishments may earn reward boxes. Other crawlers can become allies or enemies. Our viewers appreciate both outcomes.'],
  ['SURVIVAL ADVICE','Safe rooms protect you from monsters. Find Guild Master Rowan and complete induction to unlock your menus. Learn the rules of each floor when you arrive. Your starting outfit is not a strategy.'],
+ ['GLOBAL SIGNAL','Entrances are now open around the planet. Every registered crawler enters with what they were wearing. No advance information about the lower floors will be provided. You are welcome.'],
  ['THE FIRST MOVE','Follow the lamps south to the rescue shaft and descend. Your timer starts underground. Try to give our viewers a reason to remember your name. Welcome to the Underfloor.']
  ];
  page=Math.max(0,Math.min(lines.length-1,page));state.introPage=page;persistCampaign();
@@ -754,12 +755,13 @@ function entranceTile(x,y,t){
  if((x===3||x===7)&&y%6===3){fill(9,5,14,19,'#3d352c');fill(11,7,10,13,'#584737');fill(14,9,4,7,'#d9ad65')}
  if(t===3){fill(0,0,32,32,'#392e2d');fill(2,1,28,29,'#786348');fill(5,4,22,23,'#211f24');fill(15,4,2,23,'#aa8e57');fill(10,15,3,3,'#e6c47d')}
 }
-let surfaceQuakeUntil=0;
+let surfaceQuakeUntil=0,surfaceQuakeStarted=0;
 function surfaceAftershock(){
- surfaceQuakeUntil=performance.now()+1600;
+ surfaceQuakeStarted=performance.now();surfaceQuakeUntil=surfaceQuakeStarted+1600;
  if(sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
  beep(42,.7,'triangle');beep(61,.4,'sawtooth');
  notify('AFTERSHOCK');
+ const witness=surfaceEncounters().filter(p=>p.id!=='radio').sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(witness&&Math.hypot(witness.x-state.x,witness.y-state.y)<5)caption(witness.name,'Another one! Stay away from the buildings!',true);
 }
 function surfaceDescentFilm(){
  showModal('<section class="conversation"><small>PROLOGUE · POINT OF NO RETURN</small><h2>Into the Underfloor</h2><canvas id="descentFilm" width="320" height="180" style="width:100%;image-rendering:pixelated" aria-label="Descending into a dark stone tunnel"></canvas><p>The sounds of Seattle fade behind you. The air grows cold. Somewhere below, a light flickers.</p><button class="widebtn" id="descentContinue">Continue underground</button></section>');
@@ -783,6 +785,7 @@ function surfaceCutscene(page,tag,line,next,skip){
   const reduced=ambientMotion.matches,elapsed=now-start,t=reduced?1:Math.min(1,elapsed/4200),damage=page===0?0:page===1?Math.max(0,Math.min(1,(t-.12)/.78)):1;
   const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)};
   rect(0,0,384,216,'#101725');g.save();
+  if(!reduced){const eased=t*t*(3-2*t),zoom=page===0?1.02+.13*eased:page===1?1.08+.06*damage:1.02+.17*eased,focus=page===0?60:page===1?190:208;g.translate(192,108);g.scale(zoom,zoom);g.translate(-192+(192-focus)*(zoom-1)/zoom,-108)}
   if(page===1&&!reduced){const shake=Math.sin(Math.PI*damage);g.translate(Math.sin(now/31)*5*shake,Math.cos(now/43)*3*shake)}
   rect(-5,124,394,100,'#29313a');rect(0,151,384,5,'#51504b');
   rect(294,28,4,82,'#4d5968');rect(283,39,26,5,'#718294');rect(289,35,14,12,'#718294');rect(295,17,2,18,'#718294');
@@ -805,7 +808,10 @@ function surfaceCutscene(page,tag,line,next,skip){
   g.restore();
   if(page===1&&damage>.08){const fall=Math.min(1,damage*2.5);rect(49+fall*22,157+fall*28,5,2,'#c4b6a1');rect(54+fall*22,157+fall*28,2,2,'#bd704a')}
   if(page===1&&damage>0&&damage<1&&!reduced){for(let i=0;i<17;i++){const f=Math.max(0,Math.min(1,damage*1.7-(i%5)*.11));if(f>0&&f<1)rect(18+(i*43)%350+(i%3-1)*f*18,65+(i*17)%55+f*f*70,3+i%5,3+i%3,'#72645e')}}
-  g.restore();if(!ambientMotion.matches)requestAnimationFrame(film);
+  g.restore();
+  if(!reduced){const fade=Math.max(0,1-elapsed/500);g.globalAlpha=fade*.8;rect(0,0,384,216,'#080b11');g.globalAlpha=1}
+  const vignette=g.createRadialGradient(192,108,70,192,108,225);vignette.addColorStop(0,'rgba(0,0,0,0)');vignette.addColorStop(1,'rgba(0,0,0,.48)');g.fillStyle=vignette;g.fillRect(0,0,384,216);rect(0,0,384,8,'#080b11');rect(0,208,384,8,'#080b11');
+  if(!ambientMotion.matches)requestAnimationFrame(film);
  }requestAnimationFrame(film);
 }
 function surfaceWreck(px,py,variant){
@@ -1130,7 +1136,7 @@ const surfacePatrols={eli:[[10,8],[10,9],[9,9],[9,8]],plaza:[[6,9],[6,10],[7,10]
 function surfacePatrolPose(p,now=performance.now()){
  const path=surfacePatrols[p.id];if(!path||ambientMotion.matches||!state.introComplete||state.surfaceChoices?.[p.id]||path.some(([x,y])=>tile(x,y)!==1))return {...p,frame:0,dir:'down'};
  // Short walking bursts separated by pauses; shared render/interaction positions.
- const phase=(now/2600+({eli:0,plaza:1,alley:2}[p.id]||0))%path.length,i=Math.floor(phase),a=path[i],b=path[(i+1)%path.length],u=Math.min(1,(phase-i)*2);
+ const phase=((now<surfaceQuakeUntil?surfaceQuakeStarted:now)/2600+({eli:0,plaza:1,alley:2}[p.id]||0))%path.length,i=Math.floor(phase),a=path[i],b=path[(i+1)%path.length],u=Math.min(1,(phase-i)*2);
  const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u;
  return {...p,x,y,frame:u<1?Math.floor(u*8):0,dir:b[1]<a[1]?'up':b[1]>a[1]?'down':'side',flip:b[0]<a[0]};
 }
@@ -1210,7 +1216,7 @@ function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
  for(const raw of surfaceEncounters()){const p=surfacePatrolPose(raw);if(!visible(p.x,p.y))continue;const x=Math.round(p.x*TILE),y=Math.round(p.y*TILE);
  if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}
- else {ctx.save();if(p.flip){ctx.translate(x*2+32,0);ctx.scale(-1,1)}ctx.drawImage(crawlerPose(p.dir,p.frame,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{}),x+4,y-5,24,32);ctx.restore()}
+ else {ctx.save();if(p.flip){ctx.translate(x*2+32,0);ctx.scale(-1,1)}const quake=!ambientMotion.matches&&performance.now()<surfaceQuakeUntil;const pose=crawlerPose(quake?'down':p.dir,quake?0:p.frame,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{});ctx.drawImage(pose,x+4,y-5+(quake?5:0),24,quake?27:32);ctx.restore();if(quake){ctx.fillStyle='#ead0a0';ctx.font='bold 11px monospace';ctx.fillText('!',x+14,y-16)}}
  ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
 }
 function interactionTarget(){
