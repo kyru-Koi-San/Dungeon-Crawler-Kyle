@@ -1611,18 +1611,18 @@ function campDefenseMenu(p){
 function campRaidAvailable(p){return state.chapter==='mine'&&state.floor>=4&&state.guildTrained&&p.id!=='lantern'&&!p.raidStarted&&factionRecord(p.id).standing>=3}
 function startCampRaid(p){
  if(!campRaidAvailable(p)||partyGuest()||state.dead||bossFight||!near(p,1.6)||sanctuaryAt(state.x,state.y))return false;
- const spot=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:p.x+dx,y:p.y+dy})).find(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y)&&!(q.x===state.x&&q.y===state.y));
- if(!spot){notify('No clear space for the encounter.');return false}
- const enemyFaction=factionRival(p.id),profile={...crawlerProfile(state.floor,41),name:crawlerFactions[enemyFaction].name+' raider',shirtColor:factionCampArt[enemyFaction].shirt};
- const hp=45+state.floor*8,e={...spot,type:'enemy',name:profile.name,sprite:'goblin',profile,hostileCrawler:true,campRaid:p.id,hp,max:hp,atk:6+state.floor*2,armor:2+Math.floor(state.floor/2),xp:30+state.floor*5,alive:true,cool:0,rosterVersion:2,contents:[{id:'tonic',qty:1},{id:'gold',qty:10+state.floor}]};
- p.raidStarted=true;entities.push(e);closeModal();beginBoss(e);persistCampaign();return true;
+ const spots=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:p.x+dx,y:p.y+dy})).filter(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!submerged(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y)&&!(q.x===state.x&&q.y===state.y));
+ if(spots.length<2){notify('The raiding party needs two clear tiles. Try approaching from another side.');return false}
+ const enemyFaction=factionRival(p.id),roles=['Vanguard','Ranger','Alchemist'],count=Math.min(spots.length,state.floor>=9?3:2);
+ const squad=spots.slice(0,count).map((spot,i)=>{const job=roles[i],profile={...crawlerProfile(state.floor,41+i),job,name:crawlerFactions[enemyFaction].name+' '+job,shirtColor:factionCampArt[enemyFaction].shirt};const hp=Math.round((45+state.floor*8)*(i===0?1:.65));return {...spot,type:'enemy',name:profile.name,sprite:'goblin',profile,hostileCrawler:true,campRaid:p.id,hp,max:hp,atk:Math.round((6+state.floor*2)*(i===0?1:.7)),armor:i===0?2+Math.floor(state.floor/2):Math.floor(state.floor/3),xp:20+state.floor*4,alive:true,cool:0,rosterVersion:2,contents:[{id:i===0?'tonic':'gold',qty:i===0?1:5+state.floor}]}});
+ p.raidStarted=true;p.raidSize=count;entities.push(...squad);closeModal();beginBoss(squad[0]);persistCampaign();return true;
 }
 function finishCampRaid(e){
- const p=(state.factionCamps||[]).find(c=>c.id===e.campRaid);if(!p||!p.raidStarted||p.raidWon)return false;
+ const p=(state.factionCamps||[]).find(c=>c.id===e.campRaid);if(!p||!p.raidStarted||p.raidWon||entities.some(v=>v.campRaid===e.campRaid&&v.alive&&v.hp>0))return false;
  p.raidWon=true;state.gold+=30+state.floor*2;changeFaction(p.id,'raid-'+state.floor,3);changeFaction(factionRival(p.id),'raid-loss-'+state.floor,-2);recordReputation('camp-raid-'+state.floor+'-'+p.id,1,'Defended '+crawlerFactions[p.id].name+' from a raider');feed('Camp raid repelled. Bonus gold and faction standing awarded.');return true;
 }
 function campRaidMenu(p){
- showModal('<small>FACTION DEFENSE</small><h2>Raid at the camp</h2><p>A rival raider is approaching the supply post. Defend '+crawlerFactions[p.id].name+' in turn-based combat. Victory earns '+(30+state.floor*2)+' bonus gold, +3 standing with the defenders and −2 with the attackers.</p>'+button('raidAccept','Defend the camp',!campRaidAvailable(p))+button('raidDecline','Not now'));
+ showModal('<small>FACTION DEFENSE</small><h2>Raid at the camp</h2><p>A coordinated rival squad is approaching the supply post. Defeat every raider to earn the defense reward. Defend '+crawlerFactions[p.id].name+' in turn-based combat. Victory earns '+(30+state.floor*2)+' bonus gold, +3 standing with the defenders and −2 with the attackers.</p>'+button('raidAccept','Defend the camp',!campRaidAvailable(p))+button('raidDecline','Not now'));
  $('#raidAccept').onclick=()=>startCampRaid(p);$('#raidDecline').onclick=()=>factionCampTalk(p);
 }
 function factionCampTalk(p){
@@ -1872,11 +1872,12 @@ function guardianWarning(){
  setTimeout(()=>banner.remove(),2300);
 }
 function encounterAllies(b){
+ if(b.e.campRaid&&!partyGuest()){b.group=entities.map((e,i)=>({e,i})).filter(({e})=>e!==b.e&&e.alive&&e.hp>0&&e.campRaid===b.e.campRaid).map(({i})=>i);return b.group.map(i=>entities[i])}
  if(b.e.boss||b.e.localBoss||partyGuest()||state.floor<2)return [];
  b.group??=[];
  if(b.recruitTurn!==b.turn&&(b.turn===1||b.turn%3===0)){
  b.recruitTurn=b.turn;
- const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
+ const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
  const cap=Math.min(4,1+Math.floor((state.floor-2)/4));
  for(const {i} of nearby.slice(0,Math.max(0,cap-b.group.filter(i=>entities[i]?.alive).length)))b.group.push(i);
  }
