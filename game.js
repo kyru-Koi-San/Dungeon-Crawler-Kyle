@@ -364,7 +364,7 @@ function allyQuestAction(a){
  if(q?.done)return false;
  if(!q||t.expired){a.personalQuest={floor:state.floor,start:t.metric==='wins'?(a.wins||0):(campaignRecord().finds||0),done:false};return true}
  if(t.progress<t.need)return false;
- q.done=true;changeAllyLoyalty(a,15,'You kept your word on my personal request.');a.personalTraining=(a.personalTraining||0)+1;state.xp+=25+state.floor*3;awardBox('Bronze');checkLevel();highlight('Companion bond: '+a.profile.name,20);return true;
+ q.done=true;changeAllyLoyalty(a,15,'You kept your word on my personal request.');a.personalTraining=(a.personalTraining||0)+1;state.xp+=25+state.floor*3;awardBox('Bronze');checkLevel();highlight('Companion bond: '+a.profile.name,20);companionAchievement('More Than a Contract','Silver');return true;
 }
 function partyBond(){
  const members=recruitedCrawlers();if(members.length!==2)return null;
@@ -380,6 +380,36 @@ function mediateParty(){
  const q=partyBond();if(!q||q.lastMediation===state.floor||partyGuest()||state.dead||bossFight)return false;
  q.lastMediation=state.floor;partyBondChange(12,'Agreed on shared survival priorities');return true;
 }
+function partyDisputeResolve(choice){
+ const q=partyBond(),members=recruitedCrawlers();if(!q||q.disputeFloor!==state.floor||q.disputeResolved===state.floor||partyGuest()||!['mediate','first','second'].includes(choice))return false;
+ q.disputeResolved=state.floor;
+ if(choice==='mediate'){partyBondChange(15,'Agreed to share risks and supplies');for(const a of members)changeAllyLoyalty(a,3,'You heard both sides.')}
+ else{const i=choice==='first'?0:1;partyBondChange(-8,'The leader took sides');changeAllyLoyalty(members[i],7,'You backed my position.');changeAllyLoyalty(members[1-i],-8,'You dismissed my concerns.')}
+ persistCampaign();return true;
+}
+function partyDispute(){
+ const q=partyBond(),members=recruitedCrawlers();if(!q||q.score>-10||q.disputeFloor===state.floor||members.some(a=>a.hp<=0)||state.collapseLeft<=300)return false;
+ q.disputeFloor=state.floor;persistCampaign();
+ const [a,b]=members,first=allyStory(a)[1],second=allyStory(b)[1];
+ dialogueFrame(a.profile.name,first+' '+b.profile.name+' replies: '+second,a.profile,[{label:'Find common ground',run:()=>{partyDisputeResolve('mediate');closeModal();render()}},{label:'Back '+a.profile.name,run:()=>{partyDisputeResolve('first');closeModal();render()}},{label:'Back '+b.profile.name,run:()=>{partyDisputeResolve('second');closeModal();render()}}],'PARTY DISAGREEMENT');return true;
+}
+let companionTalkAt=0;
+function tickCompanionStories(){
+ if(state.chapter!=='mine'||state.hall||state.cityInterior||state.dead||bossFight||modalOpen()||partyGuest()||step||state.collapseLeft<=300||inArena(state.x,state.y)||sanctuaryAt(state.x,state.y))return false;
+ const members=recruitedCrawlers().filter(a=>a.hp>0);if(!members.length||performance.now()<companionTalkAt)return false;
+ companionTalkAt=performance.now()+38000;
+ if(entities.some(e=>e.alive&&e.type==='enemy'&&near(e,5)))return false;
+ if(partyDispute())return true;
+ const a=members[Math.floor(Math.random()*members.length)],q=partyBond();
+ caption(a.profile.name,q?.score>=40&&members.length===2?'We have come a long way together. Keep an eye on each other.':a.hp<a.maxHp*.35?'I could use a moment to recover.':allyStory(a)[1]);return false;
+}
+function allyIntercept(hit){
+ if(hit<state.hp||state.hp<=0)return null;
+ const a=recruitedCrawlers().find(a=>a.role==='Guardian'&&a.loyalty>=75&&a.hp>1&&a.interceptFloor!==state.floor);
+ if(!a)return null;const damage=Math.min(hit-state.hp+1,a.hp-1);if(damage<hit-state.hp+1)return null;
+ a.hp-=damage;a.interceptFloor=state.floor;changeAllyLoyalty(a,3,'I will not let you fall.');return {hit:hit-damage,name:a.profile.name,damage};
+}
+function companionAchievement(name,tier){if(state.achievements.includes(name))return false;ridiculous(name,tier);return true}
 function crawlerAssist(b,e,d){
  let bonus=0,shield=0,log='';
  for(const a of recruitedCrawlers()){if(a.hp<=0||a.loyalty<20)continue;const gear=allyGearStats(a),rank=allyTalentRank(a);
@@ -390,7 +420,7 @@ function crawlerAssist(b,e,d){
  const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0&&a.loyalty>=20)){if(bond.score>=40){if(bonus>0)bonus+=2;if(shield>0)shield+=2;log+='Companions coordinate. '}else if(bond.score<=-30){bonus=Math.max(0,bonus-2);shield=Math.max(0,shield-2);log+='Party rivalry disrupts cooperation. '}}
  return {bonus,shield,log}
 }
-function crawlerAllyVictory(){const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0)){bond.wins++;if(bond.wins%3===0)partyBondChange(3,'Survived battles together')}for(const a of recruitedCrawlers()){if(a.hp<=0)continue;a.wins++;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?2:1,'We survived another encounter.');if(a.wins%5===0){a.level++;a.maxHp+=3;a.hp=Math.min(a.maxHp,a.hp+3)}a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.ceil(a.maxHp*.04)))}}
+function crawlerAllyVictory(){const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0)){bond.wins++;if(bond.wins%3===0)partyBondChange(3,'Survived battles together');if(bond.score>=40&&bond.wins>=10)companionAchievement('Found Family','Silver')}for(const a of recruitedCrawlers()){if(a.hp<=0)continue;a.wins++;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?2:1,'We survived another encounter.');if(a.wins%5===0){a.level++;a.maxHp+=3;a.hp=Math.min(a.maxHp,a.hp+3)}a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.ceil(a.maxHp*.04)))}}
 function renderCrawlerAllies(body){
  const area=document.createElement('section');area.innerHTML='<h3>Recruited crawlers · '+recruitedCrawlers().length+'/2</h3>';
  if(!recruitedCrawlers().length)area.append('Build trust with friendly crawlers to invite them into your party.');
@@ -530,7 +560,7 @@ function tickFactionAmbush(){
 function tickRivals(dt){
  checkAllyDepartures();
  if(state.hall||state.dead||bossFight||modalOpen()||partyGuest())return;
- if(tickFactionAmbush())return;
+ if(tickFactionAmbush()||tickCompanionStories())return;
  for(const n of state.rivals||[]){if(n.gone)continue;n.cooldown=Math.max(0,(n.cooldown||0)-dt);if(n.profile.temper==='hostile'&&!n.cooldown&&Math.hypot(n.x-state.x,n.y-state.y)<=2){rivalEncounter(n);return}}
 }
 function moveScout(dt){
@@ -2465,7 +2495,7 @@ closeModal();if(state.kills===1){unlock('First blood');ridiculous('Local Pest Co
 if(intent==='SOUL SIPHON'&&!guard){const drain=Math.min(state.mp,5+Math.floor(state.floor/2));state.mp-=drain;e.hp=Math.min(e.max,e.hp+Math.max(3,drain*2));hit+=Math.floor(state.floor/2)}
 if(intent==='SICKENING MIST')mistCloud(e);
 if(intent==='SICKENING MIST'&&!guard)(state.wounds??={}).sick=true;
-if(intent==='MANA DRAIN'&&!guard){state.mp=Math.max(0,state.mp-8);hit+=4}if(intent==='ARMOR SHATTER'&&!guard)hit+=Math.min(12,state.armor);if(state.wounds?.poison||b.poison>0)hit+=2;if(state.wounds?.bleed&&!guard)hit+=1;const reinforcements=encounterAllies(b);const extra=reinforcements.reduce((sum,m)=>sum+Math.max(1,Math.floor(Math.max(1,m.atk-state.armor)*(guard?.2:Math.min(.85,.45+state.floor*.025)))),0);hit+=extra;hit=Math.max(1,hit-assist.shield);if(b.turn%3===0){for(const a of recruitedCrawlers()){if(a.hp<=0)continue;const injury=Math.max(1,Math.floor(e.atk*(a.role==='Guardian'?.5:.25))-Math.max(0,allyGearStats(a).armor));a.hp=Math.max(0,a.hp-injury);if(a.hp===0)changeAllyLoyalty(a,allyPersonality(a)==='Survivor'?-22:-15,'I was incapacitated in battle. I need treatment.');petLog+=a.profile.name+' takes '+injury+' damage. '}}if(companion&&b.turn%3===0){const {p,stats}=companion;const injury=Math.max(1,Math.floor(e.atk*.5)-stats.armor);p.hp=Math.max(0,p.hp-injury);petLog+='Companion takes '+injury+' damage. '+(p.hp===0?'Companion is incapacitated. ':'')}state.hp=Math.max(0,state.hp-hit);registerHit(e,hit,guard,intent==='VENOM BITE');b.log=petLog+(d?'Party dealt '+d+' damage. ':guard?'You brace for impact. ':action==='focus'?'You recover mana. ':'You recover health. ')+(e.boss?'The guardian':'The enemy group')+' deals '+hit+' damage.'+(extra?' Reinforcements contribute '+extra+' damage.':'');b.turn++;if(state.hp<=0){state.dead=true;bossFight=null;save();openDeath();return}persistCampaign();bossScreen();render();sendPartyWorld()}
+if(intent==='MANA DRAIN'&&!guard){state.mp=Math.max(0,state.mp-8);hit+=4}if(intent==='ARMOR SHATTER'&&!guard)hit+=Math.min(12,state.armor);if(state.wounds?.poison||b.poison>0)hit+=2;if(state.wounds?.bleed&&!guard)hit+=1;const reinforcements=encounterAllies(b);const extra=reinforcements.reduce((sum,m)=>sum+Math.max(1,Math.floor(Math.max(1,m.atk-state.armor)*(guard?.2:Math.min(.85,.45+state.floor*.025)))),0);hit+=extra;hit=Math.max(1,hit-assist.shield);const interception=allyIntercept(hit);if(interception){hit=interception.hit;petLog+=interception.name+' intercepts '+interception.damage+' damage! ';b.interceptAchievement=true;}if(b.turn%3===0){for(const a of recruitedCrawlers()){if(a.hp<=0)continue;const injury=Math.max(1,Math.floor(e.atk*(a.role==='Guardian'?.5:.25))-Math.max(0,allyGearStats(a).armor));a.hp=Math.max(0,a.hp-injury);if(a.hp===0)changeAllyLoyalty(a,allyPersonality(a)==='Survivor'?-22:-15,'I was incapacitated in battle. I need treatment.');petLog+=a.profile.name+' takes '+injury+' damage. '}}if(companion&&b.turn%3===0){const {p,stats}=companion;const injury=Math.max(1,Math.floor(e.atk*.5)-stats.armor);p.hp=Math.max(0,p.hp-injury);petLog+='Companion takes '+injury+' damage. '+(p.hp===0?'Companion is incapacitated. ':'')}state.hp=Math.max(0,state.hp-hit);registerHit(e,hit,guard,intent==='VENOM BITE');if(b.interceptAchievement&&state.hp>0){b.interceptAchievement=false;companionAchievement('Someone Has Your Back','Silver')}b.log=petLog+(d?'Party dealt '+d+' damage. ':guard?'You brace for impact. ':action==='focus'?'You recover mana. ':'You recover health. ')+(e.boss?'The guardian':'The enemy group')+' deals '+hit+' damage.'+(extra?' Reinforcements contribute '+extra+' damage.':'');b.turn++;if(state.hp<=0){state.dead=true;bossFight=null;save();openDeath();return}persistCampaign();bossScreen();render();sendPartyWorld()}
 function attack(){if(state.cityInterior){notify('Leave the establishment to attack.');return}if(window.DCKNet?.recovering)return;if(state.chapter==='create'||state.chapter==='surface'||state.chapter==='descent')return;if(state.dead||bossFight||sanctuaryAt(state.x,state.y))return;if(partyGuest()){if(!state.dead&&attackCooldown<=0){attackCooldown=.48;attackStarted=performance.now();if(partyEncounter?.roundId)window.DCKNet.sendIntent('round_'+partyEncounter.roundId+'_'+partyEncounter.turn+'_strike');else window.DCKNet.sendIntent('attack')}return}let guardian=entities.find(e=>e.boss&&e.alive&&(!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15);if(guardian){beginBoss(guardian);return}if(state.dead||attackCooldown>0)return;attackCooldown=.48;attackStarted=performance.now();let targets=entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15);targets=targets.filter(e=>e.type==='enemy'&&!e.boss&&!e.passiveGrub);if(!targets.length){if(!strikeBreakable())beep(110,.06);return}targets.sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y));let e=targets[0];if(!partyGuest()){beginBoss(e);return}let dmg=state.power+(state.pet?.crawler&&!orphanedPet()?state.pet.level+1:0)+Math.floor(Math.random()*5);e.hp-=dmg;particles.push({x:e.x,y:e.y,t:0,kind:'hit',text:'-'+dmg});beep(230,.08,'sawtooth');feed('You strike '+e.name+' for <b>'+dmg+'</b> damage.');if(e.hp<=0){e.alive=false;broadcastKill(e);e.deathAt=performance.now();state.kills++;petVictory();if(state.kills===1)ridiculous('Local Pest Control');if(state.kills===10)ridiculous('Unlicensed Exterminator','Silver');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===30)ridiculous('The Neighborhood Is Quiet Now','Gold');if(Math.random()<.08)awardBox('Bronze');if(e.boss)ridiculous('Management Has Been Terminated','Gold');state.xp+=e.xp;state.gold+=Math.floor(5+Math.random()*12);feed('<b>'+e.name+'</b> falls. Remains left behind. +'+e.xp+' XP.');particles.push({x:e.x,y:e.y,t:0,kind:'death'});checkLevel();if(state.kills>=1)unlock('First blood');if(e.boss){state.gold+=100;state.xp+=100;unlock('Warden breaker');ai('The Warden is down. The audience is… cautiously impressed.');$('#bossbar').classList.add('hidden')}if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true})}render();}
 
 function takeDamage(n,e){if(state.dead)return;if(sanctuaryAt(state.x,state.y))return;hurtAt=performance.now();let d=Math.max(1,n-state.armor);state.hp=Math.max(0,state.hp-d);registerHit(e,d);particles.push({x:state.x,y:state.y,t:0,kind:'hurt',text:'-'+d});feed('<b>'+e.name+'</b> hits you for '+d+' damage.');beep(90,.12,'sawtooth');if(state.hp<=0){state.dead=true;feed('<b>You have fallen.</b> The dungeon claims another crawler.');unlock('Down but not out');notify('CRAWLER DOWN — TAP REVIVE');save();setTimeout(()=>openDeath(),600)}}
@@ -2510,7 +2540,7 @@ const chasing=!(e.lured>0)&&distanceSq<chaseRadiusSq;
 const target=chasing?state:e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];for(let [ax,ay] of opts)if((ax||ay)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);break}}}enemyOccupancy=null}
 function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level);unlock('Getting stronger');beep(660,.2,'sine')}}
-const achievementNotes={
+const achievementNotes={'Someone Has Your Back':'Survive a lethal blow thanks to a devoted guardian companion.','Found Family':'Win at least ten battles with two companions who have become trusted friends.','More Than a Contract':'Complete a recruited crawler’s personal quest.',
  'Underwear Is Not Armor':'Enter the broadcast wearing underwear. Congratulations on your outstanding commitment to ventilation.',
  'No Shoes, No Service, No Survival Instinct':'Enter the broadcast barefoot. The dungeon regrets to inform you that the floor is not carpeted.',
  'Censored for Your Protection':'Choose the pixelated nude outfit. Our censorship department has finally found a purpose.',
