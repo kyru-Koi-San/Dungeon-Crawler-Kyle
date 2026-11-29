@@ -1649,13 +1649,22 @@ function populateSecrets(){
  }}
  if(candidates.length){const p=candidates[Math.floor(rand()*candidates.length)];state.secrets.push({...p,opened:false,id:state.floor+'-secret'});}
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
- for(let i=0;i<Math.min(5,2+Math.floor(state.floor/4))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];state.breakables.push({x,y,hp:2+Math.floor(state.floor/6),broken:false});}
+ for(let i=0;i<Math.min(18,6+Math.floor(state.floor/2))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];const kind=['crate','urn','barrel','supply chest'][i%4],hp=(kind==='urn'?1:kind==='supply chest'?3:2)+Math.floor(state.floor/6);state.breakables.push({x,y,kind,hp,maxHp:hp,broken:false});}
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
 function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;entities.push({type:'loot',name:'Concealed treasure chest',x:p.cx,y:p.cy,alive:true,contents:[{id:state.floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+state.floor*8},{id:'tonic',qty:2}]});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET CHAMBER DISCOVERED')}
-function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp--;particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;entities.push({type:'loot',name:'Broken salvage container',x:p.x,y:p.y,alive:true,contents:[{id:'gold',qty:4+state.floor*2},{id:state.floor%2?'torch':'food',qty:1}]});notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
+function breakableLoot(kind,floor){return [{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1}]}
+function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
 function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
-function paintBreakable(p){if(p.broken)return;const x=p.x*TILE,y=p.y*TILE;ctx.fillStyle='#3c2a21';ctx.fillRect(x+7,y+9,18,17);ctx.fillStyle='#8f6841';ctx.fillRect(x+9,y+10,14,13);ctx.fillStyle='#c39b65';ctx.fillRect(x+9,y+12,14,2);ctx.fillRect(x+14,y+10,3,14)}
+function paintBreakable(p){
+ const x=p.x*TILE,y=p.y*TILE,kind=p.kind||'crate',color=kind==='urn'?'#a79c8d':kind==='supply chest'?'#a28b58':'#936943';ctx.save();
+ const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
+ if(p.broken){const age=performance.now()-(p.shatterAt??-1000),t=!ambientMotion.matches&&age>=0&&age<650?age/650:1;for(let i=0;i<7;i++){const a=i*2.4,d=4+t*(5+i%4);R(15+Math.cos(a)*d,22+Math.sin(a)*d-Math.sin(t*Math.PI)*9,3+i%2,2,color)}ctx.restore();return}
+ if(kind==='urn'){R(10,9,12,3,'#60585a');R(12,12,8,4,color);R(8,16,16,8,color);R(11,24,10,2,'#60585a');R(10,17,12,2,'#716b65')}
+ else if(kind==='barrel'){R(8,9,16,17,color);R(7,12,18,3,'#53565b');R(7,22,18,3,'#53565b');R(13,10,1,15,'#65452d')}
+ else{R(7,9,18,17,'#3c2a21');R(9,10,14,13,color);R(9,12,14,2,'#c39b65');R(14,10,3,14,kind==='supply chest'?'#d2bc80':'#c39b65');if(kind==='supply chest')R(14,17,4,4,'#e5c880')}
+ if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
+}
 function generate(){state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
@@ -3051,7 +3060,18 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
 if(t===1){ctx.fillStyle='#dec79520';ctx.fillRect(px,py,32,32)}
 if(t===1)paintHazard(x,y,px,py);
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
-function drawRemains(e){const px=e.x*TILE,py=e.y*TILE;let age=performance.now()-(e.deathAt||-1000);if(age>=0&&age<300){ctx.save();ctx.globalAlpha=1-age/300;spriteDraw(enemySprite(e),px+16,py+25,39,43*(1-age/400));ctx.restore();return}ctx.save();ctx.globalAlpha=.78;ctx.fillStyle='#c8c9c1';ctx.beginPath();ctx.arc(px+16,py+16,4,0,Math.PI*2);ctx.fill();ctx.fillStyle='#818b8b';ctx.fillRect(px+8,py+18,16,3);ctx.fillRect(px+10,py+22,5,2);ctx.fillRect(px+18,py+22,5,2);ctx.fillStyle='#252b2d';ctx.fillRect(px+14,py+15,2,2);ctx.fillRect(px+19,py+15,2,2);ctx.restore()}
+function deathStyle(e){const s=enemySprite(e);return e.hostileCrawler?'crawler':/skeleton|bone/.test(s)?'bones':/wraith|ghost/.test(s)?'spirit':/grub|slime/.test(s)?'ooze':/spider|rat|llama|dingo/.test(s)?'beast':'fallen'}
+function drawRemains(e){
+ const px=e.x*TILE,py=e.y*TILE,style=deathStyle(e),age=performance.now()-(e.deathAt??-1000),t=ambientMotion.matches||age<0||age>=700?1:age/700;
+ ctx.save();ctx.translate(px+16,py+23);const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+ if(t<1){ctx.save();ctx.globalAlpha=1-t;ctx.translate(0,-Math.sin(t*Math.PI)*4);if(style==='crawler'){ctx.rotate(-t*Math.PI*.46);ctx.drawImage(crawlerPose('side',0,e.profile,e.profile.gear),-12,-32,24,32)}else{const art=customEnemy(e)||nativeFloorEnemy(e);ctx.scale(1,style==='spirit'?1+t*.25:1-t*.55);if(art)ctx.drawImage(art,-19,-40,38,43);else spriteDraw(enemySprite(e),0,0,39,43)}ctx.restore()}
+ ctx.globalAlpha=.8;
+ if(style==='bones'){for(let i=0;i<6;i++){const a=i*2.4,d=3+t*(3+i%4);R(Math.cos(a)*d-2,Math.sin(a)*d-2,5,2,'#bfc3b6')}R(-3,-7,6,5,'#d4d3c4');R(-2,-5,1,1,'#353237');R(1,-5,1,1,'#353237')}
+ else if(style==='spirit'){ctx.globalAlpha=.45;for(let i=0;i<7;i++){const a=i*2.4;R(Math.cos(a)*(4+t*8),Math.sin(a)*4-(1-t)*12,3,3,'#a0b9d1')}R(-5,0,10,2,'#53647a')}
+ else if(style==='ooze'){R(-10,-2,20,5,'#536d45');R(-7,-4,13,3,'#83a25e');R(-2,-3,4,2,'#aab982')}
+ else {R(-12,-4,23,8,style==='crawler'?'#5e6673':'#665852');R(-13,-5,7,6,'#998577');R(6,-2,8,3,'#45434a');R(-4,4,10,2,'#343038');if(style==='beast')for(let i=0;i<4;i++)R(-8+i*5,-7,2,5,'#82766a')}
+ ctx.restore();
+}
 
 function spriteDraw(name,x,y,w,h){const im=sprites[name];if(!im||!im.complete||!im.naturalWidth)return false;ctx.drawImage(im,x-w/2,y-h+TILE*.18,w,h);return true}
 // Original pixel-art walking poses, drawn on a 24x32 pixel canvas.
