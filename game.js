@@ -1887,10 +1887,35 @@ const craftRecipes=[{id:'tonic',label:'Health potion',cost:{scrap:1,wire:1}},{id
  {id:'cinder-seal-4',label:'Cinder seal (Rank 4)',floor:10,gear:true,cost:{'echo-dust':4,'venom-crystal':2,shard:3}},
  {id:'mirror-ward-5',label:'Mirror ward (Rank 5)',floor:13,gear:true,cost:{'brine-pearl':4,'echo-dust':3,shard:5}}
 ];
+const craftingProfessions=['Blacksmithing','Alchemy','Engineering'];
+const craftingThresholds=[0,10,25,50,90];
+function recipeProfession(r){return r.gear?'Blacksmithing':['tonic','trauma-kit','mana-cell'].includes(r.id)?'Alchemy':'Engineering'}
+function craftingLevel(xp){return craftingThresholds.filter(n=>n<=Math.max(0,Number(xp)||0)).length}
+function craftingCost(r,xp=state.craftingXP?.[recipeProfession(r)]||0){
+ const level=craftingLevel(xp),cost={...r.cost};
+ const eligible=['scrap','wire','rubber','fuel'].filter(k=>cost[k]>=2).sort((a,b)=>cost[b]-cost[a]);
+ if(level>=3&&eligible.length)cost[eligible[0]]--;
+ if(level>=5&&eligible.length>1)cost[eligible[1]]--;
+ return cost;
+}
+function craftingGain(r){return r.gear?5:r.id==='bike'?4:['trauma-kit','mana-cell','field-kit'].includes(r.id)?3:2}
+function recordCraft(r){
+ if(window.DCKNet?.inRoom)return;
+ const p=recipeProfession(r),xp=state.craftingXP??={},before=craftingLevel(xp[p]);
+ xp[p]=(Number(xp[p])||0)+craftingGain(r);
+ const after=craftingLevel(xp[p]);if(after>before){feed(p+' reached mastery '+after);notify(p+' · Level '+after)}
+}
+function craftingMasteryPanel(){
+ return '<section class="campaign-task"><b>Crafting professions</b><p>Train all three independently. Level 3 saves one common component; level 5 saves a second when available. Solo progression.</p>'+craftingProfessions.map(p=>{
+ const xp=state.craftingXP?.[p]||0,level=craftingLevel(xp),next=craftingThresholds[level];
+ return '<div><b>'+p+' · Level '+level+'/5</b><small> · '+(next===undefined?'Mastered':xp+'/'+next+' XP')+'</small>'+(next===undefined?'':'<progress aria-label="'+p+' experience" value="'+xp+'" max="'+next+'"></progress>')+'</div>';
+ }).join('')+'</section>';
+}
+function actualCraftCost(r){return window.DCKNet?.inRoom?{...r.cost}:craftingCost(r)}
 function craftUnavailable(r){
  return state.floor<(r.floor||3)||!!(r.gear&&!rewardCatalog.some(b=>r.id.startsWith(b.id+'-')&&b.slot))||
  (['field-kit','trauma-kit','mana-cell'].includes(r.id)||r.gear)&&!!window.DCKNet?.inRoom||
- Object.entries(r.cost).some(([k,v])=>quantity(k)<v)||(r.id==='bike'&&state.bike?.durability>0)||(r.id==='repair'&&(!state.bike||state.bike.durability>=100));
+ Object.entries(actualCraftCost(r)).some(([k,v])=>quantity(k)<v)||(r.id==='bike'&&state.bike?.durability>0)||(r.id==='repair'&&(!state.bike||state.bike.durability>=100));
 }
 function useFieldKit(item){
  if(state.dead||bossFight||state.chapter!=='mine'||window.DCKNet?.inRoom||item.qty<1)return false;
@@ -1906,14 +1931,14 @@ function useFieldKit(item){
 function craftAt(site,id){
  if(state.chapter!=='mine'||state.floor<3||state.dead||bossFight||!site||site.kind!=='craft'||!state.worksites?.includes(site)||!near(site,1.65)||partyGuest())return false;
  const recipe=craftRecipes.find(r=>r.id===id);if(!recipe||craftUnavailable(recipe))return false;
- for(const [k,v] of Object.entries(recipe.cost))state.inventory.find(i=>i.id===k).qty-=v;
+ for(const [k,v] of Object.entries(actualCraftCost(recipe)))state.inventory.find(i=>i.id===k).qty-=v;
  if(id==='bike')state.bike={durability:100,mounted:false};else if(id==='repair')state.bike.durability=100;else if(recipe.gear)recoverRankedGear(id,1);else giveItem(id,1);
- persistCampaign();return true;
+ recordCraft(recipe);persistCampaign();return true;
 }
 function worksiteMenu(site){
  if(partyGuest()){notify('The host handles crafting and community supplies.');return}
  if(site.kind==='grub'){showModal('<small>FLOOR 2 · PEACEFUL GRUB COMMUNITY</small><h2>Grub settlement</h2><p>Small grubs trade salvaged parts and offer supplies. They do not fight crawlers.</p>'+button('grubTake',site.claimed?'Supplies collected':'Accept crafting supplies',site.claimed)+button('workClose','Leave'));$('#grubTake').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:2,fuel:1,food:2}))giveItem(id,n);persistCampaign();worksiteMenu(site)}}
- else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.filter(r=>state.floor>=(r.floor||3)).map(r=>button('recipe-'+r.id,r.label+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),craftUnavailable(r))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes){const btn=$('#recipe-'+r.id);if(btn)btn.onclick=()=>{if(craftAt(site,r.id)){render();worksiteMenu(site);notify('Crafted '+r.label)}}}if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
+ else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+craftingMasteryPanel()+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.filter(r=>state.floor>=(r.floor||3)).map(r=>button('recipe-'+r.id,r.label+' · '+recipeProfession(r)+' · '+Object.entries(actualCraftCost(r)).map(([k,v])=>v+' '+k).join(', '),craftUnavailable(r))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes){const btn=$('#recipe-'+r.id);if(btn)btn.onclick=()=>{if(craftAt(site,r.id)){render();worksiteMenu(site);notify('Crafted '+r.label)}}}if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
  $('#workClose').onclick=closeModal;
 }
 function rideWear(){
