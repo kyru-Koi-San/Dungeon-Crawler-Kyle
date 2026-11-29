@@ -41,6 +41,21 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
     ruins:[[38,57,62,65],[34,53,58,62],[31,50,55,58],[33,52,57,61]],
     descent:[[26,45,50,53],[24,43,48,51],[22,41,46,49],[21,40,45,48]]
   };
+  const cityScore={
+    city:[[43,59,62,67],[48,60,64,67],[45,57,60,64],[50,57,62,66]],
+    tavern:[[48,60,64,67],[43,59,62,67],[45,60,64,69],[41,57,60,65]],
+    forge:[[38,50,57,62],[36,48,55,60],[41,53,60,65],[38,50,57,62]],
+    shadow:[[35,54,59,62],[33,52,57,60],[31,50,55,58],[34,53,58,61]],
+    pit:[[38,50,57,62],[41,53,60,65],[36,48,55,60],[33,45,52,57]]
+  };
+  function scoreCity(setting,time){
+    const cells=cityScore[setting],i=surfacePulse%6,cell=cells[Math.floor(surfacePulse/6)%cells.length],beat=setting==='pit'?.22:setting==='tavern'?.32:setting==='shadow'?.49:.38;
+    if(i===0||i===3)note(cell[0]+(i===3?7:0),time,beat*2.4,.055,'triangle');
+    if(i===1||i===4)note(cell[1+(i===4?1:0)],time,beat*1.4,.043,'sine');
+    if(i===2||i===5)note(cell[3],time,beat*.9,.035,'sine');
+    if(setting==='forge'||setting==='pit')if(i%3===0)note(cell[0]-12,time,.13,.026,'triangle');
+    surfacePulse++;return beat;
+  }
   let previousSetting='',surfacePulse=0;
   function scoreSurface(setting,time){
     const cells=surfaceScore[setting],i=surfacePulse%4,cell=cells[Math.floor(surfacePulse/4)%cells.length];
@@ -57,6 +72,7 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
     while(next<ctx.currentTime+.18){
       const setting=scene(),hall=setting==='hall',fight=setting==='fight';
       if(setting!==previousSetting){previousSetting=setting;surfacePulse=0;}
+      if(cityScore[setting]){next+=scoreCity(setting,next);continue;}
       if(surfaceScore[setting]){next+=scoreSurface(setting,next);continue;}
       const beat=hall?.32:fight?.224:.268;
       const [bass,chord,melody]=bars[Math.floor(pulse/6)],i=pulse%6;
