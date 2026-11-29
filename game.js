@@ -1334,7 +1334,7 @@ function drawSurfaceEncounters(visible){
  ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
 }
 function interactionTarget(){
- if(state.cityInterior){const h=state.cityInterior,site=interiorSite();return site&&Math.hypot(h.x-6,h.y-2)<=1.6?{kind:'cityCounter',site,label:'Talk to '+cityServices[site.id].npc}:null}
+ if(state.cityInterior){const h=state.cityInterior,site=interiorSite();if(!site)return null;if(Math.hypot(h.x-6,h.y-2)<=1.6)return {kind:'cityCounter',site,label:'Talk to '+cityServices[site.id].npc};const p=site.id==='tavern'&&tavernPatrons.find(p=>Math.hypot(h.x-p.x,h.y-p.y)<=1.5);return p?{kind:'tavernPatron',site:p,label:'Talk to '+p.name}:null}
  if(state.chapter==='surface'){const clue=availableSurfaceEvidence().find(p=>Math.hypot(p.x-state.x,p.y-state.y)<=.8);if(clue)return {kind:'surfaceEvidence',site:clue,label:'Inspect '+clue.title};const site=surfaceEncounters().map(p=>surfacePatrolPose(p)).filter(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
 
  if(!state.hall&&state.chapter==='mine'){const site=(state.worksites||[]).find(p=>near(p,1.65));if(site)return {kind:'worksite',label:site.kind==='grub'?'Grub community':'Crafting table',site};}
@@ -1365,6 +1365,7 @@ function interact(){
   if(target.kind==='surfaceEvidence'){surfaceEvidenceMenu(target.site);return}
   if(target.kind==='surfaceWitness'){surfaceTalk(target.site);return}
   if(target.kind==='cityResident'){cityResidentTalk(target.site);return}
+  if(target.kind==='tavernPatron'){tavernPatronTalk(target.site);return}
   if(target.kind==='cityCounter'){cityServiceInteract(target.site);return}
   if(target.kind==='cityService'){enterCityInterior(target.site);return}
   if(target.kind==='factionPatrol'){factionPatrolMenu(target.site);return}
@@ -1989,6 +1990,10 @@ function cityFurnitureArt(g,id,x,y,color,index){
  else if(id==='pit'){rect(3,4,26,24,'#422e29');rect(3,4,26,4,'#a97c4a');rect(5,11,22,3,'#76533a');rect(5,19,22,3,'#76533a')}
  else{rect(2,3,28,26,'#29242b');rect(3,4,26,4,color);for(let k=0;k<3;k++){rect(4,10+k*6,24,2,'#876c4e');rect(6+k*2,7+k*6,6,5,['#c7ab73','#7a9b8e','#aaa1bc'][k]);rect(19,7+k*6,5,5,'#9b785b')}}
 }
+const tavernPatrons=[{name:'Mae',x:2,y:4,line:'I traded my last good blade for food. Now I am saving for another.'},{name:'Cal',x:10,y:4,line:'The Iron Pit is no friendly sparring match. Guard when the opponent winds up.'}];
+function tavernPatronTalk(p){
+ dialogueFrame(p.name,p.line,crawlerProfile(state.floor,121+tavernPatrons.indexOf(p)),[{label:'Ask about this floor',run:()=>dialogueFrame(p.name,relayFloors[state.floor-1][1],crawlerProfile(state.floor,121+tavernPatrons.indexOf(p)),[{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],'TAVERN PATRON');
+}
 function drawCityInterior(){
  const h=state.cityInterior,site=interiorSite();if(!site)return;const a=cityServices[site.id],theme=cityInteriorThemes[site.id],g=ctx,now=performance.now();
  g.fillStyle='#101318';g.fillRect(0,0,canvas.width,canvas.height);
@@ -2005,7 +2010,7 @@ function drawCityInterior(){
  if(site.id==='tavern'||site.id==='forge'){g.fillStyle='#241d22';g.fillRect(43,55,46,35);g.fillStyle='#8a6a54';g.fillRect(43,55,46,5);cityInteriorFlame(g,66,81,now,site.id==='forge')}
  for(const x of [113,303])cityInteriorFlame(g,x,59,now);
  g.fillStyle='#423026';g.fillRect(144,112,128,10);g.fillStyle='#a58a61';g.fillRect(144,110,128,5);
- if(site.id==='tavern')for(const [i,x,y] of [[0,2,4],[1,10,4]]){g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,121+i),{}),x*32+4,y*32-9,24,32)}
+ if(site.id==='tavern')for(const [i,p] of tavernPatrons.entries()){const bob=ambientMotion.matches?0:Math.sin(now/650+i)*.8;g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,121+i),{}),p.x*32+4,p.y*32-9+bob,24,32);g.fillStyle='#d9c6a0';g.font='9px monospace';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-13)}
  g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,100+Object.keys(cityServices).indexOf(site.id)),{}),196,64,24,32);
  g.textAlign='center';g.font='bold 11px monospace';g.fillStyle='#efdbac';g.fillText(a.npc,208,61);g.fillText(a.name.toUpperCase(),208,29);g.fillText('EXIT',208,280);
  const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y,dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';g.save();g.translate(x*32+16,y*32+27);if(state.facing==='left')g.scale(-1,1);g.drawImage(crawlerPose(dir,step&&!ambientMotion.matches?Math.floor(now/100)%16:0),-12,-32,24,32);g.restore();
@@ -2201,7 +2206,7 @@ function encounterScreen(spellMenu=false){
   const hp=document.createElement('span');hp.className='extra-enemy-hp';hp.textContent=foe.hp+'/'+foe.max;unit.append(img,hp);unit.onclick=()=>select(foe);stage.appendChild(unit);
  }
  stage.after(roster);
-}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+battleBackdrop(state.floor,!!theme).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=original.toDataURL();opponent.style.filter='none';opponent.style.imageRendering='pixelated'}else opponent.style.filter=enemyArtFilter(enemy);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
+}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=original.toDataURL();opponent.style.filter='none';opponent.style.imageRendering='pixelated'}else opponent.style.filter=enemyArtFilter(enemy);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
@@ -2949,6 +2954,17 @@ const guardianThemes={
 18:{name:'The Last Bellkeeper',color:'#e7ce82',floor:'#40382b',detail:'Ancient bell inscriptions and golden resonance',kind:5}
 };
 const arenaArt=new Map();
+function pitBattleBackdrop(floor){
+ const key='pit/'+floor,old=cachedArt(arenaArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=240;c.height=120;const g=c.getContext('2d'),r=rng(floor*981+23);
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ R(0,0,240,120,'#292127');for(let y=0;y<62;y+=10)for(let x=-(y%20?10:0);x<240;x+=20){R(x+1,y+1,18,8,'#44332f');R(x+1,y+1,18,1,'#624639')}
+ for(let x=4;x<240;x+=13){const y=27+Math.floor(r()*12);R(x+2,y,7,8,['#a98b70','#785b4d','#b99a81'][Math.floor(r()*3)]);R(x,y+8,11,16,['#58606c','#63453e','#505548'][Math.floor(r()*3)])}
+ R(0,53,240,5,'#96704b');for(let x=5;x<240;x+=24)R(x,52,4,24,'#5b4333');R(0,72,240,48,'#7a6047');R(0,76,240,2,'#b49761');R(0,112,240,2,'#b49761');
+ for(let i=0;i<130;i++)R(Math.floor(r()*240),78+Math.floor(r()*42),2,1,'#4a382b44');
+ for(const x of [14,226]){R(x-3,19,6,30,'#332927');R(x-5,16,10,10,'#e87936');R(x-2,12,4,12,'#ffd080')}
+ g.textAlign='center';g.font='bold 9px monospace';g.fillStyle='#ebc994';g.fillText('THE IRON PIT',120,15);arenaArt.set(key,c);return c;
+}
 function battleBackdrop(floor,boss=false){
  const key=floor+'/'+boss,old=cachedArt(arenaArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=240;c.height=120;const g=c.getContext('2d'),pal=terrainPalettes[floor-1]||terrainPalettes[0],theme=boss?guardianThemes[floor]:null,accent=theme?.color||floorArchitecture[floor-1]?.[1]||'#b4a58c',r=rng(floor*491+17);
