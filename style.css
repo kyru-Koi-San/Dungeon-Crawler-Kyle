@@ -267,3 +267,9 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .extra-enemy-hp{font:600 10px/1.2 monospace;color:#ffe0d0;background:#18151ee6;padding:2px 4px;border-radius:3px;white-space:nowrap}
 .enemy-target-roster .enemy-target.current{border:1px solid #e6b775;background:#51402f}
 .enemy-target-roster .enemy-target{flex:1 1 130px;font-size:12px}
+
+.campaign-task{display:grid;grid-template-columns:1fr auto;gap:6px;padding:10px;margin:8px 0;background:#1c2832;border:1px solid #56616b;border-left:3px solid #c3a169}
+.campaign-task button{grid-column:1/-1;min-height:44px}.campaign-task small{color:#e9ca93}
+.tv-recap{background:#101823;padding:10px;border:1px solid #607b88}.tv-recap h2{font:italic 800 clamp(23px,6vw,36px)/1.1 Georgia,serif;color:#f2cf98;margin:8px 0}.tv-recap canvas{width:100%;height:auto;image-rendering:pixelated;border:2px solid #8e9e9f;background:#131d29;animation:tv-signal .35s ease-out}
+.tv-lower{display:flex;justify-content:space-between;gap:8px;background:#24465b;color:#f5e0b8;padding:8px;font-size:11px}.tv-commentary{border-left:3px solid #d4b67e;padding:8px 10px;background:#27303a}.tv-recap .widebtn{min-height:44px}
+@keyframes tv-signal{0%{filter:brightness(2) contrast(2);opacity:.35}100%{filter:none;opacity:1}}@media(prefers-reduced-motion:reduce){.tv-recap canvas{animation:none}}
