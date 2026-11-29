@@ -830,18 +830,18 @@ function residentDestination(p,seconds){return seconds<=120?'departed':seconds<=
 function sanctuaryResidents(h=state.hall){
  if(!h?.wing)return [];const q=state.sanctuaries?.[h.index];if(!q)return [];
  q.residents??=residentRoster.map((p,i)=>({name:p.name,wing:residentDestination(p,state.collapseLeft),x:residentSeats[i][0],y:residentSeats[i][1],wait:0}));
- return q.residents.filter(p=>p.wing===h.wing).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:state.collapseLeft<=300?'The recap is live. We should leave enough time to reach the stairs.':base.line}});
+ return q.residents.filter(p=>p.wing===h.wing&&!p.recruited).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:state.collapseLeft<=300?'The recap is live. We should leave enough time to reach the stairs.':base.line}});
 }
 function residentTile(wing,x,y){return x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6)&&!sanctuaryWings[wing]?.furniture.some(([a,b])=>a===x&&b===y)}
 function advanceSanctuaryResidents(dt){
  const h=state.hall,q=h&&state.sanctuaries?.[h.index];if(!q||modalOpen()||state.dead)return;
  if(!q.residents){sanctuaryResidents({...h,wing:'dorm'});if(!q.residents)return}
  for(const [i,p] of q.residents.entries()){
- const base=residentRoster.find(b=>b.name===p.name);if(!base)continue;
+ const base=residentRoster.find(b=>b.name===p.name);if(!base||p.recruited)continue;
  p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=1.8+i*.25;
  const target=residentDestination(base,state.collapseLeft);
  if(target==='departed'){p.wing=target;continue}
- const occupied=(x,y,wing)=>q.residents.some(v=>v!==p&&v.wing===wing&&v.x===x&&v.y===y)||(h.wing===wing&&(h.x===x&&h.y===y||step?.nx===x&&step?.ny===y));
+ const occupied=(x,y,wing)=>q.residents.some(v=>v!==p&&!v.recruited&&v.wing===wing&&v.x===x&&v.y===y)||(h.wing===wing&&(h.x===x&&h.y===y||step?.nx===x&&step?.ny===y));
  if(target!==p.wing){const spot=[[5,7],[7,7],[4,7],[8,7]].find(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));if(spot){p.wing=target;[p.x,p.y]=spot}continue}
  const seat=residentSeats[i],goal=target==='lounge'&&state.collapseLeft<=300?seat:base.rooms[0]===target?seat:[5+i%3,3+i%2];
  const candidates=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));
@@ -973,13 +973,42 @@ function guildMaster(){
   for(const choice of choices){if(choice.label==='End conversation')continue;const action=choice.run,key=choice.label;choice.visited=!!visited[key];choice.run=()=>{visited[key]=true;persistCampaign();action()}}
   dialogueFrame('Guild Master Rowan','Take a seat by the hearth, crawler. What shall we go over?',rowanProfile(),choices,'SEATTLE CRAWLERS’ GUILD');
 }
+function sanctuaryRecruit(q,p){
+ if(!state.hall||state.chapter!=='mine'||state.dead||partyGuest()||personalMenusLocked()||state.collapseLeft<=120||!q?.residents?.includes(p)||p.recruited||(p.trust||0)<2||recruitedCrawlers().length>=2||p.wing!==state.hall.wing||Math.hypot(p.x-state.hall.x,p.y-state.hall.y)>1.6)return false;
+ const base=residentRoster.find(v=>v.name===p.name),profile={...crawlerProfile(state.floor,base.seed),name:p.name,temper:'friendly'},id='sanctuary-'+state.floor+'-'+state.hall.index+'-'+p.name;
+ if(recruitedCrawlers().some(a=>a.id===id))return false;
+ const n={id,profile,trust:p.trust};if(!recruitRival(n))return false;p.recruited=true;recordReputation(id,1,'Welcomed a sanctuary crawler into the party');persistCampaign();return true;
+}
+function sanctuaryResidentTalk(q,station){
+ const p=q.residents?.find(v=>v.name===station.name);if(!p||p.recruited)return;
+ const profile={...crawlerProfile(state.floor,station.seed),name:station.name},choices=[];
+ if(!p.talked)choices.push({label:'Share your experiences (+1 trust)',run:()=>{if(!p.talked){p.talked=true;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
+ if(!p.shared&&quantity('food')>0)choices.push({label:'Share a ration (+1 trust)',run:()=>{if(!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
+ if((p.trust||0)>=2&&recruitedCrawlers().length<2&&state.chapter==='mine'&&state.collapseLeft>120&&!partyGuest())choices.push({label:'Invite to your party',run:()=>{if(sanctuaryRecruit(q,p)){closeModal();render();notify(p.name+' joined the party')}else sanctuaryResidentTalk(q,station)}});
+ choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
+}
+const kitchenRecipes=[{id:'stew',name:'Hearty stew',cost:{food:2},stat:'armor',bonus:2},{id:'skillet',name:'Trail skillet',cost:{food:2,fuel:1},stat:'power',bonus:3},{id:'broth',name:'Mana broth',cost:{food:1,shard:1},stat:'spellBonus',bonus:3}];
+function cookSanctuaryMeal(q,id){
+ const recipe=kitchenRecipes.find(r=>r.id===id),h=state.hall;
+ if(!h||h.wing!=='kitchen'||state.sanctuaries[h.index]!==q||state.chapter!=='mine'||state.dead||partyGuest()||personalMenusLocked()||Math.hypot(h.x-3,h.y-2)>1.6||!recipe||q.cooked||Object.entries(recipe.cost).some(([k,v])=>quantity(k)<v))return false;
+ if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus}
+ for(const [k,v] of Object.entries(recipe.cost))state.inventory.find(i=>i.id===k).qty-=v;
+ state.mealBuff={stat:recipe.stat,bonus:recipe.bonus,name:recipe.name};state[recipe.stat]=(state[recipe.stat]||0)+recipe.bonus;q.cooked=true;persistCampaign();return true;
+}
+function sanctuaryKitchen(q){
+ showModal('<h2>Sanctuary kitchen</h2><p>Cook one recipe per sanctuary. Only one cooked meal bonus can be active, lasting until descent.</p>'+button('kitchenFree',q.mealUsed?'Hot meal already served':'Eat hot meal · Restore 20% HP',q.mealUsed||state.hp>=state.maxHp||partyGuest())+kitchenRecipes.map(r=>button('cook-'+r.id,r.name+' · +'+r.bonus+' '+r.stat+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),q.cooked||partyGuest()||Object.entries(r.cost).some(([k,v])=>quantity(k)<v))).join('')+button('kitchenLeave','Leave'));
+ $('#kitchenFree').onclick=()=>{if(!q.mealUsed&&!partyGuest()&&state.hp<state.maxHp){q.mealUsed=true;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2));persistCampaign();render();sanctuaryKitchen(q)}};
+ for(const r of kitchenRecipes)$('#cook-'+r.id).onclick=()=>{if(cookSanctuaryMeal(q,r.id)){render();sanctuaryKitchen(q);notify(r.name+' active until descent')}};
+ $('#kitchenLeave').onclick=closeModal;
+}
 function hallInteract(){
   const station=guildStation(),q=state.sanctuaries[state.hall.index];
   if(!station){notify('Approach Rowan, the bed, the locker or the supply chest.');return}
   if(station.kind==='master'){guildMaster();return}
   if(station.kind==='tv'){safeRoomTV();return}
   if(personalMenusLocked()){lockHint();return}
-  if(station.kind==='resident'){dialogueFrame(station.name,station.line,crawlerProfile(state.floor,station.seed),[{label:'Ask about the sanctuary',run:()=>dialogueFrame(station.name,'No fighting in here. Rest, check your gear, and leave before the floor collapses.',crawlerProfile(state.floor,station.seed),[{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],'SANCTUARY RESIDENT');return}
+  if(station.kind==='resident'){sanctuaryResidentTalk(q,station);return}
+  if(station.kind==='meal'){sanctuaryKitchen(q);return}
   if(station.kind==='meal'||station.kind==='wash'){const meal=station.kind==='meal',key=meal?'mealUsed':'washUsed';showModal('<h2>'+(meal?'Kitchen service':'Washroom')+'</h2><p>'+(meal?'A hot meal restores 20% of maximum health. One serving per sanctuary.':'Wash off the dungeon grime. Clears sickness once per sanctuary; other injuries require treatment.')+'</p>'+button('wingService',q[key]?'Already used':meal?'Eat hot meal':'Wash up',!!q[key]||!meal&&!state.wounds?.sick||meal&&state.hp>=state.maxHp||partyGuest())+button('wingBack','Leave'));$('#wingService').onclick=()=>{if(q[key]||partyGuest()||!state.hall)return;if(meal){if(state.hp>=state.maxHp)return;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2))}else{if(!state.wounds?.sick)return;delete state.wounds.sick}q[key]=true;persistCampaign();render();closeModal();notify(meal?'Meal enjoyed':'Washed and refreshed')};$('#wingBack').onclick=closeModal;return}
   if(station.kind==='discovery'){
     const id=hallTheme(),t=hallStyles[id];let detail='';
@@ -1728,7 +1757,7 @@ function paintBreakable(p){
  else{R(7,9,18,17,'#3c2a21');R(9,10,14,13,color);R(9,12,14,2,'#c39b65');R(14,10,3,14,kind==='supply chest'?'#d2bc80':'#c39b65');if(kind==='supply chest')R(14,17,4,4,'#e5c880')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
-function generate(){state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
+function generate(){state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
