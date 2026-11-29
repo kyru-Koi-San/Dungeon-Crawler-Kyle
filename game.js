@@ -811,12 +811,15 @@ function advanceRowan(dt){
 const sanctuaryWings={
  dorm:{name:'Sleeping quarters',color:'#6d6058',stations:[{x:3,y:3,kind:'bed',label:'Rest'},{x:9,y:3,kind:'bed',label:'Rest'}],furniture:[[3,3],[3,4],[9,3],[9,4],[2,6],[10,6]]},
  lounge:{name:'Broadcast lounge',color:'#514c65',stations:[{x:6,y:2,kind:'tv',label:'Watch TV'}],furniture:[[6,2],[3,4],[4,4],[8,4],[9,4]]},
+ kitchen:{name:'Kitchen and dining hall',color:'#705c48',stations:[{x:3,y:2,kind:'meal',label:'Hot meal'}],furniture:[[2,2],[3,2],[4,2],[3,5],[4,5],[8,5],[9,5]]},
+ wash:{name:'Washrooms and showers',color:'#536c70',stations:[{x:3,y:2,kind:'wash',label:'Wash up'},{x:9,y:2,kind:'wash',label:'Shower'}],furniture:[[2,2],[3,2],[8,2],[9,2],[2,4],[10,4]]},
  storage:{name:'Supply and locker room',color:'#4f6159',stations:[{x:3,y:3,kind:'locker',label:'Locker'},{x:9,y:3,kind:'chest',label:'Supplies'}],furniture:[[3,3],[9,3],[2,3],[10,3],[2,5],[10,5]]}
 };
-const sanctuaryDoors=[{x:0,y:6,wing:'dorm',label:'Sleeping quarters'},{x:12,y:6,wing:'storage',label:'Supply room'},{x:6,y:1,wing:'lounge',label:'Broadcast lounge'}];
+const sanctuaryDoors=[{x:0,y:6,wing:'dorm',label:'Sleeping quarters'},{x:12,y:6,wing:'storage',label:'Supply room'},{x:6,y:1,wing:'lounge',label:'Broadcast lounge'},{x:0,y:4,wing:'kitchen',label:'Kitchen'},{x:12,y:4,wing:'wash',label:'Washrooms'}];
 function sanctuaryWing(){return sanctuaryWings[state.hall?.wing]||null}
-function switchSanctuaryWing(wing){const h=state.hall;if(!h)return;const old=h.wing;h.wing=wing||null;const door=sanctuaryDoors.find(p=>p.wing===old);h.x=wing?6:door?.x===0?1:door?.x===12?11:6;h.y=wing?7:door?.y===1?2:6;step=null;clearMovement();visualX=h.x;visualY=h.y;persistCampaign();render()}
-function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return wing.stations.filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
+function switchSanctuaryWing(wing){const h=state.hall;if(!h)return;const old=h.wing;h.wing=wing||null;const door=sanctuaryDoors.find(p=>p.wing===old);h.x=wing?6:door?.x===0?1:door?.x===12?11:6;h.y=wing?7:door?.y===1?2:door?.y||6;step=null;clearMovement();visualX=h.x;visualY=h.y;persistCampaign();render()}
+function sanctuaryResidents(h=state.hall){if(!h||!h.wing)return [];const rooms={dorm:[{x:3,y:4,name:'Niko',line:'I needed a few minutes away from the noise.'}],lounge:[{x:3,y:4,name:'Sera',line:'I am waiting for the recap. Maybe someone I know made it.'},{x:9,y:4,name:'Dane',line:'The audience never sees what happens between the fights.'}],kitchen:[{x:3,y:5,name:'Mika',line:'A hot meal makes this place feel almost normal.'}],storage:[{x:10,y:5,name:'Oren',line:'Keep a spare tonic. You never know when you will need it.'}]};return (rooms[h.wing]||[]).map((p,i)=>({...p,kind:'resident',label:'Talk to '+p.name,seed:180+i+Object.keys(sanctuaryWings).indexOf(h.wing)*5}))}
+function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return [...wing.stations,...sanctuaryResidents(h)].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
 function personalMenusLocked(){return state.guildTrained!==true}
 function lockHint(){
   if(state.hall||state.chapter==='surface'||state.chapter==='create'){notify(state.hall?'Walk up the rug and tap Interact beside Rowan.':'Descend into the mine to meet Guild Master Rowan.');return}
@@ -946,6 +949,8 @@ function hallInteract(){
   if(station.kind==='master'){guildMaster();return}
   if(station.kind==='tv'){safeRoomTV();return}
   if(personalMenusLocked()){lockHint();return}
+  if(station.kind==='resident'){dialogueFrame(station.name,station.line,crawlerProfile(state.floor,station.seed),[{label:'Ask about the sanctuary',run:()=>dialogueFrame(station.name,'No fighting in here. Rest, check your gear, and leave before the floor collapses.',crawlerProfile(state.floor,station.seed),[{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],'SANCTUARY RESIDENT');return}
+  if(station.kind==='meal'||station.kind==='wash'){const meal=station.kind==='meal',key=meal?'mealUsed':'washUsed';showModal('<h2>'+(meal?'Kitchen service':'Washroom')+'</h2><p>'+(meal?'A hot meal restores 20% of maximum health. One serving per sanctuary.':'Wash off the dungeon grime. Clears sickness once per sanctuary; other injuries require treatment.')+'</p>'+button('wingService',q[key]?'Already used':meal?'Eat hot meal':'Wash up',!!q[key]||!meal&&!state.wounds?.sick||meal&&state.hp>=state.maxHp||partyGuest())+button('wingBack','Leave'));$('#wingService').onclick=()=>{if(q[key]||partyGuest()||!state.hall)return;if(meal){if(state.hp>=state.maxHp)return;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2))}else{if(!state.wounds?.sick)return;delete state.wounds.sick}q[key]=true;persistCampaign();render();closeModal();notify(meal?'Meal enjoyed':'Washed and refreshed')};$('#wingBack').onclick=closeModal;return}
   if(station.kind==='discovery'){
     const id=hallTheme(),t=hallStyles[id];let detail='';
     if(id===3){const y=tiles.findIndex(row=>row.includes(3));if(y>=0)detail='A brass pin marks the stairs at X '+tiles[y].indexOf(3)+', Y '+y+'.'}
@@ -972,7 +977,10 @@ function drawSanctuaryWing(g,wing,h,x,y){
  if(h.wing==='dorm'&&(a===3||a===9)){R(px+3,py+2,26,28,'#322c30');R(px+5,py+4,22,22,'#8f9b9b');R(px+7,py+5,18,7,'#d2c9b4')}
  else if(h.wing==='lounge'&&a===6&&b===2){R(px-20,py-20,72,38,'#292831');R(px-16,py-16,64,28,recapAvailable()?'#4c9bb0':'#25333c');R(px-10,py+18,52,5,'#968266')}
  else if(h.wing==='lounge'){R(px+1,py+5,30,24,'#765c66');R(px+3,py+4,26,8,'#a38087')}
+ else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
+ else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
+ for(const p of sanctuaryResidents(h)){const bob=ambientMotion.matches?0:Math.sin(performance.now()/700+p.seed)*.7;g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,p.seed),{}),p.x*32+4,p.y*32-7+bob,24,32);g.font='9px monospace';g.fillStyle='#e0d2bb';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-9)}
  for(const st of wing.stations){g.font='bold 10px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(st.kind==='tv'&&recapAvailable()?'TV LIVE':st.label.toUpperCase(),st.x*32+16,st.y*32-4)}
  g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(wing.name.toUpperCase(),208,30);g.fillText('RETURN TO MAIN HALL',208,300);
  drawHero(x,y);for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
@@ -992,7 +1000,7 @@ function drawHall(){
   g.save();g.translate(rx,ry-bob);if(rp.dx<0)g.scale(-1,1);g.drawImage(ratMasterArt(),-15,-40,30,40);g.restore();
   g.font='bold 11px monospace';g.textAlign='center';g.fillStyle='#161b1e';g.fillRect(rx-59,ry-55,118,14);g.fillStyle='#eed19a';g.fillText('Guild Master Rowan',rx,ry-45);
   g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#19212a';g.fillRect(91,265,234,16);g.fillStyle=hallStyles[hallTheme()].color;g.fillText(hallStyles[hallTheme()].name+' · '+state.floor+'-'+(h.index+1),208,277);
-  for(const d of sanctuaryDoors){g.fillStyle='#27252c';g.fillRect(d.x*32,d.y*32,32,32);g.fillStyle='#bba17a';g.fillRect(d.x*32+3,d.y*32+3,26,3);g.font='9px monospace';g.textAlign='center';g.fillText(d.wing==='dorm'?'BEDS':d.wing==='storage'?'LOCKERS':'LOUNGE',d.x===0?24:d.x===12?392:208,d.y*32+15)}
+  for(const d of sanctuaryDoors){g.fillStyle='#27252c';g.fillRect(d.x*32,d.y*32,32,32);g.fillStyle='#bba17a';g.fillRect(d.x*32+3,d.y*32+3,26,3);g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
   drawHero(x,y);
   for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&!ally.hall?.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
   g.restore();
@@ -1213,7 +1221,7 @@ function chapterHUD(){
     $('#roomName').textContent=sanctuaryWing()?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
     $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(sanctuaryWing()?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
-    $('#goals').textContent=personalMenusLocked()?'Walk to the guild master and tap Interact.':(recapAvailable()?'TV RECAP LIVE · Approach the television at the upper right.':'West: beds · East: supplies · North: broadcast lounge · South: dungeon exit.');
+    $('#goals').textContent=personalMenusLocked()?'Walk to the guild master and tap Interact.':(recapAvailable()?'TV RECAP LIVE · Approach the television at the upper right.':'West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.');
     return;
   }
   if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#collapseClock').textContent='OFF AIR';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}
