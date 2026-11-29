@@ -919,6 +919,11 @@ function drawGuildEntrance(q){
   ctx.restore();
 }
 const supplies={
+ scrap:{name:'Metal scrap',icon:'▧',desc:'Crafting material.'},
+ rubber:{name:'Rubber strips',icon:'◉',desc:'Crafting material.'},
+ wire:{name:'Copper wire',icon:'〰',desc:'Crafting material.'},
+ fuel:{name:'Fuel cell',icon:'▣',desc:'Crafting material for motorized bikes.'},
+
   'meth-cargo':{name:'Sealed meth cargo',icon:'▣',desc:'Trade this pack llama parcel at the city exchanges on Floors 6, 12 or 18. Ask Rowan in the guild.'},
   torch:{name:'Torch',short:'Torch',icon:'🔥',desc:'Lights your surroundings for 40 steps.'},
   food:{name:'Trail ration',short:'Food',icon:'🍞',desc:'Restores 15 health, or 7 while sick.'},
@@ -1021,6 +1026,7 @@ function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
 }
 
 function interactionTarget(){
+ if(!state.hall&&state.chapter==='mine'){const site=(state.worksites||[]).find(p=>near(p,1.65));if(site)return {kind:'worksite',label:site.kind==='grub'?'Grub community':'Crafting table',site};}
   if(state.hall){const s=guildStation();return s&&{kind:'hall',label:s.kind==='master'?'Talk to Rowan':s.label}}
   if(state.chapter==='descent')return;
   if(state.chapter==='mine'&&tile(state.x,state.y)===3)return {kind:'stairs',label:evacuationOpen(state.collapseLeft)?'Descend':'Stairs sealed'};
@@ -1042,6 +1048,7 @@ function interact(){
   if(state.dead||bossFight||modalOpen()||activeLoot||remoteLoot)return;
   const target=interactionTarget();
   if(!target){notify('Move beside a person, sign, or doorway.');return}
+  if(target.kind==='worksite'){worksiteMenu(target.site);return}
   if(target.kind==='stairs'){nextFloor();return}
   if(target.kind==='relay'){if(partyGuest())notify('The host operates field stations.');else useRelay();return}
   if(target.kind==='rival'){if(partyGuest())notify('The host handles crawler encounters.');else rivalEncounter(target.rival);return}
@@ -1177,7 +1184,7 @@ function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!c
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp--;particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;entities.push({type:'loot',name:'Broken salvage container',x:p.x,y:p.y,alive:true,contents:[{id:'gold',qty:4+state.floor*2},{id:state.floor%2?'torch':'food',qty:1}]});notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
 function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){if(p.broken)return;const x=p.x*TILE,y=p.y*TILE;ctx.fillStyle='#3c2a21';ctx.fillRect(x+7,y+9,18,17);ctx.fillStyle='#8f6841';ctx.fillRect(x+9,y+10,14,13);ctx.fillStyle='#c39b65';ctx.fillRect(x+9,y+12,14,2);ctx.fillRect(x+14,y+10,3,14)}
-function generate(){terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=2*(118-depth*4);H=2*(80-depth*2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
+function generate(){terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
@@ -1186,7 +1193,7 @@ const [layout,bw,bh,vw,vh,wide,shape]=layoutProfiles[depth];state.layoutTheme=la
 const limit=state.floor%3===0?W-12:W;
 let rooms=[];
 function carve(x,y){if(x>0&&x<limit-1&&y>0&&y<H-1)tiles[y][x]=1}
-for(let i=0;i<4*(54-depth*2);i++){
+for(let i=0;i<8*(54-depth*2);i++){
  let rw=bw+Math.floor(r()*vw),rh=bh+Math.floor(r()*vh),rx=1+Math.floor(r()*(limit-rw-2)),ry=1+Math.floor(r()*(H-rh-2));
  let room={x:rx,y:ry,w:rw,h:rh,cx:Math.floor(rx+rw/2),cy:Math.floor(ry+rh/2)};
  for(let y=ry;y<ry+rh;y++)for(let x=rx;x<rx+rw;x++){
@@ -1200,11 +1207,11 @@ for(let i=0;i<4*(54-depth*2);i++){
 }
 // walls around corridors
 for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(tiles[y][x]===0){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(tiles[y+dy]?.[x+dx]===1){tiles[y][x]=2;break}}
-state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[0];state.safe={x:safe.cx,y:safe.cy};state.sanctuaries=[{...state.safe,rested:false}];for(let room of rooms.slice(2,-1)){if(state.sanctuaries.length>=6)break;if(r()<.28&&state.sanctuaries.every(q=>Math.hypot(q.x-room.cx,q.y-room.cy)>8))state.sanctuaries.push({x:room.cx,y:room.cy,rested:false})}buildSanctuaries();chooseLanding();let npc=rooms[1];state.npc={x:npc.cx,y:npc.cy,met:false};state.rested=false;
+state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[0];state.safe={x:safe.cx,y:safe.cy};state.sanctuaries=[{...state.safe,rested:false}];for(let room of rooms.slice(2,-1)){if(state.sanctuaries.length>=12)break;if(r()<.28&&state.sanctuaries.every(q=>Math.hypot(q.x-room.cx,q.y-room.cy)>8))state.sanctuaries.push({x:room.cx,y:room.cy,rested:false})}buildSanctuaries();chooseLanding();let npc=rooms[1];state.npc={x:npc.cx,y:npc.cy,met:false};state.rested=false;
 if(state.floor===1)for(let i=0;i<104;i++){let room=rooms[1+Math.floor(r()*(rooms.length-1))],ex=room.cx+Math.floor(r()*3)-1,ey=room.cy+Math.floor(r()*3)-1;if(!sanctuaryAt(ex,ey)&&!solid(ex,ey)&&!entities.some(e=>e.x===ex&&e.y===ey)&&Math.abs(ex-state.x)+Math.abs(ey-state.y)>5)spawnEnemy(ex,ey,r)}
 let dist=Array.from({length:H},()=>Array(W).fill(-1)),queue=[[state.x,state.y]];dist[state.y][state.x]=0;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(tile(a,b)===1&&!sanctuaryAt(a,b)&&!state.sanctuaries.some(q=>q.door?.x===a&&q.door?.y===b)&&dist[b][a]<0){dist[b][a]=dist[y][x]+1;queue.push([a,b])}}}let end=rooms.slice(1).sort((a,b)=>dist[b.cy][b.cx]-dist[a.cy][a.cx])[0];const far=queue[queue.length-1];if(dist[end.cy][end.cx]<1||sanctuaryAt(end.cx,end.cy))end={...end,cx:far[0],cy:far[1]};tiles[end.cy][end.cx]=3;state.stairs=true;
 if(state.floor%3===0){let candidates=[];for(let y=2;y<H-9;y++)for(let x=2;x<W-11;x++){let w=8,h=6,clear=true;for(let j=y-1;j<=y+h;j++)for(let i=x-1;i<=x+w;i++)if(tile(i,j)===1||tile(i,j)===3)clear=false;if(!clear)continue;for(let [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){let gx=dx<0?x-1:dx>0?x+w:x+4,gy=dy<0?y-1:dy>0?y+h:y+3;if(tile(gx+dx,gy+dy)===1&&dist[gy+dy][gx+dx]>12)candidates.push({x,y,w,h,gx,gy,score:dist[gy+dy][gx+dx]})}}candidates.sort((a,b)=>b.score-a.score);let a=candidates[0];if(!a){let x=W-10,y=H-10,w=8,h=6,gx=x-1,gy=y+3;let nearest=queue.filter(([i,j])=>i<gx).sort((p,q)=>Math.abs(p[0]-gx)+Math.abs(p[1]-gy)-Math.abs(q[0]-gx)-Math.abs(q[1]-gy))[0];if(nearest){let [i,j]=nearest;while(j!==gy){tiles[j][i]=1;j+=Math.sign(gy-j)}while(i<gx){tiles[j][i]=1;i++}a={x,y,w,h,gx,gy}}}if(a){for(let j=a.y-1;j<=a.y+a.h;j++)for(let i=a.x-1;i<=a.x+a.w;i++)tiles[j][i]=i>=a.x&&i<a.x+a.w&&j>=a.y&&j<a.y+a.h?1:2;tiles[a.gy][a.gx]=1;state.arena={x:a.x,y:a.y,w:a.w,h:a.h,gates:[{x:a.gx,y:a.gy}]};spawnBoss(a.x+4,a.y+3)}else{let room=rooms.filter(q=>q!==end&&dist[q.cy][q.cx]>12).sort((a,b)=>b.w*b.h-a.w*a.h)[0]||rooms[1];state.arena={x:room.x,y:room.y,w:room.w,h:room.h,gates:[]};entities=entities.filter(e=>!(e.x>=room.x&&e.x<room.x+room.w&&e.y>=room.y&&e.y<room.y+room.h));spawnBoss(room.cx,room.cy)}}else state.arena=null;
-populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
+populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();populateWorksites();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
  [['Flood grub','flood-grub'],['Mire leprechaun','mire-leprechaun']],
@@ -1225,12 +1232,65 @@ const floorMobs=[
  [['Crypt lamplighter','skeleton'],['Beacon shade','wraith']],
  [['Bellbound knight','bone-champion'],['Last chorister','shaman']]
 ];
+const extraFloorMobs=[["Scrap beetle","beetle"],["Spillway eel","eel"],["Cage dingo","dingo"],["Signal bat","bat"],["Archive mimic","mimic"],["Copper scorpion","scorpion"],["Lockjaw eel","eel"],["Bridge hyena","dingo"],["Glass beetle","beetle"],["Furnace scorpion","scorpion"],["Tunnel bat","bat"],["Ash mimic","mimic"],["Salt dingo","dingo"],["Beacon bat","bat"],["Iron scorpion","scorpion"],["Silt eel","eel"],["Crypt mimic","mimic"],["Bell beetle","beetle"]];
+for(let i=0;i<floorMobs.length;i++)floorMobs[i].push(extraFloorMobs[i]);
+function populateWorksites(){
+ if(state.chapter!=='mine'||state.worksiteFloor===state.floor)return;
+ state.worksiteFloor=state.floor;state.worksites=[];
+ if(state.floor<2)return;
+ const start=state.hall?{x:state.hall.returnX,y:state.hall.returnY}:state,queue=[[start.x,start.y]],seenKeys=new Set([start.y*W+start.x]),spots=[],blocked=new Set([...entities,...(state.scenery||[]),...(state.discoveries||[]),state.relay,state.npc,state.wildAnimal,...(state.sanctuaries||[]).map(q=>q.door)].filter(Boolean).map(p=>p.y*W+p.x));
+ for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(tile(x,y)===1&&!inArena(x,y)&&!sanctuaryAt(x,y)&&!blocked.has(y*W+x)&&Math.hypot(x-start.x,y-start.y)>8)spots.push({x,y});for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy,k=b*W+a;if(a<0||a>=W||b<0||b>=H||seenKeys.has(k)||solid(a,b)||tile(a,b)!==1||sanctuaryAt(a,b))continue;seenKeys.add(k);queue.push([a,b])}}
+ const rand=rng(state.floor*91991),count=state.floor===2?8:6;
+ for(let i=0;i<count&&spots.length;i++){const p=spots.splice(Math.floor(rand()*spots.length),1)[0];const site={...p,kind:state.floor===2?'grub':'craft',claimed:false};state.worksites.push(site);
+ if(site.kind==='grub'){let living=entities.filter(e=>e.alive&&e.sprite==='flood-grub').length;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy;if(living>=500||tile(x,y)!==1||solid(x,y)||sanctuaryAt(x,y)||blocked.has(y*W+x))continue;const e=floorEnemy(2,0,x,y);e.passiveGrub=true;e.community=true;e.den={x,y};entities.push(e);blocked.add(y*W+x);living++}}
+ }
+ classifyGrubs();
+}
+const craftRecipes=[{id:'tonic',label:'Health potion',cost:{scrap:1,wire:1}},{id:'torch',label:'Torch',cost:{scrap:1,fuel:1}},{id:'bike',label:'Goblin motorbike',cost:{scrap:5,rubber:3,wire:2,fuel:2}},{id:'repair',label:'Repair motorbike',cost:{scrap:2,wire:1}}];
+function craftAt(site,id){
+ if(state.chapter!=='mine'||state.floor<3||!site||site.kind!=='craft'||!near(site,1.65)||partyGuest())return false;
+ const recipe=craftRecipes.find(r=>r.id===id);if(!recipe||id==='bike'&&state.bike?.durability>0||id==='repair'&&(!state.bike||state.bike.durability>=100)||Object.entries(recipe.cost).some(([k,v])=>quantity(k)<v))return false;
+ for(const [k,v] of Object.entries(recipe.cost))state.inventory.find(i=>i.id===k).qty-=v;
+ if(id==='bike')state.bike={durability:100,mounted:false};else if(id==='repair')state.bike.durability=100;else giveItem(id,1);
+ persistCampaign();return true;
+}
+function worksiteMenu(site){
+ if(partyGuest()){notify('The host handles crafting and community supplies.');return}
+ if(site.kind==='grub'){showModal('<small>FLOOR 2 · PEACEFUL GRUB COMMUNITY</small><h2>Grub settlement</h2><p>Small grubs trade salvaged parts and offer supplies. They do not fight crawlers.</p>'+button('grubTake',site.claimed?'Supplies collected':'Accept crafting supplies',site.claimed)+button('workClose','Leave'));$('#grubTake').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:2,fuel:1,food:2}))giveItem(id,n);persistCampaign();worksiteMenu(site)}}
+ else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.map(r=>button('recipe-'+r.id,r.label+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),Object.entries(r.cost).some(([k,v])=>quantity(k)<v)||(r.id==='bike'&&state.bike?.durability>0)||(r.id==='repair'&&(!state.bike||state.bike.durability>=100)))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes)$('#recipe-'+r.id).onclick=()=>{if(craftAt(site,r.id))worksiteMenu(site)};if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
+ $('#workClose').onclick=closeModal;
+}
+function rideWear(){
+ const b=state.bike;if(!b?.mounted||b.durability<=0)return;
+ b.durability=Math.max(0,b.durability-(Math.random()<.06?12:1));
+ if(!b.durability){b.mounted=false;giveItem('scrap',2);notify('Your goblin bike fell apart.');caption('Crawler','I knew that warranty was suspicious.',true);persistCampaign()}
+}
+function drawWorksites(visible){
+ for(const p of state.worksites||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*32,y=p.y*32;ctx.fillStyle=p.kind==='grub'?'#64734a':'#785b43';ctx.fillRect(x+3,y+9,26,20);ctx.fillStyle='#c5af79';ctx.fillRect(x+6,y+6,20,5);ctx.fillStyle='#1e2930';ctx.fillRect(x+7,y+13,7,7);ctx.fillRect(x+18,y+13,7,7);ctx.font='bold 9px monospace';ctx.fillStyle='#e8d6ac';ctx.fillText(p.kind==='grub'?'GRUB CAMP':'WORKBENCH',x-10,y-4)}
+}
+let thoughtUntil=0,thoughtNext=0,thoughtText='';
+function drawBikeAndThought(px,ground,now){
+ if(state.bike?.mounted&&state.bike.durability>0){ctx.fillStyle='#25272d';ctx.fillRect(px-17,ground-6,10,8);ctx.fillRect(px+7,ground-6,10,8);ctx.fillStyle='#92734e';ctx.fillRect(px-12,ground-10,24,5);ctx.fillStyle='#b3a68e';ctx.fillRect(px+7,ground-16,3,9)}
+ if(!modalOpen()&&!bossFight&&now>thoughtNext){thoughtNext=now+22000+Math.random()*26000;thoughtUntil=now+4200;const lines=state.hp<state.maxHp*.35?['I need a safe room.','That hurt more than expected.']:state.bike?.mounted?['Please stay in one piece.','This thing sounds expensive.']:state.collapseLeft<=300?['Time to find those stairs.','Five minutes goes fast.']:['What was that noise?','I should check my supplies.','Somewhere down here is an exit.','I miss normal hallways.'];thoughtText=lines[Math.floor(Math.random()*lines.length)]}
+ if(now<thoughtUntil){ctx.save();ctx.globalAlpha=Math.min(1,(thoughtUntil-now)/500);ctx.font='10px monospace';ctx.textAlign='center';const w=ctx.measureText(thoughtText).width+12;ctx.fillStyle='#151c26e8';ctx.fillRect(px-w/2,ground-55,w,16);ctx.fillStyle='#e7dfca';ctx.fillText(thoughtText,px,ground-44);ctx.restore()}
+}
+let ecologyElapsed=0;
+function ecologyTick(dt){
+ ecologyElapsed+=dt;if(ecologyElapsed<1.5)return;ecologyElapsed=0;
+ const mobs=entities.filter(e=>e.alive&&e.type==='enemy'&&!e.boss&&!e.localBoss&&!e.passiveGrub&&!e.hostileCrawler),byTile=new Map(mobs.map(e=>[e.y*W+e.x,e]));
+ for(const e of mobs){if(!e.alive||e.skirmish>0||Math.hypot(e.x-state.x,e.y-state.y)<3||Math.random()>.18)continue;
+ const other=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>byTile.get((e.y+dy)*W+e.x+dx)).find(v=>v?.alive&&v.sprite!==e.sprite&&!v.skirmish);if(!other)continue;
+ if(Math.random()<.35){e.skirmish=.8;other.skirmish=.8;continue}
+ e.skirmish=1.5;other.skirmish=1.5;other.hp=Math.max(0,other.hp-Math.max(1,Math.floor(e.atk*.45)-(other.armor||0)));e.hp=Math.max(0,e.hp-Math.max(1,Math.floor(other.atk*.45)-(e.armor||0)));
+ for(const v of [e,other]){if(v.hp===0){v.alive=false;v.contents??=[{id:'scrap',qty:1}];if(state.floor===2)hatchGrub(v)}if(Math.hypot(v.x-state.x,v.y-state.y)<12)particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'})}
+ }
+}
 function progressionXp(level){return Math.round(100+38*(level-1)+7*(level-1)**2)}
 function guardianRewardTier(floor){return floor>=18?'Celestial':floor>=9?'Legendary':'Gold'}
 function guardianBalance(floor){const rank=Math.max(1,Math.floor(floor/3));return {hp:Math.round(70+rank*55+rank*rank*9),atk:13+rank*7,armor:rank*2,xp:180+rank*110}}
 function floorEnemy(floor,index,x,y){
  const roster=floorMobs[Math.min(floor,18)-1];
- const entry=roster[floor===1?[0,0,1,0,2][index%5]:index%roster.length];
+ const entry=roster[floor===1?[0,0,1,0,2,3][index%6]:index%roster.length];
  const [name,sprite]=entry,heavy=['bone-champion','pack-llama','goblin'].includes(sprite);
  const hp=floor===1?(heavy?13:7)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065));
  return {type:'enemy',name,sprite,x,y,hp,max:hp,atk:floor===1?(heavy?3:2):Math.ceil(4+floor*2.4+(heavy?3:0)),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0),xp:5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
@@ -1242,7 +1302,7 @@ function spawnEnemy(x,y,r=Math.random){
 }
 // Distribute patrols by walking distance so both the approach and the far rooms see traffic.
 function patrolBudget(floor,eligible){
- const nominal=4*(42+2*(floor-2));
+ const nominal=6*(42+2*(floor-2));
  const cap=Math.max(18,Math.floor(eligible*(.045+.0025*(floor-2))));
  return Math.min(nominal,cap);
 }
@@ -1362,7 +1422,7 @@ setPetTile(state);state.x=nx;state.y=ny;
 if(ny>=12&&!state.heardRope){state.heardRope=true;caption('Mara','My brother tied blue cloth to the rope. If you find it, tell him the lamps are still lit.',true)}
 if(tile(nx,ny)===3)nextFloor();else persistCampaign();
 return}
-const shelter=state.sanctuaries?.find(q=>(q.door?.x===nx&&q.door.y===ny)||q.room&&q.door&&sanctuaryAt(nx,ny)===q||!q.room&&q.x===nx&&q.y===ny);if(shelter){enterHall(shelter);return}let wasSafe=sanctuaryAt(state.x,state.y);if(state.relay)state.relay.trail={x:state.x,y:state.y};rememberAllyStep(state.x,state.y);setPetTile(state);state.x=nx;state.y=ny;triggerHazard(nx,ny);if(state.dead)return;expeditionStep();if(wasSafe&&!sanctuaryAt(nx,ny))notify('LEFT SAFE ROOM');if(!wasSafe&&sanctuaryAt(nx,ny)){notify('SAFE ROOM — ATTACKS DISABLED');ridiculous('Even Cowards Need a Break')}walkUntil=performance.now()+340;state.steps++;if(state.steps===50)ridiculous('Congratulations, You Have Legs');if(state.steps===1000)ridiculous('Certified Corridor Enthusiast','Legendary');if(state.steps===250)ridiculous('The Dungeon Is Not a Treadmill','Silver');if(Math.random()<.002)ridiculous('Suspiciously Competent Wandering');if(state.torchTurns>0)state.torchTurns--;reveal();if(tile(nx,ny)===3){nextFloor();return}if(Math.random()<.05)ai(quips[Math.floor(Math.random()*quips.length)]);render();}
+const shelter=state.sanctuaries?.find(q=>(q.door?.x===nx&&q.door.y===ny)||q.room&&q.door&&sanctuaryAt(nx,ny)===q||!q.room&&q.x===nx&&q.y===ny);if(shelter){enterHall(shelter);return}let wasSafe=sanctuaryAt(state.x,state.y);if(state.relay)state.relay.trail={x:state.x,y:state.y};rememberAllyStep(state.x,state.y);setPetTile(state);state.x=nx;state.y=ny;rideWear();triggerHazard(nx,ny);if(state.dead)return;expeditionStep();if(wasSafe&&!sanctuaryAt(nx,ny))notify('LEFT SAFE ROOM');if(!wasSafe&&sanctuaryAt(nx,ny)){notify('SAFE ROOM — ATTACKS DISABLED');ridiculous('Even Cowards Need a Break')}walkUntil=performance.now()+340;state.steps++;if(state.steps===50)ridiculous('Congratulations, You Have Legs');if(state.steps===1000)ridiculous('Certified Corridor Enthusiast','Legendary');if(state.steps===250)ridiculous('The Dungeon Is Not a Treadmill','Silver');if(Math.random()<.002)ridiculous('Suspiciously Competent Wandering');if(state.torchTurns>0)state.torchTurns--;reveal();if(tile(nx,ny)===3){nextFloor();return}if(Math.random()<.05)ai(quips[Math.floor(Math.random()*quips.length)]);render();}
 function nearby(){return entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=1.65).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0]}
 let bossFight=null;
 const guardianDialogue={3:['You hear the chains? Every one holds a debt.','The cage will not open for you.'],6:['Little intruder. My brood has been hungry.','Every thread leads back to me.'],9:['I have worn a thousand faces. Yours will be next.','Even your reflection fears me.'],12:['The court finds you guilty of breathing.','Let the fire deliver its verdict.'],15:['You stand before the last tribunal.','Your armor is no defense against judgment.'],18:['One bell remains. Will it ring for you?','No one leaves the final echo.']};
@@ -1632,6 +1692,7 @@ let enemyOccupancy=null;
 let enemyAccumulator=0,enemySimulationFloor=0,enemyScanOffset=0;
 function advanceEnemySimulation(dt){if(enemySimulationFloor!==state.floor){enemyAccumulator=0;enemySimulationFloor=state.floor}if(state.hall||state.dead||bossFight||modalOpen()){enemyAccumulator=0;return}enemyAccumulator+=dt;const interval=entities.length>=350?.125:.075;if(enemyAccumulator>=interval){const elapsed=Math.min(.2,enemyAccumulator);enemyAccumulator=0;enemyTick(elapsed)}}
 function enemyTick(dt){if(state.hall||state.dead||bossFight||partyGuest()||state.chapter!=='mine')return;let guardian=entities.find(e=>e.boss&&e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=3);if(guardian&&!sanctuaryAt(state.x,state.y)&&(!state.arena||inArena(state.x,state.y))){beginBoss(guardian);return}moveScout(dt);if(sanctuaryAt(state.x,state.y))return;tickRivals(dt);if(modalOpen())return;state.retreatGrace=Math.max(0,(state.retreatGrace||0)-dt);enemyOccupancy=new Map();for(const e of entities)if(e.alive){const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)}
+ecologyTick(dt);
 const release=e=>{const k=e.y*W+e.x,n=enemyOccupancy.get(k)||0;if(n<=1)enemyOccupancy.delete(k);else enemyOccupancy.set(k,n-1)};const occupy=e=>{const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)};
 const chaseRadius=(state.floor===1?7:9+Math.floor(state.floor/5))+(state.season?.contract==='live'?5:0),chaseRadiusSq=chaseRadius*chaseRadius,patrolChance=1-Math.exp(-dt*(state.floor===1?.72:1+Math.min(state.floor,12)*.035));let pursuitBudget=entities.length>=350?12:32;const count=entities.length;const start=enemyScanOffset%Math.max(1,count);enemyScanOffset=(start+37)%Math.max(1,count);
 for(let j=0;j<count;j++){const e=entities[(start+j)%count];if(!e.alive||e.type!=='enemy'||e.boss)continue;e.cool-=dt;
@@ -1640,7 +1701,7 @@ if(e.passiveGrub){
  if(Math.random()<patrolChance*.45){const [dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)],x=e.x+dx,y=e.y+dy;if(!(x===state.x&&y===state.y)&&!(step&&x===step.nx&&y===step.ny)&&!solid(x,y)&&tile(x,y)===1&&!sanctuaryAt(x,y)&&!submerged(x,y)&&!enemyOccupancy.has(y*W+x)){release(e);e.x=x;e.y=y;occupy(e)}}
  continue;
 }
-if(e.avoid>0){e.avoid-=dt;continue}
+if(e.skirmish>0){e.skirmish-=dt;continue}if(e.avoid>0){e.avoid-=dt;continue}
 if(e.pursuit>0){
   e.pursuit-=dt;e.pursuitDelay-=dt;
   if(e.pursuitDelay<=0&&distanceSq>=1.96&&pursuitBudget>0){pursuitBudget--;release(e);pursueCrawler(e);occupy(e);distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;e.pursuitDelay=.48}
@@ -1987,7 +2048,7 @@ if(!validCampaign(snapshot))throw Error('Invalid campaign snapshot');
 localStorage.setItem(key,JSON.stringify(snapshot));
 }
 function persistCampaign(){try{writeCampaign();flushPartyRounds()}catch{}}
-function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>160||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>236||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
+function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>227||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>334||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
 function readCampaign(raw){try{const data=JSON.parse(raw);return validCampaign(data)?data:null}catch{return null}}
 function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];
 if(state.floor<4){
@@ -2242,6 +2303,7 @@ function drawHero(x,y){drawCrawlerFollowers(x,y);
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
   }else ctx.drawImage(crawlerPose(dir,Math.round(phase*16)%16),-12,-32,24,32);
   ctx.restore();
+  if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
 
 const guardianThemes={
@@ -2292,6 +2354,7 @@ const mobHues=[0,0,42,190,270,36,155,75,215,15,245,350,170,205,285,110,320,55];
 // Cached original 32x40 pixel silhouettes for the six guardians and floor three wildlife.
 const customEnemyArt=new Map();
 function customEnemy(e,frame=0){
+ if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
  const kind=e.boss?'guardian-'+floor:floor===3&&!e.chief?(e.sprite==='goblin'?'cage-runner':e.sprite==='sewer-rat'?'ironwhisker':null):null;
  if(!kind||(!['guardian-3','guardian-6','guardian-9','guardian-12','guardian-15','guardian-18','cage-runner','ironwhisker'].includes(kind)))return null;
@@ -2369,6 +2432,17 @@ function paintArenaTile(x,y,px,py,seed){
  if(k===4){ctx.strokeRect(px+4,py+4,24,24);ctx.strokeRect(px+10,py+10,12,12)}
  if(k===5){ctx.beginPath();ctx.arc(px+16,py+16,10,0,Math.PI*2);ctx.stroke();ctx.fillStyle=theme.color;ctx.fillRect(px+15,py+8,2,16)}
  ctx.globalAlpha=1;
+}
+function ecologySprite(kind,frame=0){
+ const key='ecology/'+kind+'/'+frame%4,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=40;c.height=40;const g=c.getContext('2d'),r=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},s=frame%2;
+ const dark='#24232b',col=({dingo:'#c08b50',beetle:'#718b65',eel:'#719da1',bat:'#807198',mimic:'#9b7047',scorpion:'#b17d58'})[kind];
+ if(kind==='dingo'){r(5,19,24,11,col);r(26,13,10,13,col);r(27,8,4,7,col);r(32,9,3,6,col);r(34,20,5,5,dark);r(5,14,5,9,col);r(9,28,4,9-s,col);r(24,28,4,8+s,col);r(32,16,2,2,'#ffe0a0')}
+ else if(kind==='bat'){r(15,15,10,15,col);r(3,10+s*5,13,12,dark);r(25,10+s*5,13,12,dark);r(5,13+s*5,11,5,col);r(25,13+s*5,11,5,col);r(16,10,3,7,col);r(22,10,3,7,col);r(17,19,2,2,'#ffd17c');r(22,19,2,2,'#ffd17c')}
+ else if(kind==='eel'){for(let i=0;i<6;i++)r(3+i*6,20+Math.round(Math.sin(i+frame)*5),8,7,col);r(34,20,3,2,'#ffe6a6')}
+ else if(kind==='mimic'){r(5,14,30,22,dark);r(7,15,26,19,col);r(5,20,30,6,dark);for(let i=0;i<5;i++)r(8+i*5,20,3,5,'#e5d6ae');r(18,11,5,5,'#e2b65f')}
+ else{r(11,16,18,16,dark);r(13,14,14,16,col);for(let i=0;i<3;i++){r(4,18+i*5,9,3,col);r(27,18+i*5,9,3,col)}r(15,9,10,8,col);r(17,11,2,2,'#f8d88d');r(22,11,2,2,'#f8d88d');if(kind==='scorpion'){r(18,29,5,8,col);r(23,33,10,4,col);r(31,25,4,10,col);r(4,9,6,9,col);r(30,9,6,9,col)}}
+ return retainArt(customEnemyArt,key,c,96);
 }
 function enemySprite(e){if(e.boss)return e.sprite||'bone-champion';return e.sprite||'skeleton'}
 const enemyMotion=new WeakMap();
@@ -2496,7 +2570,7 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
 for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;if(e.type==='loot'&&e.alive){drawFieldLoot(e)}else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)}for(const q of state.sanctuaries||[state.safe].filter(Boolean))drawGuildEntrance(q);if(state.npc&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
- const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
+ const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
 for(const p of particles){
  const x=p.x*TILE+16,y=p.y*TILE+16,t=Math.max(0,p.t),still=ambientMotion.matches;
  ctx.save();
@@ -2569,7 +2643,7 @@ state.skillPoints+=Object.values(ranks).reduce((sum,n)=>sum+n,0);state.branches=
 function chooseClass(n){if(state.identityLocked){notify('Your class is permanent for this campaign.');return}if(personalMenusLocked()){lockHint();return}if(state.floor<4||state.specialization===n||!Object.hasOwn(skillPaths,n))return;
 const missingHp=state.maxHp-state.hp,missingMp=state.maxMp-state.mp;if(state.specialization)removeClass();state.specialization=n;applyClassBonus(n,1);state.hp=Math.max(1,state.maxHp-missingHp);state.mp=Math.max(0,state.maxMp-missingMp);save();render();openTab('skills')}function openTab(t){if(personalMenusLocked()){lockHint();return}if(t==='companions'){companionMenu();return}if(t==='skills'){bagSection='skills';backpack();return}if(t==='inventory'){backpack();return}tab=t;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));let c=$('#tabContent');if(t==='journal'){c.innerHTML='<div class="panel-title">DUNGEON FEED <span class="muted">LIVE</span></div><div id="feed" class="feed"></div>';renderFeed()}else if(t==='map'){c.innerHTML='<div class="panel-title">CARTOGRAPHER’S MAP</div><p class="feed-line">The map reveals itself as you explore. Red marks living threats; white marks fallen enemies; gold marks your position and the exit.</p><div class="feed-line">Explored tiles: '+seen.flat().filter(Boolean).length+' / '+(W*H)+'</div>'+button('mapNotes','Open field manual');$('#mapNotes').onclick=fieldManual}else if(t==='inventory'){c.innerHTML='<div class="panel-title">CRAWLER INVENTORY</div><div class="equipment-strip">⚔ Weapon • ⬟ Armor</div><div class="item-list inventory-grid">'+state.inventory.map(i=>`<div class="item-row"><span class="ico">${i.icon}</span><div><b>${i.name} ×${i.qty}</b><small>${i.desc}</small></div>${(['tonic','torch','shard'].includes(i.id)||i.id.startsWith('box-')||i.slot)?`<button class="smallbtn" data-use="${i.id}">${i.slot?(state.equipment?.[i.slot]===i.id?'EQUIPPED':'EQUIP'):i.id.startsWith('box-')?'OPEN':'USE'}</button>`:''}</div>`).join('')+'</div>'}else if(t==='party'){c.innerHTML='<div class="panel-title">PRIVATE CRAWLER PARTY</div><p>Connect to a hosted Dungeon Crawler relay to create an invite-only room. Shared exploration, combat and loot are host-managed. Reconnect using your saved private party.</p><div class="item-list"><label>SERVER WSS URL<input id="netEndpoint" class="modal-input" placeholder="wss://your-relay-host.example" value="'+safeAttr(localStorage.getItem('dck-net-url')||'')+'"></label><label>CRAWLER NAME<input id="netName" class="modal-input" maxlength="16" value="'+safeAttr(localStorage.getItem('dck-net-name')||'Crawler')+'"></label><div class="item-row"><button class="smallbtn" id="netCreate">CREATE PRIVATE ROOM</button><button class="smallbtn" id="netJoin">JOIN WITH CODE</button><button class="smallbtn" id="netLeave">LEAVE</button></div>'+(window.DCKNet?.savedParty&&!window.DCKNet.inRoom?'<div class="item-row"><button class="smallbtn" id="netResume">RESUME PRIVATE PARTY '+safeAttr(window.DCKNet.savedParty.code)+'</button>':'<div>')+'</div><div class="item-row"><span class="ico">♙</span><div><b id="netStatus">'+(window.DCKNet?.connected?'CONNECTED':'SOLO MODE')+'</b><small id="netRoom">'+(window.DCKNet?.roomCode?'ROOM '+window.DCKNet.roomCode:'No active room')+'</small></div><span class="achievement">ALPHA</span></div><div id="netRoster" class="feed-line">Remote crawlers: '+Object.keys(netPlayers).length+'</div></div><p>Use a secure WSS address for public hosting. Room codes are private invite codes, not user accounts or strong authentication.</p>'}}
 function modalOpen(){return !$('#modal').classList.contains('hidden')}
-function strideDuration(){return runPointer!==null||keys.shift?RUN_MS:WALK_MS}
+function strideDuration(){return state?.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0?Math.max(45,RUN_MS*.55):runPointer!==null||keys.shift?RUN_MS:WALK_MS}
 function updatePace(){
   const duration=strideDuration();
   if(step&&duration!==step.duration&&pauseStarted===null){
@@ -2705,7 +2779,7 @@ let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '
   setEffects:enabled=>{sound=enabled}
 });$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});window.addEventListener('beforeunload',save);}
 function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor);showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i)i.qty+=n;else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'})}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
-const lootNames={'meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
+const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
 let outfitAngle=0;
 function outfitPanel(){
@@ -3141,6 +3215,6 @@ if(step){
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!load()){startStory()}else{if(!state.sanctuaries?.length&&state.safe)state.sanctuaries=[state.safe];if(state.hall&&!state.sanctuaries?.[state.hall.index]?.door)state.hall=null;
   if(!state.hall&&!state.dead){const q=sanctuaryAt(state.x,state.y);if(q?.door)enterHall(q)}
-  if(!Array.isArray(state.scenery))furnishFloor();if(!state.hall&&!bossFight&&!state.dead&&state.chapter==='mine'&&(solid(state.x,state.y)||sanctuaryAt(state.x,state.y)||[[1,0],[-1,0],[0,-1],[0,1]].every(([dx,dy])=>solid(state.x+dx,state.y+dy))))chooseLanding();if(state.chapter==='mine'&&state.wildAnimal===undefined)placeAnimal();populatePatrols(true);initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();reveal();render();if(state.chapter==='create')showCreator()}classifyGrubs();bind();render();if(state.dead)openDeath();else if(bossFight)bossScreen();else if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)crawlerIntro();if(!personalMenusLocked()&&!(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete))openTab('journal');if(state.storyLine)caption(state.storyLine.speaker,state.storyLine.line);else if(!state.chapter)ai(quips[0]);$('#packBtn').onclick=backpack;$('#editCrawler').onclick=()=>{if(!state.dead&&!bossFight)showCreator()};requestAnimationFrame(tick);
+  if(!Array.isArray(state.scenery))furnishFloor();if(!state.hall&&!bossFight&&!state.dead&&state.chapter==='mine'&&(solid(state.x,state.y)||sanctuaryAt(state.x,state.y)||[[1,0],[-1,0],[0,-1],[0,1]].every(([dx,dy])=>solid(state.x+dx,state.y+dy))))chooseLanding();if(state.chapter==='mine'&&state.wildAnimal===undefined)placeAnimal();populatePatrols(true);initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();populateWorksites();reveal();render();if(state.chapter==='create')showCreator()}classifyGrubs();bind();render();if(state.dead)openDeath();else if(bossFight)bossScreen();else if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)crawlerIntro();if(!personalMenusLocked()&&!(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete))openTab('journal');if(state.storyLine)caption(state.storyLine.speaker,state.storyLine.line);else if(!state.chapter)ai(quips[0]);$('#packBtn').onclick=backpack;$('#editCrawler').onclick=()=>{if(!state.dead&&!bossFight)showCreator()};requestAnimationFrame(tick);
 })();
 
