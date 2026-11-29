@@ -1579,11 +1579,40 @@ function populateFactionCamps(){
  for(const id of Object.keys(crawlerFactions)){const available=candidates.filter(p=>state.factionCamps.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=8));if(!available.length)break;const p=available[Math.floor(random()*available.length)];state.factionCamps.push({...p,id})}
 }
 const factionCampArt={salvage:{color:'#638c78',name:'Rhea',shirt:'#537e6b',line:'We patch people up and keep the rescue lanes open.'},night:{color:'#ad7950',name:'Voss',shirt:'#784a37',line:'We take the risks. We expect to get paid.'},lantern:{color:'#8675bc',name:'Sable',shirt:'#67568e',line:'A reliable map can save more lives than a sword.'}};
+function campOwner(p){return p.owner||p.id}
+function resolveCampBattle(a,b){
+ if(!a||!b||factionRival(a.id)!==b.id||a.hp>0&&b.hp>0)return false;
+ let changed=false;
+ for(const [loser,winner] of [[a,b],[b,a]]){
+  if(loser.hp>0)continue;
+  const camp=(state.factionCamps||[]).find(c=>c.id===loser.id);
+  if(!camp||camp.lossRecorded)continue;
+  camp.lossRecorded=true;camp.owner=winner.hp>0?winner.id:camp.id;camp.contested=true;
+  feed(crawlerFactions[camp.id].name+' camp lost its patrol. '+(winner.hp>0?crawlerFactions[winner.id].name+' claims the territory.':'The territory remains contested.'));changed=true;
+ }
+ return changed;
+}
+function campDefenseAvailable(p){return p.contested&&!p.defenseClaimed&&factionRecord(p.id).standing>=3}
+function campDefenseClaim(p){
+ if(state.chapter!=='mine'||state.dead||bossFight||partyGuest()||!state.guildTrained||!(state.factionCamps||[]).includes(p)||!near(p,1.6)||!campDefenseAvailable(p)||!p.defenseAccepted||!state.relay?.used||(campaignRecord().kills||0)-p.defenseStart<3)return false;
+ p.defenseClaimed=true;p.contested=false;p.owner=p.id;state.gold+=35+state.floor;state.xp+=25+state.floor*2;
+ changeFaction(p.id,'camp-defense-'+state.floor,3);recordReputation('camp-defense-'+state.floor+'-'+p.id,2,'Helped secure '+crawlerFactions[p.id].name+' camp');
+ const patrol=factionPatrols().find(q=>q.id===p.id);
+ if(patrol&&patrol.hp<=0){patrol.x=p.x;patrol.y=p.y;patrol.hp=patrol.max;patrol.recovered=true;patrol.aided=true;patrol.truce=60;patrol.wait=2.2}
+ checkLevel();persistCampaign();return true;
+}
+function campDefenseMenu(p){
+ if(partyGuest()||!near(p,1.6))return;
+ const progress=p.defenseAccepted?Math.max(0,(campaignRecord().kills||0)-p.defenseStart):0;
+ showModal('<small>'+crawlerFactions[p.id].name+'</small><h2>Secure the camp</h2><p>Activate the local field station and defeat three hostile mobs after accepting. The original crew will use the cleared supply route to retake its camp.</p><p>Control: '+crawlerFactions[campOwner(p)].name+' · '+(p.contested?'Contested':'Secure')+'</p><p>Hostiles defeated: '+Math.min(3,progress)+'/3 · Station: '+(state.relay?.used?'Online':'Offline')+'</p>'+button('campDefenseAction',p.defenseClaimed?'Reward claimed':!p.defenseAccepted?'Accept defense mission':'Reclaim camp · '+(35+state.floor)+' gold + XP',!campDefenseAvailable(p)||(p.defenseAccepted&&(progress<3||!state.relay?.used)))+button('campDefenseClose','Back'));
+ $('#campDefenseAction').onclick=()=>{if(!campDefenseAvailable(p))return;if(!p.defenseAccepted){p.defenseAccepted=true;p.defenseStart=campaignRecord().kills||0;persistCampaign();campDefenseMenu(p)}else if(campDefenseClaim(p)){notify('Camp secured · reinforcements arrived');render();campDefenseMenu(p)}};
+ $('#campDefenseClose').onclick=()=>factionCampTalk(p);
+}
 function factionCampTalk(p){
  if(partyGuest()){notify('The host handles faction contracts.');return}
  const art=factionCampArt[p.id],standing=factionRecord(p.id).standing;
- const line=standing<=-3?'Your record with our crew is not welcome here. The guild can still mediate.':standing>=6?'Good to see an ally. Check our contracts and quartermaster stock.':art.line;
- dialogueFrame(art.name,line,{...crawlerProfile(state.floor,Object.keys(factionCampArt).indexOf(p.id)+20),shirtColor:art.shirt},[{label:'Review faction contracts',run:factionBoard},{label:'Browse faction equipment',run:factionShop},{label:'Leave camp',run:closeModal}],crawlerFactions[p.id].name.toUpperCase()+' · '+factionStanding(standing));
+ const line=p.contested?'Our patrol fell. '+(campOwner(p)!==p.id?'Our rivals claim this camp.':'The territory is contested.')+' We need to secure a supply route.':standing<=-3?'Your record with our crew is not welcome here. The guild can still mediate.':standing>=6?'Good to see an ally. Check our contracts and quartermaster stock.':art.line;
+ dialogueFrame(art.name,line,{...crawlerProfile(state.floor,Object.keys(factionCampArt).indexOf(p.id)+20),shirtColor:art.shirt},[...(p.contested?[{label:'Camp defense and recovery',run:()=>campDefenseMenu(p)}]:[]),{label:'Review faction contracts',run:factionBoard},{label:'Browse faction equipment',run:factionShop},{label:'Leave camp',run:closeModal}],crawlerFactions[p.id].name.toUpperCase()+' · '+factionStanding(standing));
 }
 function factionPatrols(){
  if(state.chapter!=='mine'||state.campFloor!==state.floor||state.floor<4)return [];
@@ -1626,7 +1655,7 @@ function tickFactionPatrols(dt){
  if(state.chapter!=='mine'||state.hall||state.dead||bossFight||modalOpen()||partyGuest())return;
  const patrols=factionPatrols();for(const p of patrols)p.truce=Math.max(0,(p.truce||0)-dt);for(const p of patrols){if(p.hp<=0)continue;p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=2.2;
  const rival=patrols.find(q=>q.hp>0&&q.id===factionRival(p.id)&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)===1);
- if(rival&&!p.truce&&!rival.truce){if(factionPatrolStrike(p,rival)){rival.wait=2.2;for(const v of [p,rival])if(near(v,12))particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'});if(near(p,8))caption('Faction skirmish',crawlerFactions[p.id].name+' clashes with '+crawlerFactions[rival.id].name);for(const v of [p,rival])if(v.hp===0)feed(crawlerFactions[v.id].name+' patrol fell in a territorial dispute.');persistCampaign()}continue}
+ if(rival&&!p.truce&&!rival.truce){if(factionPatrolStrike(p,rival)){rival.wait=2.2;for(const v of [p,rival])if(near(v,12))particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'});if(near(p,8))caption('Faction skirmish',crawlerFactions[p.id].name+' clashes with '+crawlerFactions[rival.id].name);for(const v of [p,rival])if(v.hp===0)feed(crawlerFactions[v.id].name+' patrol fell in a territorial dispute.');resolveCampBattle(p,rival);persistCampaign()}continue}
  const options=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:p.x+a,y:p.y+b})).filter(q=>patrolCanStep(q.x,q.y,p,patrols));
  const target=patrols.find(q=>!p.truce&&!q.truce&&q.hp>0&&q.id===factionRival(p.id)&&Math.hypot(q.x-p.x,q.y-p.y)<9);
  if(options.length){const q=target&&Math.random()<.7?options.sort((a,b)=>Math.hypot(a.x-target.x,a.y-target.y)-Math.hypot(b.x-target.x,b.y-target.y))[0]:options[Math.floor(Math.random()*options.length)];p.dir=q.y<p.y?'up':q.y>p.y?'down':'side';p.x=q.x;p.y=q.y}
@@ -1639,10 +1668,10 @@ function drawFactionPatrols(visible){
 }
 function drawFactionCamps(visible){
  if(state.chapter!=='mine'||state.campFloor!==state.floor)return;
- for(const p of state.factionCamps||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*TILE,y=p.y*TILE,a=factionCampArt[p.id];
- ctx.save();ctx.fillStyle='#252b30';ctx.fillRect(x-3,y+20,38,11);ctx.fillStyle='#9b8868';ctx.fillRect(x+2,y-12,2,37);ctx.fillStyle=a.color;ctx.fillRect(x+4,y-12,13,16);ctx.fillStyle='#dfd2b3';ctx.fillRect(x+8,y-8,5,5);
+ for(const p of state.factionCamps||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*TILE,y=p.y*TILE,a=factionCampArt[p.id],flag=factionCampArt[campOwner(p)];
+ ctx.save();ctx.fillStyle='#252b30';ctx.fillRect(x-3,y+20,38,11);ctx.fillStyle='#9b8868';ctx.fillRect(x+2,y-12,2,37);ctx.fillStyle=flag.color;ctx.fillRect(x+4,y-12,13,16);ctx.fillStyle='#dfd2b3';ctx.fillRect(x+8,y-8,5,5);
  ctx.drawImage(crawlerPose('down',0,{...crawlerProfile(state.floor,Object.keys(factionCampArt).indexOf(p.id)+20),shirtColor:a.shirt},{}),x+8,y-3,24,32);
- ctx.fillStyle='#decda8';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(crawlerFactions[p.id].name.toUpperCase(),x+16,y-17);ctx.restore()}
+ ctx.fillStyle='#decda8';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(crawlerFactions[campOwner(p)].name.toUpperCase()+(p.contested?' · CONTESTED':''),x+16,y-17);ctx.restore()}
 }
 function drawWorksites(visible){
  for(const p of state.worksites||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*32,y=p.y*32;ctx.fillStyle=p.kind==='grub'?'#64734a':'#785b43';ctx.fillRect(x+3,y+9,26,20);ctx.fillStyle='#c5af79';ctx.fillRect(x+6,y+6,20,5);ctx.fillStyle='#1e2930';ctx.fillRect(x+7,y+13,7,7);ctx.fillRect(x+18,y+13,7,7);ctx.font='bold 9px monospace';ctx.fillStyle='#e8d6ac';ctx.fillText(p.kind==='grub'?'GRUB CAMP':'WORKBENCH',x-10,y-4)}
