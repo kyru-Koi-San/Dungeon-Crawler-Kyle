@@ -1325,6 +1325,7 @@ function interactionTarget(){
   if(state.chapter==='mine'&&tile(state.x,state.y)===3)return {kind:'stairs',label:evacuationOpen(state.collapseLeft)?'Descend':'Stairs sealed'};
   if(state.chapter==='surface'&&Math.hypot(state.x-10,state.y-12)<=2)return {kind:'sign',label:'Read sign'};
   if(state.relay&&near(state.relay))return {kind:'relay',label:relayName()};
+  if(state.chapter==='mine'&&state.factionPatrolFloor===state.floor){const patrol=(state.factionPatrols||[]).find(p=>!p.recovered&&near(p,1.4));if(patrol)return {kind:'factionPatrol',site:patrol,label:patrol.hp<=0?'Inspect fallen patrol':'Talk to patrol'}}
   if(state.chapter==='mine'&&state.campFloor===state.floor){const camp=(state.factionCamps||[]).find(p=>near(p,1.5));if(camp)return {kind:'factionCamp',site:camp,label:'Talk to '+factionCampArt[camp.id].name}}
   const rival=(state.rivals||[]).find(n=>!n.gone&&near(n));if(rival)return {kind:'rival',label:'Talk to '+rival.profile.name,rival};
   const n=state.npc;
@@ -1344,6 +1345,7 @@ function interact(){
   if(!target){notify('Move beside a person, sign, or doorway.');return}
   if(target.kind==='surfaceEvidence'){surfaceEvidenceMenu(target.site);return}
   if(target.kind==='surfaceWitness'){surfaceTalk(target.site);return}
+  if(target.kind==='factionPatrol'){factionPatrolMenu(target.site);return}
   if(target.kind==='factionCamp'){factionCampTalk(target.site);return}
   if(target.kind==='worksite'){worksiteMenu(target.site);return}
   if(target.kind==='stairs'){nextFloor();return}
@@ -1591,17 +1593,42 @@ function factionPatrols(){
 function patrolCanStep(x,y,p,patrols){
  return tile(x,y)===1&&!solid(x,y)&&!sanctuaryAt(x,y)&&!inArena(x,y)&&!hazardAt(x,y)&&!submerged(x,y)&&Math.hypot(x-p.hx,y-p.hy)<=12&&!near({x,y},1)&&!patrols.some(q=>q!==p&&q.hp>0&&q.x===x&&q.y===y)&&!entities.some(e=>e.alive&&e.x===x&&e.y===y);
 }
+function patrolAid(p){
+ if(!factionPatrols().includes(p)||p.hp<=0||p.hp>=p.max||p.aided||!near(p,1.6)||partyGuest()||quantity('tonic')<1)return false;
+ const item=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!item)return false;
+ item.qty--;p.hp=Math.min(p.max,p.hp+Math.ceil(p.max*.6));p.aided=true;p.truce=25;
+ changeFaction(p.id,'aid-'+state.floor,2);recordReputation('patrol-aid-'+state.floor+'-'+p.id,2,'Treated a wounded '+crawlerFactions[p.id].name+' patrol');persistCampaign();return true;
+}
+function patrolRecover(p){
+ if(!factionPatrols().includes(p)||p.hp>0||p.recovered||!near(p,1.6)||partyGuest())return false;
+ p.recovered=true;giveItem('tonic',1);state.gold+=5+state.floor;changeFaction(p.id,'recover-'+state.floor,-1);persistCampaign();return true;
+}
+function patrolIntervene(p){
+ if(!factionPatrols().includes(p)||p.hp<=0||partyGuest()||!near(p,1.6))return false;
+ const rival=factionPatrols().find(q=>q.hp>0&&q.id===factionRival(p.id)&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)===1);
+ if(!rival||p.mediated||rival.mediated||reputationRecord().score<3)return false;
+ p.mediated=rival.mediated=true;p.truce=rival.truce=45;changeFaction(p.id,'mediate-'+state.floor,1);changeFaction(rival.id,'mediate-'+state.floor,1);recordReputation('patrol-mediation-'+state.floor,2,'Negotiated a temporary faction ceasefire');persistCampaign();return true;
+}
+function factionPatrolMenu(p){
+ if(partyGuest()){notify('The host handles patrol encounters.');return}
+ const rival=factionPatrols().find(q=>q.hp>0&&q.id===factionRival(p.id)&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)===1);
+ showModal('<small>'+crawlerFactions[p.id].name.toUpperCase()+'</small><h2>'+(p.hp<=0?'Fallen patrol':'Patrol encounter')+'</h2><p>'+(p.hp<=0?'A supply pouch remains. Taking it will cost faction standing.':p.hp+' / '+p.max+' HP · A medical tonic can treat injuries and buy a brief respite.')+'</p>'+(p.hp<=0?button('patrolLoot',p.recovered?'Supplies recovered':'Recover tonic and '+(5+state.floor)+' gold · −1 standing',p.recovered):button('patrolHeal','Treat wounds · 1 tonic',p.aided||p.hp>=p.max||!quantity('tonic'))+button('patrolPeace','Negotiate ceasefire · reputation +3 required',!rival||p.mediated||rival?.mediated||reputationRecord().score<3))+button('patrolLeave','Leave'));
+ if($('#patrolLoot'))$('#patrolLoot').onclick=()=>{if(patrolRecover(p)){closeModal();notify('Patrol supplies recovered');render()}};
+ if($('#patrolHeal'))$('#patrolHeal').onclick=()=>{if(patrolAid(p)){closeModal();notify('Patrol treated · faction standing increased');render()}};
+ if($('#patrolPeace'))$('#patrolPeace').onclick=()=>{if(patrolIntervene(p)){closeModal();notify('Ceasefire negotiated · 45 seconds');render()}};
+ $('#patrolLeave').onclick=closeModal;
+}
 function factionPatrolStrike(a,b){
- if(a.hp<=0||b.hp<=0||factionRival(a.id)!==b.id||Math.abs(a.x-b.x)+Math.abs(a.y-b.y)!==1)return false;
+ if(a.hp<=0||b.hp<=0||a.truce>0||b.truce>0||factionRival(a.id)!==b.id||Math.abs(a.x-b.x)+Math.abs(a.y-b.y)!==1)return false;
  const damage=4+Math.floor(state.floor/3);a.hp=Math.max(0,a.hp-damage);b.hp=Math.max(0,b.hp-damage);return true;
 }
 function tickFactionPatrols(dt){
  if(state.chapter!=='mine'||state.hall||state.dead||bossFight||modalOpen()||partyGuest())return;
- const patrols=factionPatrols();for(const p of patrols){if(p.hp<=0)continue;p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=2.2;
+ const patrols=factionPatrols();for(const p of patrols)p.truce=Math.max(0,(p.truce||0)-dt);for(const p of patrols){if(p.hp<=0)continue;p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=2.2;
  const rival=patrols.find(q=>q.hp>0&&q.id===factionRival(p.id)&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)===1);
- if(rival){if(factionPatrolStrike(p,rival)){rival.wait=2.2;for(const v of [p,rival])if(near(v,12))particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'});if(near(p,8))caption('Faction skirmish',crawlerFactions[p.id].name+' clashes with '+crawlerFactions[rival.id].name);for(const v of [p,rival])if(v.hp===0)feed(crawlerFactions[v.id].name+' patrol fell in a territorial dispute.');persistCampaign()}continue}
+ if(rival&&!p.truce&&!rival.truce){if(factionPatrolStrike(p,rival)){rival.wait=2.2;for(const v of [p,rival])if(near(v,12))particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'});if(near(p,8))caption('Faction skirmish',crawlerFactions[p.id].name+' clashes with '+crawlerFactions[rival.id].name);for(const v of [p,rival])if(v.hp===0)feed(crawlerFactions[v.id].name+' patrol fell in a territorial dispute.');persistCampaign()}continue}
  const options=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>({x:p.x+a,y:p.y+b})).filter(q=>patrolCanStep(q.x,q.y,p,patrols));
- const target=patrols.find(q=>q.hp>0&&q.id===factionRival(p.id)&&Math.hypot(q.x-p.x,q.y-p.y)<9);
+ const target=patrols.find(q=>!p.truce&&!q.truce&&q.hp>0&&q.id===factionRival(p.id)&&Math.hypot(q.x-p.x,q.y-p.y)<9);
  if(options.length){const q=target&&Math.random()<.7?options.sort((a,b)=>Math.hypot(a.x-target.x,a.y-target.y)-Math.hypot(b.x-target.x,b.y-target.y))[0]:options[Math.floor(Math.random()*options.length)];p.dir=q.y<p.y?'up':q.y>p.y?'down':'side';p.x=q.x;p.y=q.y}
  }
 }
