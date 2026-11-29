@@ -818,7 +818,37 @@ const sanctuaryWings={
 const sanctuaryDoors=[{x:0,y:6,wing:'dorm',label:'Sleeping quarters'},{x:12,y:6,wing:'storage',label:'Supply room'},{x:6,y:1,wing:'lounge',label:'Broadcast lounge'},{x:0,y:4,wing:'kitchen',label:'Kitchen'},{x:12,y:4,wing:'wash',label:'Washrooms'}];
 function sanctuaryWing(){return sanctuaryWings[state.hall?.wing]||null}
 function switchSanctuaryWing(wing){const h=state.hall;if(!h)return;const old=h.wing;h.wing=wing||null;const door=sanctuaryDoors.find(p=>p.wing===old);h.x=wing?6:door?.x===0?1:door?.x===12?11:6;h.y=wing?7:door?.y===1?2:door?.y||6;step=null;clearMovement();visualX=h.x;visualY=h.y;persistCampaign();render()}
-function sanctuaryResidents(h=state.hall){if(!h||!h.wing)return [];const rooms={dorm:[{x:3,y:4,name:'Niko',line:'I needed a few minutes away from the noise.'}],lounge:[{x:3,y:4,name:'Sera',line:'I am waiting for the recap. Maybe someone I know made it.'},{x:9,y:4,name:'Dane',line:'The audience never sees what happens between the fights.'}],kitchen:[{x:3,y:5,name:'Mika',line:'A hot meal makes this place feel almost normal.'}],storage:[{x:10,y:5,name:'Oren',line:'Keep a spare tonic. You never know when you will need it.'}]};return (rooms[h.wing]||[]).map((p,i)=>({...p,kind:'resident',label:'Talk to '+p.name,seed:180+i+Object.keys(sanctuaryWings).indexOf(h.wing)*5}))}
+const residentRoster=[
+ {name:'Niko',seed:180,rooms:['dorm','kitchen','wash'],line:'I needed a few minutes away from the noise.'},
+ {name:'Sera',seed:181,rooms:['lounge','dorm','kitchen'],line:'Maybe someone I know made it.'},
+ {name:'Dane',seed:182,rooms:['lounge','storage','dorm'],line:'The audience never sees what happens between fights.'},
+ {name:'Mika',seed:183,rooms:['kitchen','wash','dorm'],line:'A hot meal makes this place feel almost normal.'},
+ {name:'Oren',seed:184,rooms:['storage','kitchen','lounge'],line:'Keep a spare tonic. You never know when you will need it.'}
+];
+const residentSeats=[[3,3],[9,3],[3,6],[9,6],[7,5]];
+function residentDestination(p,seconds){return seconds<=120?'departed':seconds<=300?'lounge':p.rooms[Math.floor(Math.max(0,900-seconds)/90)%p.rooms.length]}
+function sanctuaryResidents(h=state.hall){
+ if(!h?.wing)return [];const q=state.sanctuaries?.[h.index];if(!q)return [];
+ q.residents??=residentRoster.map((p,i)=>({name:p.name,wing:residentDestination(p,state.collapseLeft),x:residentSeats[i][0],y:residentSeats[i][1],wait:0}));
+ return q.residents.filter(p=>p.wing===h.wing).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:state.collapseLeft<=300?'The recap is live. We should leave enough time to reach the stairs.':base.line}});
+}
+function residentTile(wing,x,y){return x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6)&&!sanctuaryWings[wing]?.furniture.some(([a,b])=>a===x&&b===y)}
+function advanceSanctuaryResidents(dt){
+ const h=state.hall,q=h&&state.sanctuaries?.[h.index];if(!q||modalOpen()||state.dead)return;
+ if(!q.residents){sanctuaryResidents({...h,wing:'dorm'});if(!q.residents)return}
+ for(const [i,p] of q.residents.entries()){
+ const base=residentRoster.find(b=>b.name===p.name);if(!base)continue;
+ p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=1.8+i*.25;
+ const target=residentDestination(base,state.collapseLeft);
+ if(target==='departed'){p.wing=target;continue}
+ const occupied=(x,y,wing)=>q.residents.some(v=>v!==p&&v.wing===wing&&v.x===x&&v.y===y)||(h.wing===wing&&(h.x===x&&h.y===y||step?.nx===x&&step?.ny===y));
+ if(target!==p.wing){const spot=[[5,7],[7,7],[4,7],[8,7]].find(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));if(spot){p.wing=target;[p.x,p.y]=spot}continue}
+ const seat=residentSeats[i],goal=target==='lounge'&&state.collapseLeft<=300?seat:base.rooms[0]===target?seat:[5+i%3,3+i%2];
+ const candidates=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));
+ candidates.sort((a,b)=>Math.hypot(a[0]-goal[0],a[1]-goal[1])-Math.hypot(b[0]-goal[0],b[1]-goal[1]));
+ if(candidates.length&&(!residentTile(target,p.x,p.y)||Math.hypot(candidates[0][0]-goal[0],candidates[0][1]-goal[1])<Math.hypot(p.x-goal[0],p.y-goal[1]))){[p.x,p.y]=candidates[0]}
+ }
+}
 function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return [...wing.stations,...sanctuaryResidents(h)].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
 function personalMenusLocked(){return state.guildTrained!==true}
 function lockHint(){
@@ -827,7 +857,7 @@ function lockHint(){
   const q=doors[0];notify(q?'Guild induction: nearest sanctuary at X '+q.x+', Y '+q.y+' (green on map).':'Speak to Guild Master Rowan in a sanctuary.');
 }
 function hallWalkable(x,y){
- const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y);if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
+ const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
   if(rowanBlocks(x,y)||hallFurniture[hallTheme()].some(([a,b])=>a===x&&b===y))return false;
   const t=hallStyles[hallTheme()];if(x===t.x&&y===t.y)return false;
   return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
@@ -4218,7 +4248,7 @@ if(step){
   visualX=step.x+(step.nx-step.x)*progress;
   visualY=step.y+(step.ny-step.y)*progress;
 }
-}}if(state.hall)advanceRowan(dt);if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y,wing:state.hall.wing||null}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
+}}if(state.hall){advanceRowan(dt);advanceSanctuaryResidents(dt)}if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y,wing:state.hall.wing||null}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!load()){startStory()}else{if(!state.sanctuaries?.length&&state.safe)state.sanctuaries=[state.safe];if(state.hall&&!state.sanctuaries?.[state.hall.index]?.door)state.hall=null;
   if(!state.hall&&!state.dead){const q=sanctuaryAt(state.x,state.y);if(q?.door)enterHall(q)}
