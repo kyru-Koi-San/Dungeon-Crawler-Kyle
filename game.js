@@ -983,13 +983,52 @@ function residentInteractionValid(q,p){
  const h=state.hall;
  return !!h&&!state.dead&&!personalMenusLocked()&&state.sanctuaries?.[h.index]===q&&p.wing===h.wing&&p.wing!=='departed'&&state.collapseLeft>120&&Math.hypot(p.x-h.x,p.y-h.y)<=1.6;
 }
+const residentRequests={
+ Niko:{title:'Quiet corridors',line:'I need a safer route out of here. Clear three hostile creatures.',metric:'kills',need:3},
+ Sera:{title:'Signs of survivors',line:'Search two unexplored sites. Even a clue about another crawler would help.',metric:'finds',need:2},
+ Dane:{title:'Patch the barricades',line:'Bring spare metal to reinforce the shelter.',item:'scrap',need:3,minFloor:2},
+ Mika:{title:'A meal for everyone',line:'Could you bring two rations for the kitchen?',item:'food',need:2},
+ Oren:{title:'Emergency medicine',line:'We need two health potions for the injured.',item:'tonic',need:2}
+};
+function residentRequestProgress(spec,quest,record,count){
+ if(!quest||quest.done)return quest?.done?spec.need:0;
+ return Math.max(0,Math.min(spec.need,spec.item?count:(Number(record[spec.metric])||0)-quest.start));
+}
+function residentRequestAction(q,p){
+ if(state.chapter!=='mine'||!residentInteractionValid(q,p)||partyGuest()||bossFight||p.recruited||!q.residents?.includes(p))return false;
+ const spec=residentRequests[p.name];if(!spec||state.floor<(spec.minFloor||1))return false;
+ const record=campaignRecord(),quest=p.request;
+ if(!quest){p.request={floor:state.floor,start:spec.metric?Number(record[spec.metric])||0:0,done:false};persistCampaign();return true}
+ if(quest.done||quest.floor!==state.floor||residentRequestProgress(spec,quest,record,spec.item?quantity(spec.item):0)<spec.need)return false;
+ if(spec.item)state.inventory.find(i=>i.id===spec.item).qty-=spec.need;
+ quest.done=true;p.trust=(p.trust||0)+1;state.gold+=15+state.floor*3;state.xp+=20+state.floor*2;awardBox(state.floor>=8?'Silver':'Bronze');checkLevel();feed('Resident request complete: '+spec.title);persistCampaign();return true;
+}
+function residentRequestLine(p){
+ const spec=residentRequests[p.name];if(!spec||state.floor<(spec.minFloor||1))return '';
+ const q=p.request;if(q?.done)return ' '+spec.title+': reward claimed.';
+ if(!q)return ' '+spec.line;
+ return ' '+spec.title+': '+residentRequestProgress(spec,q,campaignRecord(),spec.item?quantity(spec.item):0)+'/'+spec.need+'. Return before evacuation.';
+}
+function residentRequestChoice(q,p,station){
+ const spec=residentRequests[p.name];if(!spec||state.floor<(spec.minFloor||1)||p.request?.done||partyGuest())return null;
+ const quest=p.request,ready=quest&&residentRequestProgress(spec,quest,campaignRecord(),spec.item?quantity(spec.item):0)>=spec.need;
+ return {label:quest?(ready?'Complete: '+spec.title:'In progress: '+spec.title):'Accept request: '+spec.title,disabled:!!quest&&!ready,run:()=>{if(residentRequestAction(q,p)){render();sanctuaryResidentTalk(q,station)}}};
+}
+function residentJournalRows(){
+ return (state.sanctuaries||[]).flatMap((q,index)=>(q.residents||[]).filter(p=>p.request?.floor===state.floor).map(p=>{
+ const spec=residentRequests[p.name];if(!spec)return '';
+ const progress=residentRequestProgress(spec,p.request,campaignRecord(),spec.item?quantity(spec.item):0);
+ return '<div class="campaign-task"><b>'+safeAttr(spec.title)+' · '+safeAttr(p.name)+'</b><small>Sanctuary '+(index+1)+' (X '+q.x+', Y '+q.y+') · '+(p.request.done?'Reward claimed':p.recruited?'Closed — resident recruited':state.collapseLeft<=120?'Closed — evacuation':progress+'/'+spec.need+' · Return to resident')+'</small></div>';
+ })).join('');
+}
 function sanctuaryResidentTalk(q,station){
  const p=q.residents?.find(v=>v.name===station.name);if(!p||p.recruited||!residentInteractionValid(q,p))return;
  const profile={...crawlerProfile(state.floor,station.seed),name:station.name},choices=[];
  if(!p.talked&&!partyGuest())choices.push({label:'Share your experiences (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!partyGuest()&&!p.talked){p.talked=true;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if(!p.shared&&quantity('food')>0&&!partyGuest())choices.push({label:'Share a ration (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if((p.trust||0)>=2&&recruitedCrawlers().length<2&&state.chapter==='mine'&&state.collapseLeft>120&&!partyGuest())choices.push({label:'Invite to your party',run:()=>{if(sanctuaryRecruit(q,p)){closeModal();render();notify(p.name+' joined the party')}else sanctuaryResidentTalk(q,station)}});
- choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
+ const requestChoice=residentRequestChoice(q,p,station);if(requestChoice)choices.unshift(requestChoice);
+ choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+residentRequestLine(p)+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
 }
 const kitchenRecipes=[{id:'stew',name:'Hearty stew',cost:{food:2},stat:'armor',bonus:2},{id:'skillet',name:'Trail skillet',cost:{food:2,fuel:1},stat:'power',bonus:3},{id:'broth',name:'Mana broth',cost:{food:1,shard:1},stat:'spellBonus',bonus:3}];
 function cookSanctuaryMeal(q,id){
@@ -1283,7 +1322,7 @@ function claimCampaignTask(id){
 function campaignJournal(){
  if(state.chapter!=='mine'||state.dead||bossFight)return;
  const f=state.floor,r=campaignRecord(),[title,story]=campaignStories[f-1];
- showModal('<small>ACT '+Math.ceil(f/3)+' · '+campaignActs[Math.floor((f-1)/3)]+'</small><h2>'+title+'</h2><p>'+story+'</p><p>Floor '+f+' / 18 · Optional field objectives earn XP, gold and loot boxes. Claim before descending.</p>'+campaignTasks().map(t=>'<div class="campaign-task"><b>'+safeAttr(t.label)+'</b><small>'+Math.min(t.value,t.need)+' / '+t.need+'</small><button class="widebtn" data-campaign-task="'+t.id+'" '+(r.claimed[t.id]||t.value<t.need?'disabled':'')+'>'+(r.claimed[t.id]?'Reward claimed':t.value>=t.need?'Claim XP, gold & loot box':'In progress')+'</button></div>').join('')+''+button('campaignClose','Return to crawl'));
+ showModal('<small>ACT '+Math.ceil(f/3)+' · '+campaignActs[Math.floor((f-1)/3)]+'</small><h2>'+title+'</h2><p>'+story+'</p><p>Floor '+f+' / 18 · Optional field objectives earn XP, gold and loot boxes. Claim before descending.</p>'+campaignTasks().map(t=>'<div class="campaign-task"><b>'+safeAttr(t.label)+'</b><small>'+Math.min(t.value,t.need)+' / '+t.need+'</small><button class="widebtn" data-campaign-task="'+t.id+'" '+(r.claimed[t.id]||t.value<t.need?'disabled':'')+'>'+(r.claimed[t.id]?'Reward claimed':t.value>=t.need?'Claim XP, gold & loot box':'In progress')+'</button></div>').join('')+ '<h3>Resident requests</h3>'+ (residentJournalRows()||'<p>No accepted resident requests on this floor.</p>')+button('campaignClose','Return to crawl'));
  $$('[data-campaign-task]').forEach(b=>b.onclick=()=>{if(claimCampaignTask(b.dataset.campaignTask)){render();campaignJournal()}});
  $('#campaignClose').onclick=closeModal;
 }
