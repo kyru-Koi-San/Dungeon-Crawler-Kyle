@@ -1396,6 +1396,9 @@ function drawGuildEntrance(q){
   ctx.restore();
 }
 const supplies={
+ 'field-kit':{name:'Field repair kit',icon:'⚒',desc:'Restore up to 30 condition to one equipped item outside battle. Solo only.'},
+ 'trauma-kit':{name:'Trauma kit',icon:'✚',desc:'Restore up to 80 HP and treat wounds outside battle. Solo only.'},
+ 'mana-cell':{name:'Condensed mana cell',icon:'◆',desc:'Restore up to 50 MP outside battle. Solo only.'},
  'gem-ruby':{name:'Ruby',icon:'◆',desc:'Rare gemstone. Socket at the Iron Lantern Forge for +2 power.'},
  'gem-sapphire':{name:'Sapphire',icon:'◆',desc:'Rare gemstone. Socket at the forge for +3 spell damage.'},
  'gem-emerald':{name:'Emerald',icon:'◆',desc:'Rare gemstone. Socket at the forge for +2 armor.'},
@@ -1850,18 +1853,41 @@ function populateWorksites(){
  }
  classifyGrubs();
 }
-const craftRecipes=[{id:'tonic',label:'Health potion',cost:{scrap:1,wire:1}},{id:'torch',label:'Torch',cost:{scrap:1,fuel:1}},{id:'bike',label:'Goblin motorbike',cost:{scrap:5,rubber:3,wire:2,fuel:2}},{id:'repair',label:'Repair motorbike',cost:{scrap:2,wire:1}}];
+const craftRecipes=[{id:'tonic',label:'Health potion',cost:{scrap:1,wire:1}},{id:'torch',label:'Torch',cost:{scrap:1,fuel:1}},{id:'bike',label:'Goblin motorbike',cost:{scrap:5,rubber:3,wire:2,fuel:2}},{id:'repair',label:'Repair motorbike',cost:{scrap:2,wire:1}},
+ {id:'field-kit',label:'Field repair kit',floor:3,cost:{scrap:3,wire:2}},
+ {id:'trauma-kit',label:'Trauma kit',floor:4,cost:{tonic:2,food:1,rubber:1}},
+ {id:'mana-cell',label:'Condensed mana cell',floor:4,cost:{shard:2,wire:1,fuel:1}},
+ {id:'rail-hammer-2',label:'Forged rail hammer (Rank 2)',floor:4,gear:true,cost:{scrap:7,wire:3,fuel:2}},
+ {id:'raincoat-3',label:'Reinforced raincoat (Rank 3)',floor:6,gear:true,cost:{scrap:6,rubber:5,wire:2}},
+ {id:'storm-glass-3',label:'Stormglass pendant (Rank 3)',floor:8,gear:true,cost:{shard:5,wire:4,scrap:3}}
+];
+function craftUnavailable(r){
+ return state.floor<(r.floor||3)||!!(r.gear&&!rewardCatalog.some(b=>r.id.startsWith(b.id+'-')&&b.slot))||
+ (['field-kit','trauma-kit','mana-cell'].includes(r.id)||r.gear)&&!!window.DCKNet?.inRoom||
+ Object.entries(r.cost).some(([k,v])=>quantity(k)<v)||(r.id==='bike'&&state.bike?.durability>0)||(r.id==='repair'&&(!state.bike||state.bike.durability>=100));
+}
+function useFieldKit(item){
+ if(state.dead||bossFight||state.chapter!=='mine'||window.DCKNet?.inRoom||item.qty<1)return false;
+ const slots=['weapon','armor','charm'].filter(k=>state.equipment?.[k]&&equippedCondition(k)<100);
+ if(!slots.length){notify('No equipped gear needs repairs.');return false}
+ showModal('<h2>Field repair kit</h2><p>Restore up to 30 condition to one equipped item.</p>'+slots.map(k=>button('fieldRepair'+k,k+' · '+equippedCondition(k)+'% → '+Math.min(100,equippedCondition(k)+30)+'%')).join('')+button('fieldRepairCancel','Cancel'));
+ slots.forEach(k=>{ $('#fieldRepair'+k).onclick=()=>{
+ if(state.dead||bossFight||window.DCKNet?.inRoom||!state.inventory.includes(item)||item.qty<1||!state.equipment?.[k]||equippedCondition(k)>=100)return;
+ const id=state.equipment[k],value=Math.min(100,equippedCondition(k)+30);(state.gearCondition??={})[id]={id,value};item.qty--;persistCampaign();render();closeModal();notify('Equipment repaired to '+value+'%');
+ }});
+ $('#fieldRepairCancel').onclick=closeModal;return true;
+}
 function craftAt(site,id){
- if(state.chapter!=='mine'||state.floor<3||!site||site.kind!=='craft'||!near(site,1.65)||partyGuest())return false;
- const recipe=craftRecipes.find(r=>r.id===id);if(!recipe||id==='bike'&&state.bike?.durability>0||id==='repair'&&(!state.bike||state.bike.durability>=100)||Object.entries(recipe.cost).some(([k,v])=>quantity(k)<v))return false;
+ if(state.chapter!=='mine'||state.floor<3||state.dead||bossFight||!site||site.kind!=='craft'||!state.worksites?.includes(site)||!near(site,1.65)||partyGuest())return false;
+ const recipe=craftRecipes.find(r=>r.id===id);if(!recipe||craftUnavailable(recipe))return false;
  for(const [k,v] of Object.entries(recipe.cost))state.inventory.find(i=>i.id===k).qty-=v;
- if(id==='bike')state.bike={durability:100,mounted:false};else if(id==='repair')state.bike.durability=100;else giveItem(id,1);
+ if(id==='bike')state.bike={durability:100,mounted:false};else if(id==='repair')state.bike.durability=100;else if(recipe.gear)recoverRankedGear(id,1);else giveItem(id,1);
  persistCampaign();return true;
 }
 function worksiteMenu(site){
  if(partyGuest()){notify('The host handles crafting and community supplies.');return}
  if(site.kind==='grub'){showModal('<small>FLOOR 2 · PEACEFUL GRUB COMMUNITY</small><h2>Grub settlement</h2><p>Small grubs trade salvaged parts and offer supplies. They do not fight crawlers.</p>'+button('grubTake',site.claimed?'Supplies collected':'Accept crafting supplies',site.claimed)+button('workClose','Leave'));$('#grubTake').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:2,fuel:1,food:2}))giveItem(id,n);persistCampaign();worksiteMenu(site)}}
- else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.map(r=>button('recipe-'+r.id,r.label+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),Object.entries(r.cost).some(([k,v])=>quantity(k)<v)||(r.id==='bike'&&state.bike?.durability>0)||(r.id==='repair'&&(!state.bike||state.bike.durability>=100)))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes)$('#recipe-'+r.id).onclick=()=>{if(craftAt(site,r.id))worksiteMenu(site)};if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
+ else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.filter(r=>state.floor>=(r.floor||3)).map(r=>button('recipe-'+r.id,r.label+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),craftUnavailable(r))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes){const btn=$('#recipe-'+r.id);if(btn)btn.onclick=()=>{if(craftAt(site,r.id)){render();worksiteMenu(site);notify('Crafted '+r.label)}}}if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
  $('#workClose').onclick=closeModal;
 }
 function rideWear(){
@@ -3090,7 +3116,7 @@ function moveStack(from,to,item,qty){
 function inspectOwned(item,duplicate=false){
   if(!item)return;
   const equipped=item.slot&&state.equipment?.[item.slot]===item.id;
-  const usable=item.effect||item.slot||['torch','tonic','shard','biscuit','food'].includes(item.id)||item.id.startsWith('box-');
+  const usable=item.effect||item.slot||['torch','tonic','shard','biscuit','food','field-kit','trauma-kit','mana-cell'].includes(item.id)||item.id.startsWith('box-');
   inspectItem(item,item.slot?(equipped?'Unequip':'Equip'):item.id.startsWith('box-')?'Open':'Use',
     usable&&!(duplicate&&equipped)?()=>useItem(item.id):null);
   if(!$('#inspectScreen').open)return;
@@ -3157,6 +3183,8 @@ function equipItem(item){
   else{apply(item,1);state.equipment[item.slot]=item.id}
 }
 function useItem(id,quick=false){if(personalMenusLocked()){lockHint();return}let it=state.inventory.find(i=>i.id===id&&i.qty>0);if(!it)return;
+if(id==='field-kit'){useFieldKit(it);return}
+if(['trauma-kit','mana-cell'].includes(id)){if(state.dead||bossFight||state.chapter!=='mine'||window.DCKNet?.inRoom)return;const hp=id==='trauma-kit',gain=Math.min(hp?80:50,hp?state.maxHp-state.hp:state.maxMp-state.mp);if(gain<=0&&(!hp||!conditionText())){notify('Nothing to restore.');return}if(hp)restoreHealth(gain);else state.mp+=gain;it.qty--;persistCampaign();render();notify((hp?'Health':'Mana')+' restored: '+gain);if(!quick)openTab('inventory');return}
 if(id==='box-Pet'){
   const reward=Math.random()<.08?'biscuit':'food';it.qty--;giveItem(reward,1);
   persistCampaign();render();backpack();inspectOwned(state.inventory.find(i=>i.id===reward&&i.qty>0));return
