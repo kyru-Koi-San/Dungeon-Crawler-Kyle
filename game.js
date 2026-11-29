@@ -979,11 +979,15 @@ function sanctuaryRecruit(q,p){
  if(recruitedCrawlers().some(a=>a.id===id))return false;
  const n={id,profile,trust:p.trust};if(!recruitRival(n))return false;p.recruited=true;recordReputation(id,1,'Welcomed a sanctuary crawler into the party');persistCampaign();return true;
 }
+function residentInteractionValid(q,p){
+ const h=state.hall;
+ return !!h&&!state.dead&&!personalMenusLocked()&&state.sanctuaries?.[h.index]===q&&p.wing===h.wing&&p.wing!=='departed'&&state.collapseLeft>120&&Math.hypot(p.x-h.x,p.y-h.y)<=1.6;
+}
 function sanctuaryResidentTalk(q,station){
- const p=q.residents?.find(v=>v.name===station.name);if(!p||p.recruited)return;
+ const p=q.residents?.find(v=>v.name===station.name);if(!p||p.recruited||!residentInteractionValid(q,p))return;
  const profile={...crawlerProfile(state.floor,station.seed),name:station.name},choices=[];
- if(!p.talked)choices.push({label:'Share your experiences (+1 trust)',run:()=>{if(!p.talked){p.talked=true;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
- if(!p.shared&&quantity('food')>0)choices.push({label:'Share a ration (+1 trust)',run:()=>{if(!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
+ if(!p.talked&&!partyGuest())choices.push({label:'Share your experiences (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!partyGuest()&&!p.talked){p.talked=true;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
+ if(!p.shared&&quantity('food')>0&&!partyGuest())choices.push({label:'Share a ration (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if((p.trust||0)>=2&&recruitedCrawlers().length<2&&state.chapter==='mine'&&state.collapseLeft>120&&!partyGuest())choices.push({label:'Invite to your party',run:()=>{if(sanctuaryRecruit(q,p)){closeModal();render();notify(p.name+' joined the party')}else sanctuaryResidentTalk(q,station)}});
  choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
 }
@@ -996,8 +1000,8 @@ function cookSanctuaryMeal(q,id){
  state.mealBuff={stat:recipe.stat,bonus:recipe.bonus,name:recipe.name};state[recipe.stat]=(state[recipe.stat]||0)+recipe.bonus;q.cooked=true;persistCampaign();return true;
 }
 function sanctuaryKitchen(q){
- showModal('<h2>Sanctuary kitchen</h2><p>Cook one recipe per sanctuary. Only one cooked meal bonus can be active, lasting until descent.</p>'+button('kitchenFree',q.mealUsed?'Hot meal already served':'Eat hot meal · Restore 20% HP',q.mealUsed||state.hp>=state.maxHp||partyGuest())+kitchenRecipes.map(r=>button('cook-'+r.id,r.name+' · +'+r.bonus+' '+r.stat+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),q.cooked||partyGuest()||Object.entries(r.cost).some(([k,v])=>quantity(k)<v))).join('')+button('kitchenLeave','Leave'));
- $('#kitchenFree').onclick=()=>{if(!q.mealUsed&&!partyGuest()&&state.hp<state.maxHp){q.mealUsed=true;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2));persistCampaign();render();sanctuaryKitchen(q)}};
+ showModal('<h2>Sanctuary kitchen</h2><p>Cook one recipe per sanctuary. Only one cooked meal bonus can be active, lasting until descent.</p>'+ (state.mealBuff?'<p>Active meal: '+safeAttr(state.mealBuff.name)+' · +'+state.mealBuff.bonus+' '+safeAttr(state.mealBuff.stat)+'. Cooking replaces this bonus.</p>':'<p>No active cooked meal.</p>')+''+button('kitchenFree',q.mealUsed?'Hot meal already served':'Eat hot meal · Restore 20% HP',q.mealUsed||state.hp>=state.maxHp||partyGuest())+kitchenRecipes.map(r=>button('cook-'+r.id,r.name+' · +'+r.bonus+' '+r.stat+' · '+Object.entries(r.cost).map(([k,v])=>v+' '+k).join(', '),q.cooked||partyGuest()||Object.entries(r.cost).some(([k,v])=>quantity(k)<v))).join('')+button('kitchenLeave','Leave'));
+ $('#kitchenFree').onclick=()=>{if(state.hall?.wing==='kitchen'&&state.sanctuaries?.[state.hall.index]===q&&!state.dead&&!personalMenusLocked()&&Math.hypot(state.hall.x-3,state.hall.y-2)<=1.6&&!q.mealUsed&&!partyGuest()&&state.hp<state.maxHp){q.mealUsed=true;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2));persistCampaign();render();sanctuaryKitchen(q)}};
  for(const r of kitchenRecipes)$('#cook-'+r.id).onclick=()=>{if(cookSanctuaryMeal(q,r.id)){render();sanctuaryKitchen(q);notify(r.name+' active until descent')}};
  $('#kitchenLeave').onclick=closeModal;
 }
