@@ -1653,7 +1653,7 @@ function populateSecrets(){
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
 function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;entities.push({type:'loot',name:'Concealed treasure chest',x:p.cx,y:p.cy,alive:true,contents:[{id:state.floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+state.floor*8},{id:'tonic',qty:2}]});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET CHAMBER DISCOVERED')}
-function breakableLoot(kind,floor){return [{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1}]}
+function breakableLoot(kind,floor){return [{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
 function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){
@@ -2074,10 +2074,28 @@ function cityGearBuy(site,id){
  const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));if(state.gold<price||!recoverRankedGear(id,1))return false;
  sold[id]=true;state.gold-=price;persistCampaign();return true;
 }
+function forgeUpgradeQuote(item){
+ const m=/^(.+)-([1-4])$/.exec(item?.id||'');if(!m||!item.slot)return null;
+ const base=rewardCatalog.find(q=>q.id===m[1]&&q.slot===item.slot);if(!base)return null;
+ const rank=Number(m[2])+1;return {id:base.id+'-'+rank,rank,gold:20+rank*15,scrap:rank*2,wire:rank-1,shard:item.slot==='charm'?rank:0};
+}
+function forgeUpgrade(site,item){
+ if(state.chapter!=='mine'||state.dead||bossFight||partyGuest()||site?.id!=='forge'||!(state.cityServices||[]).includes(site)||!near(site,1.6)||!state.inventory.includes(item))return false;
+ const q=forgeUpgradeQuote(item);if(!q||item.qty<1||state.gold<q.gold||quantity('scrap')<q.scrap||quantity('wire')<q.wire||quantity('shard')<q.shard)return false;
+ const worn=state.equipment?.[item.slot]===item.id&&item.qty===1;
+ if(worn)equipItem(item);item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);
+ state.gold-=q.gold;for(const k of ['scrap','wire','shard'])if(q[k])state.inventory.find(i=>i.id===k).qty-=q[k];
+ recoverRankedGear(q.id,1);if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
+}
+function forgeUpgradeMenu(site){
+ const items=state.inventory.filter(i=>i.qty>0&&forgeUpgradeQuote(i));
+ showModal('<small>IRON LANTERN FORGE</small><h2>Equipment enhancement</h2><p>Gold '+state.gold+' · Scrap '+quantity('scrap')+' · Wire '+quantity('wire')+' · Mana shards '+quantity('shard')+'</p><p>Upgrade one item at a time. Rank 5 is the maximum. Equipped single items stay equipped after enhancement.</p>'+items.map((i,n)=>{const q=forgeUpgradeQuote(i);return '<div class="campaign-task"><b>'+safeAttr(i.name)+' · Rank '+i.rank+' → '+q.rank+'</b><p>'+q.gold+' gold · '+q.scrap+' scrap · '+q.wire+' wire'+(q.shard?' · '+q.shard+' shards':'')+'</p>'+button('forgeUp'+n,'Enhance',state.gold<q.gold||quantity('scrap')<q.scrap||quantity('wire')<q.wire||quantity('shard')<q.shard)+'</div>'}).join('')+button('forgeUpBack','Back'));
+ items.forEach((i,n)=>$('#forgeUp'+n).onclick=()=>{if(forgeUpgrade(site,i)){render();forgeUpgradeMenu(site)}});$('#forgeUpBack').onclick=()=>cityGearMenu(site);
+}
 function cityGearMenu(site){
  const allowed=cityGearAllowed(site),stock=cityGearStock(site),sold=site.sold??={};
- showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+button('cityGearClose','Leave'));
- $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});$('#cityGearClose').onclick=closeModal;
+ showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms'):'')+button('cityGearClose','Leave'));
+ $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);$('#cityGearClose').onclick=closeModal;
 }
 function cityQuestClaim(site){
  if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!site.quest||site.quest.done||(campaignRecord().kills||0)-site.quest.start<4)return false;
