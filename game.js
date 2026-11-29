@@ -1396,6 +1396,11 @@ function drawGuildEntrance(q){
   ctx.restore();
 }
 const supplies={
+ 'silk-fiber':{name:'Silk fiber',icon:'≈',desc:'Rare spider silk for reinforced armor.'},
+ 'echo-dust':{name:'Echo dust',icon:'✧',desc:'Spectral residue for magical gear.'},
+ 'tempered-alloy':{name:'Tempered alloy',icon:'▧',desc:'Rare metal from armored creatures and caches.'},
+ 'venom-crystal':{name:'Venom crystal',icon:'◆',desc:'Fantasy monster crystal for advanced gear.'},
+ 'brine-pearl':{name:'Brine pearl',icon:'●',desc:'Rare aquatic material for protective charms.'},
  'field-kit':{name:'Field repair kit',icon:'⚒',desc:'Restore up to 30 condition to one equipped item outside battle. Solo only.'},
  'trauma-kit':{name:'Trauma kit',icon:'✚',desc:'Restore up to 80 HP and treat wounds outside battle. Solo only.'},
  'mana-cell':{name:'Condensed mana cell',icon:'◆',desc:'Restore up to 50 MP outside battle. Solo only.'},
@@ -1779,7 +1784,24 @@ function populateSecrets(){
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
 function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;entities.push({type:'loot',name:'Concealed treasure chest',x:p.cx,y:p.cy,alive:true,contents:[{id:state.floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+state.floor*8},{id:'tonic',qty:2}]});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET CHAMBER DISCOVERED')}
-function breakableLoot(kind,floor){return [{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
+const rareMaterialRules=[
+ {id:'silk-fiber',floor:5,sprites:['spider'],chance:.38},
+ {id:'echo-dust',floor:5,sprites:['wraith','mimic'],chance:.32},
+ {id:'tempered-alloy',floor:6,sprites:['bone-champion','beetle'],chance:.35},
+ {id:'venom-crystal',floor:10,sprites:['scorpion','spider'],chance:.28},
+ {id:'brine-pearl',floor:13,sprites:['eel','spider'],chance:.32}
+];
+function rareCorpseMaterial(e,floor,roll=Math.random){
+ if(!e||e.type!=='enemy'||e.boss||e.hatchling||e.passiveGrub||e.hostileCrawler)return null;
+ for(const r of rareMaterialRules.filter(r=>floor>=r.floor&&r.sprites.includes(e.sprite)).reverse())if(roll()<r.chance)return r.id;
+ return null;
+}
+function rareContainerMaterial(kind,floor,roll=Math.random){
+ if(kind!=='urn'&&kind!=='supply chest')return null;
+ if(roll()>=.12)return null;
+ return floor>=13?'brine-pearl':floor>=10?'venom-crystal':floor>=6?'tempered-alloy':floor>=5?'echo-dust':null;
+}
+function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor);return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
 function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){
@@ -1859,7 +1881,11 @@ const craftRecipes=[{id:'tonic',label:'Health potion',cost:{scrap:1,wire:1}},{id
  {id:'mana-cell',label:'Condensed mana cell',floor:4,cost:{shard:2,wire:1,fuel:1}},
  {id:'rail-hammer-2',label:'Forged rail hammer (Rank 2)',floor:4,gear:true,cost:{scrap:7,wire:3,fuel:2}},
  {id:'raincoat-3',label:'Reinforced raincoat (Rank 3)',floor:6,gear:true,cost:{scrap:6,rubber:5,wire:2}},
- {id:'storm-glass-3',label:'Stormglass pendant (Rank 3)',floor:8,gear:true,cost:{shard:5,wire:4,scrap:3}}
+ {id:'storm-glass-3',label:'Stormglass pendant (Rank 3)',floor:8,gear:true,cost:{shard:5,wire:4,scrap:3}},
+ {id:'echo-mail-3',label:'Echo mail (Rank 3)',floor:6,gear:true,cost:{'silk-fiber':3,'tempered-alloy':2,scrap:5}},
+ {id:'relay-maul-4',label:'Relay maul (Rank 4)',floor:10,gear:true,cost:{'tempered-alloy':4,'venom-crystal':2,wire:3}},
+ {id:'cinder-seal-4',label:'Cinder seal (Rank 4)',floor:10,gear:true,cost:{'echo-dust':4,'venom-crystal':2,shard:3}},
+ {id:'mirror-ward-5',label:'Mirror ward (Rank 5)',floor:13,gear:true,cost:{'brine-pearl':4,'echo-dust':3,shard:5}}
 ];
 function craftUnavailable(r){
  return state.floor<(r.floor||3)||!!(r.gear&&!rewardCatalog.some(b=>r.id.startsWith(b.id+'-')&&b.slot))||
@@ -4239,6 +4265,7 @@ function startLoot(containers,owner){
   const rows=[];
   for(const {source,name,index} of containers){
     source.contents??=index<0?[{id:'box-Bronze',qty:1}]:[{id:'gold',qty:5+Math.floor(Math.random()*10)},{id:Math.random()<.5?'tonic':'torch',qty:1}];
+    if(index>=0&&!source.rareMaterialRolled){source.rareMaterialRolled=true;const rare=rareCorpseMaterial(source,state.floor);if(rare)source.contents.push({id:rare,qty:1});}
     for(const item of source.contents)rows.push({...item,itemName:item.name,index,name,key:String(rows.length)});
   }
   if(!rows.length)return;
@@ -4250,7 +4277,7 @@ function drawLoot(session,canTake){
   const rows=session.rows.map(row=>{
     let heading=lastIndex===row.index?'':'<h3>'+safeAttr(row.name||session.name)+'</h3>';
     lastIndex=row.index;
-    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(row.icon||lootIcons[row.id]||'✦')+'</b><span>'+safeAttr(lootNames[row.id]||row.itemName||row.id)+'</span><span>×'+Number(row.qty)+'</span></button>';
+    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(row.icon||lootIcons[row.id]||supplies[row.id]?.icon||'✦')+'</b><span>'+safeAttr(lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id)+'</span><span>×'+Number(row.qty)+'</span></button>';
   }).join('');
   showModal('<small>GAME PAUSED</small><h2>Nearby loot</h2><p>'+(canTake?'Choose items from bodies and chests within three tiles.':'A party member is searching nearby containers.')+'</p><div class="loot-pocket">'+rows+'</div>'+(canTake?'<div class="bag-nav"><button id="takeAll">Take all</button><button id="leaveLoot">Leave</button></div>':''));
   if(!canTake)return;
@@ -4259,7 +4286,7 @@ function drawLoot(session,canTake){
     const row=session.rows.find(r=>String(r.key??r.id)===b.dataset.take);
     if(!row)return;
     const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
-    inspectItem({id:row.id,name:lootNames[row.id]||row.itemName||row.id,desc:row.desc||supplies[row.id]?.desc||desc[row.id]},'Take ×'+row.qty,()=>take(b.dataset.take));
+    inspectItem({id:row.id,name:lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id,desc:row.desc||supplies[row.id]?.desc||desc[row.id]},'Take ×'+row.qty,()=>take(b.dataset.take));
   });
   $('#takeAll').onclick=()=>take('all');$('#leaveLoot').onclick=closeModal;
 }
