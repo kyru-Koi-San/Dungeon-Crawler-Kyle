@@ -1844,10 +1844,10 @@ function merchantTonicPrice(floor,score=0){return Math.max(8,Math.ceil((15+Math.
 function merchantStanding(){return state.chapter==='mine'&&state.guildTrained===true?reputationRecord().score:0}
 function merchantTerms(){const score=merchantStanding(),factor=reputationPriceFactor(score);return reputationLabel(score)+' · '+(factor<1?Math.round((1-factor)*100)+'% discount':factor>1?Math.round((factor-1)*100)+'% surcharge':'Standard prices')}
 
-const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'},forge:{name:'Iron Lantern Forge',color:'#b66f49',npc:'Brann'},shadow:{name:'Veiled Exchange',color:'#6c6080',npc:'Vale'}};
+const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'},forge:{name:'Iron Lantern Forge',color:'#b66f49',npc:'Brann'},shadow:{name:'Veiled Exchange',color:'#6c6080',npc:'Vale'},pit:{name:'The Iron Pit',color:'#a34f45',npc:'Dax'}};
 function populateCityServices(){
- if(state.chapter!=='mine'||(state.cityServiceFloor===state.floor&&state.cityServiceVersion===2))return;
- if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=2;state.cityServices??=[];if(state.floor%6!==0)return;
+ if(state.chapter!=='mine'||(state.cityServiceFloor===state.floor&&state.cityServiceVersion===3))return;
+ if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=3;state.cityServices??=[];if(state.floor%6!==0)return;
  const start=state.hall?{x:state.hall.returnX,y:state.hall.returnY}:state,queue=[[start.x,start.y]],visited=new Set([start.x+','+start.y]),spots=[];
  const blocked=[state.relay,state.npc,state.wildAnimal,...(state.factionCamps||[]),...(state.worksites||[]),...(state.discoveries||[]),...(state.secrets||[]),...(state.scenery||[]),...(state.rivals||[]),...(state.sanctuaries||[]).map(q=>q.door||q)].filter(Boolean);
  for(let i=0;i<queue.length&&i<5000;i++){const [x,y]=queue[i],dist=Math.abs(x-start.x)+Math.abs(y-start.y);
@@ -1871,7 +1871,7 @@ const cityResidents=[
 function populateCityResidents(){
  if(state.chapter!=='mine'||state.cityResidentFloor===state.floor)return;
  state.cityResidentFloor=state.floor;state.cityResidents=[];if(state.floor%6!==0)return;
- for(const [i,site] of (state.cityServices||[]).entries()){
+ for(const [i,site] of (state.cityServices||[]).slice(0,cityResidents.length).entries()){
  const spot=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:site.x+dx,y:site.y+dy})).find(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!submerged(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y)&&!(state.cityServices||[]).some(p=>p.x===q.x&&p.y===q.y)&&!state.cityResidents.some(p=>p.x===q.x&&p.y===q.y));
  if(spot)state.cityResidents.push({...spot,hx:site.x,hy:site.y,i,wait:i*.35,dir:'down',siteId:site.id});
  }
@@ -1926,16 +1926,41 @@ function cityQuestMenu(site){
  $('#cityQuestAction').onclick=()=>{if(!near(site,1.6)||partyGuest())return;if(!site.quest){site.quest={start:campaignRecord().kills||0,done:false};persistCampaign();cityQuestMenu(site)}else if(cityQuestClaim(site)){render();cityQuestMenu(site)}};
  $('#cityQuestBack').onclick=()=>cityTavern(site);
 }
+function cityDiceResult(a,b){return a+b>=8?'win':a+b===7?'draw':'loss'}
+function cityDicePlay(site,roll=()=>1+Math.floor(Math.random()*6)){
+ if(partyGuest()||state.dead||bossFight||!near(site,1.6)||state.gold<5||(site.diceRounds||0)>=3)return false;
+ const a=roll(),b=roll(),result=cityDiceResult(a,b);state.gold-=5;state.gold+=result==='win'?12:result==='draw'?5:0;site.diceRounds=(site.diceRounds||0)+1;site.diceLast={a,b,result};persistCampaign();return true;
+}
+function cityDiceMenu(site){
+ const d=site.diceLast;showModal('<small>THE LAST LANTERN</small><h2>Seven Bells dice</h2><p>5 in-game gold per round. Roll two dice: 8–12 pays 12 gold total; 7 returns your stake; 2–6 loses it. Three rounds per tavern.</p><p>Gold: '+state.gold+' · Rounds left: '+(3-(site.diceRounds||0))+'</p>'+(d?'<p>Last roll: '+d.a+' + '+d.b+' · '+d.result.toUpperCase()+'</p>':'')+button('diceRoll','Roll dice · 5 gold',state.gold<5||(site.diceRounds||0)>=3)+button('diceBack','Back'));
+ $('#diceRoll').onclick=()=>{if(cityDicePlay(site)){render();cityDiceMenu(site)}};$('#diceBack').onclick=()=>cityTavern(site);
+}
+const pitRoles=['Vanguard','Reaver','Sentinel'];
+function cityPitStart(site){
+ if(partyGuest()||state.dead||bossFight||!near(site,1.6)||sanctuaryAt(state.x,state.y)||site.pitActive||(site.pitWins||0)>=3)return false;
+ const spot=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:site.x+dx,y:site.y+dy})).find(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!submerged(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y)&&!(q.x===state.x&&q.y===state.y));if(!spot){notify('No clear space for the match.');return false}
+ const round=site.pitWins||0,job=pitRoles[round],profile={...crawlerProfile(state.floor,81+round),name:['Iron Jax','Razor Nera','The Bell Knight'][round],job};
+ const hp=45+state.floor*6+round*25,e={...spot,type:'enemy',name:profile.name,sprite:'goblin',profile,hostileCrawler:true,cityPit:true,pitRound:round,hp,max:hp,atk:6+state.floor*2+round*4,armor:2+round*2,xp:20+state.floor*5,alive:true,cool:0,rosterVersion:2,contents:[{id:'gold',qty:5+state.floor}]};
+ site.pitActive=true;entities.push(e);closeModal();beginBoss(e);persistCampaign();return true;
+}
+function finishCityPit(e){
+ const site=(state.cityServices||[]).find(p=>p.id==='pit');if(!site||!site.pitActive||(site.pitWins||0)!==e.pitRound)return false;
+ site.pitActive=false;site.pitWins=(site.pitWins||0)+1;state.gold+=20+state.floor*2+e.pitRound*15;highlight('Iron Pit victory: '+e.name,20+e.pitRound*15);if(site.pitWins===3)awardBox(state.floor>=12?'Gold':'Silver');return true;
+}
+function cityPitMenu(site){
+ const wins=site.pitWins||0;showModal('<small>THE IRON PIT</small><h2>Dax the promoter</h2><p>Three optional duels. Real combat damage applies. Win all three for a bonus loot box. This is not a safe room.</p><p>Victories: '+wins+'/3</p>'+button('pitFight',wins>=3?'Tournament complete':site.pitActive?'Match already in progress':'Challenge '+['Iron Jax','Razor Nera','The Bell Knight'][wins],wins>=3||site.pitActive)+button('pitLeave','Leave'));
+ $('#pitFight').onclick=()=>cityPitStart(site);$('#pitLeave').onclick=closeModal;
+}
 function cityTavern(site){
  const cost=12,heal=Math.ceil(state.maxHp*.35);
- showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityQuest','Local contract: Clear the supply lane')+button('cityTavernBack','Leave'));
+ showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityQuest','Local contract: Clear the supply lane')+button('cityDice','Play Seven Bells dice')+button('cityTavernBack','Leave'));
  $('#cityMeal').onclick=()=>{if(site.meal||state.gold<cost||state.hp>=state.maxHp||!near(site,1.6)||partyGuest())return;site.meal=true;state.gold-=cost;restoreHealth(heal);persistCampaign();render();cityTavern(site)};
  $('#cityRumor').onclick=()=>{showModal('<h2>Local rumors</h2><p>'+safeAttr(relayFloors[state.floor-1][1])+'</p><p>Sound Salvage and Night Shift compete for supplies. Check their standings before accepting a contract.</p>'+button('cityRumorBack','Back'));$('#cityRumorBack').onclick=()=>cityTavern(site)};
- $('#cityQuest').onclick=()=>cityQuestMenu(site);$('#cityTavernBack').onclick=closeModal;
+ $('#cityDice').onclick=()=>cityDiceMenu(site);$('#cityQuest').onclick=()=>cityQuestMenu(site);$('#cityTavernBack').onclick=closeModal;
 }
 function cityServiceInteract(site){
  if(partyGuest()){notify('The host handles city services.');return}
- if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);
+ if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);else if(site.id==='pit')cityPitMenu(site);
 }
 function drawCityServices(visible){
  if(state.chapter!=='mine'||state.cityServiceFloor!==state.floor)return;
@@ -1988,12 +2013,13 @@ function guardianWarning(){
  setTimeout(()=>banner.remove(),2300);
 }
 function encounterAllies(b){
+ if(b.e.cityPit)return [];
  if(b.e.campRaid&&!partyGuest()){b.group=entities.map((e,i)=>({e,i})).filter(({e})=>e!==b.e&&e.alive&&e.hp>0&&e.campRaid===b.e.campRaid).map(({i})=>i);return b.group.map(i=>entities[i])}
  if(b.e.boss||b.e.localBoss||partyGuest()||state.floor<2)return [];
  b.group??=[];
  if(b.recruitTurn!==b.turn&&(b.turn===1||b.turn%3===0)){
  b.recruitTurn=b.turn;
- const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
+ const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&!e.cityPit&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
  const cap=Math.min(4,1+Math.floor((state.floor-2)/4));
  for(const {i} of nearby.slice(0,Math.max(0,cap-b.group.filter(i=>entities[i]?.alive).length)))b.group.push(i);
  }
@@ -2212,7 +2238,7 @@ function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action){const stage=$('.
 function bossScreen(){encounterScreen()}
 function resolvedStrike(d,e,intent,magical){if(d<=0)return 0;const armor=magical?Math.floor((e.armor||0)/3):e.armor||0;d=Math.max(1,d-armor);if(intent==='DEFENSIVE STANCE'&&!magical)d=Math.max(1,Math.floor(d*.5));if(magical&&['skeleton','bone-champion'].includes(e.sprite))d=Math.ceil(d*1.25);if(magical&&e.sprite==='wraith')d=Math.max(1,Math.floor(d*.75));return d}
 function bossTurn(action,strike){let b=bossFight;if(!b||state.dead)return;let e=b.e,intent=bossIntent(b),d=0,guard=false;if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);}const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog='';if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);e.alive=false;broadcastKill(e);e.deathAt=performance.now();state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
-state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
+state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
 if(!e.hatchling&&Math.random()<.08+state.floor*.003)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
