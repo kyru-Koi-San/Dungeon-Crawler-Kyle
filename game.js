@@ -1843,16 +1843,16 @@ function merchantTonicPrice(floor,score=0){return Math.max(8,Math.ceil((15+Math.
 function merchantStanding(){return state.chapter==='mine'&&state.guildTrained===true?reputationRecord().score:0}
 function merchantTerms(){const score=merchantStanding(),factor=reputationPriceFactor(score);return reputationLabel(score)+' · '+(factor<1?Math.round((1-factor)*100)+'% discount':factor>1?Math.round((factor-1)*100)+'% surcharge':'Standard prices')}
 
-const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'}};
+const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'},forge:{name:'Iron Lantern Forge',color:'#b66f49',npc:'Brann'},shadow:{name:'Veiled Exchange',color:'#6c6080',npc:'Vale'}};
 function populateCityServices(){
- if(state.chapter!=='mine'||state.cityServiceFloor===state.floor)return;
- state.cityServiceFloor=state.floor;state.cityServices=[];if(state.floor%6!==0)return;
+ if(state.chapter!=='mine'||(state.cityServiceFloor===state.floor&&state.cityServiceVersion===2))return;
+ if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=2;state.cityServices??=[];if(state.floor%6!==0)return;
  const start=state.hall?{x:state.hall.returnX,y:state.hall.returnY}:state,queue=[[start.x,start.y]],visited=new Set([start.x+','+start.y]),spots=[];
  const blocked=[state.relay,state.npc,state.wildAnimal,...(state.factionCamps||[]),...(state.worksites||[]),...(state.discoveries||[]),...(state.secrets||[]),...(state.scenery||[]),...(state.rivals||[]),...(state.sanctuaries||[]).map(q=>q.door||q)].filter(Boolean);
  for(let i=0;i<queue.length&&i<5000;i++){const [x,y]=queue[i],dist=Math.abs(x-start.x)+Math.abs(y-start.y);
  if(dist>=5&&dist<=28&&tile(x,y)===1&&!solid(x,y)&&!sanctuaryAt(x,y)&&!inArena(x,y)&&!hazardAt(x,y)&&!submerged(x,y)&&!blocked.some(p=>Math.hypot(p.x-x,p.y-y)<2.5)&&!entities.some(e=>e.alive&&Math.hypot(e.x-x,e.y-y)<2)&&[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>tile(x+a,y+b)===1&&!solid(x+a,y+b)).length>=3)spots.push({x,y});
  if(dist>=32)continue;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b,k=nx+','+ny;if(visited.has(k)||tile(nx,ny)!==1||solid(nx,ny)||inArena(nx,ny))continue;visited.add(k);queue.push([nx,ny])}}
- const random=rng(state.floor*6143);for(const id of Object.keys(cityServices)){const available=spots.filter(p=>state.cityServices.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=4));if(!available.length)break;state.cityServices.push({...available[Math.floor(random()*available.length)],id})}
+ const random=rng(state.floor*6143);for(const id of Object.keys(cityServices)){if(state.cityServices.some(p=>p.id===id))continue;const available=spots.filter(p=>state.cityServices.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=4));if(!available.length)break;state.cityServices.push({...available[Math.floor(random()*available.length)],id})}
 }
 function citySupplyPrice(id,score){const base={tonic:20,torch:8,shard:18,food:10}[id];return base?Math.max(1,Math.ceil(base*reputationPriceFactor(score))):0}
 function citySupplyMenu(site){
@@ -1860,16 +1860,43 @@ function citySupplyMenu(site){
  showModal('<small>CITY SUPPLIES</small><h2>Quartermaster Tavi</h2><p>Gold: '+state.gold+' · Limited stock per city.</p>'+stock.map(id=>{const price=citySupplyPrice(id,merchantStanding());return '<button class="widebtn" data-city-buy="'+id+'" '+(!site.stock[id]||state.gold<price?'disabled':'')+'>'+({tonic:'Health tonic',torch:'Torch',shard:'Mana shard',food:'Food'}[id])+' · '+price+' gold · '+site.stock[id]+' left</button>'}).join('')+button('citySupplyBack','Leave'));
  $('[data-city-buy]').forEach(b=>b.onclick=()=>{const id=b.dataset.cityBuy,price=citySupplyPrice(id,merchantStanding());if(partyGuest()||!near(site,1.6)||!stock.includes(id)||site.stock[id]<=0||state.gold<price)return;site.stock[id]--;state.gold-=price;giveItem(id,1);persistCampaign();render();citySupplyMenu(site)});$('#citySupplyBack').onclick=closeModal;
 }
+function cityGearStock(site){
+ const rank=Math.min(5,1+Math.floor(state.floor/6)),shadow=site.id==='shadow';
+ const ids=shadow?['mirror-ward','cinder-seal','relay-maul']:['rail-hammer','echo-mail','bell-ring'];
+ return ids.map((id,i)=>({id:id+'-'+rank,base:rewardCatalog.find(q=>q.id===id),rank,price:Math.ceil((shadow?85:50)+rank*22+i*5)})).filter(q=>q.base);
+}
+function cityGearAllowed(site){return site.id==='forge'||site.id==='shadow'&&factionRecord('night').standing>=3}
+function cityGearBuy(site,id){
+ if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!cityGearAllowed(site))return false;
+ const q=cityGearStock(site).find(v=>v.id===id),sold=site.sold??={};if(!q||sold[id])return false;
+ const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));if(state.gold<price||!recoverRankedGear(id,1))return false;
+ sold[id]=true;state.gold-=price;persistCampaign();return true;
+}
+function cityGearMenu(site){
+ const allowed=cityGearAllowed(site),stock=cityGearStock(site),sold=site.sold??={};
+ showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+button('cityGearClose','Leave'));
+ $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});$('#cityGearClose').onclick=closeModal;
+}
+function cityQuestClaim(site){
+ if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!site.quest||site.quest.done||(campaignRecord().kills||0)-site.quest.start<4)return false;
+ site.quest.done=true;state.gold+=40+state.floor*3;state.xp+=30+state.floor*2;awardBox('Silver');recordReputation('city-supply-lane-'+state.floor,2,'Cleared the city supply lane');checkLevel();persistCampaign();return true;
+}
+function cityQuestMenu(site){
+ const q=site.quest,progress=q?Math.max(0,(campaignRecord().kills||0)-q.start):0;
+ showModal('<small>THE LAST LANTERN · LOCAL CONTRACT</small><h2>Clear the supply lane</h2><p>Jun needs the routes clear for the next delivery. Defeat four hostile mobs after accepting this contract, then return before the floor collapses.</p><p>Progress: '+Math.min(progress,4)+'/4 · Reward: '+(40+state.floor*3)+' gold, XP, Silver loot box and +2 reputation.</p>'+button('cityQuestAction',q?.done?'Reward claimed':q?'Claim reward':'Accept contract',!!q?.done||!!q&&progress<4)+button('cityQuestBack','Back'));
+ $('#cityQuestAction').onclick=()=>{if(!near(site,1.6)||partyGuest())return;if(!site.quest){site.quest={start:campaignRecord().kills||0,done:false};persistCampaign();cityQuestMenu(site)}else if(cityQuestClaim(site)){render();cityQuestMenu(site)}};
+ $('#cityQuestBack').onclick=()=>cityTavern(site);
+}
 function cityTavern(site){
  const cost=12,heal=Math.ceil(state.maxHp*.35);
- showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityTavernBack','Leave'));
+ showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityQuest','Local contract: Clear the supply lane')+button('cityTavernBack','Leave'));
  $('#cityMeal').onclick=()=>{if(site.meal||state.gold<cost||state.hp>=state.maxHp||!near(site,1.6)||partyGuest())return;site.meal=true;state.gold-=cost;restoreHealth(heal);persistCampaign();render();cityTavern(site)};
  $('#cityRumor').onclick=()=>{showModal('<h2>Local rumors</h2><p>'+safeAttr(relayFloors[state.floor-1][1])+'</p><p>Sound Salvage and Night Shift compete for supplies. Check their standings before accepting a contract.</p>'+button('cityRumorBack','Back'));$('#cityRumorBack').onclick=()=>cityTavern(site)};
- $('#cityTavernBack').onclick=closeModal;
+ $('#cityQuest').onclick=()=>cityQuestMenu(site);$('#cityTavernBack').onclick=closeModal;
 }
 function cityServiceInteract(site){
  if(partyGuest()){notify('The host handles city services.');return}
- if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);
+ if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);
 }
 function drawCityServices(visible){
  if(state.chapter!=='mine'||state.cityServiceFloor!==state.floor)return;
