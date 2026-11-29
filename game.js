@@ -375,6 +375,18 @@ const crawlerFactions={
 function factionRecord(id){const records=state.factions??={};return records[id]??={standing:0,events:[]}}
 function factionStanding(n){return n>=6?'Allied':n>=3?'Friendly':n<=-3?'Rival':'Neutral'}
 function changeFaction(id,event,delta){const f=factionRecord(id);if(f.events.includes(event))return false;f.events.push(event);f.standing=Math.max(-20,Math.min(20,f.standing+delta));return true}
+const factionGear=[
+ {group:'salvage',id:'salvage-bulwark',name:'Salvage Bulwark',slot:'armor',look:'mail',icon:'⬟',mods:{armor:7,power:1},price:85},
+ {group:'night',id:'nightshift-cutter',name:'Night Shift Cutter',slot:'weapon',look:'knife',icon:'⚔',mods:{power:9,armor:-1},price:90},
+ {group:'lantern',id:'lantern-sigil',name:'Lantern Sigil',slot:'charm',look:'glass',icon:'◆',mods:{spellBonus:6,armor:2},price:85}
+];
+function factionShop(){
+ if(state.chapter!=='mine'||!state.guildTrained||state.dead||bossFight||partyGuest())return;
+ const owned=state.factionGearClaimed??={};
+ showModal('<small>GUILD QUARTERMASTER</small><h2>Faction equipment</h2><p>Gold: '+state.gold+' · Requires Floor 4 and Allied standing (+6). One purchase per design per campaign.</p>'+factionGear.map(q=>'<div class="campaign-task"><b>'+q.name+' · '+crawlerFactions[q.group].name+'</b><p>'+Object.entries(rankedModifiers(q,2)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-faction-gear="'+q.id+'" '+(owned[q.id]||state.floor<4||factionRecord(q.group).standing<6||state.gold<q.price?'disabled':'')+'>'+(owned[q.id]?'Purchased':state.floor<4?'Unlocks on Floor 4':factionRecord(q.group).standing<6?'Requires Allied standing':'Buy · '+q.price+' gold')+'</button></div>').join('')+button('factionShopBack','Contracts'));
+ $('[data-faction-gear]').forEach(b=>b.onclick=()=>{const q=factionGear.find(v=>v.id===b.dataset.factionGear);if(!q||owned[q.id]||state.floor<4||factionRecord(q.group).standing<6||state.gold<q.price)return;if(!recoverRankedGear(q.id+'-2',1))return;owned[q.id]=true;state.gold-=q.price;persistCampaign();render();factionShop()});
+ $('#factionShopBack').onclick=factionBoard;
+}
 function factionContracts(){
  const r=campaignRecord(),f=state.floor;
  return [
@@ -383,12 +395,13 @@ function factionContracts(){
  {id:'survey',group:'lantern',title:'Chart the unknown',need:2,progress:r.finds||0,gate:5,reward:30}
  ].map(q=>({...q,key:f+'-'+q.id}));
 }
+function factionRival(id){return id==='salvage'?'night':id==='night'?'salvage':null}
 function factionBoard(){
  if(state.chapter!=='mine'||!state.guildTrained||state.dead||bossFight||partyGuest())return;
  const records=state.factionContracts??={},score=reputationRecord().score,contracts=factionContracts();
- showModal('<small>CRAWLER GUILD · FLOOR '+state.floor+'</small><h2>Faction contracts</h2><p>Independent crews post requests for the floor you are on. Finish and claim them before descending. Reputation is required for some offers.</p>'+Object.entries(crawlerFactions).map(([id,g])=>'<p><b>'+g.name+' · '+factionStanding(factionRecord(id).standing)+'</b><br>'+g.motive+'</p>').join('')+contracts.map(q=>{const status=records[q.key],eligible=score>=q.gate||q.gate===0;return '<div class="campaign-task"><b>'+q.title+' · '+crawlerFactions[q.group].name+'</b><small>'+Math.min(q.progress,q.need)+' / '+q.need+' · '+q.reward+' gold + XP</small><button class="widebtn" data-faction-contract="'+q.id+'" '+(status==='claimed'||(!status&&!eligible)||(status==='accepted'&&q.progress<q.need)?'disabled':'')+'>'+(status==='claimed'?'Claimed':status==='accepted'?(q.progress>=q.need?'Claim reward':'In progress'):eligible?'Accept contract':'Requires reputation '+q.gate)+'</button></div>'}).join('')+button('factionBack','Back'));
- $('[data-faction-contract]').forEach(b=>b.onclick=()=>{const q=factionContracts().find(v=>v.id===b.dataset.factionContract);if(!q)return;const status=records[q.key];if(!status){if(q.gate>0&&reputationRecord().score<q.gate)return;records[q.key]='accepted'}else if(status==='accepted'&&q.progress>=q.need){records[q.key]='claimed';state.gold+=q.reward;state.xp+=15+state.floor*3;changeFaction(q.group,q.key,2);checkLevel();feed('Faction contract complete: '+safeAttr(q.title))}persistCampaign();render();factionBoard()});
- $('#factionBack').onclick=closeModal;
+ showModal('<small>CRAWLER GUILD · FLOOR '+state.floor+'</small><h2>Faction contracts</h2><p>Independent crews post requests for the floor you are on. Finish and claim them before descending. Reputation is required for some offers.</p>'+Object.entries(crawlerFactions).map(([id,g])=>'<p><b>'+g.name+' · '+factionStanding(factionRecord(id).standing)+'</b><br>'+g.motive+'</p>').join('')+contracts.map(q=>{const status=records[q.key],eligible=score>=q.gate||q.gate===0;return '<div class="campaign-task"><b>'+q.title+' · '+crawlerFactions[q.group].name+'</b><small>'+Math.min(q.progress,q.need)+' / '+q.need+' · '+q.reward+' gold + XP</small><button class="widebtn" data-faction-contract="'+q.id+'" '+(status==='claimed'||(!status&&!eligible)||(status==='accepted'&&q.progress<q.need)?'disabled':'')+'>'+(status==='claimed'?'Claimed':status==='accepted'?(q.progress>=q.need?'Claim reward':'In progress'):eligible?'Accept contract':'Requires reputation '+q.gate)+'</button></div>'}).join('')+ '<p>Sound Salvage and Night Shift compete for resources. Completing either crew’s contracts costs 1 standing with the other. Lantern Pact remains neutral.</p>'+button('factionShopOpen','Faction equipment')+button('factionBack','Back'));
+ $('[data-faction-contract]').forEach(b=>b.onclick=()=>{const q=factionContracts().find(v=>v.id===b.dataset.factionContract);if(!q)return;const status=records[q.key];if(!status){if(q.gate>0&&reputationRecord().score<q.gate)return;records[q.key]='accepted'}else if(status==='accepted'&&q.progress>=q.need){records[q.key]='claimed';state.gold+=q.reward;state.xp+=15+state.floor*3;changeFaction(q.group,q.key,2);const rival=factionRival(q.group);if(rival)changeFaction(rival,'rival-'+q.key,-1);checkLevel();feed('Faction contract complete: '+safeAttr(q.title))}persistCampaign();render();factionBoard()});
+ $('#factionShopOpen').onclick=factionShop;$('#factionBack').onclick=closeModal;
 }
 function reputationRecord(){return state.reputation??={score:0,events:[]}}
 function reputationLabel(score){return score>=8?'Trusted':score>=3?'Helpful':score<=-8?'Feared':score<=-3?'Distrusted':'Unknown'}
@@ -2140,6 +2153,7 @@ function inspectOwned(item,duplicate=false){
 }
 function unlock(n,tier=null){if(!achievementsLive()){queuePreCrawl(n,tier);return}if(!state.achievements.includes(n)){state.achievements.push(n);if(tier)(state.achievementPrizes??={})[n]=tier;achievementBanner(n,tier);feed('Achievement unlocked: <b>'+n+'</b>.');}}
 const rewardCatalog=[
+ ...factionGear.map(({price,group,...item})=>({...item,factionExclusive:true})),
  {id:'cage-cleaver',name:'Cage cleaver',slot:'weapon',look:'knife',icon:'⚔',mods:{power:9,armor:-1}},
  {id:'relay-maul',name:'Relay maul',slot:'weapon',look:'hammer',icon:'⚒',mods:{power:11,spellBonus:-2}},
  {id:'warden-plate',name:'Warden plate',slot:'armor',look:'mail',icon:'⬟',mods:{armor:8,power:-1}},
@@ -2157,7 +2171,7 @@ const rewardCatalog=[
 ];
 function rankedModifiers(base,rank){return Object.fromEntries(Object.entries(base.mods||{}).map(([key,n])=>[key,n>0?n+(rank-1)*(base.slot==='armor'||base.slot==='weapon'?2:1):n]))}
 function rollReward(tier){
-  const pool=rewardCatalog.filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||['Gold','Legendary','Celestial'].includes(tier));
+  const pool=rewardCatalog.filter(i=>!i.factionExclusive).filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||['Gold','Legendary','Celestial'].includes(tier));
   // Premium boxes favor equipment for empty slots, without changing the reward rank.
   const missing=pool.filter(i=>i.slot&&!state.equipment?.[i.slot]&&!state.inventory.some(owned=>owned.slot===i.slot&&owned.qty>0));
   const choices=['Gold','Legendary','Celestial'].includes(tier)&&missing.length&&Math.random()<.65?missing:pool;
