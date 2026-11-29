@@ -1396,6 +1396,9 @@ function drawGuildEntrance(q){
   ctx.restore();
 }
 const supplies={
+ 'gem-ruby':{name:'Ruby',icon:'◆',desc:'Rare gemstone. Socket at the Iron Lantern Forge for +2 power.'},
+ 'gem-sapphire':{name:'Sapphire',icon:'◆',desc:'Rare gemstone. Socket at the forge for +3 spell damage.'},
+ 'gem-emerald':{name:'Emerald',icon:'◆',desc:'Rare gemstone. Socket at the forge for +2 armor.'},
  scrap:{name:'Metal scrap',icon:'▧',desc:'Crafting material.'},
  rubber:{name:'Rubber strips',icon:'◉',desc:'Crafting material.'},
  wire:{name:'Copper wire',icon:'〰',desc:'Crafting material.'},
@@ -2221,6 +2224,40 @@ function forgeRuneMenu(site){
  items.forEach((i,n)=>$('#forgeRune'+n).onclick=()=>{if(forgeRune(site,i)){render();forgeRuneMenu(site)}});
  $('#forgeRuneBack').onclick=()=>cityGearMenu(site);
 }
+const socketGems={
+ ruby:{name:'Ruby',stat:'power',bonus:2},
+ sapphire:{name:'Sapphire',stat:'spellBonus',bonus:3},
+ emerald:{name:'Emerald',stat:'armor',bonus:2}
+};
+function socketedGear(id,qty){
+ const m=/^(.+)-gem-(ruby|sapphire|emerald)$/.exec(id);if(!m)return null;
+ const raw=m[1],gem=socketGems[m[2]],rankMatch=/^(.+)-([1-5])$/.exec(raw);
+ let item=enchantedGear(raw,qty);
+ if(!item&&rankMatch){const base=rewardCatalog.find(v=>v.id===rankMatch[1]&&v.slot&&!v.signature),rank=Number(rankMatch[2]);if(base)item={...base,id:raw,rank,qty,mods:rankedModifiers(base,rank)}}
+ if(!item||item.rank<3||item.signature)return null;
+ const mods={...item.mods,[gem.stat]:(item.mods[gem.stat]||0)+gem.bonus};
+ return {...item,id,qty,mods,gem:m[2],name:item.name+' · '+gem.name,desc:'Socketed equipment · '+Object.entries(mods).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')};
+}
+function socketQuote(item,key){
+ if(!item||item.qty<1||item.gem||!Object.hasOwn(socketGems,key))return null;
+ const id=item.id+'-gem-'+key;return socketedGear(id,1)?{id,gold:45,wire:1}:null;
+}
+function forgeSocket(site,item,key){
+ if(state.chapter!=='mine'||state.dead||bossFight||window.DCKNet?.inRoom||site?.id!=='forge'||!(state.cityServices||[]).includes(site)||!near(site,1.6)||!state.inventory.includes(item))return false;
+ const q=socketQuote(item,key);if(!q||state.gold<q.gold||quantity('wire')<q.wire||quantity('gem-'+key)<1)return false;
+ const worn=state.equipment?.[item.slot]===item.id&&item.qty===1,condition=state.gearCondition?.[item.id]?.value??100;
+ if(worn)equipItem(item);item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);
+ state.gold-=q.gold;state.inventory.find(i=>i.id==='wire').qty--;state.inventory.find(i=>i.id==='gem-'+key).qty--;
+ recoverRankedGear(q.id,1);const prior=state.gearCondition?.[q.id]?.value??100;(state.gearCondition??={})[q.id]={id:q.id,value:Math.min(condition,prior)};
+ if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
+}
+function forgeSocketMenu(site){
+ const keys=Object.keys(socketGems),items=state.inventory.filter(i=>keys.some(k=>socketQuote(i,k)));
+ showModal('<small>IRON LANTERN FORGE</small><h2>Gem sockets</h2><p>Rank 3–5 equipment accepts one permanent gemstone, including runed gear. Engrave runes and upgrade rank first. Solo only. Each socket costs 45 gold, one wire and one gem.</p><p>'+keys.map(k=>socketGems[k].name+' ×'+quantity('gem-'+k)).join(' · ')+'</p>'+items.map((i,n)=>'<div class="campaign-task"><b>'+safeAttr(i.name)+'</b>'+keys.map(k=>button('socket'+n+k,socketGems[k].name+' · +'+socketGems[k].bonus+' '+socketGems[k].stat,!!window.DCKNet?.inRoom||state.gold<45||quantity('wire')<1||quantity('gem-'+k)<1)).join('')+'</div>').join('')+(!items.length?'<p>No eligible equipment.</p>':'')+button('socketBack','Back'));
+ items.forEach((i,n)=>keys.forEach(k=>$('#socket'+n+k).onclick=()=>{if(forgeSocket(site,i,k)){render();forgeSocketMenu(site)}}));
+ $('#socketBack').onclick=()=>cityGearMenu(site);
+}
+function guardianGem(floor){return 'gem-'+['ruby','sapphire','emerald'][(floor-3)%3]}
 function forgeUpgradeQuote(item){
  const m=/^(.+)-([1-4])$/.exec(item?.id||'');if(!m||!item.slot)return null;
  const base=rewardCatalog.find(q=>q.id===m[1]&&q.slot===item.slot);if(!base)return null;
@@ -2239,13 +2276,13 @@ function forgeUpgradeMenu(site){
  showModal('<small>IRON LANTERN FORGE</small><h2>Equipment enhancement</h2><p>Gold '+state.gold+' · Scrap '+quantity('scrap')+' · Wire '+quantity('wire')+' · Mana shards '+quantity('shard')+'</p><p>Upgrade one item at a time. Rank 5 is the maximum. Equipped single items stay equipped after enhancement.</p>'+items.map((i,n)=>{const q=forgeUpgradeQuote(i);return '<div class="campaign-task"><b>'+safeAttr(i.name)+' · Rank '+i.rank+' → '+q.rank+'</b><p>'+q.gold+' gold · '+q.scrap+' scrap · '+q.wire+' wire'+(q.shard?' · '+q.shard+' shards':'')+'</p>'+button('forgeUp'+n,'Enhance',state.gold<q.gold||quantity('scrap')<q.scrap||quantity('wire')<q.wire||quantity('shard')<q.shard)+'</div>'}).join('')+button('forgeUpBack','Back'));
  items.forEach((i,n)=>$('#forgeUp'+n).onclick=()=>{if(forgeUpgrade(site,i)){render();forgeUpgradeMenu(site)}});$('#forgeUpBack').onclick=()=>cityGearMenu(site);
 }
-function dismantleQuote(item){if(!item?.slot||!item.rank||item.signature||item.qty<=0||state.equipment?.[item.slot]===item.id&&item.qty<=1)return null;return {scrap:Math.max(1,item.rank),wire:Math.max(0,item.rank-1),shard:item.slot==='charm'?1:0}}
+function dismantleQuote(item){if(!item?.slot||!item.rank||item.signature||item.gem||item.qty<=0||state.equipment?.[item.slot]===item.id&&item.qty<=1)return null;return {scrap:Math.max(1,item.rank),wire:Math.max(0,item.rank-1),shard:item.slot==='charm'?1:0}}
 function dismantleGear(site,item){if(!site||site.id!=='forge'||!(state.cityServices||[]).includes(site)||!near(site,1.6)||partyGuest()||state.dead||bossFight||!state.inventory.includes(item))return false;const q=dismantleQuote(item);if(!q)return false;item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);for(const [id,n] of Object.entries(q))if(n)giveItem(id,n);persistCampaign();return true}
 function dismantleMenu(site){const items=state.inventory.filter(dismantleQuote);showModal('<small>IRON LANTERN FORGE</small><h2>Dismantle spare gear</h2><p>Recover crafting materials from unwanted items. Equipped last copies and signature gear are protected.</p>'+items.map((i,n)=>button('dismantle'+n,safeAttr(i.name)+' · Rank '+i.rank+' → '+Object.entries(dismantleQuote(i)).filter(([k,v])=>v).map(([k,v])=>v+' '+k).join(', '))).join('')+button('dismantleBack','Back'));items.forEach((i,n)=>$('#dismantle'+n).onclick=()=>{showModal('<h2>Dismantle '+safeAttr(i.name)+'?</h2><p>This permanently consumes one copy.</p>'+button('dismantleConfirm','Dismantle')+button('dismantleCancel','Cancel'));$('#dismantleConfirm').onclick=()=>{if(dismantleGear(site,i))render();dismantleMenu(site)};$('#dismantleCancel').onclick=()=>dismantleMenu(site)});$('#dismantleBack').onclick=()=>cityGearMenu(site)}
 function cityGearMenu(site){
  const allowed=cityGearAllowed(site),stock=cityGearStock(site),sold=site.sold??={};
- showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms')+button('dismantleOpen','Dismantle spare equipment')+button('forgeRuneOpen','Engrave elemental runes')+button('forgeRepairOpen','Repair equipped equipment'):'')+button('cityGearClose','Leave'));
- $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);if($('#dismantleOpen'))$('#dismantleOpen').onclick=()=>dismantleMenu(site);if($('#forgeRuneOpen'))$('#forgeRuneOpen').onclick=()=>forgeRuneMenu(site);if($('#forgeRepairOpen'))$('#forgeRepairOpen').onclick=()=>forgeRepairMenu(site);$('#cityGearClose').onclick=closeModal;
+ showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms')+button('dismantleOpen','Dismantle spare equipment')+button('forgeRuneOpen','Engrave elemental runes')+button('forgeRepairOpen','Repair equipped equipment')+button('forgeSocketOpen','Socket rare gemstones'):'')+button('cityGearClose','Leave'));
+ $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);if($('#dismantleOpen'))$('#dismantleOpen').onclick=()=>dismantleMenu(site);if($('#forgeRuneOpen'))$('#forgeRuneOpen').onclick=()=>forgeRuneMenu(site);if($('#forgeRepairOpen'))$('#forgeRepairOpen').onclick=()=>forgeRepairMenu(site);if($('#forgeSocketOpen'))$('#forgeSocketOpen').onclick=()=>forgeSocketMenu(site);$('#cityGearClose').onclick=closeModal;
 }
 function cityQuestClaim(site){
  if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!site.quest||site.quest.done||(campaignRecord().kills||0)-site.quest.start<4)return false;
@@ -2756,7 +2793,7 @@ if(milestones[state.kills])ridiculous(...milestones[state.kills]);
 if(!e.hatchling&&Math.random()<.08+state.floor*.003)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
 if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true});
 closeModal();if(state.kills===1){unlock('First blood');ridiculous('Local Pest Control')}checkLevel();feed(e.name+' falls. Search its belongings with Loot.');persistCampaign();render();return
-}recordGuardian(state.floor,e.name,b.turn,b.guards||0);state.xp+=e.xp+100;state.gold+=250+state.floor*50;if(window.DCKNet?.isHost)for(let [id,p] of Object.entries(netPlayers))if(p.floor===state.floor&&Math.hypot(p.x-e.x,p.y-e.y)<=8)window.DCKNet.sendReward(id,50,e.xp||100,'tonic',{floor:state.floor,name:e.name});giveItem('tonic',2+Math.floor(state.floor/6));if(state.floor>=6)giveItem('shard',2);if(state.achievements.includes('Management Has Been Terminated'))awardBox('Gold');else ridiculous('Management Has Been Terminated','Gold');awardBox(guardianRewardTier(state.floor));checkLevel();$('#bossbar').classList.add('hidden');bossFight=null;showModal('<h2>GUARDIAN DEFEATED</h2><p>Two premium loot boxes and bonus gold awarded. Loot the remains in the dungeon.</p><button class="widebtn" id="bossDone">CONTINUE</button>');if(state.floor===3&&state.foundKeeper){state.minersFree=true;caption('Iven','Hear that? Three bells. The cage is moving. My crew is going home.',true)}$('#bossDone').onclick=closeModal;save();render();return}let hit=Math.max(1,Math.floor((e.atk*(intent==='AIMED SHOT'?1.5:intent==='DEVASTATING STRIKE'?1.7:intent==='ENRAGED ATTACK'?1.25:1)-state.armor)*(guard?.25:1)));partyRoundDamage(b,e);if(intent==='BUDDING'&&hatchGrub(e)){b.log='The grub splits. A hatchling wriggles onto the floor beside it.';b.turn++;persistCampaign();sendPartyWorld();bossScreen();render();return}
+}recordGuardian(state.floor,e.name,b.turn,b.guards||0);state.xp+=e.xp+100;state.gold+=250+state.floor*50;if(window.DCKNet?.isHost)for(let [id,p] of Object.entries(netPlayers))if(p.floor===state.floor&&Math.hypot(p.x-e.x,p.y-e.y)<=8)window.DCKNet.sendReward(id,50,e.xp||100,'tonic',{floor:state.floor,name:e.name});giveItem('tonic',2+Math.floor(state.floor/6));if(state.floor>=6)giveItem('shard',2);if(state.floor>=3&&!window.DCKNet?.inRoom){const gem=guardianGem(state.floor);giveItem(gem,1);feed('Guardian gemstone recovered: '+supplies[gem].name)}if(state.achievements.includes('Management Has Been Terminated'))awardBox('Gold');else ridiculous('Management Has Been Terminated','Gold');awardBox(guardianRewardTier(state.floor));checkLevel();$('#bossbar').classList.add('hidden');bossFight=null;showModal('<h2>GUARDIAN DEFEATED</h2><p>Two premium loot boxes and bonus gold awarded. Loot the remains in the dungeon.</p><button class="widebtn" id="bossDone">CONTINUE</button>');if(state.floor===3&&state.foundKeeper){state.minersFree=true;caption('Iven','Hear that? Three bells. The cage is moving. My crew is going home.',true)}$('#bossDone').onclick=closeModal;save();render();return}let hit=Math.max(1,Math.floor((e.atk*(intent==='AIMED SHOT'?1.5:intent==='DEVASTATING STRIKE'?1.7:intent==='ENRAGED ATTACK'?1.25:1)-state.armor)*(guard?.25:1)));partyRoundDamage(b,e);if(intent==='BUDDING'&&hatchGrub(e)){b.log='The grub splits. A hatchling wriggles onto the floor beside it.';b.turn++;persistCampaign();sendPartyWorld();bossScreen();render();return}
 if(intent==='SOUL SIPHON'&&!guard){const drain=Math.min(state.mp,5+Math.floor(state.floor/2));state.mp-=drain;e.hp=Math.min(e.max,e.hp+Math.max(3,drain*2));hit+=Math.floor(state.floor/2)}
 if(intent==='SICKENING MIST')mistCloud(e);
 if(intent==='SICKENING MIST'&&!guard)(state.wounds??={}).sick=true;
@@ -4175,6 +4212,7 @@ function processGuestDrop(d){
  window.DCKNet.sendDropResult(d.id,nonce,ok);sendPartyWorld();render();
 }
 function recoverRankedGear(id,qty){
+ const socketed=socketedGear(id,qty);if(socketed){const old=state.inventory.find(i=>i.id===id);if(old)old.qty+=qty;else state.inventory.push(socketed);return true}
  const runed=enchantedGear(id,qty);if(runed){const old=state.inventory.find(i=>i.id===id);if(old)old.qty+=qty;else state.inventory.push(runed);return true}
  const match=/^(.+)-([1-5])$/.exec(id);if(!match)return false;
  const base=rewardCatalog.find(i=>i.id===match[1]);if(!base)return false;
