@@ -396,12 +396,46 @@ function factionContracts(){
  ].map(q=>({...q,key:f+'-'+q.id}));
 }
 function factionRival(id){return id==='salvage'?'night':id==='night'?'salvage':null}
+const factionStoryChoices={
+ salvage:{title:'Give the cache to the rescue crews',gold:35,changes:{salvage:4,night:-3},line:'Sound Salvage distributes the supplies to injured crawlers. Night Shift withdraws its offer.'},
+ night:{title:'Sell the cache to Night Shift',gold:80,changes:{night:4,salvage:-3},line:'Night Shift pays the agreed price. Sound Salvage protests the loss of medical supplies.'},
+ lantern:{title:'Let Lantern Pact broker a fair exchange',gold:45,changes:{lantern:4,salvage:1,night:1},line:'Lantern Pact arranges a recorded exchange. Both crews receive a share.'}
+};
+function factionStoryResolve(choice){
+ const q=factionStoryChoices[choice],story=state.factionStory??={};
+ if(!q||state.chapter!=='mine'||state.floor<4||!state.guildTrained||state.dead||bossFight||partyGuest()||story.choice||!story.accepted||state.floor!==story.floor||!state.relay?.used)return false;
+ story.choice=choice;story.completedFloor=state.floor;state.gold+=q.gold;
+ for(const [id,delta] of Object.entries(q.changes))changeFaction(id,'contested-cache',delta);
+ if(choice==='salvage')recordReputation('cache-rescue',2,'Directed contested supplies to rescue crews');
+ if(choice==='lantern')recordReputation('cache-mediation',1,'Negotiated a fair supply exchange');
+ state.xp+=35;checkLevel();feed('Faction story: '+safeAttr(q.line));persistCampaign();return true;
+}
+function factionStoryMenu(){
+ if(state.chapter!=='mine'||!state.guildTrained||state.dead||bossFight||partyGuest())return;
+ const story=state.factionStory??={};
+ const ready=story.accepted&&story.floor===state.floor&&state.relay?.used;
+ let body='<small>FACTION STORY · THE CONTESTED CACHE</small><h2>One cache, three offers</h2>';
+ if(story.choice){const q=factionStoryChoices[story.choice];body+='<p>'+q.line+'</p><p>Decision recorded on Floor '+story.completedFloor+'.</p>'}
+ else if(story.accepted&&story.floor!==state.floor)body+='<p>The cache was left behind when you descended. The offer has expired.</p>';
+ else if(state.floor<4)body+='<p>Guild quartermaster contracts become available after identity registration on Floor 4.</p>';
+ else if(!story.accepted)body+='<p>Three crews dispute a sealed supply cache on this floor. Activate the local field station to establish access, then decide who receives it. The decision cannot be reversed.</p>'+button('acceptCache','Accept the assignment');
+ else if(!ready)body+='<p>Activate this floor’s field station, then return to this journal before descending.</p>';
+ else body+='<p>The station confirms the cache is accessible. Choose its recipient.</p>'+Object.entries(factionStoryChoices).map(([id,q])=>'<div class="campaign-task"><b>'+q.title+'</b><p>'+q.gold+' gold + 35 XP · '+Object.entries(q.changes).map(([k,v])=>crawlerFactions[k].name+' '+(v>0?'+':'')+v).join(' · ')+'</p><button class="widebtn" data-cache-choice="'+id+'">Confirm decision</button></div>').join('');
+ showModal(body+button('cacheBack','Contracts'));
+ if($('#acceptCache'))$('#acceptCache').onclick=()=>{if(story.accepted)return;story.accepted=true;story.floor=state.floor;persistCampaign();factionStoryMenu()};
+ $('[data-cache-choice]').forEach(b=>b.onclick=()=>{if(factionStoryResolve(b.dataset.cacheChoice)){render();factionStoryMenu()}});
+ $('#cacheBack').onclick=factionBoard;
+}
+function claimFactionLoyalty(id){
+ if(!crawlerFactions[id]||state.chapter!=='mine'||state.dead||bossFight||partyGuest()||!state.guildTrained||factionRecord(id).standing<10)return false;
+ const claims=state.factionLoyaltyClaims??={};if(claims[id])return false;claims[id]=true;awardBox('Silver');state.gold+=30;persistCampaign();return true;
+}
 function factionBoard(){
  if(state.chapter!=='mine'||!state.guildTrained||state.dead||bossFight||partyGuest())return;
  const records=state.factionContracts??={},score=reputationRecord().score,contracts=factionContracts();
- showModal('<small>CRAWLER GUILD · FLOOR '+state.floor+'</small><h2>Faction contracts</h2><p>Independent crews post requests for the floor you are on. Finish and claim them before descending. Reputation is required for some offers.</p>'+Object.entries(crawlerFactions).map(([id,g])=>'<p><b>'+g.name+' · '+factionStanding(factionRecord(id).standing)+'</b><br>'+g.motive+'</p>').join('')+contracts.map(q=>{const status=records[q.key],eligible=score>=q.gate||q.gate===0;return '<div class="campaign-task"><b>'+q.title+' · '+crawlerFactions[q.group].name+'</b><small>'+Math.min(q.progress,q.need)+' / '+q.need+' · '+q.reward+' gold + XP</small><button class="widebtn" data-faction-contract="'+q.id+'" '+(status==='claimed'||(!status&&!eligible)||(status==='accepted'&&q.progress<q.need)?'disabled':'')+'>'+(status==='claimed'?'Claimed':status==='accepted'?(q.progress>=q.need?'Claim reward':'In progress'):eligible?'Accept contract':'Requires reputation '+q.gate)+'</button></div>'}).join('')+ '<p>Sound Salvage and Night Shift compete for resources. Completing either crew’s contracts costs 1 standing with the other. Lantern Pact remains neutral.</p>'+button('factionShopOpen','Faction equipment')+button('factionBack','Back'));
+ showModal('<small>CRAWLER GUILD · FLOOR '+state.floor+'</small><h2>Faction contracts</h2><p>Independent crews post requests for the floor you are on. Finish and claim them before descending. Reputation is required for some offers.</p>'+Object.entries(crawlerFactions).map(([id,g])=>'<p><b>'+g.name+' · '+factionStanding(factionRecord(id).standing)+'</b><br>'+g.motive+'</p>').join('')+contracts.map(q=>{const status=records[q.key],eligible=score>=q.gate||q.gate===0;return '<div class="campaign-task"><b>'+q.title+' · '+crawlerFactions[q.group].name+'</b><small>'+Math.min(q.progress,q.need)+' / '+q.need+' · '+q.reward+' gold + XP</small><button class="widebtn" data-faction-contract="'+q.id+'" '+(status==='claimed'||(!status&&!eligible)||(status==='accepted'&&q.progress<q.need)?'disabled':'')+'>'+(status==='claimed'?'Claimed':status==='accepted'?(q.progress>=q.need?'Claim reward':'In progress'):eligible?'Accept contract':'Requires reputation '+q.gate)+'</button></div>'}).join('')+ '<p>Sound Salvage and Night Shift compete for resources. Completing either crew’s contracts costs 1 standing with the other. Lantern Pact remains neutral.</p>'+button('factionStoryOpen','The contested cache')+Object.keys(crawlerFactions).map(id=>'<button class="widebtn" data-loyalty="'+id+'" '+(state.factionLoyaltyClaims?.[id]||factionRecord(id).standing<10?'disabled':'')+'>'+crawlerFactions[id].name+' · '+(state.factionLoyaltyClaims?.[id]?'Loyalty reward claimed':'Loyalty reward at +10 standing')+'</button>').join('')+button('factionShopOpen','Faction equipment')+button('factionBack','Back'));
  $('[data-faction-contract]').forEach(b=>b.onclick=()=>{const q=factionContracts().find(v=>v.id===b.dataset.factionContract);if(!q)return;const status=records[q.key];if(!status){if(q.gate>0&&reputationRecord().score<q.gate)return;records[q.key]='accepted'}else if(status==='accepted'&&q.progress>=q.need){records[q.key]='claimed';state.gold+=q.reward;state.xp+=15+state.floor*3;changeFaction(q.group,q.key,2);const rival=factionRival(q.group);if(rival)changeFaction(rival,'rival-'+q.key,-1);checkLevel();feed('Faction contract complete: '+safeAttr(q.title))}persistCampaign();render();factionBoard()});
- $('#factionShopOpen').onclick=factionShop;$('#factionBack').onclick=closeModal;
+ $('#factionStoryOpen').onclick=factionStoryMenu;$('[data-loyalty]').forEach(b=>b.onclick=()=>{if(claimFactionLoyalty(b.dataset.loyalty)){render();factionBoard()}});$('#factionShopOpen').onclick=factionShop;$('#factionBack').onclick=closeModal;
 }
 function reputationRecord(){return state.reputation??={score:0,events:[]}}
 function reputationLabel(score){return score>=8?'Trusted':score>=3?'Helpful':score<=-8?'Feared':score<=-3?'Distrusted':'Unknown'}
