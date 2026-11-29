@@ -798,7 +798,7 @@ function rowanBlocks(x,y){
  return [rowanWalk.index,rowanWalk.next].some(i=>rowanRoute[i][0]===x&&rowanRoute[i][1]===y);
 }
 function advanceRowan(dt){
- if(!state.hall)return;const p=rowanPosition(),r=rowanWalk,h=state.hall;
+ if(!state.hall||sanctuaryWing())return;const p=rowanPosition(),r=rowanWalk,h=state.hall;
  if(modalOpen()||state.dead)return;
  if(r.index!==r.next){r.progress=Math.min(1,r.progress+dt*2);if(r.progress===1){r.index=r.next;r.progress=0;r.rest=1.1}return}
  if(Math.hypot(p.x-h.x,p.y-h.y)<=1.6){r.rest=.8;if(!step&&!r.greeted&&(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked))){r.greeted=true;guildMaster()}return}
@@ -808,7 +808,15 @@ function advanceRowan(dt){
  if((x===h.x&&y===h.y)||(step&&step.nx===x&&step.ny===y)){r.rest=.4;return}
  r.next=next;r.progress=0;
 }
-function guildStation(){const h=state.hall;if(!h)return;const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
+const sanctuaryWings={
+ dorm:{name:'Sleeping quarters',color:'#6d6058',stations:[{x:3,y:3,kind:'bed',label:'Rest'},{x:9,y:3,kind:'bed',label:'Rest'}],furniture:[[3,3],[3,4],[9,3],[9,4],[2,6],[10,6]]},
+ lounge:{name:'Broadcast lounge',color:'#514c65',stations:[{x:6,y:2,kind:'tv',label:'Watch TV'}],furniture:[[6,2],[3,4],[4,4],[8,4],[9,4]]},
+ storage:{name:'Supply and locker room',color:'#4f6159',stations:[{x:3,y:3,kind:'locker',label:'Locker'},{x:9,y:3,kind:'chest',label:'Supplies'}],furniture:[[3,3],[9,3],[2,3],[10,3],[2,5],[10,5]]}
+};
+const sanctuaryDoors=[{x:0,y:6,wing:'dorm',label:'Sleeping quarters'},{x:12,y:6,wing:'storage',label:'Supply room'},{x:6,y:1,wing:'lounge',label:'Broadcast lounge'}];
+function sanctuaryWing(){return sanctuaryWings[state.hall?.wing]||null}
+function switchSanctuaryWing(wing){const h=state.hall;if(!h)return;const old=h.wing;h.wing=wing||null;const door=sanctuaryDoors.find(p=>p.wing===old);h.x=wing?6:door?.x===0?1:door?.x===12?11:6;h.y=wing?7:door?.y===1?2:6;step=null;clearMovement();visualX=h.x;visualY=h.y;persistCampaign();render()}
+function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return wing.stations.filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
 function personalMenusLocked(){return state.guildTrained!==true}
 function lockHint(){
   if(state.hall||state.chapter==='surface'||state.chapter==='create'){notify(state.hall?'Walk up the rug and tap Interact beside Rowan.':'Descend into the mine to meet Guild Master Rowan.');return}
@@ -816,6 +824,7 @@ function lockHint(){
   const q=doors[0];notify(q?'Guild induction: nearest sanctuary at X '+q.x+', Y '+q.y+' (green on map).':'Speak to Guild Master Rowan in a sanctuary.');
 }
 function hallWalkable(x,y){
+ const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y);if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
   if(rowanBlocks(x,y)||hallFurniture[hallTheme()].some(([a,b])=>a===x&&b===y))return false;
   const t=hallStyles[hallTheme()];if(x===t.x&&y===t.y)return false;
   return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
@@ -954,6 +963,20 @@ function hallInteract(){
   if(station.kind==='locker'){storageMenu(q);return}
   sanctuaryMenu(q);
 }
+function drawSanctuaryWing(g,wing,h,x,y){
+ const R=(a,b,w,j,c)=>{g.fillStyle=c;g.fillRect(a,b,w,j)};
+ R(0,0,416,320,'#201e25');R(16,48,384,226,wing.color);
+ for(let j=0;j<7;j++)for(let i=0;i<12;i++){R(16+i*32,48+j*32,31,1,'#27252b');R(16+i*32,48+j*32,1,31,'#27252b')}
+ R(16,12,384,43,'#343039');R(176,265,64,20,'#80745e');
+ for(const [a,b] of wing.furniture){const px=a*32,py=b*32;
+ if(h.wing==='dorm'&&(a===3||a===9)){R(px+3,py+2,26,28,'#322c30');R(px+5,py+4,22,22,'#8f9b9b');R(px+7,py+5,18,7,'#d2c9b4')}
+ else if(h.wing==='lounge'&&a===6&&b===2){R(px-20,py-20,72,38,'#292831');R(px-16,py-16,64,28,recapAvailable()?'#4c9bb0':'#25333c');R(px-10,py+18,52,5,'#968266')}
+ else if(h.wing==='lounge'){R(px+1,py+5,30,24,'#765c66');R(px+3,py+4,26,8,'#a38087')}
+ else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
+ for(const st of wing.stations){g.font='bold 10px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(st.kind==='tv'&&recapAvailable()?'TV LIVE':st.label.toUpperCase(),st.x*32+16,st.y*32-4)}
+ g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(wing.name.toUpperCase(),208,30);g.fillText('RETURN TO MAIN HALL',208,300);
+ drawHero(x,y);for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
+}
 function drawHall(){
   const h=state.hall,x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y;
   const g=ctx;g.fillStyle='#13171b';g.fillRect(0,0,canvas.width,canvas.height);
@@ -961,6 +984,7 @@ function drawHall(){
   // Fit the room to the displayed viewport, including portrait and landscape phones.
   const scale=Math.min(cw/416,ch/320),sx=scale*canvas.width/cw,sy=scale*canvas.height/ch;
   g.save();g.translate((canvas.width-416*sx)/2,(canvas.height-320*sy)/2);g.scale(sx,sy);g.imageSmoothingEnabled=false;
+  const wing=sanctuaryWing();if(wing){drawSanctuaryWing(g,wing,h,x,y);g.restore();return}
   const backdrop=hallBackdrop(h);if(backdrop)g.drawImage(backdrop,0,0);else{g.fillStyle='#584638';g.fillRect(0,0,416,320)}
   g.fillStyle='#241d20';g.fillRect(350,43,37,31);g.fillStyle='#7f8589';g.fillRect(353,46,31,22);g.fillStyle=recapAvailable()?'#4c9bb0':'#25333c';g.fillRect(356,49,25,16);g.fillStyle=recapAvailable()?'#f3d98c':'#6b7880';g.fillRect(378,70,4,2);g.font='bold 9px monospace';g.textAlign='center';g.fillText(recapAvailable()?'TV LIVE':'TV',368,39);
   const rp=rowanPosition(),rx=rp.x*32+16,ry=rp.y*32+29,bob=rp.moving&&!ambientMotion.matches?Math.sin(rowanWalk.progress*Math.PI*4)*1.5:0;
@@ -968,8 +992,9 @@ function drawHall(){
   g.save();g.translate(rx,ry-bob);if(rp.dx<0)g.scale(-1,1);g.drawImage(ratMasterArt(),-15,-40,30,40);g.restore();
   g.font='bold 11px monospace';g.textAlign='center';g.fillStyle='#161b1e';g.fillRect(rx-59,ry-55,118,14);g.fillStyle='#eed19a';g.fillText('Guild Master Rowan',rx,ry-45);
   g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#19212a';g.fillRect(91,265,234,16);g.fillStyle=hallStyles[hallTheme()].color;g.fillText(hallStyles[hallTheme()].name+' · '+state.floor+'-'+(h.index+1),208,277);
+  for(const d of sanctuaryDoors){g.fillStyle='#27252c';g.fillRect(d.x*32,d.y*32,32,32);g.fillStyle='#bba17a';g.fillRect(d.x*32+3,d.y*32+3,26,3);g.font='9px monospace';g.textAlign='center';g.fillText(d.wing==='dorm'?'BEDS':d.wing==='storage'?'LOCKERS':'LOUNGE',d.x===0?24:d.x===12?392:208,d.y*32+15)}
   drawHero(x,y);
-  for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
+  for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&!ally.hall?.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
   g.restore();
 }
 
@@ -1185,10 +1210,10 @@ function chapterHUD(){
   const surface=state.chapter==='create'||state.chapter==='surface';
   $('#heroName').textContent=crawlerTitle();
   if(state.hall){
-    $('#roomName').textContent=hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
-    $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':'EXIT VIA THE SOUTH STAIRS';
+    $('#roomName').textContent=sanctuaryWing()?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
+    $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(sanctuaryWing()?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
-    $('#goals').textContent=personalMenusLocked()?'Walk to the guild master and tap Interact.':(recapAvailable()?'TV RECAP LIVE · Approach the television at the upper right.':'Rest, use your locker or watch the TV when five minutes remain.');
+    $('#goals').textContent=personalMenusLocked()?'Walk to the guild master and tap Interact.':(recapAvailable()?'TV RECAP LIVE · Approach the television at the upper right.':'West: beds · East: supplies · North: broadcast lounge · South: dungeon exit.');
     return;
   }
   if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#collapseClock').textContent='OFF AIR';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}
@@ -2092,10 +2117,13 @@ function forgeUpgradeMenu(site){
  showModal('<small>IRON LANTERN FORGE</small><h2>Equipment enhancement</h2><p>Gold '+state.gold+' · Scrap '+quantity('scrap')+' · Wire '+quantity('wire')+' · Mana shards '+quantity('shard')+'</p><p>Upgrade one item at a time. Rank 5 is the maximum. Equipped single items stay equipped after enhancement.</p>'+items.map((i,n)=>{const q=forgeUpgradeQuote(i);return '<div class="campaign-task"><b>'+safeAttr(i.name)+' · Rank '+i.rank+' → '+q.rank+'</b><p>'+q.gold+' gold · '+q.scrap+' scrap · '+q.wire+' wire'+(q.shard?' · '+q.shard+' shards':'')+'</p>'+button('forgeUp'+n,'Enhance',state.gold<q.gold||quantity('scrap')<q.scrap||quantity('wire')<q.wire||quantity('shard')<q.shard)+'</div>'}).join('')+button('forgeUpBack','Back'));
  items.forEach((i,n)=>$('#forgeUp'+n).onclick=()=>{if(forgeUpgrade(site,i)){render();forgeUpgradeMenu(site)}});$('#forgeUpBack').onclick=()=>cityGearMenu(site);
 }
+function dismantleQuote(item){if(!item?.slot||!item.rank||item.signature||item.qty<=0||state.equipment?.[item.slot]===item.id&&item.qty<=1)return null;return {scrap:Math.max(1,item.rank),wire:Math.max(0,item.rank-1),shard:item.slot==='charm'?1:0}}
+function dismantleGear(site,item){if(!site||site.id!=='forge'||!(state.cityServices||[]).includes(site)||!near(site,1.6)||partyGuest()||state.dead||bossFight||!state.inventory.includes(item))return false;const q=dismantleQuote(item);if(!q)return false;item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);for(const [id,n] of Object.entries(q))if(n)giveItem(id,n);persistCampaign();return true}
+function dismantleMenu(site){const items=state.inventory.filter(dismantleQuote);showModal('<small>IRON LANTERN FORGE</small><h2>Dismantle spare gear</h2><p>Recover crafting materials from unwanted items. Equipped last copies and signature gear are protected.</p>'+items.map((i,n)=>button('dismantle'+n,safeAttr(i.name)+' · Rank '+i.rank+' → '+Object.entries(dismantleQuote(i)).filter(([k,v])=>v).map(([k,v])=>v+' '+k).join(', '))).join('')+button('dismantleBack','Back'));items.forEach((i,n)=>$('#dismantle'+n).onclick=()=>{showModal('<h2>Dismantle '+safeAttr(i.name)+'?</h2><p>This permanently consumes one copy.</p>'+button('dismantleConfirm','Dismantle')+button('dismantleCancel','Cancel'));$('#dismantleConfirm').onclick=()=>{if(dismantleGear(site,i))render();dismantleMenu(site)};$('#dismantleCancel').onclick=()=>dismantleMenu(site)});$('#dismantleBack').onclick=()=>cityGearMenu(site)}
 function cityGearMenu(site){
  const allowed=cityGearAllowed(site),stock=cityGearStock(site),sold=site.sold??={};
- showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms'):'')+button('cityGearClose','Leave'));
- $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);$('#cityGearClose').onclick=closeModal;
+ showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms')+button('dismantleOpen','Dismantle spare equipment'):'')+button('cityGearClose','Leave'));
+ $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);if($('#dismantleOpen'))$('#dismantleOpen').onclick=()=>dismantleMenu(site);$('#cityGearClose').onclick=closeModal;
 }
 function cityQuestClaim(site){
  if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!site.quest||site.quest.done||(campaignRecord().kills||0)-site.quest.start<4)return false;
@@ -2331,9 +2359,9 @@ function reveal(){if(state.hall)return;let rad=state.torchTurns>0?7:5;for(let y=
 function feed(s){let d=new Date(),tm=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});state.feed.unshift({tm,s});state.feed=state.feed.slice(0,30);renderFeed()}
 function ai(s){caption("Underfloor",s);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
 function beep(f=180,d=.07,type='square'){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
-function move(dx,dy,start=performance.now()){if(window.DCKNet?.recovering)return;if(pauseStarted!==null||bossFight||state.dead||step||modalOpen())return;state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';const pos=state.cityInterior||state.hall||state;let nx=pos.x+dx,ny=pos.y+dy;if(state.cityInterior){if(!cityInteriorWalkable(state.cityInterior.id,nx,ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return}if(state.hall&&nx===6&&ny===8&&personalMenusLocked()){leaveHall();return}if(!state.hall&&submerged(nx,ny)){notify('High water · use the dry ledge or wait for low tide.');return}if(state.hall?!hallWalkable(nx,ny):solid(nx,ny)||entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return;}function finishStep(nx,ny){
+function move(dx,dy,start=performance.now()){if(window.DCKNet?.recovering)return;if(pauseStarted!==null||bossFight||state.dead||step||modalOpen())return;state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';const pos=state.cityInterior||state.hall||state;let nx=pos.x+dx,ny=pos.y+dy;if(state.cityInterior){if(!cityInteriorWalkable(state.cityInterior.id,nx,ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return}if(state.hall&&!sanctuaryWing()&&nx===6&&ny===8&&personalMenusLocked()){leaveHall();return}if(!state.hall&&submerged(nx,ny)){notify('High water · use the dry ledge or wait for low tide.');return}if(state.hall?!hallWalkable(nx,ny):solid(nx,ny)||entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return;}function finishStep(nx,ny){
 if(state.cityInterior){state.cityInterior.x=nx;state.cityInterior.y=ny;if(ny===8){leaveCityInterior();return}persistCampaign();render();return}
-if(state.hall){if(ny===8&&personalMenusLocked()){leaveHall();return}setPetTile(state.hall);state.hall.x=nx;state.hall.y=ny;if(ny===8){leaveHall();return}persistCampaign();render();return}
+if(state.hall){if(sanctuaryWing()&&nx===6&&ny===8){switchSanctuaryWing(null);return}const door=!sanctuaryWing()&&sanctuaryDoors.find(p=>p.x===nx&&p.y===ny);if(door){switchSanctuaryWing(door.wing);return}if(ny===8&&personalMenusLocked()){leaveHall();return}setPetTile(state.hall);state.hall.x=nx;state.hall.y=ny;if(ny===8){leaveHall();return}persistCampaign();render();return}
 
 if(entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;
 if(state.chapter==='descent'){state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
@@ -4182,7 +4210,7 @@ if(step){
   visualX=step.x+(step.nx-step.x)*progress;
   visualY=step.y+(step.ny-step.y)*progress;
 }
-}}if(state.hall)advanceRowan(dt);if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
+}}if(state.hall)advanceRowan(dt);if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y,wing:state.hall.wing||null}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!load()){startStory()}else{if(!state.sanctuaries?.length&&state.safe)state.sanctuaries=[state.safe];if(state.hall&&!state.sanctuaries?.[state.hall.index]?.door)state.hall=null;
   if(!state.hall&&!state.dead){const q=sanctuaryAt(state.x,state.y);if(q?.door)enterHall(q)}
