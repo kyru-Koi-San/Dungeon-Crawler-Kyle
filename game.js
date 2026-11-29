@@ -809,8 +809,8 @@ function advanceRowan(dt){
  r.next=next;r.progress=0;
 }
 const sanctuaryWings={
- dorm:{name:'Sleeping quarters',color:'#6d6058',stations:[{x:3,y:3,kind:'bed',label:'Rest'},{x:9,y:3,kind:'bed',label:'Rest'}],furniture:[[3,3],[3,4],[9,3],[9,4],[2,6],[10,6]]},
- lounge:{name:'Broadcast lounge',color:'#514c65',stations:[{x:6,y:2,kind:'tv',label:'Watch TV'}],furniture:[[6,2],[3,4],[4,4],[8,4],[9,4]]},
+ dorm:{name:'Sleeping quarters',color:'#6d6058',stations:[{x:3,y:3,kind:'bed',label:'Rest'},{x:9,y:3,kind:'bed',label:'Rest'},{x:10,y:6,kind:'partyCare',label:'Party care'}],furniture:[[3,3],[3,4],[9,3],[9,4],[2,6],[10,6]]},
+ lounge:{name:'Broadcast lounge',color:'#514c65',stations:[{x:6,y:2,kind:'tv',label:'Watch TV'},{x:3,y:4,kind:'partyCare',label:'Party talk'}],furniture:[[6,2],[3,4],[4,4],[8,4],[9,4]]},
  kitchen:{name:'Kitchen and dining hall',color:'#705c48',stations:[{x:3,y:2,kind:'meal',label:'Hot meal'}],furniture:[[2,2],[3,2],[4,2],[3,5],[4,5],[8,5],[9,5]]},
  wash:{name:'Washrooms and showers',color:'#536c70',stations:[{x:3,y:2,kind:'wash',label:'Wash up'},{x:9,y:2,kind:'wash',label:'Shower'}],furniture:[[2,2],[3,2],[8,2],[9,2],[2,4],[10,4]]},
  storage:{name:'Supply and locker room',color:'#4f6159',stations:[{x:3,y:3,kind:'locker',label:'Locker'},{x:9,y:3,kind:'chest',label:'Supplies'}],furniture:[[3,3],[9,3],[2,3],[10,3],[2,5],[10,5]]}
@@ -1005,6 +1005,29 @@ function sanctuaryKitchen(q){
  for(const r of kitchenRecipes)$('#cook-'+r.id).onclick=()=>{if(cookSanctuaryMeal(q,r.id)){render();sanctuaryKitchen(q);notify(r.name+' active until descent')}};
  $('#kitchenLeave').onclick=closeModal;
 }
+function sanctuaryPartyEligible(q,station,a){
+ const h=state.hall;
+ return !!h&&state.chapter==='mine'&&!state.dead&&!bossFight&&!partyGuest()&&!personalMenusLocked()&&state.sanctuaries?.[h.index]===q&&['dorm','lounge'].includes(h.wing)&&sanctuaryWings[h.wing].stations.includes(station)&&station.kind==='partyCare'&&Math.hypot(h.x-station.x,h.y-station.y)<=1.6&&recruitedCrawlers().includes(a)&&a.hp>0&&!allyCaptive(a);
+}
+function sanctuaryPartyAction(q,station,a,action){
+ if(!sanctuaryPartyEligible(q,station,a))return false;
+ if(action==='rest'){
+  if(state.hall.wing!=='dorm'||a.sanctuaryRestFloor===state.floor||a.hp>=a.maxHp)return false;
+  a.sanctuaryRestFloor=state.floor;a.hp=Math.min(a.maxHp,a.hp+Math.ceil(a.maxHp*.35));
+ }else if(action==='talk'){
+  if(state.hall.wing!=='lounge'||!allyDiscuss(a,'listen'))return false;
+ }else if(action==='plan'){
+  if(state.hall.wing!=='lounge'||recruitedCrawlers().some(v=>!sanctuaryPartyEligible(q,station,v))||!mediateParty())return false;
+ }else return false;
+ persistCampaign();return true;
+}
+function sanctuaryPartyMenu(q,station){
+ const members=recruitedCrawlers().filter(a=>sanctuaryPartyEligible(q,station,a)),dorm=state.hall?.wing==='dorm';
+ showModal('<h2>'+(dorm?'Companion recovery':'Party downtime')+'</h2><p>'+(dorm?'Injured companions can recover 35% of maximum HP once per floor.':'Talk about the current crawl or agree on a shared survival plan. Benefits are limited to once per floor.')+'</p>'+members.map((a,i)=>'<div class="campaign-task"><b>'+safeAttr(a.profile.name)+'</b><small>HP '+a.hp+'/'+a.maxHp+' · Loyalty '+a.loyalty+'/100 · '+safeAttr(allyMood(a))+'</small>'+button('sanctuaryAlly'+i,dorm?'Rest and recover':'Listen to concerns',dorm?a.sanctuaryRestFloor===state.floor||a.hp>=a.maxHp:a.lastTalkFloor===state.floor)+'</div>').join('')+(!members.length?'<p>No available recruited companions.</p>':'')+(!dorm&&members.length===2?button('sanctuaryPlan','Agree on survival priorities',partyBond()?.lastMediation===state.floor):'')+button('sanctuaryPartyClose','Return'));
+ members.forEach((a,i)=>$('#sanctuaryAlly'+i).onclick=()=>{if(sanctuaryPartyAction(q,station,a,dorm?'rest':'talk')){render();sanctuaryPartyMenu(q,station)}});
+ if($('#sanctuaryPlan'))$('#sanctuaryPlan').onclick=()=>{if(sanctuaryPartyAction(q,station,members[0],'plan')){render();sanctuaryPartyMenu(q,station)}};
+ $('#sanctuaryPartyClose').onclick=closeModal;
+}
 function hallInteract(){
   const station=guildStation(),q=state.sanctuaries[state.hall.index];
   if(!station){notify('Approach Rowan, the bed, the locker or the supply chest.');return}
@@ -1012,6 +1035,7 @@ function hallInteract(){
   if(station.kind==='tv'){safeRoomTV();return}
   if(personalMenusLocked()){lockHint();return}
   if(station.kind==='resident'){sanctuaryResidentTalk(q,station);return}
+  if(station.kind==='partyCare'){sanctuaryPartyMenu(q,station);return}
   if(station.kind==='meal'){sanctuaryKitchen(q);return}
   if(station.kind==='meal'||station.kind==='wash'){const meal=station.kind==='meal',key=meal?'mealUsed':'washUsed';showModal('<h2>'+(meal?'Kitchen service':'Washroom')+'</h2><p>'+(meal?'A hot meal restores 20% of maximum health. One serving per sanctuary.':'Wash off the dungeon grime. Clears sickness once per sanctuary; other injuries require treatment.')+'</p>'+button('wingService',q[key]?'Already used':meal?'Eat hot meal':'Wash up',!!q[key]||!meal&&!state.wounds?.sick||meal&&state.hp>=state.maxHp||partyGuest())+button('wingBack','Leave'));$('#wingService').onclick=()=>{if(q[key]||partyGuest()||!state.hall)return;if(meal){if(state.hp>=state.maxHp)return;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2))}else{if(!state.wounds?.sick)return;delete state.wounds.sick}q[key]=true;persistCampaign();render();closeModal();notify(meal?'Meal enjoyed':'Washed and refreshed')};$('#wingBack').onclick=closeModal;return}
   if(station.kind==='discovery'){
