@@ -337,7 +337,7 @@ function recruitRival(n){
  const p=n.profile,maxHp=35+p.level*3;recruitedCrawlers().push({id:n.id,profile:JSON.parse(JSON.stringify(p)),level:p.level,hp:maxHp,maxHp,loyalty:Math.min(100,55+n.trust*5),role:'Striker',wins:0});n.gone=true;n.recruited=true;return true
 }
 function allyGearStats(a){const stats={power:0,armor:0,spellBonus:0};for(const item of Object.values(a.gear||{}))for(const k of Object.keys(stats))stats[k]+=Number(item.mods?.[k]||0);return stats}
-function allyLook(a){return {...a.profile.gear,...Object.fromEntries(Object.entries(a.gear||{}).map(([slot,item])=>[slot,item.look]))}}
+function allyLook(a){return {...a.profile.gear,...Object.fromEntries(Object.entries(a.gear||{}).map(([slot,item])=>[slot,equipmentLook(item)]))}}
 function returnAllyItem(item){if(!item)return;const old=state.inventory.find(i=>i.id===item.id);if(old)old.qty++;else state.inventory.push({...item,qty:1})}
 function equipAlly(a,item){if(!recruitedCrawlers().includes(a)||!state.inventory.includes(item)||!['weapon','armor','charm'].includes(item.slot)||item.qty<=(state.equipment?.[item.slot]===item.id?1:0))return false;a.gear??={};const old=a.gear[item.slot];item.qty--;a.gear[item.slot]={...item,qty:1};if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);returnAllyItem(old);return true}
 function unequipAlly(a,slot){if(!a.gear?.[slot])return false;returnAllyItem(a.gear[slot]);delete a.gear[slot];return true}
@@ -418,8 +418,20 @@ function finishAllyNemesis(e){
  const gear=allySignatureGear.find(q=>q.personality===allyPersonality(a));if(!gear||!recoverRankedGear(gear.id+'-4',1))return false;
  a.nemesis={floor:state.floor,won:true};changeAllyLoyalty(a,20,'Thank you for helping me face my past.');state.gold+=40+state.floor*3;highlight('Personal rival defeated: '+e.name,50);companionAchievement('A Debt Repaid','Gold');notify(gear.name+' · Signature Rank 4 equipment awarded');return true;
 }
+function companionScene(a,title,line,next){
+ const c=document.createElement('canvas');c.width=240;c.height=112;const g=c.getContext('2d');
+ showModal('<small>COMPANION STORY</small><h2>'+safeAttr(title)+'</h2><div id="companionFilm" style="background:#15141c;aspect-ratio:15/7"></div><p>'+safeAttr(line)+'</p>'+button('companionFilmNext','Continue'));
+ const host=$('#companionFilm');c.style.cssText='width:100%;height:100%;image-rendering:pixelated';host.appendChild(c);
+ const start=performance.now(),reduced=ambientMotion.matches;
+ function paint(now){if(!c.isConnected)return;const t=reduced?1:Math.min(1,(now-start)/1700),x=Math.round(44+t*37);g.fillStyle='#191820';g.fillRect(0,0,240,112);g.fillStyle='#38303a';g.fillRect(0,70,240,42);
+ for(let y=0;y<70;y+=12)for(let j=0;j<240;j+=24){g.fillStyle='#27242e';g.fillRect(j+(y%24?0:-12),y,22,10)}
+ for(const j of [24,204]){g.fillStyle='#b77942';g.fillRect(j,37,4,12);g.fillStyle='#f5bf70';g.fillRect(j-1,30,6,8)}
+ g.drawImage(crawlerPose('side',reduced?0:Math.floor(t*16)%16,a.profile,allyLook(a)),x,39,36,48);g.save();g.translate(186,39);g.scale(-1,1);g.drawImage(crawlerPose('side',0),0,0,36,48);g.restore();
+ g.fillStyle='#100f17';g.fillRect(0,0,240,9);g.fillRect(0,103,240,9);if(t<1)requestAnimationFrame(paint)}
+ paint(start);$('#companionFilmNext').onclick=()=>{if(!c.isConnected)return;next()};
+}
 function allyNemesisDialogue(a){
- const q=allyNemesisTypes[allyPersonality(a)];dialogueFrame(a.profile.name,q.line,a.profile,[{label:'Face the rival together',run:()=>allyNemesisStart(a)},{label:'Not now',run:closeModal}],'COMPANION STORY · '+q.name);
+ const q=allyNemesisTypes[allyPersonality(a)];dialogueFrame(a.profile.name,q.line,a.profile,[{label:'Face the rival together',run:()=>companionScene(a,'Facing the past',q.line,()=>allyNemesisStart(a))},{label:'Not now',run:closeModal}],'COMPANION STORY · '+q.name);
 }
 function allyCaptive(a){return a.rescue?.floor===state.floor&&a.rescue.status==='captured'}
 function allyRescueEligible(a){return state.floor>=5&&a.hp>0&&a.loyalty>=60&&a.nemesis?.won&&!a.rescue}
@@ -469,10 +481,10 @@ function crawlerAssist(b,e,d){
  if(a.role==='Medic'){if((b.turn%3===0||rank===3&&b.turn%2===0)&&state.hp<state.maxHp){const heal=Math.min(state.maxHp-state.hp,Math.max(1,4+Math.floor(a.level/3)+gear.spellBonus+rank*2));state.hp+=heal;log+=a.profile.name+' heals '+heal+' HP. '}continue}
  if(e.hp>d+bonus){const hit=Math.max(1,Math.floor(3+a.level*.65+gear.power+rank*2-(e.armor||0)*(rank>=2?.25:.4)+(rank===3&&e.hp<e.max*.3?4:0)));bonus+=hit;log+=a.profile.name+' strikes for '+hit+'. '}
  }
- const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0&&a.loyalty>=20)){if(bond.score>=40){if(bonus>0)bonus+=2;if(shield>0)shield+=2;log+='Companions coordinate. '}else if(bond.score<=-30){bonus=Math.max(0,bonus-2);shield=Math.max(0,shield-2);log+='Party rivalry disrupts cooperation. '}}
+ const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0&&a.loyalty>=20&&!allyCaptive(a))){if(bond.score>=40){if(bonus>0)bonus+=2;if(shield>0)shield+=2;log+='Companions coordinate. '}else if(bond.score<=-30){bonus=Math.max(0,bonus-2);shield=Math.max(0,shield-2);log+='Party rivalry disrupts cooperation. '}}
  return {bonus,shield,log}
 }
-function crawlerAllyVictory(){const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0)){bond.wins++;if(bond.wins%3===0)partyBondChange(3,'Survived battles together');if(bond.score>=40&&bond.wins>=10)companionAchievement('Found Family','Silver')}for(const a of recruitedCrawlers()){if(a.hp<=0||allyCaptive(a))continue;a.wins++;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?2:1,'We survived another encounter.');if(a.wins%5===0){a.level++;a.maxHp+=3;a.hp=Math.min(a.maxHp,a.hp+3)}a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.ceil(a.maxHp*.04)))}}
+function crawlerAllyVictory(){const bond=partyBond();if(bond&&recruitedCrawlers().every(a=>a.hp>0&&!allyCaptive(a))){bond.wins++;if(bond.wins%3===0)partyBondChange(3,'Survived battles together');if(bond.score>=40&&bond.wins>=10)companionAchievement('Found Family','Silver')}for(const a of recruitedCrawlers()){if(a.hp<=0||allyCaptive(a))continue;a.wins++;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?2:1,'We survived another encounter.');if(a.wins%5===0){a.level++;a.maxHp+=3;a.hp=Math.min(a.maxHp,a.hp+3)}a.hp=Math.min(a.maxHp,a.hp+Math.max(1,Math.ceil(a.maxHp*.04)))}}
 function renderCrawlerAllies(body){
  const area=document.createElement('section');area.innerHTML='<h3>Recruited crawlers · '+recruitedCrawlers().length+'/2</h3>';
  if(!recruitedCrawlers().length)area.append('Build trust with friendly crawlers to invite them into your party.');
@@ -3022,12 +3034,14 @@ function drawRemains(e){const px=e.x*TILE,py=e.y*TILE;let age=performance.now()-
 function spriteDraw(name,x,y,w,h){const im=sprites[name];if(!im||!im.complete||!im.naturalWidth)return false;ctx.drawImage(im,x-w/2,y-h+TILE*.18,w,h);return true}
 // Original pixel-art walking poses, drawn on a 24x32 pixel canvas.
 const walkArt=new Map();
+const signatureLooks={'oathkeeper-guard':'oathkeeper','wayfarer-coat':'wayfarer','contract-breaker':'contractblade','mercy-lantern':'mercylight'};
+function equipmentLook(item){return signatureLooks[item.id.replace(/-\d+$/,'')]||item.look||({weapon:'knife',armor:'steel',charm:'bell'})[item.slot]}
 function gearLook(){
   const look={};
   for(const slot of ['weapon','armor','charm']){
     const id=state?.equipment?.[slot];if(!id)continue;
     const item=state.inventory.find(i=>i.id===id);
-    if(item)look[slot]=item.look||({weapon:'knife',armor:'steel',charm:'bell'})[slot];
+    if(item)look[slot]=equipmentLook(item);
   }
   return look;
 }
@@ -3111,8 +3125,11 @@ if(hair!=='Shaved'){
   }
 }
 if(pants==='Pixelated nude'){for(let j=0;j<3;j++)for(let i=0;i<5;i++)rect(7+i*2,19+j,2,1,(i+j)%2?'#796f69':'#b1a49a')}if(bare&&woman){rect(8,13,8,4,'#9b8f85');for(let i=0;i<4;i++)rect(8+i*2,14,1,2,'#b9aaa0')}if(look.armor){const coat=look.armor==='coat';rect(6,12,12,coat?12:8,coat?'#ac843c':look.armor==='mail'?'#55779c':'#687781');rect(8,13,8,1,coat?'#edc678':'#b1c8da');rect(12,14,1,6,'#403e43')}
+if(look.armor==='oathkeeper'){rect(6,12,12,8,'#687f93');rect(6,12,3,3,'#c2d2d9');rect(15,12,3,3,'#c2d2d9');rect(8,13,8,1,'#d4bc7b');rect(11,14,2,6,'#e7c473');if(!back)rect(9,15,6,1,'#e7c473')}if(look.armor==='wayfarer'){rect(6,12,12,12,'#52766a');rect(7,13,2,10,'#86a294');rect(15,13,2,10,'#395a50');rect(10,12,4,3,'#c3ac77');rect(7,21,3,2,'#bba16d');rect(14,21,3,2,'#bba16d')}
 if(look.weapon){const x=back?5:18;rect(x,16,2,9,'#835b38');if(look.weapon==='hammer'){rect(x-3,12,8,5,'#8d9097');rect(x-3,12,7,1,'#d3d6db')}else{rect(x,9,2,9,'#d8e6e5');rect(x-2,17,6,1,'#ba9362')}}
+if(look.weapon==='contractblade'){const x=back?5:18;rect(x-1,7,3,12,'#a6a0c7');rect(x,7,1,10,'#eee0f2');rect(x-3,17,7,2,'#b96662');rect(x,20,2,5,'#88664c')}
 if(look.charm){rect(11,12,3,2,'#dec789');rect(11,14,3,4,look.charm==='glass'?'#78e5f2':look.charm==='iron'?'#9696a9':'#e0aa41')}
+if(look.charm==='mercylight'){rect(10,13,5,6,'#bda66f');rect(11,14,3,4,'#a6e8b6');rect(12,15,1,2,'#fff0b2')}
 if(character?.race==='Elf'&&!back){rect(side?13:7,8,2,2,skinTones[character.skin]);rect(side?12:6,7,1,2,skinTones[character.skin])}
 if(character?.race==='Cat'||character?.race==='Dog'){rect(7,1,3,5,skin);rect(15,1,3,5,skin);rect(17,21,3,7,skin)}if(character?.race==='Mutant Crab'){rect(3,15,5,5,'#b7654c');rect(17,15,5,5,'#b7654c');rect(4,13,2,3,'#e5a17b');rect(19,13,2,3,'#e5a17b')}if(character?.race==='Wizard'){rect(5,3,14,2,'#735a99');rect(10,0,5,4,'#735a99')}if(character?.race==='Zombie'){rect(9,5,7,5,'#859c78');rect(10,6,1,1,'#e3e6ac');rect(14,6,1,1,'#e3e6ac')}if(character?.race==='Dwarf'){rect(5,14,4,3,'#b18954');rect(15,14,4,3,'#b18954');rect(10,15,4,3,'#cea668')}
 return retainArt(walkArt,key,c,160)}
@@ -3147,13 +3164,13 @@ function drawStrike(g,p,dir='side',aim=0){
     const bladeAngle=angle-.65+.8*drive*(1-settle);
     if(p>contact-.13&&p<contact+.16){
       const opacity=Math.sin(Math.PI*(p-contact+.13)/.29)*.65;
-      g.save();g.translate(shoulderX,shoulderY);g.strokeStyle='rgba(247,218,161,'+opacity+')';g.lineWidth=heavy?2.2:1.4;
+      g.save();g.translate(shoulderX,shoulderY);g.strokeStyle=(weapon==='contractblade'?'rgba(210,157,235,':'rgba(247,218,161,')+opacity+')';g.lineWidth=heavy?2.2:1.4;
       g.beginPath();g.arc(0,0,heavy?20:18,bladeAngle-.85,bladeAngle);g.stroke();g.restore();
     }
     g.save();g.translate(handX,handY);g.rotate(bladeAngle);
     g.fillStyle='#815638';g.fillRect(-2,-1,heavy?12:5,2);
     if(heavy){g.fillStyle='#778491';g.fillRect(8,-4,5,8);g.fillStyle='#d0d1bb';g.fillRect(8,-4,5,2)}
-    else{g.fillStyle='#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle='#dce7e1';g.beginPath();g.moveTo(3,-1.4);g.lineTo(13,-.6);g.lineTo(10,1.2);g.lineTo(3,1.2);g.fill()}
+    else{g.fillStyle=weapon==='contractblade'?'#b96662':'#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle=weapon==='contractblade'?'#d9c1ee':'#dce7e1';g.beginPath();g.moveTo(3,-1.4);g.lineTo(13,-.6);g.lineTo(10,1.2);g.lineTo(3,1.2);g.fill()}
     g.restore();
   }
   g.fillStyle=skin;g.fillRect(handX-1.5,handY-1.5,3,3);g.restore();
