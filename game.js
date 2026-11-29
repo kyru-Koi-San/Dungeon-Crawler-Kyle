@@ -1982,7 +1982,7 @@ function locateCourierHideout(q,site){
 function courierHideout(){const q=state.cityInvestigations?.[state.floor];return q?.hideout&&!q.rescued?q.hideout:null}
 function courierHideoutMenu(){
  const q=state.cityInvestigations?.[state.floor],p=courierHideout();if(!p||!near(p,1.6)||partyGuest()||state.dead||bossFight)return;
- if(q.guardDefeated){showModal('<small>THE MISSING COURIER</small><h2>Behind the barricade</h2><p>The injured courier is alive. They identify the duplicate stamp as a deliberate forgery, but cannot identify who ordered it. Help them reach the nearby city.</p>'+button('courierFree','Free the courier')+button('courierLeave','Leave'));$('#courierFree').onclick=()=>{if(q.rescued||!q.guardDefeated||!near(p,1.6)||partyGuest())return;q.rescued=true;q.escort={x:p.x,y:p.y,hp:40+state.floor*3,max:40+state.floor*3,wait:0,arrived:false};closeModal();persistCampaign();render();notify('COURIER FREED · Escort them to Jun')};$('#courierLeave').onclick=closeModal;return}
+ if(q.guardDefeated){showModal('<small>THE MISSING COURIER</small><h2>Behind the barricade</h2><p>The injured courier is alive. They identify the duplicate stamp as a deliberate forgery, but cannot identify who ordered it. Help them reach the nearby city.</p>'+button('courierFree','Free the courier')+button('courierLeave','Leave'));$('#courierFree').onclick=()=>{if(q.rescued||!q.guardDefeated||!near(p,1.6)||partyGuest())return;q.rescued=true;q.escort={x:p.x,y:p.y,hp:40+state.floor*3,max:40+state.floor*3,wait:0,arrived:false};closeModal();persistCampaign();render();caption('Courier','I can walk. Please do not leave me behind.',true);notify('COURIER FREED · Escort them to Jun')};$('#courierLeave').onclick=closeModal;return}
  showModal('<small>THE MISSING COURIER</small><h2>Unmarked supply hideout</h2><p>A masked guard blocks the barricade. A weak voice calls from behind it.</p>'+button('courierFight','Confront the guard')+button('courierLeave','Leave'));
  $('#courierFight').onclick=()=>{if(!near(p,1.6)||partyGuest()||bossFight||state.dead)return;let e=entities.find(e=>e.courierGuard&&e.alive);if(!e){const profile={...crawlerProfile(state.floor,94),name:'The Ledger Keeper',job:'Sentinel',temper:'hostile'},hp=65+state.floor*8;e={...p,type:'enemy',name:profile.name,sprite:'goblin',profile,hostileCrawler:true,courierGuard:true,hp,max:hp,atk:9+state.floor*2,armor:4+Math.floor(state.floor/3),xp:40+state.floor*4,alive:true,cool:0,rosterVersion:2,contents:[{id:'gold',qty:15+state.floor}]};entities.push(e)}closeModal();beginBoss(e);persistCampaign()};$('#courierLeave').onclick=closeModal;
 }
@@ -1993,6 +1993,19 @@ function courierPathStep(start,target,passable,limit=240){
  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy,k=x+','+y;if(seen.has(k)||!passable(x,y))continue;seen.add(k);queue.push({x,y,first:p.first||{x,y}})}}
  return null;
 }
+function courierOrder(e,order){
+ if(activeCourier()!==e||!near(e,1.6)||partyGuest()||state.dead||bossFight||!['follow','wait','defend','retreat'].includes(order))return false;
+ e.order=order;if(order==='retreat')e.retreatTo={x:e.lastSafe?.x??e.x,y:e.lastSafe?.y??e.y};persistCampaign();return true;
+}
+function courierDamage(e,floor){return e.order==='defend'?Math.max(1,Math.ceil((3+Math.floor(floor/3))/2)):3+Math.floor(floor/3)}
+function courierAmbush(e){
+ if(e.ambushed||state.collapseLeft<=300||!near(e,2.5)||!e.steps||e.steps<4||state.retreatGrace>0)return false;
+ const spots=[[2,0],[-2,0],[0,2],[0,-2]].map(([dx,dy])=>({x:state.x+dx,y:state.y+dy})).filter(p=>tile(p.x,p.y)===1&&!solid(p.x,p.y)&&!sanctuaryAt(p.x,p.y)&&!inArena(p.x,p.y)&&!hazardAt(p.x,p.y)&&!submerged(p.x,p.y)&&Math.hypot(p.x-e.x,p.y-e.y)>1&&!entities.some(v=>v.alive&&v.x===p.x&&v.y===p.y)&&!solid((p.x+state.x)/2,(p.y+state.y)/2));
+ if(!spots.length)return false;
+ const profile={...crawlerProfile(state.floor,97),name:'The Redactor',job:'Ranger',temper:'hostile'},hp=45+state.floor*6;
+ const foe={...spots[0],type:'enemy',name:profile.name,sprite:'goblin',profile,hostileCrawler:true,courierAmbush:true,hp,max:hp,atk:7+state.floor*2,armor:3,xp:25+state.floor*3,alive:true,cool:0,rosterVersion:2,contents:[{id:'gold',qty:10+state.floor}]};
+ e.ambushed=true;entities.push(foe);persistCampaign();caption('Courier','That is one of the people who held me. They followed us!',true);notify('ESCORT AMBUSH · Protect the courier');beginBoss(foe);return true;
+}
 function tickCourierEscort(dt){
  const e=activeCourier();if(!e||state.hall||state.cityInterior||state.dead||bossFight||modalOpen()||partyGuest())return;
  e.wait=(e.wait||0)-dt;if(e.wait>0)return;e.wait=.65;
@@ -2000,18 +2013,22 @@ function tickCourierEscort(dt){
  if(tavern&&near(tavern,1.6)&&Math.hypot(e.x-tavern.x,e.y-tavern.y)<=2.3){e.arrived=true;state.xp+=25+state.floor*2;recordReputation('courier-rescue-'+state.floor,2,'Escorted a captive courier to safety');checkLevel();persistCampaign();notify('COURIER SAFE · Speak to Jun');return}
  const threat=entities.find(v=>v.alive&&v.type==='enemy'&&!v.passiveGrub&&!v.boss&&Math.abs(v.x-e.x)+Math.abs(v.y-e.y)<=1);
  e.hurtWait=Math.max(0,(e.hurtWait||0)-.65);
- if(threat&&e.hurtWait<=0){e.hp=Math.max(0,e.hp-3-Math.floor(state.floor/3));e.hurtWait=2.6;notify('Courier under attack!');if(!e.hp){e.failed=true;notify('COURIER LOST · The investigation cannot be completed');persistCampaign();return}persistCampaign()}
- if(Math.hypot(e.x-state.x,e.y-state.y)<=1.5)return;
- const next=courierPathStep(e,state,(x,y)=>tile(x,y)===1&&!solid(x,y)&&!sanctuaryAt(x,y)&&!inArena(x,y)&&!hazardAt(x,y)&&!submerged(x,y)&&!entities.some(v=>v.alive&&v.type==='enemy'&&v.x===x&&v.y===y));
- if(next){e.dir=next.y<e.y?'up':next.y>e.y?'down':'side';e.x=next.x;e.y=next.y}
+ if(threat&&e.hurtWait<=0){e.hp=Math.max(0,e.hp-courierDamage(e,state.floor));e.hurtWait=2.6;notify('Courier under attack!');if(!e.hp){e.failed=true;notify('COURIER LOST · The investigation cannot be completed');persistCampaign();return}persistCampaign()}
+ if(!e.lastSafe&&!threat)e.lastSafe={x:e.x,y:e.y};
+ if(courierAmbush(e))return;
+ if(e.order==='wait'||e.order==='defend')return;
+ const target=e.order==='retreat'?e.retreatTo:state;if(!target)return;
+ if(Math.hypot(e.x-target.x,e.y-target.y)<=1.5){if(e.order==='retreat')e.order='defend';return}
+ const next=courierPathStep(e,target,(x,y)=>tile(x,y)===1&&!solid(x,y)&&!sanctuaryAt(x,y)&&!inArena(x,y)&&!hazardAt(x,y)&&!submerged(x,y)&&!entities.some(v=>v.alive&&v.type==='enemy'&&v.x===x&&v.y===y));
+ if(next){e.lastSafe=threat?e.lastSafe:{x:e.x,y:e.y};e.dir=next.y<e.y?'up':next.y>e.y?'down':'side';e.x=next.x;e.y=next.y;e.steps=(e.steps||0)+1}else if(!e.pathWarning||performance.now()-e.pathWarning>8000){e.pathWarning=performance.now();notify('Courier cannot reach you. Return and regroup.')}
 }
 function courierEscortTalk(e){
  if(!e||!near(e,1.6)||partyGuest())return;
- showModal('<small>COURIER ESCORT</small><h2>Injured courier</h2><p>Health '+e.hp+'/'+e.max+' · Stay close and clear the route back to Jun.</p>'+button('courierHeal','Give health tonic',quantity('tonic')<1||e.hp>=e.max)+button('courierEscortClose','Continue escort'));
- $('#courierHeal').onclick=()=>{if(activeCourier()!==e||!near(e,1.6)||quantity('tonic')<1||e.hp>=e.max)return;const item=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!item)return;item.qty--;e.hp=Math.min(e.max,e.hp+Math.ceil(e.max*.4));persistCampaign();courierEscortTalk(e);render()};$('#courierEscortClose').onclick=closeModal;
+ showModal('<small>COURIER ESCORT</small><h2>Injured courier</h2><p>Health '+e.hp+'/'+e.max+' · Stay close and clear the route back to Jun.</p>'+button('courierHeal','Give health tonic',quantity('tonic')<1||e.hp>=e.max)+ '<p>Order: '+safeAttr(e.order||'follow')+'</p>'+button('courierFollow','Follow me')+button('courierWait','Wait here')+button('courierDefend','Defend · reduced damage')+button('courierRetreat','Retreat to last clear tile')+button('courierEscortClose','Close'));
+ $('#courierHeal').onclick=()=>{if(activeCourier()!==e||!near(e,1.6)||quantity('tonic')<1||e.hp>=e.max)return;const item=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!item)return;item.qty--;e.hp=Math.min(e.max,e.hp+Math.ceil(e.max*.4));persistCampaign();courierEscortTalk(e);render()};for(const [id,order] of [['courierFollow','follow'],['courierWait','wait'],['courierDefend','defend'],['courierRetreat','retreat']])$('#'+id).onclick=()=>{if(courierOrder(e,order)){closeModal();notify('Courier order: '+order);render()}};$('#courierEscortClose').onclick=closeModal;
 }
 function drawCourierEscort(visible){
- const e=activeCourier();if(!e||!visible(e.x,e.y)||!seen[e.y]?.[e.x])return;const x=e.x*TILE,y=e.y*TILE;ctx.save();ctx.drawImage(crawlerPose(e.dir||'down',0,crawlerProfile(state.floor,95),{}),x+4,y-5,24,32);ctx.fillStyle='#231d24';ctx.fillRect(x+3,y-10,26,3);ctx.fillStyle='#70b69a';ctx.fillRect(x+3,y-10,26*e.hp/e.max,3);ctx.fillStyle='#e4d7b2';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('COURIER',x+16,y-14);ctx.restore();
+ const e=activeCourier();if(!e||!visible(e.x,e.y)||!seen[e.y]?.[e.x])return;const x=e.x*TILE,y=e.y*TILE;ctx.save();ctx.drawImage(crawlerPose(e.dir||'down',0,crawlerProfile(state.floor,95),{}),x+4,y-5,24,32);ctx.fillStyle='#231d24';ctx.fillRect(x+3,y-10,26,3);ctx.fillStyle='#70b69a';ctx.fillRect(x+3,y-10,26*e.hp/e.max,3);ctx.fillStyle='#e4d7b2';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('COURIER · '+(e.order||'follow').toUpperCase(),x+16,y-14);ctx.restore();
 }
 function drawCourierHideout(visible){
  const p=courierHideout();if(!p||!visible(p.x,p.y)||!seen[p.y]?.[p.x])return;const q=state.cityInvestigations[state.floor],x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.fillStyle='#30282a';ctx.fillRect(x+2,y+4,28,25);ctx.fillStyle='#99734d';for(let i=0;i<3;i++)ctx.fillRect(x+4,y+6+i*8,24,4);ctx.fillStyle='#e1c08b';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(q.guardDefeated?'CAPTIVE COURIER':'UNMARKED CACHE',x+16,y-6);ctx.restore();
@@ -2173,13 +2190,13 @@ function guardianWarning(){
  setTimeout(()=>banner.remove(),2300);
 }
 function encounterAllies(b){
- if(b.e.cityPit||b.e.courierGuard)return [];
+ if(b.e.cityPit||b.e.courierGuard||b.e.courierAmbush)return [];
  if(b.e.campRaid&&!partyGuest()){b.group=entities.map((e,i)=>({e,i})).filter(({e})=>e!==b.e&&e.alive&&e.hp>0&&e.campRaid===b.e.campRaid).map(({i})=>i);return b.group.map(i=>entities[i])}
  if(b.e.boss||b.e.localBoss||partyGuest()||state.floor<2)return [];
  b.group??=[];
  if(b.recruitTurn!==b.turn&&(b.turn===1||b.turn%3===0)){
  b.recruitTurn=b.turn;
- const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&!e.cityPit&&!e.courierGuard&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
+ const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&!e.cityPit&&!e.courierGuard&&!e.courierAmbush&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
  const cap=Math.min(4,1+Math.floor((state.floor-2)/4));
  for(const {i} of nearby.slice(0,Math.max(0,cap-b.group.filter(i=>entities[i]?.alive).length)))b.group.push(i);
  }
@@ -2398,7 +2415,7 @@ function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action){const stage=$('.
 function bossScreen(){encounterScreen()}
 function resolvedStrike(d,e,intent,magical){if(d<=0)return 0;const armor=magical?Math.floor((e.armor||0)/3):e.armor||0;d=Math.max(1,d-armor);if(intent==='DEFENSIVE STANCE'&&!magical)d=Math.max(1,Math.floor(d*.5));if(magical&&['skeleton','bone-champion'].includes(e.sprite))d=Math.ceil(d*1.25);if(magical&&e.sprite==='wraith')d=Math.max(1,Math.floor(d*.75));return d}
 function bossTurn(action,strike){let b=bossFight;if(!b||state.dead)return;let e=b.e,intent=bossIntent(b),d=0,guard=false;if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);}const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog='';if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);e.alive=false;broadcastKill(e);e.deathAt=performance.now();state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
-state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
+state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
 if(!e.hatchling&&Math.random()<.08+state.floor*.003)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
