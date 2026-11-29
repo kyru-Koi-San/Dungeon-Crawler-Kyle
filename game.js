@@ -2293,11 +2293,11 @@ function forgeRune(site,item){
  const worn=state.equipment?.[item.slot]===item.id&&item.qty===1;
  if(worn)equipItem(item);item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);
  state.gold-=q.gold;state.inventory.find(i=>i.id==='shard').qty-=q.shard;state.inventory.find(i=>i.id==='wire').qty-=q.wire;
- recoverRankedGear(q.id,1);if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
+ recoverRankedGear(q.id,1);carryGearCondition(item.id,q.id);if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
 }
 function forgeRuneMenu(site){
  const items=state.inventory.filter(forgeRuneQuote);
- showModal('<small>IRON LANTERN FORGE</small><h2>Elemental runes</h2><p>Rank 3–5 gear accepts one permanent rune. Upgrade rank before engraving; engraved gear cannot be rank-enhanced. Solo only for now. Ember adds fire damage and burn, Storm adds lightning damage to magical attacks, and Frost reduces incoming damage when guarding.</p>'+items.map((i,n)=>{const q=forgeRuneQuote(i),r=forgeRunes[q.key];return '<div class="campaign-task"><b>'+safeAttr(i.name)+' · '+r.name+'</b><p>+'+r.bonus+' '+r.stat+' · 60 gold · 3 mana shards · 2 wire</p>'+button('forgeRune'+n,'Engrave',!!window.DCKNet?.inRoom||state.gold<60||quantity('shard')<3||quantity('wire')<2)+'</div>'}).join('')+(!items.length?'<p>No eligible equipment.</p>':'')+button('forgeRuneBack','Back'));
+ showModal('<small>IRON LANTERN FORGE</small><h2>Elemental runes</h2><p>Rank 3–5 gear accepts one permanent rune. Engraved gear can be rank-enhanced through equipment reworking. Solo only for now. Ember adds fire damage and burn, Storm adds lightning damage to magical attacks, and Frost reduces incoming damage when guarding.</p>'+items.map((i,n)=>{const q=forgeRuneQuote(i),r=forgeRunes[q.key];return '<div class="campaign-task"><b>'+safeAttr(i.name)+' · '+r.name+'</b><p>+'+r.bonus+' '+r.stat+' · 60 gold · 3 mana shards · 2 wire</p>'+button('forgeRune'+n,'Engrave',!!window.DCKNet?.inRoom||state.gold<60||quantity('shard')<3||quantity('wire')<2)+'</div>'}).join('')+(!items.length?'<p>No eligible equipment.</p>':'')+button('forgeRuneBack','Back'));
  items.forEach((i,n)=>$('#forgeRune'+n).onclick=()=>{if(forgeRune(site,i)){render();forgeRuneMenu(site)}});
  $('#forgeRuneBack').onclick=()=>cityGearMenu(site);
 }
@@ -2330,11 +2330,40 @@ function forgeSocket(site,item,key){
 }
 function forgeSocketMenu(site){
  const keys=Object.keys(socketGems),items=state.inventory.filter(i=>keys.some(k=>socketQuote(i,k)));
- showModal('<small>IRON LANTERN FORGE</small><h2>Gem sockets</h2><p>Rank 3–5 equipment accepts one permanent gemstone, including runed gear. Engrave runes and upgrade rank first. Solo only. Each socket costs 45 gold, one wire and one gem.</p><p>'+keys.map(k=>socketGems[k].name+' ×'+quantity('gem-'+k)).join(' · ')+'</p>'+items.map((i,n)=>'<div class="campaign-task"><b>'+safeAttr(i.name)+'</b>'+keys.map(k=>button('socket'+n+k,socketGems[k].name+' · +'+socketGems[k].bonus+' '+socketGems[k].stat,!!window.DCKNet?.inRoom||state.gold<45||quantity('wire')<1||quantity('gem-'+k)<1)).join('')+'</div>').join('')+(!items.length?'<p>No eligible equipment.</p>':'')+button('socketBack','Back'));
+ showModal('<small>IRON LANTERN FORGE</small><h2>Gem sockets</h2><p>Rank 3–5 equipment accepts one permanent gemstone, including runed gear. Engrave runes first; modified gear can be rank-enhanced through equipment reworking. Solo only. Each socket costs 45 gold, one wire and one gem.</p><p>'+keys.map(k=>socketGems[k].name+' ×'+quantity('gem-'+k)).join(' · ')+'</p>'+items.map((i,n)=>'<div class="campaign-task"><b>'+safeAttr(i.name)+'</b>'+keys.map(k=>button('socket'+n+k,socketGems[k].name+' · +'+socketGems[k].bonus+' '+socketGems[k].stat,!!window.DCKNet?.inRoom||state.gold<45||quantity('wire')<1||quantity('gem-'+k)<1)).join('')+'</div>').join('')+(!items.length?'<p>No eligible equipment.</p>':'')+button('socketBack','Back'));
  items.forEach((i,n)=>keys.forEach(k=>$('#socket'+n+k).onclick=()=>{if(forgeSocket(site,i,k)){render();forgeSocketMenu(site)}}));
  $('#socketBack').onclick=()=>cityGearMenu(site);
 }
 function guardianGem(floor){return 'gem-'+['ruby','sapphire','emerald'][(floor-3)%3]}
+function forgeReworkQuote(item,action){
+ if(!item?.slot||item.signature||item.qty<1)return null;
+ const m=/^(.+)-([1-5])(-rune-(?:ember|frost|storm))?(-gem-(ruby|sapphire|emerald))?$/.exec(item.id);if(!m)return null;
+ const base=rewardCatalog.find(v=>v.id===m[1]&&v.slot===item.slot&&!v.signature);if(!base)return null;
+ const rank=Number(m[2]),rune=m[3]||'',gem=m[4]||'';
+ if(action==='extract'&&gem)return {id:m[1]+'-'+rank+rune,gold:25,gem:'gem-'+m[5],label:'Extract '+m[5]};
+ if(action==='cleanse'&&rune)return {id:m[1]+'-'+rank+gem,gold:30,label:'Remove rune (destroyed)'};
+ if(action==='reforge'&&rank<5&&(rune||gem))return {id:m[1]+'-'+(rank+1)+rune+gem,gold:50+(rank+1)*15,scrap:(rank+1)*2,wire:rank,label:'Reforge to rank '+(rank+1)};
+ return null;
+}
+function carryGearCondition(from,to){
+ const a=state.gearCondition?.[from]?.value??100,b=state.gearCondition?.[to]?.value??100;
+ (state.gearCondition??={})[to]={id:to,value:Math.min(a,b)};
+}
+function forgeRework(site,item,action){
+ if(state.chapter!=='mine'||state.dead||bossFight||window.DCKNet?.inRoom||site?.id!=='forge'||!(state.cityServices||[]).includes(site)||!near(site,1.6)||!state.inventory.includes(item))return false;
+ const q=forgeReworkQuote(item,action);if(!q||state.gold<q.gold||quantity('scrap')<(q.scrap||0)||quantity('wire')<(q.wire||0))return false;
+ const worn=state.equipment?.[item.slot]===item.id&&item.qty===1;
+ if(worn)equipItem(item);item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);
+ state.gold-=q.gold;for(const k of ['scrap','wire'])if(q[k])state.inventory.find(i=>i.id===k).qty-=q[k];
+ recoverRankedGear(q.id,1);carryGearCondition(item.id,q.id);if(q.gem)giveItem(q.gem,1);
+ if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
+}
+function forgeReworkMenu(site){
+ const actions=['extract','cleanse','reforge'],items=state.inventory.filter(i=>actions.some(a=>forgeReworkQuote(i,a)));
+ showModal('<small>IRON LANTERN FORGE</small><h2>Equipment reworking</h2><p>Extract gems intact, remove runes permanently, or increase the rank of modified equipment without losing its upgrades. Existing wear is preserved. Solo only.</p>'+items.map((i,n)=>'<div class="campaign-task"><b>'+safeAttr(i.name)+' · Rank '+i.rank+'</b>'+actions.map(a=>{const q=forgeReworkQuote(i,a);return q?button('rework'+n+a,q.label+' · '+q.gold+' gold'+(q.scrap?' · '+q.scrap+' scrap · '+q.wire+' wire':''),!!window.DCKNet?.inRoom||state.gold<q.gold||quantity('scrap')<(q.scrap||0)||quantity('wire')<(q.wire||0)):''}).join('')+'</div>').join('')+(!items.length?'<p>No modified equipment available.</p>':'')+button('reworkBack','Back'));
+ items.forEach((i,n)=>actions.forEach(a=>{const btn=$('#rework'+n+a);if(btn)btn.onclick=()=>{if(forgeRework(site,i,a)){render();forgeReworkMenu(site)}}}));
+ $('#reworkBack').onclick=()=>cityGearMenu(site);
+}
 function forgeUpgradeQuote(item){
  const m=/^(.+)-([1-4])$/.exec(item?.id||'');if(!m||!item.slot)return null;
  const base=rewardCatalog.find(q=>q.id===m[1]&&q.slot===item.slot&&!q.relic);if(!base)return null;
@@ -2346,7 +2375,7 @@ function forgeUpgrade(site,item){
  const worn=state.equipment?.[item.slot]===item.id&&item.qty===1;
  if(worn)equipItem(item);item.qty--;if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);
  state.gold-=q.gold;for(const k of ['scrap','wire','shard'])if(q[k])state.inventory.find(i=>i.id===k).qty-=q[k];
- recoverRankedGear(q.id,1);if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
+ recoverRankedGear(q.id,1);carryGearCondition(item.id,q.id);if(worn)equipItem(state.inventory.find(i=>i.id===q.id));persistCampaign();return true;
 }
 function forgeUpgradeMenu(site){
  const items=state.inventory.filter(i=>i.qty>0&&forgeUpgradeQuote(i));
@@ -2358,8 +2387,8 @@ function dismantleGear(site,item){if(!site||site.id!=='forge'||!(state.cityServi
 function dismantleMenu(site){const items=state.inventory.filter(dismantleQuote);showModal('<small>IRON LANTERN FORGE</small><h2>Dismantle spare gear</h2><p>Recover crafting materials from unwanted items. Equipped last copies and signature gear are protected.</p>'+items.map((i,n)=>button('dismantle'+n,safeAttr(i.name)+' · Rank '+i.rank+' → '+Object.entries(dismantleQuote(i)).filter(([k,v])=>v).map(([k,v])=>v+' '+k).join(', '))).join('')+button('dismantleBack','Back'));items.forEach((i,n)=>$('#dismantle'+n).onclick=()=>{showModal('<h2>Dismantle '+safeAttr(i.name)+'?</h2><p>This permanently consumes one copy.</p>'+button('dismantleConfirm','Dismantle')+button('dismantleCancel','Cancel'));$('#dismantleConfirm').onclick=()=>{if(dismantleGear(site,i))render();dismantleMenu(site)};$('#dismantleCancel').onclick=()=>dismantleMenu(site)});$('#dismantleBack').onclick=()=>cityGearMenu(site)}
 function cityGearMenu(site){
  const allowed=cityGearAllowed(site),stock=cityGearStock(site),sold=site.sold??={};
- showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms')+button('dismantleOpen','Dismantle spare equipment')+button('forgeRuneOpen','Engrave elemental runes')+button('forgeRepairOpen','Repair equipped equipment')+button('forgeSocketOpen','Socket rare gemstones'):'')+button('cityGearClose','Leave'));
- $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);if($('#dismantleOpen'))$('#dismantleOpen').onclick=()=>dismantleMenu(site);if($('#forgeRuneOpen'))$('#forgeRuneOpen').onclick=()=>forgeRuneMenu(site);if($('#forgeRepairOpen'))$('#forgeRepairOpen').onclick=()=>forgeRepairMenu(site);if($('#forgeSocketOpen'))$('#forgeSocketOpen').onclick=()=>forgeSocketMenu(site);$('#cityGearClose').onclick=closeModal;
+ showModal('<small>'+cityServices[site.id].name+'</small><h2>'+cityServices[site.id].npc+'</h2><p>Gold: '+state.gold+' · '+(allowed?'One of each design per city.':'Night Shift standing +3 required to access this discreet equipment exchange.')+'</p>'+stock.map(q=>{const price=Math.ceil(q.price*reputationPriceFactor(merchantStanding()));return '<div class="campaign-task"><b>'+q.base.name+' · Rank '+q.rank+'</b><p>'+Object.entries(rankedModifiers(q.base,q.rank)).map(([k,v])=>(v>0?'+':'')+v+' '+k).join(' · ')+'</p><button class="widebtn" data-city-gear="'+q.id+'" '+(!allowed||sold[q.id]||state.gold<price?'disabled':'')+'>'+(sold[q.id]?'Sold':'Buy · '+price+' gold')+'</button></div>'}).join('')+(site.id==='forge'?button('forgeUpgradeOpen','Enhance weapons, armor and charms')+button('dismantleOpen','Dismantle spare equipment')+button('forgeRuneOpen','Engrave elemental runes')+button('forgeRepairOpen','Repair equipped equipment')+button('forgeSocketOpen','Socket rare gemstones')+button('forgeReworkOpen','Reforge and extract enhancements'):'')+button('cityGearClose','Leave'));
+ $('[data-city-gear]').forEach(b=>b.onclick=()=>{if(cityGearBuy(site,b.dataset.cityGear)){render();cityGearMenu(site)}});if($('#forgeUpgradeOpen'))$('#forgeUpgradeOpen').onclick=()=>forgeUpgradeMenu(site);if($('#dismantleOpen'))$('#dismantleOpen').onclick=()=>dismantleMenu(site);if($('#forgeRuneOpen'))$('#forgeRuneOpen').onclick=()=>forgeRuneMenu(site);if($('#forgeRepairOpen'))$('#forgeRepairOpen').onclick=()=>forgeRepairMenu(site);if($('#forgeSocketOpen'))$('#forgeSocketOpen').onclick=()=>forgeSocketMenu(site);if($('#forgeReworkOpen'))$('#forgeReworkOpen').onclick=()=>forgeReworkMenu(site);$('#cityGearClose').onclick=closeModal;
 }
 function cityQuestClaim(site){
  if(partyGuest()||state.dead||bossFight||!near(site,1.6)||!site.quest||site.quest.done||(campaignRecord().kills||0)-site.quest.start<4)return false;
