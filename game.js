@@ -780,17 +780,31 @@ function surfaceCutscene(page,tag,line,next,skip){
  $('#filmNext').onclick=next;$('#filmSkip').onclick=skip;
  function film(now){
   if(!c.isConnected)return;
-  const t=ambientMotion.matches?1:Math.min(1,(now-start)/2400),damage=page===0?0:page===1?t:1;
+  const reduced=ambientMotion.matches,elapsed=now-start,t=reduced?1:Math.min(1,elapsed/4200),damage=page===0?0:page===1?Math.max(0,Math.min(1,(t-.12)/.78)):1;
   const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)};
   rect(0,0,384,216,'#101725');g.save();
-  if(page===1&&!ambientMotion.matches)g.translate(Math.sin(now/31)*3*(1-t),Math.cos(now/43)*2*(1-t));
+  if(page===1&&!reduced){const shake=Math.sin(Math.PI*damage);g.translate(Math.sin(now/31)*5*shake,Math.cos(now/43)*3*shake)}
   rect(-5,124,394,100,'#29313a');rect(0,151,384,5,'#51504b');
   rect(294,28,4,82,'#4d5968');rect(283,39,26,5,'#718294');rect(289,35,14,12,'#718294');rect(295,17,2,18,'#718294');
-  for(let i=0;i<9;i++){const x=i*45-9,h=43+(i*37)%69,drop=Math.floor(damage*(i%3===1?0:h*.65));rect(x,125-h+drop,37,h-drop,'#313a48');for(let y=130-h+drop;y<116;y+=12)for(let j=0;j<3;j++)rect(x+4+j*10,y,4,5,damage>.5?'#242b35':'#a58c60');if(drop)for(let j=0;j<7;j++)rect(x+(j*13)%35,118-(j*7)%18,8,7,'#5b514c')}
+  for(let i=0;i<9;i++){const x=i*45-9,h=43+(i*37)%69,localDamage=page===1?Math.max(0,Math.min(1,(damage-(i%4)*.09)*1.5)):damage,drop=Math.floor(localDamage*(i%3===1?0:h*.65));rect(x,125-h+drop,37,h-drop,'#313a48');for(let y=130-h+drop;y<116;y+=12)for(let j=0;j<3;j++)rect(x+4+j*10,y,4,5,damage>.5?'#242b35':'#a58c60');if(drop)for(let j=0;j<7;j++)rect(x+(j*13)%35,118-(j*7)%18,8,7,'#5b514c')}
   for(let i=0;i<3;i++){const x=55+i*114,y=166+i%2*17;rect(x,y+7,40,10,'#11151c');rect(x+3,y,33,12-damage*5,i%2?'#824b43':'#647786');rect(x+10,y-5+damage*7,17,8,'#394955');rect(x+4,y+12,8,6,'#10131a');rect(x+28,y+12,8,6,'#10131a')}
   if(damage){for(let i=0;i<35;i++){const x=(i*67)%384,y=134+(i*29)%76;rect(x,y,3+i%8,2+i%5,'#655b53')}g.strokeStyle='#11151c';g.lineWidth=3;g.beginPath();g.moveTo(0,205);g.lineTo(88,186);g.lineTo(125,203);g.lineTo(204,157);g.lineTo(384,196);g.stroke();for(let i=0;i<20;i++){g.globalAlpha=.10*damage;rect((i*53+now/60)%384,92+(i*17)%66,35,15,'#a79a85')}g.globalAlpha=1}
   if(page===2){for(const x of [133,262]){rect(x-7,163,46,8,'#17151e');rect(x,158-32*t,32,32*t,'#716777');rect(x+5,163-27*t,22,27*t,'#292044');rect(x+8,163-24*t,16,24*t,'#674f91');rect(x+13,163-20*t,6,20*t,'#b99cea')}}
-  rect(24,173,18,4,'#16191e');rect(29,143,10,10,'#bd9174');rect(28,153,13,16,'#536275');rect(29,168,5,12,'#252a35');rect(36,168,5,12,'#252a35');if(page===0){rect(40,157,6,2,'#e4d7c5');rect(46,157,2,2,'#ed8050');g.globalAlpha=.3;rect(46,150-(now/180)%8,3,5,'#c1c4c9');g.globalAlpha=1}
+  // Use the selected crawler's actual appearance, with a staged reaction.
+  const stumble=page===1?Math.sin(Math.PI*damage)*13:0,heroX=34-stumble,heroY=184+(page===1?Math.sin(Math.PI*damage)*5:0);
+  rect(heroX-15,heroY-2,30,4,'#16191e');g.save();g.translate(Math.round(heroX),Math.round(heroY));if(page===1&&!reduced)g.rotate(-Math.sin(Math.PI*damage)*.25);
+  const pose=crawlerPose(page===2?'up':'side',page===1&&!reduced&&damage<.95?Math.floor(elapsed/90)%16:0,state.character||{},{});
+  g.imageSmoothingEnabled=false;g.drawImage(pose,-18,-48,36,48);
+  if(page===0){
+   const lighting=t<.26,inhale=t>=.26&&t<.57,handY=lighting||inhale?-33:-21;
+   rect(7,-25,5,Math.abs(handY+25)+3,state.character?.shirtColor||'#536275');
+   rect(10,handY,5,4,skinTones[state.character?.skin]||skinTones[2]);rect(14,handY,7,2,'#e4d7c5');rect(21,handY,2,2,'#ed8050');
+   if(lighting){rect(19,handY+4,4,5,'#78858c');rect(20,handY-1,2,4,'#eab86b')}
+   if(!lighting){for(let i=0;i<4;i++){const f=reduced?i/4:(elapsed/1600+i/4)%1;g.globalAlpha=.22*(1-f);rect(22+f*12,handY-4-f*19,3+f*5,3+f*3,'#c1c4c9')}g.globalAlpha=1}
+  }
+  g.restore();
+  if(page===1&&damage>.08){const fall=Math.min(1,damage*2.5);rect(49+fall*22,157+fall*28,5,2,'#c4b6a1');rect(54+fall*22,157+fall*28,2,2,'#bd704a')}
+  if(page===1&&damage>0&&damage<1&&!reduced){for(let i=0;i<17;i++){const f=Math.max(0,Math.min(1,damage*1.7-(i%5)*.11));if(f>0&&f<1)rect(18+(i*43)%350+(i%3-1)*f*18,65+(i*17)%55+f*f*70,3+i%5,3+i%3,'#72645e')}}
   g.restore();if(!ambientMotion.matches)requestAnimationFrame(film);
  }requestAnimationFrame(film);
 }
