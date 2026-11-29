@@ -751,6 +751,7 @@ function entranceTile(x,y,t){
 let surfaceQuakeUntil=0;
 function surfaceAftershock(){
  surfaceQuakeUntil=performance.now()+1600;
+ if(sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
  beep(42,.7,'triangle');beep(61,.4,'sawtooth');
  notify('AFTERSHOCK');
 }
@@ -1110,6 +1111,33 @@ function surfaceTalk(p){
  const finish=()=>{state.surfaceChoices??={};state.surfaceChoices[p.id]=true;if(p.id==='mara')state.heardRope=true;closeModal();caption(p.name,p.reply,true);persistCampaign();render()};
  if(p.id==='radio'){showModal('<h2>Emergency radio</h2><p>'+safeAttr(p.line)+'</p><button class="widebtn" id="radioDone">Keep moving</button>');$('#radioDone').onclick=finish;return}
  dialogueFrame(p.name,p.line,crawlerProfile(1,p.id==='mara'?5:2),[{label:p.id==='mara'?'Promise to look for Iven':'Ask about the collapse',run:finish},{label:'Keep moving',run:finish}],'SEATTLE · SURVIVOR');
+}
+let surfaceSirenAt=0;
+function surfaceAtmosphere(now,visible){
+ if(state.chapter!=='surface'||!state.introComplete)return;
+ if(sound&&audio?.state==='running'&&!document.hidden&&!modalOpen()&&now>surfaceSirenAt){
+  surfaceSirenAt=now+12500;
+  try{const o=audio.createOscillator(),g=audio.createGain(),f=audio.createBiquadFilter(),t=audio.currentTime;
+   o.type='sine';f.type='lowpass';f.frequency.value=640;
+   o.frequency.setValueAtTime(360,t);o.frequency.linearRampToValueAtTime(520,t+1.1);o.frequency.linearRampToValueAtTime(340,t+2.2);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.018,t+.45);g.gain.linearRampToValueAtTime(0,t+2.4);
+   o.connect(f);f.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+2.45);
+  }catch{}
+ }
+ const reduced=ambientMotion.matches;
+ for(const [x,y] of [[10,8],[10,12],[10,16]]){
+  if(!visible(x,y))continue;const px=x*TILE+5,py=y*TILE+7;
+  const strength=reduced?.17:.12+.11*(.5+.5*Math.sin(now/820+x+y));
+  ctx.save();const glow=ctx.createRadialGradient(px,py,1,px,py,23);
+  glow.addColorStop(0,'rgba(225,167,95,'+strength+')');glow.addColorStop(1,'rgba(225,167,95,0)');
+  ctx.fillStyle=glow;ctx.fillRect(px-23,py-23,46,46);ctx.restore();
+ }
+ for(const [x,y] of [[9,10],[15,15],[10,20]]){
+  if(!visible(x,y))continue;
+  const px=x*TILE+16,py=y*TILE+12;
+  ctx.save();for(let i=0;i<5;i++){const phase=reduced?i/5:((now/4800+i/5)%1);ctx.globalAlpha=.13*(1-phase);ctx.fillStyle='#b0a49b';const w=7+phase*18;ctx.fillRect(Math.round(px-w/2+phase*12),Math.round(py-phase*42),Math.round(w),Math.round(5+phase*9))}ctx.restore();
+ }
+ if(!reduced){for(const [x,y] of [[9,8],[15,12],[10,19]]){if(!visible(x,y))continue;const phase=(now+x*319+y*113)%2100;if(phase>180)continue;ctx.save();ctx.globalAlpha=.55*(1-phase/180);ctx.fillStyle='#d7d9bd';for(let i=0;i<3;i++)ctx.fillRect(x*TILE+14+i*3+phase/45,y*TILE+10+i*2+phase/36,2,1);ctx.restore()}}
 }
 function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
@@ -2673,7 +2701,7 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
 for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;if(e.type==='loot'&&e.alive){drawFieldLoot(e)}else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)}for(const q of state.sanctuaries||[state.safe].filter(Boolean))drawGuildEntrance(q);if(state.npc&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
- const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawSurfaceEncounters(visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoom)%(canvas.height/zoom));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
+ const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoom)%(canvas.height/zoom));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall)continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
 for(const p of particles){
  const x=p.x*TILE+16,y=p.y*TILE+16,t=Math.max(0,p.t),still=ambientMotion.matches;
  ctx.save();
