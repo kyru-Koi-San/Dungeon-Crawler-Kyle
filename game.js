@@ -305,7 +305,7 @@ function agentTalk(){
 function button(id,label,disabled=false){return '<button class="widebtn" id="'+id+'" '+(disabled?'disabled':'')+'>'+label+'</button>'}
 function orphanedPet(){return state.floor===2&&state.season?.crew==='escort'}
 function saveCrew(){
- const s=season();if(s.crew==='saved')return;s.crew='saved';recordReputation('rescue-tess',4,'Helped rescue Tess');highlight('Sound Salvage brought both crew members out alive.',80);
+ const s=season();if(s.crew==='saved')return;s.crew='saved';recordReputation('rescue-tess',4,'Helped rescue Tess');changeFaction('salvage','tess',3);highlight('Sound Salvage brought both crew members out alive.',80);
  s.medical=true;caption('Nell','Tess is clear. Use our call sign at the Capitol Hill lift.',true);
 }
 function crawlerProfile(floor,index=0){const r=rng(floor*18773+index*3119),pick=a=>a[Math.floor(r()*a.length)];return {name:pick(['Ash','Mara','Joss','Nell','Briar','Tamsin','Rook','Vex'])+' '+pick(['Copperhand','Glasswake','Blackthread','Mosscloak','Ironheel','Bellscar']),race:floor<4?'Human':pick(ancestries),gender:pick(genders),skin:Math.floor(r()*6),hair:pick(hairStyles),shirt:pick(['Tunic','Jacket','Shirt']),shirtColor:pick(clothingColors),pants:pick(['Trousers','Shorts']),pantsColor:pick(clothingColors),shoes:'Boots',shoeColor:pick(clothingColors),gear:{armor:floor>=7?pick(['steel','mail','coat']):pick(['coat','mail']),weapon:pick(['knife','hammer']),charm:pick(['bell','glass','iron'])},job:floor<4?'Survivor':pick(['Vanguard','Arcanist','Reaver','Ranger','Alchemist','Sentinel']),level:Math.max(1,floor*2+Math.floor(r()*4)),temper:pick(['friendly','wary','hostile'])}}
@@ -367,6 +367,29 @@ function renderCrawlerAllies(body){
  area.appendChild(card)
  }for(const entry of (state.allyHistory||[]).slice(-5)){const note=document.createElement('p');note.textContent=entry.name+' · '+entry.outcome+' on floor '+entry.floor;area.appendChild(note)}body.appendChild(area)
 }
+const crawlerFactions={
+ salvage:{name:'Sound Salvage',motive:'Rescue stranded crawlers and maintain field stations.'},
+ night:{name:'Night Shift',motive:'Win dangerous races and recover valuable salvage.'},
+ lantern:{name:'Lantern Pact',motive:'Share maps, discoveries and reliable information.'}
+};
+function factionRecord(id){const records=state.factions??={};return records[id]??={standing:0,events:[]}}
+function factionStanding(n){return n>=6?'Allied':n>=3?'Friendly':n<=-3?'Rival':'Neutral'}
+function changeFaction(id,event,delta){const f=factionRecord(id);if(f.events.includes(event))return false;f.events.push(event);f.standing=Math.max(-20,Math.min(20,f.standing+delta));return true}
+function factionContracts(){
+ const r=campaignRecord(),f=state.floor;
+ return [
+ {id:'rescue',group:'salvage',title:'Hold the line',need:3,progress:r.kills||0,gate:3,reward:25},
+ {id:'station',group:'night',title:'Salvage the signal',need:1,progress:state.relay?.used?1:0,gate:0,reward:20},
+ {id:'survey',group:'lantern',title:'Chart the unknown',need:2,progress:r.finds||0,gate:5,reward:30}
+ ].map(q=>({...q,key:f+'-'+q.id}));
+}
+function factionBoard(){
+ if(state.chapter!=='mine'||!state.guildTrained||state.dead||bossFight||partyGuest())return;
+ const records=state.factionContracts??={},score=reputationRecord().score,contracts=factionContracts();
+ showModal('<small>CRAWLER GUILD · FLOOR '+state.floor+'</small><h2>Faction contracts</h2><p>Independent crews post requests for the floor you are on. Finish and claim them before descending. Reputation is required for some offers.</p>'+Object.entries(crawlerFactions).map(([id,g])=>'<p><b>'+g.name+' · '+factionStanding(factionRecord(id).standing)+'</b><br>'+g.motive+'</p>').join('')+contracts.map(q=>{const status=records[q.key],eligible=score>=q.gate||q.gate===0;return '<div class="campaign-task"><b>'+q.title+' · '+crawlerFactions[q.group].name+'</b><small>'+Math.min(q.progress,q.need)+' / '+q.need+' · '+q.reward+' gold + XP</small><button class="widebtn" data-faction-contract="'+q.id+'" '+(status==='claimed'||(!status&&!eligible)||(status==='accepted'&&q.progress<q.need)?'disabled':'')+'>'+(status==='claimed'?'Claimed':status==='accepted'?(q.progress>=q.need?'Claim reward':'In progress'):eligible?'Accept contract':'Requires reputation '+q.gate)+'</button></div>'}).join('')+button('factionBack','Back'));
+ $('[data-faction-contract]').forEach(b=>b.onclick=()=>{const q=factionContracts().find(v=>v.id===b.dataset.factionContract);if(!q)return;const status=records[q.key];if(!status){if(q.gate>0&&reputationRecord().score<q.gate)return;records[q.key]='accepted'}else if(status==='accepted'&&q.progress>=q.need){records[q.key]='claimed';state.gold+=q.reward;state.xp+=15+state.floor*3;changeFaction(q.group,q.key,2);checkLevel();feed('Faction contract complete: '+safeAttr(q.title))}persistCampaign();render();factionBoard()});
+ $('#factionBack').onclick=closeModal;
+}
 function reputationRecord(){return state.reputation??={score:0,events:[]}}
 function reputationLabel(score){return score>=8?'Trusted':score>=3?'Helpful':score<=-8?'Feared':score<=-3?'Distrusted':'Unknown'}
 function recordReputation(id,delta,reason){
@@ -375,7 +398,7 @@ function recordReputation(id,delta,reason){
  return true;
 }
 function reputationJournal(){
- const r=reputationRecord();showModal('<small>CRAWLER RECORD</small><h2>Reputation: '+reputationLabel(r.score)+'</h2><p>Standing: '+r.score+' · This reflects recorded deeds, not universal knowledge. Individual crawlers retain their own trust and temperament. Guild merchants adjust tonic prices according to your registered standing. You can voluntarily share your record with neutral crawlers.</p>'+(r.events.slice().reverse().map(e=>'<p><b>'+ (e.delta>0?'+':'')+e.delta+' · '+safeAttr(e.reason)+'</b><br><small>'+(e.floor?'Floor '+e.floor:'Seattle surface')+'</small></p>').join('')||'<p>No recorded deeds yet.</p>')+'<button class="widebtn" id="repClose">Back</button>');$('#repClose').onclick=closeModal;
+ const r=reputationRecord();showModal('<small>CRAWLER RECORD</small><h2>Reputation: '+reputationLabel(r.score)+'</h2><p>Standing: '+r.score+' · This reflects recorded deeds, not universal knowledge. Individual crawlers retain their own trust and temperament. Guild merchants adjust tonic prices according to your registered standing. You can voluntarily share your record with neutral crawlers.</p>'+(r.events.slice().reverse().map(e=>'<p><b>'+ (e.delta>0?'+':'')+e.delta+' · '+safeAttr(e.reason)+'</b><br><small>'+(e.floor?'Floor '+e.floor:'Seattle surface')+'</small></p>').join('')||'<p>No recorded deeds yet.</p>')+''+(state.chapter==='mine'&&state.guildTrained&&!partyGuest()?'<button class="widebtn" id="repFactions">Faction contracts</button>':'')+'<button class="widebtn" id="repClose">Back</button>');if($('#repFactions'))$('#repFactions').onclick=factionBoard;$('#repClose').onclick=closeModal;
 }
 function rivalEncounter(n){
  if(!n||n.gone||partyGuest())return;
@@ -436,7 +459,7 @@ function useRelay(){
  if(r.used)return;r.used=true;
  if(r.race==='live'){
    const won=r.raceStart-state.collapseLeft<=75;r.race=won?'won':'lost';
-   if(won)state.gold+=25;highlight(won?'Beat Night Shift to the station. Won the 25-gold purse.':'Joss reached the station first and collected the purse.',won?20:4);
+   if(won){state.gold+=25;changeFaction('night','race-'+state.floor,2)}highlight(won?'Beat Night Shift to the station. Won the 25-gold purse.':'Joss reached the station first and collected the purse.',won?20:4);
  }
  const local=entities.filter(e=>e.alive&&e.type==='enemy'&&!e.boss&&Math.hypot(e.x-r.x,e.y-r.y)<15);
  if(effect==='pump')saveCrew();
@@ -695,6 +718,7 @@ function guildMaster(){
   if(personalMenusLocked()){hallTutorial();return}
   const choices=[{label:'Tell me about your old crawl',run:()=>rowanIntroduction(0,true)},{label:'Review defeated guardians',run:guildReview},{label:'Revisit the tutorial',run:()=>hallTutorial(0,true)},{label:'Guild services',run:()=>sanctuaryMenu(state.sanctuaries[state.hall.index])},{label:'Audience terminal',run:onAir},{label:'Field manual',run:fieldManual}];
   if(state.floor%6===0)choices.push({label:'City exchange',run:cityMarket});
+  if(state.chapter==='mine'&&!partyGuest())choices.push({label:'Faction contracts',run:factionBoard});
   choices.push({label:'End conversation',run:closeModal});
   const visited=state.rowanTopics??={};
   for(const choice of choices){if(choice.label==='End conversation')continue;const action=choice.run,key=choice.label;choice.visited=!!visited[key];choice.run=()=>{visited[key]=true;persistCampaign();action()}}
