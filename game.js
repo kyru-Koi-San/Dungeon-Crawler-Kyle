@@ -1112,6 +1112,14 @@ function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   g.restore();
 }
 
+const surfacePatrols={eli:[[10,8],[10,9],[9,9],[9,8]],plaza:[[6,9],[6,10],[7,10],[7,9]],alley:[[19,17],[19,18],[20,18],[20,17]]};
+function surfacePatrolPose(p,now=performance.now()){
+ const path=surfacePatrols[p.id];if(!path||ambientMotion.matches||!state.introComplete||state.surfaceChoices?.[p.id]||path.some(([x,y])=>tile(x,y)!==1))return {...p,frame:0,dir:'down'};
+ // Short walking bursts separated by pauses; shared render/interaction positions.
+ const phase=(now/2600+({eli:0,plaza:1,alley:2}[p.id]||0))%path.length,i=Math.floor(phase),a=path[i],b=path[(i+1)%path.length],u=Math.min(1,(phase-i)*2);
+ const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u;
+ return {...p,x,y,frame:u<1?Math.floor(u*8):0,dir:b[1]<a[1]?'up':b[1]>a[1]?'down':'side',flip:b[0]<a[0]};
+}
 function surfaceEncounters(){const list=[{id:'eli',x:10,y:8,name:'Eli',line:'I was waiting for a ride. The whole building folded. Did you see those doors come out of the street?',reply:'I need to find my sister.'},{id:'mara',x:14,y:13,name:'Mara',line:'My brother Iven went toward the entrance. He tied blue cloth to a rope. I cannot get past the rubble.',reply:'If you find Iven, tell him I am still here.'},{id:'radio',x:11,y:18,name:'Emergency radio',line:'Static. Structural damage across Seattle. Seek open ground. No further information available.',reply:'The signal fades.'}];
  if(state.surfaceExpanded!==false&&tile(6,9)===1)list.push({id:'plaza',x:6,y:9,name:'Nell',line:'I counted six people here before the ground moved. Now I can only find two. I am staying in the open.',reply:'There is another group near the old alley to the east.'});
  if(state.surfaceExpanded!==false&&tile(19,17)===1)list.push({id:'alley',x:19,y:17,name:'Drew',line:'The road is gone. That purple doorway appeared right through the asphalt. Nobody knows what is down there.',reply:'I am not ready to go. Good luck.'});
@@ -1135,6 +1143,13 @@ function surfaceAtmosphere(now,visible){
   }catch{}
  }
  const reduced=ambientMotion.matches;
+ if(visible(12,22)){
+  const px=12*TILE+16,py=22*TILE+13,t=reduced?0:now/1000;
+  ctx.save();const g=ctx.createRadialGradient(px,py,2,px,py,62);
+  g.addColorStop(0,'rgba(174,129,255,'+(.32+.08*Math.sin(t*1.6))+')');g.addColorStop(1,'rgba(108,70,180,0)');ctx.fillStyle=g;ctx.fillRect(px-62,py-62,124,124);
+  ctx.strokeStyle='#9e81cb';ctx.lineWidth=1;for(let i=0;i<3;i++){const radius=10+i*6+(reduced?0:Math.sin(t*1.4+i)*2);ctx.globalAlpha=.23-i*.05;ctx.beginPath();ctx.ellipse(px,py+13,radius,radius*.34,0,0,Math.PI*2);ctx.stroke()}
+  ctx.globalAlpha=1;for(let i=0;i<9;i++){const f=reduced?i/9:(t*.22+i/9)%1;ctx.fillStyle=i%2?'#c3a9f3':'#8065ba';ctx.globalAlpha=(1-f)*.65;ctx.fillRect(px+Math.sin(i*7+f*2)*18,py+8-f*38,2,2)}ctx.restore();
+ }
  for(const [x,y] of [[10,8],[10,12],[10,16]]){
   if(!visible(x,y))continue;const px=x*TILE+5,py=y*TILE+7;
   const strength=reduced?.17:.12+.11*(.5+.5*Math.sin(now/820+x+y));
@@ -1151,13 +1166,13 @@ function surfaceAtmosphere(now,visible){
 }
 function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
- for(const p of surfaceEncounters()){if(!visible(p.x,p.y))continue;const x=p.x*TILE,y=p.y*TILE;
+ for(const raw of surfaceEncounters()){const p=surfacePatrolPose(raw);if(!visible(p.x,p.y))continue;const x=Math.round(p.x*TILE),y=Math.round(p.y*TILE);
  if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}
- else ctx.drawImage(crawlerPose('down',0,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{}),x+4,y-5,24,32);
+ else {ctx.save();if(p.flip){ctx.translate(x*2+32,0);ctx.scale(-1,1)}ctx.drawImage(crawlerPose(p.dir,p.frame,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{}),x+4,y-5,24,32);ctx.restore()}
  ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
 }
 function interactionTarget(){
- if(state.chapter==='surface'){const site=surfaceEncounters().filter(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
+ if(state.chapter==='surface'){const site=surfaceEncounters().map(p=>surfacePatrolPose(p)).filter(p=>Math.hypot(p.x-state.x,p.y-state.y)<=1.6).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(site)return {kind:'surfaceWitness',site,label:site.id==='radio'?'Listen to radio':'Talk to '+site.name};}
 
  if(!state.hall&&state.chapter==='mine'){const site=(state.worksites||[]).find(p=>near(p,1.65));if(site)return {kind:'worksite',label:site.kind==='grub'?'Grub community':'Crafting table',site};}
   if(state.hall){const s=guildStation();return s&&{kind:'hall',label:s.kind==='master'?'Talk to Rowan':s.label}}
@@ -1558,7 +1573,7 @@ state.surfaceBeats??={};
  if(ny>=11&&!state.surfaceBeats.quake){state.surfaceBeats.quake=true;surfaceAftershock()}
  if(ny>=17&&!state.surfaceBeats.quake2){state.surfaceBeats.quake2=true;surfaceAftershock()}
  if(ny>=15&&!state.surfaceBeats.silence){state.surfaceBeats.silence=true;caption('Internal monologue','No sirens now. Just that voice. Where is everybody?',true)}
- if(ny>=20&&!state.surfaceBeats.threshold){state.surfaceBeats.threshold=true;caption('The Underfloor AI','That entrance is open. The city is not getting any safer.',true)}
+ if(ny>=20&&!state.surfaceBeats.threshold){state.surfaceBeats.threshold=true;caption('The Underfloor AI','That entrance is open. The city is not getting any safer.',true);beep(75,.6,'sine');notify('DUNGEON ENTRANCE DETECTED')}
 
 if(tile(nx,ny)===3){persistCampaign();showModal('<h2>Cross the threshold?</h2><p>Behind you, Seattle lies in ruins. Ahead, the stairs disappear into darkness. Once you enter, you cannot return to the surface.</p><button class="widebtn" id="surfaceEnter">Descend into the dungeon</button><button class="widebtn" id="surfaceStay">Stay on the surface</button>');$('#surfaceEnter').onclick=surfaceDescentFilm;$('#surfaceStay').onclick=()=>{state.y=21;visualY=21;step=null;closeModal();persistCampaign();render()};}else persistCampaign();
 return}
