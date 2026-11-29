@@ -73,7 +73,7 @@ function awardOutfitChoices(character){
 function crawlerIntro(page=state.introPage??0){
  if(state.chapter!=='surface'||state.introComplete)return;
  const lines=[
- ['SIGNAL ACQUIRED','Congratulations, '+(state.character?.name||'crawler')+'. Your registration is complete. The surface has gone dark, entrances have opened across the planet, and you have been selected for our subterranean survival broadcast. The selection process was wonderfully democratic: nobody voted.'],
+ ['SIGNAL ACQUIRED','Congratulations, '+(state.character?.name||'crawler')+'. Your registration is complete. Seattle has gone dark. Entrances have opened across the planet, and you have been selected for our subterranean survival broadcast. The selection process was wonderfully democratic: nobody voted.'],
  ['THE RULES','Every crawler begins with only the clothes they were wearing. No weapons, gold or supplies. Each floor has a collapse timer. Once you descend, there is no going back. What awaits below? Discover it yourself.'],
  ['THE AUDIENCE','Fight monsters, search rooms, loot equipment and earn achievements. Exceptional accomplishments may earn reward boxes. Other crawlers can become allies or enemies. Our viewers appreciate both outcomes.'],
  ['SURVIVAL ADVICE','Safe rooms protect you from monsters. Find Guild Master Rowan and complete induction to unlock your menus. Learn the rules of each floor when you arrive. Your starting outfit is not a strategy.'],
@@ -89,7 +89,7 @@ function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockH
   const choices=(list,value)=>list.map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('');
   const outfitChoices=(name,list,value)=>'<label>'+name+'<select name="'+name.toLowerCase().replace(' ','')+'">'+choices(list,value)+'</select></label>';
   const colorChoices=(name,value)=>outfitChoices(name,['Olive','Slate','Blue','Red','Tan','White','Black','Purple','Teal'],Math.max(0,clothingColors.indexOf(value)));
-  showModal('<h2>Your crawler</h2><form id="creator"><label>Crawler name<input name="crawlerName" maxlength="24" placeholder="Crawler" autocomplete="off"></label><canvas id="look" width="192" height="84" aria-label="Front, side, and back hairstyle preview"></canvas><label>Race<select name="race" '+('disabled')+'>'+choices(ancestries,Math.max(0,ancestries.indexOf(current.race)))+'</select></label><label>Skin tone<select name="skin">'+choices(['Porcelain','Sand','Amber','Copper','Umber','Deep brown'],current.skin)+'</select></label><label>Gender<select name="gender" aria-label="Gender">'+choices(genders,genders.indexOf(current.gender))+'</select></label><label>Hairstyle<select name="hair" aria-label="Hairstyle">'+choices(hairStyles,Math.max(0,hairStyles.indexOf(current.hair)))+'</select></label>'+outfitChoices('Shirt',shirtStyles,Math.max(0,shirtStyles.indexOf(current.shirt)))+colorChoices('Shirt color',current.shirtColor)+outfitChoices('Pants',pantsStyles,Math.max(0,pantsStyles.indexOf(current.pants)))+colorChoices('Pants color',current.pantsColor||clothingColors[1])+outfitChoices('Shoes',shoeStyles,Math.max(0,shoeStyles.indexOf(current.shoes)))+colorChoices('Shoe color',current.shoeColor||clothingColors[6])+(state.chapter==='create'?'<label>Entrance location<select name="origin">'+choices(worldEntrances,Math.max(0,worldEntrances.indexOf(state.origin)))+'</select></label><p>Begin with clothing only. No gold, weapons or supplies.</p>':'')+'<button class="widebtn">'+(state.chapter==='create'?'Begin on the surface':'Save character')+'</button></form><button class="widebtn" data-campaign-menu>Campaign saves</button>');
+  showModal('<h2>Your crawler</h2><form id="creator"><label>Crawler name<input name="crawlerName" maxlength="24" placeholder="Crawler" autocomplete="off"></label><canvas id="look" width="192" height="84" aria-label="Front, side, and back hairstyle preview"></canvas><label>Race<select name="race" '+('disabled')+'>'+choices(ancestries,Math.max(0,ancestries.indexOf(current.race)))+'</select></label><label>Skin tone<select name="skin">'+choices(['Porcelain','Sand','Amber','Copper','Umber','Deep brown'],current.skin)+'</select></label><label>Gender<select name="gender" aria-label="Gender">'+choices(genders,genders.indexOf(current.gender))+'</select></label><label>Hairstyle<select name="hair" aria-label="Hairstyle">'+choices(hairStyles,Math.max(0,hairStyles.indexOf(current.hair)))+'</select></label>'+outfitChoices('Shirt',shirtStyles,Math.max(0,shirtStyles.indexOf(current.shirt)))+colorChoices('Shirt color',current.shirtColor)+outfitChoices('Pants',pantsStyles,Math.max(0,pantsStyles.indexOf(current.pants)))+colorChoices('Pants color',current.pantsColor||clothingColors[1])+outfitChoices('Shoes',shoeStyles,Math.max(0,shoeStyles.indexOf(current.shoes)))+colorChoices('Shoe color',current.shoeColor||clothingColors[6])+(state.chapter==='create'?'<p>Starting location: Pioneer Square, Seattle. Begin with clothing only. No gold, weapons or supplies.</p>':'')+'<button class="widebtn">'+(state.chapter==='create'?'Begin on the surface':'Save character')+'</button></form><button class="widebtn" data-campaign-menu>Campaign saves</button>');
   const form=$('#creator');
   form.elements.crawlerName.value=current.name||'';
   const selection=()=>({name:form.elements.crawlerName.value.trim().slice(0,24)||'Crawler',race:state.identityLocked?state.character.race:state.floor<4?'Human':current.race,skin:Number(form.elements.skin.value),gender:genders[form.elements.gender.value],hair:hairStyles[form.elements.hair.value],shirt:shirtStyles[form.elements.shirt.value],shirtColor:clothingColors[form.elements.shirtcolor.value],pants:pantsStyles[form.elements.pants.value],pantsColor:clothingColors[form.elements.pantscolor.value],shoes:shoeStyles[form.elements.shoes.value],shoeColor:clothingColors[form.elements.shoecolor.value]});
@@ -103,7 +103,7 @@ function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockH
   form.onsubmit=e=>{
     e.preventDefault();state.character=selection();
     if(state.chapter==='create'){
-      state.origin=worldEntrances[Number(form.elements.origin.value)]||state.origin;state.gold=0;state.inventory=[];state.equipment={};state.chapter='surface';state.introPage=0;state.introComplete=false;persistCampaign();render();crawlerIntro(0);return;
+      state.origin='Seattle, USA';state.gold=0;state.inventory=[];state.equipment={};state.chapter='surface';state.introPage=0;state.introComplete=false;persistCampaign();render();crawlerIntro(0);return;
     }
     closeModal();awardOutfitChoices(state.character||{});render();persistCampaign();
   };
@@ -847,7 +847,7 @@ function chapterHUD(){
     }
     return;
   }
-  $('#roomName').textContent=(state.origin||'Seattle, USA').toUpperCase()+' · ENTRY ZONE';
+  $('#roomName').textContent='PIONEER SQUARE · SEATTLE';
   $('#floorTag').textContent='SURFACE';$('#depthStat').textContent='0';
   $('#collapseClock').textContent='DUSK';
   $('#goals').textContent='Follow the lamplit path south to the mine stairs.';
@@ -855,7 +855,7 @@ function chapterHUD(){
 }
 
 const worldEntrances=['Seattle, USA','Nairobi, Kenya','Accra, Ghana','Mexico City, Mexico','Tokyo, Japan','São Paulo, Brazil','Manila, Philippines','Cairo, Egypt','Berlin, Germany','Mumbai, India','Auckland, New Zealand','Toronto, Canada'];
-function fresh(){return {floor:1,origin:worldEntrances[Math.floor(Math.random()*worldEntrances.length)],x:15,y:9,hp:100,maxHp:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,coinsFound:0,facing:'down'};}
+function fresh(){return {floor:1,origin:'Seattle, USA',x:15,y:9,hp:100,maxHp:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,coinsFound:0,facing:'down'};}
 function rng(seed){let x=seed>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}}
 const sceneryArt=new Image();sceneryArt.src='scenery.png';
 const sights=[
