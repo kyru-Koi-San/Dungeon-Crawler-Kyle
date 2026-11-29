@@ -445,7 +445,7 @@ function recordReputation(id,delta,reason){
  return true;
 }
 function reputationJournal(){
- const r=reputationRecord();showModal('<small>CRAWLER RECORD</small><h2>Reputation: '+reputationLabel(r.score)+'</h2><p>Standing: '+r.score+' · This reflects recorded deeds, not universal knowledge. Individual crawlers retain their own trust and temperament. Guild merchants adjust tonic prices according to your registered standing. You can voluntarily share your record with neutral crawlers.</p>'+(r.events.slice().reverse().map(e=>'<p><b>'+ (e.delta>0?'+':'')+e.delta+' · '+safeAttr(e.reason)+'</b><br><small>'+(e.floor?'Floor '+e.floor:'Seattle surface')+'</small></p>').join('')||'<p>No recorded deeds yet.</p>')+(Object.keys(state.factionAmbushes||{}).length?'<h3>Faction confrontations</h3>'+Object.entries(state.factionAmbushes).map(([f,a])=>'<p>Floor '+safeAttr(f)+' · '+safeAttr(crawlerFactions[a.faction]?.name||a.faction)+' · '+safeAttr(a.result)+'</p>').join(''):'')+((state.betrayalHistory||[]).length?'<h3>Betrayals</h3>'+state.betrayalHistory.map(a=>'<p>Floor '+a.floor+' · '+safeAttr(a.name)+' · '+a.loss+' gold lost</p>').join(''):'')+(state.chapter==='mine'&&state.guildTrained&&!partyGuest()?'<button class="widebtn" id="repFactions">Faction contracts</button>':'')+'<button class="widebtn" id="repClose">Back</button>');if($('#repFactions'))$('#repFactions').onclick=factionBoard;$('#repClose').onclick=closeModal;
+ const r=reputationRecord();showModal('<small>CRAWLER RECORD</small><h2>Reputation: '+reputationLabel(r.score)+'</h2><p>Standing: '+r.score+' · This reflects recorded deeds, not universal knowledge. Individual crawlers retain their own trust and temperament. Guild merchants adjust tonic prices according to your registered standing. You can voluntarily share your record with neutral crawlers.</p>'+(r.events.slice().reverse().map(e=>'<p><b>'+ (e.delta>0?'+':'')+e.delta+' · '+safeAttr(e.reason)+'</b><br><small>'+(e.floor?'Floor '+e.floor:'Seattle surface')+'</small></p>').join('')||'<p>No recorded deeds yet.</p>')+(Object.keys(state.factionAmbushes||{}).length?'<h3>Faction confrontations</h3>'+Object.entries(state.factionAmbushes).map(([f,a])=>'<p>Floor '+safeAttr(f)+' · '+safeAttr(crawlerFactions[a.faction]?.name||a.faction)+' · '+safeAttr(a.result)+'</p>').join(''):'')+((state.betrayalHistory||[]).length?'<h3>Betrayals</h3>'+state.betrayalHistory.map(a=>'<p>Floor '+a.floor+' · '+safeAttr(a.name)+' · '+a.loss+' gold lost</p>').join(''):'')+(Object.keys(state.cityInvestigations||{}).length?'<h3>City investigations</h3>'+Object.entries(state.cityInvestigations).filter(([f,q])=>q.started).map(([f,q])=>'<p>Floor '+safeAttr(f)+' · Missing courier · '+(q.outcome?'Records sent to '+safeAttr(crawlerFactions[q.outcome].name):'Unresolved')+'</p>').join(''):'')+(state.chapter==='mine'&&state.guildTrained&&!partyGuest()?'<button class="widebtn" id="repFactions">Faction contracts</button>':'')+'<button class="widebtn" id="repClose">Back</button>');if($('#repFactions'))$('#repFactions').onclick=factionBoard;$('#repClose').onclick=closeModal;
 }
 function rivalEncounter(n){
  if(!n||n.gone||partyGuest())return;
@@ -1955,12 +1955,43 @@ function cityPitMenu(site){
  const wins=site.pitWins||0;showModal('<small>THE IRON PIT</small><h2>Dax the promoter</h2><p>Three optional duels. Real combat damage applies. Win all three for a bonus loot box. This is not a safe room.</p><p>Victories: '+wins+'/3</p>'+button('pitFight',wins>=3?'Tournament complete':site.pitActive?'Match already in progress':'Challenge '+['Iron Jax','Razor Nera','The Bell Knight'][wins],wins>=3||site.pitActive)+button('pitLeave','Leave'));
  $('#pitFight').onclick=()=>cityPitStart(site);$('#pitLeave').onclick=closeModal;
 }
+const courierEvidence={market:'Merrit’s ledger records a medical shipment with a duplicate collection stamp.',supplies:'Tavi confirms the original medical shipment never arrived.',forge:'Brann found a broken Night Shift seal, but says the seal could have been planted.',tavern:'Jun remembers the courier leaving to investigate the disputed delivery.'};
+function courierRecord(){const all=state.cityInvestigations??={};return all[state.floor]??={started:false,evidence:[],outcome:null}}
+function courierAccess(site){return state.chapter==='mine'&&state.floor%6===0&&!state.dead&&!bossFight&&!partyGuest()&&(state.cityServices||[]).includes(site)&&near(site,1.6)}
+function courierCollect(site){
+ if(!courierAccess(site)||!courierEvidence[site.id])return false;const q=courierRecord();
+ if(!q.started||q.outcome||q.evidence.includes(site.id))return false;q.evidence.push(site.id);persistCampaign();return true;
+}
+function courierReady(q){return q.started&&!q.outcome&&q.evidence.length>=Math.min(3,(state.cityServices||[]).filter(p=>courierEvidence[p.id]).length)&&q.evidence.length>=2}
+function courierResolve(site,choice){
+ if(!courierAccess(site)||site.id!=='tavern'||!['salvage','night','lantern'].includes(choice))return false;const q=courierRecord();if(!courierReady(q))return false;
+ q.outcome=choice;state.gold+=choice==='night'?75:choice==='salvage'?45:35;state.xp+=45+state.floor*3;
+ changeFaction(choice,'courier-'+state.floor,choice==='lantern'?3:2);
+ if(choice==='night')changeFaction('salvage','courier-'+state.floor,-2);
+ if(choice==='salvage'){recordReputation('courier-'+state.floor,1,'Returned missing medical shipment records');changeFaction('night','courier-'+state.floor,-1)}
+ if(choice==='lantern'){recordReputation('courier-'+state.floor,3,'Submitted disputed courier evidence for independent review');awardBox('Silver')}
+ checkLevel();persistCampaign();return true;
+}
+function courierMenu(site){
+ if(!courierAccess(site))return;
+ const q=courierRecord(),ready=courierReady(q),available=(state.cityServices||[]).filter(p=>courierEvidence[p.id]);
+ showModal('<small>THE MISSING COURIER · FLOOR '+state.floor+'</small><h2>A delivery gone wrong</h2><p>Jun’s courier disappeared while investigating a missing medical shipment. Someone altered the collection records. Find out what happened before choosing who receives the evidence.</p><p>'+ (q.outcome?'Case closed: '+crawlerFactions[q.outcome].name:q.started?'Evidence '+q.evidence.length+'/'+Math.min(3,available.length):'Investigation not started')+'</p>'+available.map(p=>'<p><b>'+cityServices[p.id].name+'</b> · '+(q.evidence.includes(p.id)?courierEvidence[p.id]:'Not interviewed')+'</p>').join('')+(!q.started?button('courierStart','Accept investigation',available.length<2):!q.outcome&&site.id==='tavern'?button('courierClue','Record Jun’s account',q.evidence.includes('tavern'))+button('courierSalvage','Return records to Sound Salvage · 45 gold',!ready)+button('courierNight','Sell records to Night Shift · 75 gold',!ready)+button('courierLantern','Request Lantern Pact review · 35 gold + Silver box',!ready):'')+button('courierClose','Back'));
+ if($('#courierStart'))$('#courierStart').onclick=()=>{if(!courierAccess(site))return;q.started=true;persistCampaign();courierMenu(site)};
+ if($('#courierClue'))$('#courierClue').onclick=()=>{courierCollect(site);courierMenu(site)};
+ for(const [id,choice] of [['courierSalvage','salvage'],['courierNight','night'],['courierLantern','lantern']])if($('#'+id))$('#'+id).onclick=()=>{if(courierResolve(site,choice)){render();courierMenu(site)}};
+ $('#courierClose').onclick=()=>cityTavern(site);
+}
+function courierInterview(site){
+ const q=state.cityInvestigations?.[state.floor];if(!q?.started||q.outcome||!courierEvidence[site.id]||q.evidence.includes(site.id)){cityServiceInteract(site,true);return}
+ showModal('<small>THE MISSING COURIER</small><h2>'+cityServices[site.id].npc+'</h2><p>'+courierEvidence[site.id]+'</p>'+button('courierRecordClue','Record testimony')+button('courierShop','Continue to merchant'));
+ $('#courierRecordClue').onclick=()=>{if(courierCollect(site))notify('Investigation evidence recorded');cityServiceInteract(site,true)};$('#courierShop').onclick=()=>cityServiceInteract(site,true);
+}
 function cityTavern(site){
  const cost=12,heal=Math.ceil(state.maxHp*.35);
- showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityQuest','Local contract: Clear the supply lane')+button('cityDice','Play Seven Bells dice')+button('cityTavernBack','Leave'));
+ showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityQuest','Local contract: Clear the supply lane')+button('cityDice','Play Seven Bells dice')+button('cityCourier','Investigation: The missing courier')+button('cityTavernBack','Leave'));
  $('#cityMeal').onclick=()=>{if(site.meal||state.gold<cost||state.hp>=state.maxHp||!near(site,1.6)||partyGuest())return;site.meal=true;state.gold-=cost;restoreHealth(heal);persistCampaign();render();cityTavern(site)};
  $('#cityRumor').onclick=()=>{showModal('<h2>Local rumors</h2><p>'+safeAttr(relayFloors[state.floor-1][1])+'</p><p>Sound Salvage and Night Shift compete for supplies. Check their standings before accepting a contract.</p>'+button('cityRumorBack','Back'));$('#cityRumorBack').onclick=()=>cityTavern(site)};
- $('#cityDice').onclick=()=>cityDiceMenu(site);$('#cityQuest').onclick=()=>cityQuestMenu(site);$('#cityTavernBack').onclick=closeModal;
+ $('#cityCourier').onclick=()=>courierMenu(site);$('#cityDice').onclick=()=>cityDiceMenu(site);$('#cityQuest').onclick=()=>cityQuestMenu(site);$('#cityTavernBack').onclick=closeModal;
 }
 const cityInteriorFurniture={market:[[2,3],[3,3],[9,3],[10,3]],guild:[[2,3],[10,3],[3,5],[9,5]],tavern:[[2,4],[3,4],[9,4],[10,4],[3,6],[9,6]],supplies:[[2,3],[2,4],[10,3],[10,4]],forge:[[2,3],[3,3],[9,3],[10,3],[10,4]],shadow:[[2,3],[3,3],[9,3],[10,3]],pit:[[2,3],[10,3],[2,5],[10,5]]};
 function interiorSite(){return state.cityInterior?.floor===state.floor?(state.cityServices||[]).find(p=>p.id===state.cityInterior.id):null}
@@ -2031,7 +2062,8 @@ function drawCityInterior(){
  const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y,dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';g.save();g.translate(x*32+16,y*32+27);if(state.facing==='left')g.scale(-1,1);g.drawImage(crawlerPose(dir,step&&!ambientMotion.matches?Math.floor(now/100)%16:0),-12,-32,24,32);g.restore();
  g.restore();
 }
-function cityServiceInteract(site){
+function cityServiceInteract(site,skipInterview=false){
+ if(!skipInterview&&site.id!=='tavern'&&state.cityInvestigations?.[state.floor]?.started&&!state.cityInvestigations[state.floor].outcome&&courierEvidence[site.id]&&!state.cityInvestigations[state.floor].evidence.includes(site.id)){courierInterview(site);return}
  if(partyGuest()){notify('The host handles city services.');return}
  if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);else if(site.id==='pit')cityPitMenu(site);
 }
