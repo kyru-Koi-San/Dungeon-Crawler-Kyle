@@ -1863,7 +1863,7 @@ function citySupplyMenu(site){
 function cityTavern(site){
  const cost=12,heal=Math.ceil(state.maxHp*.35);
  showModal('<small>THE LAST LANTERN</small><h2>Jun the innkeeper</h2><p>Hot food and rumors from this floor. This tavern is not a safe room.</p>'+button('cityMeal',site.meal?'Meal already purchased':'Buy a meal · 12 gold · Restore '+heal+' HP',site.meal||state.gold<cost||state.hp>=state.maxHp)+button('cityRumor','Ask about local trouble')+button('cityTavernBack','Leave'));
- $('#cityMeal').onclick=()=>{if(site.meal||state.gold<cost||state.hp>=state.maxHp||!near(site,1.6)||partyGuest())return;site.meal=true;state.gold-=cost;restoreHealth(Math.min(state.maxHp,state.hp+heal));persistCampaign();render();cityTavern(site)};
+ $('#cityMeal').onclick=()=>{if(site.meal||state.gold<cost||state.hp>=state.maxHp||!near(site,1.6)||partyGuest())return;site.meal=true;state.gold-=cost;restoreHealth(heal);persistCampaign();render();cityTavern(site)};
  $('#cityRumor').onclick=()=>{showModal('<h2>Local rumors</h2><p>'+safeAttr(relayFloors[state.floor-1][1])+'</p><p>Sound Salvage and Night Shift compete for supplies. Check their standings before accepting a contract.</p>'+button('cityRumorBack','Back'));$('#cityRumorBack').onclick=()=>cityTavern(site)};
  $('#cityTavernBack').onclick=closeModal;
 }
