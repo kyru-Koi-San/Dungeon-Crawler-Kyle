@@ -33,11 +33,31 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
     voice.connect(envelope);envelope.connect(bus);voice.start(time);voice.stop(time+length+.01);
     voice.onended=()=>{voice.disconnect();envelope.disconnect()};
   }
+  // Original sparse midnight score; each row is a four-pulse harmonic cell.
+  const surfaceScore={
+    midnight:[[38,57,62,65],[36,55,60,64],[34,53,58,62],[33,52,57,61]],
+    collapse:[[26,45,49,55],[25,44,48,54],[22,41,46,53],[21,40,46,51]],
+    entrances:[[38,57,63,69],[35,54,60,66],[34,53,59,65],[33,52,58,64]],
+    ruins:[[38,57,62,65],[34,53,58,62],[31,50,55,58],[33,52,57,61]],
+    descent:[[26,45,50,53],[24,43,48,51],[22,41,46,49],[21,40,45,48]]
+  };
+  let previousSetting='',surfacePulse=0;
+  function scoreSurface(setting,time){
+    const cells=surfaceScore[setting],i=surfacePulse%4,cell=cells[Math.floor(surfacePulse/4)%cells.length];
+    const beat=setting==='collapse'?.30:setting==='descent'?.65:setting==='midnight'?.72:.58;
+    if(i===0){note(cell[0],time,beat*3.8,.075,'sine');note(cell[1],time,beat*3.1,.035,'triangle')}
+    if(i===2)note(cell[2],time,beat*1.7,.042,'sine');
+    if(i===3&&setting!=='collapse')note(cell[3],time,beat*.9,.028,'sine');
+    if(setting==='collapse'){note(cell[0]+12,time,.19,.055,'triangle');if(i===1||i===3)note(cell[1],time,.16,.026,'triangle')}
+    surfacePulse++;return beat;
+  }
   function schedule(){
     if(ctx.state!=='running'||!bus)return;
     next=Math.max(next,ctx.currentTime+.012);
     while(next<ctx.currentTime+.18){
       const setting=scene(),hall=setting==='hall',fight=setting==='fight';
+      if(setting!==previousSetting){previousSetting=setting;surfacePulse=0;}
+      if(surfaceScore[setting]){next+=scoreSurface(setting,next);continue;}
       const beat=hall?.32:fight?.224:.268;
       const [bass,chord,melody]=bars[Math.floor(pulse/6)],i=pulse%6;
       if(i===0||i===3)note(i===0?bass:bass+7,next,beat*(hall?3:2),.065,'triangle');
