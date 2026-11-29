@@ -813,7 +813,7 @@ const sanctuaryWings={
  lounge:{name:'Broadcast lounge',color:'#514c65',stations:[{x:6,y:2,kind:'tv',label:'Watch TV'},{x:3,y:4,kind:'partyCare',label:'Party talk'}],furniture:[[6,2],[3,4],[4,4],[8,4],[9,4]]},
  kitchen:{name:'Kitchen and dining hall',color:'#705c48',stations:[{x:3,y:2,kind:'meal',label:'Hot meal'}],furniture:[[2,2],[3,2],[4,2],[3,5],[4,5],[8,5],[9,5]]},
  wash:{name:'Washrooms and showers',color:'#536c70',stations:[{x:3,y:2,kind:'wash',label:'Wash up'},{x:9,y:2,kind:'wash',label:'Shower'}],furniture:[[2,2],[3,2],[8,2],[9,2],[2,4],[10,4]]},
- storage:{name:'Supply and locker room',color:'#4f6159',stations:[{x:3,y:3,kind:'locker',label:'Locker'},{x:9,y:3,kind:'chest',label:'Supplies'}],furniture:[[3,3],[9,3],[2,3],[10,3],[2,5],[10,5]]}
+ storage:{name:'Supply and locker room',color:'#4f6159',stations:[{x:3,y:3,kind:'locker',label:'Locker'},{x:9,y:3,kind:'chest',label:'Supplies'},{x:10,y:5,kind:'supplyExchange',label:'Trade'}],furniture:[[3,3],[9,3],[2,3],[10,3],[2,5],[10,5]]}
 };
 const sanctuaryDoors=[{x:0,y:6,wing:'dorm',label:'Sleeping quarters'},{x:12,y:6,wing:'storage',label:'Supply room'},{x:6,y:1,wing:'lounge',label:'Broadcast lounge'},{x:0,y:4,wing:'kitchen',label:'Kitchen'},{x:12,y:4,wing:'wash',label:'Washrooms'}];
 function sanctuaryWing(){return sanctuaryWings[state.hall?.wing]||null}
@@ -1021,13 +1021,44 @@ function residentJournalRows(){
  return '<div class="campaign-task"><b>'+safeAttr(spec.title)+' · '+safeAttr(p.name)+'</b><small>Sanctuary '+(index+1)+' (X '+q.x+', Y '+q.y+') · '+(p.request.done?'Reward claimed':p.recruited?'Closed — resident recruited':state.collapseLeft<=120?'Closed — evacuation':progress+'/'+spec.need+' · Return to resident')+'</small></div>';
  })).join('');
 }
+const sanctuaryStock=[{id:'food',price:8,limit:4},{id:'torch',price:10,limit:3},{id:'tonic',price:24,limit:3},{id:'scrap',price:12,limit:4,floor:2},{id:'wire',price:15,limit:3,floor:2},{id:'shard',price:25,limit:2,floor:4},{id:'field-kit',price:55,limit:1,floor:3}];
+const residentBarters={Niko:{give:'food',cost:2,get:'torch',qty:2},Sera:{give:'torch',cost:2,get:'food',qty:3},Dane:{give:'scrap',cost:3,get:'wire',qty:2,floor:2},Mika:{give:'food',cost:2,get:'tonic',qty:1},Oren:{give:'tonic',cost:2,get:'shard',qty:2,floor:4}};
+function sanctuarySupplyPrice(base,trust){return Math.max(1,Math.ceil(base*(1-Math.min(3,Math.max(0,Number(trust)||0))*.1)))}
+function sanctuarySupplyRemaining(q,row){return Math.max(0,row.limit-(q.supplySold?.[row.id]||0))}
+function sanctuarySupplyValid(q){
+ const h=state.hall;
+ return !!h&&state.chapter==='mine'&&!state.dead&&!bossFight&&!partyGuest()&&!personalMenusLocked()&&state.collapseLeft>120&&state.sanctuaries?.[h.index]===q&&h.wing==='storage'&&Math.hypot(h.x-10,h.y-5)<=1.6;
+}
+function sanctuarySupplyTrust(q){return Math.max(0,...(q.residents||[]).map(p=>p.trust||0))}
+function sanctuarySupplyBuy(q,id){
+ const row=sanctuaryStock.find(v=>v.id===id);
+ if(!sanctuarySupplyValid(q)||!row||state.floor<(row.floor||1)||!sanctuarySupplyRemaining(q,row))return false;
+ const price=sanctuarySupplyPrice(row.price,sanctuarySupplyTrust(q));if(state.gold<price)return false;
+ state.gold-=price;giveItem(id,1);const sold=q.supplySold??={};sold[id]=(sold[id]||0)+1;persistCampaign();return true;
+}
+function sanctuarySupplyMenu(q){
+ const trust=sanctuarySupplyTrust(q),stock=sanctuaryStock.filter(v=>state.floor>=(v.floor||1));
+ showModal('<small>GUILD SUPPLY EXCHANGE</small><h2>Limited sanctuary supplies</h2><p>Gold: '+state.gold+' · Local trust discount '+Math.min(3,trust)*10+'%. Stock does not replenish on this floor. Closes two minutes before collapse.</p>'+stock.map(row=>{const price=sanctuarySupplyPrice(row.price,trust),left=sanctuarySupplyRemaining(q,row);return '<div class="campaign-task"><b>'+safeAttr(supplies[row.id]?.name||'Mana shard')+' · '+left+' left</b>'+button('supplyBuy'+row.id,'Buy · '+price+' gold',!left||state.gold<price||!sanctuarySupplyValid(q))+'</div>'}).join('')+button('supplyExit','Leave'));
+ stock.forEach(row=>$('#supplyBuy'+row.id).onclick=()=>{if(sanctuarySupplyBuy(q,row.id)){render();sanctuarySupplyMenu(q)}});
+ $('#supplyExit').onclick=closeModal;
+}
+function residentBarter(q,p){
+ const offer=residentBarters[p.name];
+ if(!offer||state.chapter!=='mine'||bossFight||partyGuest()||!residentInteractionValid(q,p)||!q.residents?.includes(p)||p.recruited||p.bartered||state.floor<(offer.floor||1)||quantity(offer.give)<offer.cost)return false;
+ state.inventory.find(i=>i.id===offer.give).qty-=offer.cost;giveItem(offer.get,offer.qty);p.bartered=true;persistCampaign();return true;
+}
+function residentBarterChoice(q,p,station){
+ const offer=residentBarters[p.name];if(!offer||p.bartered||partyGuest()||state.floor<(offer.floor||1))return null;
+ const name=id=>supplies[id]?.name||'Mana shard';
+ return {label:'Trade '+offer.cost+' '+name(offer.give)+' for '+offer.qty+' '+name(offer.get),disabled:quantity(offer.give)<offer.cost,run:()=>{if(residentBarter(q,p)){render();sanctuaryResidentTalk(q,station)}}};
+}
 function sanctuaryResidentTalk(q,station){
  const p=q.residents?.find(v=>v.name===station.name);if(!p||p.recruited||!residentInteractionValid(q,p))return;
  const profile={...crawlerProfile(state.floor,station.seed),name:station.name},choices=[];
  if(!p.talked&&!partyGuest())choices.push({label:'Share your experiences (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!partyGuest()&&!p.talked){p.talked=true;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if(!p.shared&&quantity('food')>0&&!partyGuest())choices.push({label:'Share a ration (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if((p.trust||0)>=2&&recruitedCrawlers().length<2&&state.chapter==='mine'&&state.collapseLeft>120&&!partyGuest())choices.push({label:'Invite to your party',run:()=>{if(sanctuaryRecruit(q,p)){closeModal();render();notify(p.name+' joined the party')}else sanctuaryResidentTalk(q,station)}});
- const requestChoice=residentRequestChoice(q,p,station);if(requestChoice)choices.unshift(requestChoice);
+ const requestChoice=residentRequestChoice(q,p,station);if(requestChoice)choices.unshift(requestChoice);const barterChoice=residentBarterChoice(q,p,station);if(barterChoice)choices.push(barterChoice);
  choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+residentRequestLine(p)+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
 }
 const kitchenRecipes=[{id:'stew',name:'Hearty stew',cost:{food:2},stat:'armor',bonus:2},{id:'skillet',name:'Trail skillet',cost:{food:2,fuel:1},stat:'power',bonus:3},{id:'broth',name:'Mana broth',cost:{food:1,shard:1},stat:'spellBonus',bonus:3}];
@@ -1074,6 +1105,7 @@ function hallInteract(){
   if(station.kind==='tv'){safeRoomTV();return}
   if(personalMenusLocked()){lockHint();return}
   if(station.kind==='resident'){sanctuaryResidentTalk(q,station);return}
+  if(station.kind==='supplyExchange'){sanctuarySupplyMenu(q);return}
   if(station.kind==='partyCare'){sanctuaryPartyMenu(q,station);return}
   if(station.kind==='meal'){sanctuaryKitchen(q);return}
   if(station.kind==='meal'||station.kind==='wash'){const meal=station.kind==='meal',key=meal?'mealUsed':'washUsed';showModal('<h2>'+(meal?'Kitchen service':'Washroom')+'</h2><p>'+(meal?'A hot meal restores 20% of maximum health. One serving per sanctuary.':'Wash off the dungeon grime. Clears sickness once per sanctuary; other injuries require treatment.')+'</p>'+button('wingService',q[key]?'Already used':meal?'Eat hot meal':'Wash up',!!q[key]||!meal&&!state.wounds?.sick||meal&&state.hp>=state.maxHp||partyGuest())+button('wingBack','Leave'));$('#wingService').onclick=()=>{if(q[key]||partyGuest()||!state.hall)return;if(meal){if(state.hp>=state.maxHp)return;state.hp=Math.min(state.maxHp,state.hp+Math.ceil(state.maxHp*.2))}else{if(!state.wounds?.sick)return;delete state.wounds.sick}q[key]=true;persistCampaign();render();closeModal();notify(meal?'Meal enjoyed':'Washed and refreshed')};$('#wingBack').onclick=closeModal;return}
