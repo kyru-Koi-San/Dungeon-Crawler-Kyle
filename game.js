@@ -331,7 +331,7 @@ function resolveAllyDeparture(a){
  else{for(const slot of Object.keys(a.gear||{}))unequipAlly(a,slot);notify(a.profile.name+' has left the party.')}
  (state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:hostile?'Betrayed':'Departed'});persistCampaign();sendPartyWorld();return true
 }
-function checkAllyDepartures(){if(state.hall||state.dead||bossFight||modalOpen()||partyGuest()||inArena(state.x,state.y)||sanctuaryAt(state.x,state.y))return;for(const a of recruitedCrawlers().slice())if(a.loyalty<=0)resolveAllyDeparture(a)}
+function checkAllyDepartures(){if(state.hall||state.cityInterior||state.dead||bossFight||modalOpen()||partyGuest()||inArena(state.x,state.y)||sanctuaryAt(state.x,state.y))return;for(const a of recruitedCrawlers().slice())if(a.loyalty<=0)resolveAllyDeparture(a)}
 function recruitRival(n){
  if(!n||n.gone||partyGuest()||n.profile.temper!=='friendly'||n.trust<2||recruitedCrawlers().length>=2)return false;
  const p=n.profile,maxHp=35+p.level*3;recruitedCrawlers().push({id:n.id,profile:JSON.parse(JSON.stringify(p)),level:p.level,hp:maxHp,maxHp,loyalty:Math.min(100,55+n.trust*5),role:'Striker',wins:0});n.gone=true;n.recruited=true;return true
@@ -341,12 +341,27 @@ function allyLook(a){return {...a.profile.gear,...Object.fromEntries(Object.entr
 function returnAllyItem(item){if(!item)return;const old=state.inventory.find(i=>i.id===item.id);if(old)old.qty++;else state.inventory.push({...item,qty:1})}
 function equipAlly(a,item){if(!recruitedCrawlers().includes(a)||!state.inventory.includes(item)||!['weapon','armor','charm'].includes(item.slot)||item.qty<=(state.equipment?.[item.slot]===item.id?1:0))return false;a.gear??={};const old=a.gear[item.slot];item.qty--;a.gear[item.slot]={...item,qty:1};if(!item.qty)state.inventory.splice(state.inventory.indexOf(item),1);returnAllyItem(old);return true}
 function unequipAlly(a,slot){if(!a.gear?.[slot])return false;returnAllyItem(a.gear[slot]);delete a.gear[slot];return true}
+const allyTalents={Striker:['Power strike','Precision','Finisher'],Guardian:['Shield wall','Iron resolve','Interception'],Medic:['Field dressing','Restorative care','Emergency aid']};
+function allyTalentRank(a,role=a.role){return Math.max(0,Math.min(3,Number(a.talents?.[role])||0))}
+function allyTrainingPoints(a){return Math.max(0,Math.floor((a.wins||0)/3)-Object.values(a.talents||{}).reduce((n,v)=>n+Math.max(0,Number(v)||0),0))}
+function trainAllyTalent(a,role){
+ if(!recruitedCrawlers().includes(a)||partyGuest()||state.dead||bossFight||!Object.hasOwn(allyTalents,role)||allyTalentRank(a,role)>=3||allyTrainingPoints(a)<1)return false;
+ a.talents??={};a.talents[role]=allyTalentRank(a,role)+1;return true;
+}
+function allyStory(a){
+ const p=allyPersonality(a);return {Loyalist:['I promised someone I would make it out. I will not abandon another crawler.','Stay together. Nobody gets left behind.'],Survivor:['I entered with nothing. Every meal since then has felt borrowed.','A living coward can still help tomorrow.'],Mercenary:['I used to work for wages. Down here, the contracts just have sharper teeth.','We split the rewards fairly, or we have a problem.'],Idealist:['I watched people turn on each other at the entrance. I refuse to become that.','We should help the ones who cannot defend themselves.']}[p];
+}
+function allyDiscuss(a,choice){
+ if(!recruitedCrawlers().includes(a)||a.lastTalkFloor===state.floor||partyGuest()||!['listen','promise','practical'].includes(choice))return false;
+ const p=allyPersonality(a),delta=choice==='listen'?6:choice==='promise'?(p==='Loyalist'||p==='Idealist'?10:3):(p==='Mercenary'||p==='Survivor'?10:3);
+ a.lastTalkFloor=state.floor;changeAllyLoyalty(a,delta,allyStory(a)[1]);(a.relationshipHistory??=[]).push({floor:state.floor,choice,delta});return true;
+}
 function crawlerAssist(b,e,d){
  let bonus=0,shield=0,log='';
- for(const a of recruitedCrawlers()){if(a.hp<=0||a.loyalty<20)continue;const gear=allyGearStats(a);
- if(a.role==='Guardian'){shield+=Math.min(20,2+Math.floor(a.level/3)+Math.max(0,gear.armor));log+=a.profile.name+' guards. ';continue}
- if(a.role==='Medic'){if(b.turn%3===0&&state.hp<state.maxHp){const heal=Math.min(state.maxHp-state.hp,Math.max(1,4+Math.floor(a.level/3)+gear.spellBonus));state.hp+=heal;log+=a.profile.name+' heals '+heal+' HP. '}continue}
- if(e.hp>d+bonus){const hit=Math.max(1,Math.floor(3+a.level*.65+gear.power-(e.armor||0)*.4));bonus+=hit;log+=a.profile.name+' strikes for '+hit+'. '}
+ for(const a of recruitedCrawlers()){if(a.hp<=0||a.loyalty<20)continue;const gear=allyGearStats(a),rank=allyTalentRank(a);
+ if(a.role==='Guardian'){shield+=Math.min(24,2+Math.floor(a.level/3)+Math.max(0,gear.armor)+rank*2);log+=a.profile.name+' guards. ';continue}
+ if(a.role==='Medic'){if((b.turn%3===0||rank===3&&b.turn%2===0)&&state.hp<state.maxHp){const heal=Math.min(state.maxHp-state.hp,Math.max(1,4+Math.floor(a.level/3)+gear.spellBonus+rank*2));state.hp+=heal;log+=a.profile.name+' heals '+heal+' HP. '}continue}
+ if(e.hp>d+bonus){const hit=Math.max(1,Math.floor(3+a.level*.65+gear.power+rank*2-(e.armor||0)*(rank>=2?.25:.4)+(rank===3&&e.hp<e.max*.3?4:0)));bonus+=hit;log+=a.profile.name+' strikes for '+hit+'. '}
  }
  return {bonus,shield,log}
 }
@@ -360,10 +375,10 @@ function renderCrawlerAllies(body){
  card.querySelector('canvas').getContext('2d').drawImage(crawlerPose('down',0,a.profile,allyLook(a)),0,0,48,64);const mood=document.createElement('p');mood.textContent=allyPersonality(a)+' · '+allyMood(a)+(a.lastConcern?' · '+a.lastConcern:'');card.appendChild(mood);const select=card.querySelector('select');select.value=a.role;select.onchange=()=>{if(a.role!==select.value){a.role=select.value;persistCampaign()}};
  const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=()=>{fn();persistCampaign();render();companionMenu()};card.appendChild(b)};
  add('Share ration',()=>{const i=state.inventory.find(i=>i.id==='food'&&i.qty>0);if(!i)return;i.qty--;a.hp=Math.min(a.maxHp,a.hp+18);changeAllyLoyalty(a,allyPersonality(a)==='Survivor'?8:5,'Thank you for sharing your supplies.')},!quantity('food')||(a.hp>=a.maxHp&&a.loyalty>=100));
- add('Share 15 gold',()=>{if(state.gold<15)return;state.gold-=15;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?12:4,'A fair share of the loot.')},state.gold<15||a.loyalty>=100);add('Discuss concerns',()=>{if(a.lastTalkFloor===state.floor)return;a.lastTalkFloor=state.floor;changeAllyLoyalty(a,6,'We agreed to look after each other.')},a.lastTalkFloor===state.floor||a.loyalty>=100);const gear=allyGearStats(a);const summary=document.createElement('p');summary.textContent='Gear bonuses · Power '+gear.power+' · Armor '+gear.armor+' · Magic '+gear.spellBonus;card.appendChild(summary);
+ add('Share 15 gold',()=>{if(state.gold<15)return;state.gold-=15;changeAllyLoyalty(a,allyPersonality(a)==='Mercenary'?12:4,'A fair share of the loot.')},state.gold<15||a.loyalty>=100);const story=document.createElement('p');story.textContent=allyStory(a)[0];card.appendChild(story);for(const [label,choice] of [['Listen to their concerns','listen'],['Promise to look after the party','promise'],['Discuss practical survival plans','practical']])add(label,()=>allyDiscuss(a,choice),a.lastTalkFloor===state.floor||a.loyalty>=100);const training=document.createElement('p');training.textContent='Training points: '+allyTrainingPoints(a)+' · One point every 3 victories';card.appendChild(training);for(const [role,talents] of Object.entries(allyTalents)){const rank=allyTalentRank(a,role);add(role+' · '+(rank>=3?'Mastered':talents[rank]+' (Rank '+(rank+1)+')'),()=>trainAllyTalent(a,role),rank>=3||!allyTrainingPoints(a))}const gear=allyGearStats(a);const summary=document.createElement('p');summary.textContent='Gear bonuses · Power '+gear.power+' · Armor '+gear.armor+' · Magic '+gear.spellBonus;card.appendChild(summary);
  for(const slot of ['weapon','armor','charm']){const item=a.gear?.[slot];if(item)add('Return '+item.name,()=>unequipAlly(a,slot));}
  for(const item of state.inventory.filter(i=>['weapon','armor','charm'].includes(i.slot)&&i.qty>(state.equipment?.[i.slot]===i.id?1:0)))add('Equip '+item.name+' · '+item.slot,()=>equipAlly(a,item));
- add('Dismiss',()=>{for(const slot of Object.keys(a.gear||{}))unequipAlly(a,slot);state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)});
+ add('Dismiss',()=>{for(const slot of Object.keys(a.gear||{}))unequipAlly(a,slot);state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a);(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Dismissed'})});
  area.appendChild(card)
  }for(const entry of (state.allyHistory||[]).slice(-5)){const note=document.createElement('p');note.textContent=entry.name+' · '+entry.outcome+' on floor '+entry.floor;area.appendChild(note)}body.appendChild(area)
 }
