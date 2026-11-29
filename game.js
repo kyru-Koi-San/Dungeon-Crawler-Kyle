@@ -73,6 +73,9 @@ function awardOutfitChoices(character){
 function crawlerIntro(page=state.introPage??0){
  if(state.chapter!=='surface'||state.introComplete)return;
  const lines=[
+ ['2:17 AM · PIONEER SQUARE','I only stepped outside for a smoke. The street was quiet. I had not even finished my cigarette when the pavement began to tremble.'],
+ ['THE COLLAPSE','The shaking turned violent. Buildings folded into themselves. Parked cars buckled beneath falling brick and steel. I dropped my cigarette as the lights died.'],
+ ['THE ENTRANCES','Through the dust, unfamiliar stone archways pushed up through the fractured street. A voice came from nowhere. I had nothing but the clothes on my back.'],
  ['SIGNAL ACQUIRED','Congratulations, '+(state.character?.name||'crawler')+'. Your registration is complete. Seattle has gone dark. Entrances have opened across the planet, and you have been selected for our subterranean survival broadcast. The selection process was wonderfully democratic: nobody voted.'],
  ['THE RULES','Every crawler begins with only the clothes they were wearing. No weapons, gold or supplies. Each floor has a collapse timer. Once you descend, there is no going back. What awaits below? Discover it yourself.'],
  ['THE AUDIENCE','Fight monsters, search rooms, loot equipment and earn achievements. Exceptional accomplishments may earn reward boxes. Other crawlers can become allies or enemies. Our viewers appreciate both outcomes.'],
@@ -80,9 +83,10 @@ function crawlerIntro(page=state.introPage??0){
  ['THE FIRST MOVE','Follow the lamps south to the rescue shaft and descend. Your timer starts underground. Try to give our viewers a reason to remember your name. Welcome to the Underfloor.']
  ];
  page=Math.max(0,Math.min(lines.length-1,page));state.introPage=page;persistCampaign();
- const [tag,baseLine]=lines[page];const line=page===0?baseLine+' '+outfitAwards(state.character||{}).map(a=>a[1]).join(' '):baseLine;
+ const [tag,baseLine]=lines[page];const line=page===3?baseLine+' '+outfitAwards(state.character||{}).map(a=>a[1]).join(' '):baseLine;
  const finish=()=>{state.introComplete=true;delete state.introPage;persistCampaign();closeModal();caption('The Underfloor AI','Follow the lamps south. Your broadcast is about to begin.',true);awardOutfitChoices(state.character||{});render();persistCampaign()};
- dialogueFrame('The Underfloor AI',line,{aiHost:true,job:'Broadcast controller'},[{label:page===lines.length-1?'Enter the crawl':'Continue transmission',run:()=>page===lines.length-1?finish():crawlerIntro(page+1)},{label:'Skip introduction',run:finish}],tag+' · '+(page+1)+' / '+lines.length);
+ if(page<3){surfaceCutscene(page,tag,line,()=>crawlerIntro(page+1),finish);return}
+  dialogueFrame('The Underfloor AI',line,{aiHost:true,job:'Broadcast controller'},[{label:page===lines.length-1?'Enter the crawl':'Continue transmission',run:()=>page===lines.length-1?finish():crawlerIntro(page+1)},{label:'Skip introduction',run:finish}],tag+' · '+(page+1)+' / '+lines.length);
 }
 function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockHint();return}
   const current=state.character||{race:'Human',skin:2,gender:'Nonbinary'};
@@ -744,10 +748,48 @@ function entranceTile(x,y,t){
  if((x===3||x===7)&&y%6===3){fill(9,5,14,19,'#3d352c');fill(11,7,10,13,'#584737');fill(14,9,4,7,'#d9ad65')}
  if(t===3){fill(0,0,32,32,'#392e2d');fill(2,1,28,29,'#786348');fill(5,4,22,23,'#211f24');fill(15,4,2,23,'#aa8e57');fill(10,15,3,3,'#e6c47d')}
 }
+function surfaceCutscene(page,tag,line,next,skip){
+ clearInterval(dialogueTimer);
+ showModal('<section class="conversation"><small>PROLOGUE · THE NIGHT SEATTLE FELL · '+(page+1)+'/3</small><h2>'+safeAttr(tag)+'</h2><canvas id="surfaceFilm" width="384" height="216" aria-label="Animated Seattle disaster scene" style="width:100%;image-rendering:pixelated;display:block"></canvas><p>'+safeAttr(line)+'</p><button class="widebtn" id="filmNext">'+(page===2?'Hear the transmission':'Continue')+'</button><button class="smallbtn" id="filmSkip">Skip prologue and introduction</button></section>');
+ const c=$('#surfaceFilm'),g=c.getContext('2d'),start=performance.now();
+ $('#filmNext').onclick=next;$('#filmSkip').onclick=skip;
+ function film(now){
+  if(!c.isConnected)return;
+  const t=ambientMotion.matches?1:Math.min(1,(now-start)/2400),damage=page===0?0:page===1?t:1;
+  const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x),Math.round(y),w,h)};
+  rect(0,0,384,216,'#101725');g.save();
+  if(page===1&&!ambientMotion.matches)g.translate(Math.sin(now/31)*3*(1-t),Math.cos(now/43)*2*(1-t));
+  rect(-5,124,394,100,'#29313a');rect(0,151,384,5,'#51504b');
+  rect(294,28,4,82,'#4d5968');rect(283,39,26,5,'#718294');rect(289,35,14,12,'#718294');rect(295,17,2,18,'#718294');
+  for(let i=0;i<9;i++){const x=i*45-9,h=43+(i*37)%69,drop=Math.floor(damage*(i%3===1?0:h*.65));rect(x,125-h+drop,37,h-drop,'#313a48');for(let y=130-h+drop;y<116;y+=12)for(let j=0;j<3;j++)rect(x+4+j*10,y,4,5,damage>.5?'#242b35':'#a58c60');if(drop)for(let j=0;j<7;j++)rect(x+(j*13)%35,118-(j*7)%18,8,7,'#5b514c')}
+  for(let i=0;i<3;i++){const x=55+i*114,y=166+i%2*17;rect(x,y+7,40,10,'#11151c');rect(x+3,y,33,12-damage*5,i%2?'#824b43':'#647786');rect(x+10,y-5+damage*7,17,8,'#394955');rect(x+4,y+12,8,6,'#10131a');rect(x+28,y+12,8,6,'#10131a')}
+  if(damage){for(let i=0;i<35;i++){const x=(i*67)%384,y=134+(i*29)%76;rect(x,y,3+i%8,2+i%5,'#655b53')}g.strokeStyle='#11151c';g.lineWidth=3;g.beginPath();g.moveTo(0,205);g.lineTo(88,186);g.lineTo(125,203);g.lineTo(204,157);g.lineTo(384,196);g.stroke();for(let i=0;i<20;i++){g.globalAlpha=.10*damage;rect((i*53+now/60)%384,92+(i*17)%66,35,15,'#a79a85')}g.globalAlpha=1}
+  if(page===2){for(const x of [133,262]){rect(x-7,163,46,8,'#17151e');rect(x,158-32*t,32,32*t,'#716777');rect(x+5,163-27*t,22,27*t,'#292044');rect(x+8,163-24*t,16,24*t,'#674f91');rect(x+13,163-20*t,6,20*t,'#b99cea')}}
+  rect(24,173,18,4,'#16191e');rect(29,143,10,10,'#bd9174');rect(28,153,13,16,'#536275');rect(29,168,5,12,'#252a35');rect(36,168,5,12,'#252a35');if(page===0){rect(40,157,6,2,'#e4d7c5');rect(46,157,2,2,'#ed8050');g.globalAlpha=.3;rect(46,150-(now/180)%8,3,5,'#c1c4c9');g.globalAlpha=1}
+  g.restore();if(!ambientMotion.matches)requestAnimationFrame(film);
+ }requestAnimationFrame(film);
+}
 function surfaceTile(x,y,t){
   const px=x*TILE,py=y*TILE;
   const fill=(dx,dy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(px+dx,py+dy,w,h)};
   const seed=(x*13+y*17)%9;
+  if(state.chapter==='surface'){
+   fill(0,0,32,32,t===2?'#262b32':'#343941');
+   if(t===2){
+    fill(0,0,32,32,'#33333b');fill(0,27,32,5,'#25272d');
+    if(y<17&&Math.abs(x-12)>=3){fill(0,0,32,10+seed,'#50464a');fill(4,3,7,7,'#171d27');fill(20,4,8,6,'#20252e');fill(0,12+seed,18,4,'#766258');fill(22,16,10,9,'#443e40')}
+    for(let i=0;i<7;i++){let a=(x*11+y*7+i*13)%28,b=(y*9+x*3+i*7)%27;fill(a,b,3+i%5,2+i%4,i%2?'#70625b':'#49464a')}
+    if(y%5===0&&Math.abs(x-12)===3){fill(2,9,28,14,'#191c23');fill(4,6,24,13,'#77514b');fill(9,8,12,6,'#353e49');fill(4,20,6,5,'#11151a');fill(23,20,6,5,'#11151a')}
+    if(y===20&&Math.abs(x-12)===2){fill(3,3,26,26,'#665c70');fill(7,7,18,22,'#35274e');fill(10,10,12,19,'#8266b0')}
+    return;
+   }
+   fill(0,31,32,1,'#22262d');fill(31,0,1,32,'#282c33');
+   if(seed%3===0){ctx.strokeStyle='#171c24';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,py+seed);ctx.lineTo(px+11,py+13);ctx.lineTo(px+7,py+20);ctx.lineTo(px+25,py+32);ctx.stroke()}
+   for(let i=0;i<4;i++)fill((seed*5+i*9)%29,(seed*3+i*7)%28,3,2,'#706259');
+   if(x===10&&[8,12,16].includes(y)){fill(3,7,3,18,'#554a40');fill(2,4,6,5,'#c09260')}
+   if(t===3){fill(0,0,32,32,'#211a2d');fill(2,2,28,30,'#72637e');fill(6,6,20,26,'#36274f');fill(10,8,12,24,'#9a7ac9');fill(14,9,4,22,'#d2b5ef')}
+   return;
+  }
   if(t===2){
     fill(0,0,32,32,y<18?'#293f39':'#303c38');
     if(y<11&&Math.abs(x-12)>=4&&Math.abs(x-12)<=7){
@@ -849,9 +891,9 @@ function chapterHUD(){
   }
   $('#roomName').textContent='PIONEER SQUARE · SEATTLE';
   $('#floorTag').textContent='SURFACE';$('#depthStat').textContent='0';
-  $('#collapseClock').textContent='DUSK';
-  $('#goals').textContent='Follow the lamplit path south to the mine stairs.';
-  $('#objective').textContent='FOLLOW THE LAMPS SOUTH';
+  $('#collapseClock').textContent='2:17 AM';
+  $('#goals').textContent='Navigate the shattered streets south to the illuminated dungeon entrance.';
+  $('#objective').textContent='REACH THE DUNGEON ENTRANCE';
 }
 
 const worldEntrances=['Seattle, USA','Nairobi, Kenya','Accra, Ghana','Mexico City, Mexico','Tokyo, Japan','São Paulo, Brazil','Manila, Philippines','Cairo, Egypt','Berlin, Germany','Mumbai, India','Auckland, New Zealand','Toronto, Canada'];
