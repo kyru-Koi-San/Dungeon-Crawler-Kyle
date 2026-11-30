@@ -842,11 +842,11 @@ function advanceSanctuaryResidents(dt){
  const target=residentDestination(base,state.collapseLeft);
  if(target==='departed'){p.wing=target;continue}
  const occupied=(x,y,wing)=>q.residents.some(v=>v!==p&&!v.recruited&&v.wing===wing&&v.x===x&&v.y===y)||(h.wing===wing&&(h.x===x&&h.y===y||step?.nx===x&&step?.ny===y));
- if(target!==p.wing){const spot=[[5,7],[7,7],[4,7],[8,7]].find(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));if(spot){p.wing=target;[p.x,p.y]=spot}continue}
+ if(target!==p.wing){const spot=[[5,7],[7,7],[4,7],[8,7]].find(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));if(spot){p.wing=target;delete p.walkVisual;p.facing='down';p.flip=false;[p.x,p.y]=spot}continue}
  const seat=residentSeats[i],goal=target==='lounge'&&state.collapseLeft<=300?seat:base.rooms[0]===target?seat:[5+i%3,3+i%2];
  const candidates=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));
  candidates.sort((a,b)=>Math.hypot(a[0]-goal[0],a[1]-goal[1])-Math.hypot(b[0]-goal[0],b[1]-goal[1]));
- if(candidates.length&&(!residentTile(target,p.x,p.y)||Math.hypot(candidates[0][0]-goal[0],candidates[0][1]-goal[1])<Math.hypot(p.x-goal[0],p.y-goal[1]))){[p.x,p.y]=candidates[0]}
+ if(candidates.length&&(!residentTile(target,p.x,p.y)||Math.hypot(candidates[0][0]-goal[0],candidates[0][1]-goal[1])<Math.hypot(p.x-goal[0],p.y-goal[1]))){const [nx,ny]=candidates[0];p.walkVisual={x:p.x,y:p.y,at:performance.now()};p.facing=nx!==p.x?'side':ny<p.y?'up':'down';p.flip=nx<p.x;[p.x,p.y]=[nx,ny]}
  }
 }
 function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return [...wing.stations,...sanctuaryResidents(h)].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
@@ -1126,11 +1126,25 @@ function hallInteract(){
   if(station.kind==='locker'){storageMenu(q);return}
   sanctuaryMenu(q);
 }
+function sanctuaryResidentVisual(p,now,reduced){
+ const m=p.walkVisual,age=m?now-m.at:9999,t=reduced||age<0?1:Math.min(1,age/240);
+ return {x:m&&t<1?m.x+(p.x-m.x)*t:p.x,y:m&&t<1?m.y+(p.y-m.y)*t:p.y,dir:p.facing||'down',flip:!!p.flip,frame:t<1?Math.floor(t*8):0};
+}
+function sanctuaryInteriorDetails(g,h){
+ const R=(x,y,w,j,c)=>{g.fillStyle=c;g.fillRect(x,y,w,j)},phase=ambientMotion.matches?0:Math.floor(performance.now()/150);
+ for(const x of [48,352]){R(x,36,16,8,'#241e24');R(x+3,38,10,3,'#efd59a');R(x-8,52,32,3,'#c79b5940');R(x-16,55,48,5,'#c79b5920')}
+ R(16,48,384,4,'#29262c');R(16,52,384,3,'#a4917630');R(16,60,4,205,'#17171c55');R(396,60,4,205,'#17171c55');
+ if(h.wing==='lounge'){if(recapAvailable()){for(let i=0;i<5;i++)R(177,49+(i*5+phase)%26,62,1,'#b6e7df30');R(181,54,13,5,'#d9cfa0');R(181,64,44,2,'#c5e7e1')}else R(190,59,36,2,'#42515d')}
+ if(h.wing==='kitchen'){for(let i=0;i<3;i++){const v=(phase+i*3)%8;R(106+i*5+v%2,63-v*2,2,3,'#e7d8bd66')}}
+ if(h.wing==='wash'){for(let i=0;i<4;i++)R(303+i%2*3,80+(phase+i*3)%10,1,3,'#a9d9df80')}
+ if(h.wing==='storage'){R(328,166,16,12,'#344950');R(330,168,12,6,'#83b2a1')}
+ if(h.wing==='dorm'){for(const x of [96,288]){R(x+5,132,22,22,'#677f82');for(let i=0;i<3;i++)R(x+7,135+i*6,18,1,'#8caaa3');R(x+3,156,26,3,'#533d32')}}
+}
 function drawSanctuaryWing(g,wing,h,x,y){
  const R=(a,b,w,j,c)=>{g.fillStyle=c;g.fillRect(a,b,w,j)};
  R(0,0,416,320,'#201e25');R(16,48,384,226,wing.color);
  for(let j=0;j<7;j++)for(let i=0;i<12;i++){R(16+i*32,48+j*32,31,1,'#27252b');R(16+i*32,48+j*32,1,31,'#27252b')}
- R(16,12,384,43,'#343039');R(176,265,64,20,'#80745e');
+ R(16,12,384,43,'#343039');R(176,265,64,20,'#80745e');for(let i=0;i<12;i++){R(16+i*32,14,1,33,'#211f25');R(18+i*32,29,28,1,'#4a4247')}
  for(const [a,b] of wing.furniture){const px=a*32,py=b*32;
  if(h.wing==='dorm'&&(a===3||a===9)){R(px+3,py+2,26,28,'#322c30');R(px+5,py+4,22,22,'#8f9b9b');R(px+7,py+5,18,7,'#d2c9b4')}
  else if(h.wing==='lounge'&&a===6&&b===2){R(px-20,py-20,72,38,'#292831');R(px-16,py-16,64,28,recapAvailable()?'#4c9bb0':'#25333c');R(px-10,py+18,52,5,'#968266')}
@@ -1138,7 +1152,7 @@ function drawSanctuaryWing(g,wing,h,x,y){
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
- for(const p of sanctuaryResidents(h)){const bob=ambientMotion.matches?0:Math.sin(performance.now()/700+p.seed)*.7;g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,p.seed),{}),p.x*32+4,p.y*32-7+bob,24,32);g.font='9px monospace';g.fillStyle='#e0d2bb';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-9)}
+ sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);g.drawImage(crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{}),-12,0,24,32);g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)}
  for(const st of wing.stations){g.font='bold 10px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(st.kind==='tv'&&recapAvailable()?'TV LIVE':st.label.toUpperCase(),st.x*32+16,st.y*32-4)}
  g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(wing.name.toUpperCase(),208,30);g.fillText('RETURN TO MAIN HALL',208,300);
  drawHero(x,y);for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
