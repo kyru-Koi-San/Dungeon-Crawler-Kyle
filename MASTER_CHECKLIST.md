@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.6)
-- 🔵 Implemented — verification outstanding: 79
+## Current counts (0.45.7)
+- 🔵 Implemented — verification outstanding: 80
 - 🟡 In development: 28
-- ⚪ Pending / not confirmed: 8
+- ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -48,7 +48,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
 - [ ] 04.04 ⚪ Pending / not confirmed — Jump animation and mechanics
-- [ ] 04.05 ⚪ Pending / not confirmed — Unique equipment animations
+- [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
 
 ## 05. Combat mechanics
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.6
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.7
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -270,3 +270,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.5: 50cdfbfa4fdcc7a331f604bdbca7c35492c1f4c7 — crawler sprites upgraded to 48×64 with native half-unit detailing, adjusted injury overlays and source crops for idle and strike animations. JavaScript parse passed. 03.02 moved to in development; reference-art match, rendering and mobile performance require acceptance. Cache release 2c3f2d020b2d93609ba18a4c9a83b8309cba6bb4.
 
 - 0.45.6: c30afbda8b66d0de8bee4af6361232ad7c9f2bcc — twelve equipment appearance families receive detailed armor, weapon and accessory art in the 48×64 sprite renderer. Syntax validation passed; visual/runtime acceptance outstanding. 03.04 moved to implemented for initial artwork pass; equipment animation remains pending. Cache release 581ff5b3bd944543550cf3e89b3f140937c503ad.
+
+- 0.45.7: cbac255bc243f9d15638a3dbb87961fabb8c461d — stride-driven coat hems, weapon weight and pendant sway; syntax passed. 04.05 implemented, visual/runtime acceptance outstanding. Version and cache synchronization completed following interrupted connection.
