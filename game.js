@@ -2019,6 +2019,26 @@ function paintRegionTile(x,y,px,py){
  else {R(5,5,9,15,'#777d76');R(17,12,10,12,'#686e67');R(6,6,7,2,a.accent)}
 }
 function regionDiscoveryInfo(d){const p=regionProfiles[d.regionKind];return p?[p.name,p.line,'region']:null}
+const fieldEncounterProfiles=[
+ {name:'Abandoned expedition',line:'A torn backpack lies beside a cold campfire. Something has dragged its owner away.',safe:'Recover scattered rations',risk:'Search the abandoned backpack',supply:'food',bonus:'wire'},
+ {name:'Distress transmission',line:'A broken receiver repeats a plea for help. Following the signal could expose your position.',safe:'Record the transmission',risk:'Trace the signal',supply:'torch',bonus:'tonic'},
+ {name:'Trapped supply crate',line:'A supply case sits under a twisted metal latch. The mechanism looks unstable.',safe:'Salvage loose scrap',risk:'Force the latch',supply:'scrap',bonus:'tonic'},
+ {name:'Something in the dark',line:'A discarded satchel lies in a silent alcove. Scratches lead into the shadows.',safe:'Collect loose materials',risk:'Investigate the alcove',supply:'wire',bonus:'food'}
+];
+function fieldEncounterOutcome(kind,risky,floor,roll){
+ const p=fieldEncounterProfiles[kind];if(!p)return null;
+ if(!risky)return {id:p.supply,qty:1,damage:0,xp:5+floor};
+ return {id:p.bonus,qty:3,damage:roll<Math.min(.65,.30+floor*.018)?6+floor*2:0,xp:12+floor*2};
+}
+function fieldEncounterMenu(d){
+ const p=fieldEncounterProfiles[d.eventKind];if(!p)return;
+ const valid=()=>state.chapter==='mine'&&!state.dead&&!state.hall&&!bossFight&&!partyGuest()&&!d.used&&state.discoveries.includes(d)&&near(d,1.65);
+ if(!valid())return;
+ showModal('<small>UNEXPECTED DISCOVERY</small><h2>'+safeAttr(p.name)+'</h2><p>'+safeAttr(p.line)+'</p><button class="widebtn" id="eventSafe">'+safeAttr(p.safe)+' · low risk</button><button class="widebtn" id="eventRisk">'+safeAttr(p.risk)+' · danger</button><button class="widebtn" id="eventLeave">Walk away</button>');
+ $('#eventLeave').onclick=closeModal;
+ const resolve=risky=>{if(!valid())return;const o=fieldEncounterOutcome(d.eventKind,risky,state.floor,d.eventRoll??.5);d.used=true;d.choice=risky?'risk':'safe';campaignRecord().finds++;giveItem(o.id,o.qty);state.xp+=o.xp;checkLevel();const damage=Math.min(Math.max(0,state.hp-1),o.damage);state.hp-=damage;if(damage){state.wounds??={};state.wounds.bleed=true;beep(60,.3,'triangle')}closeModal();const message='Recovered '+o.qty+' '+(supplies[o.id]?.name||o.id)+(damage?' · suffered '+damage+' damage and bleeding.':'.');feed(safeAttr(p.name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
+ $('#eventSafe').onclick=()=>resolve(false);$('#eventRisk').onclick=()=>resolve(true);
+}
 function populateDiscoveries(){
  if(state.chapter!=='mine'||state.discoveryFloor===state.floor)return;
  state.discoveryFloor=state.floor;state.discoveries=[];
@@ -2026,11 +2046,12 @@ function populateDiscoveries(){
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(tile(x,y)===1&&!inArena(x,y)&&!hazardAt(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!state.sanctuaries?.some(q=>Math.hypot(x-(q.door||q).x,y-(q.door||q).y)<3))spots.push({x,y});
  for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){const a=x+dx,b=y+dy,k=b*W+a;if(a<0||a>=W||b<0||b>=H||visited.has(k)||solid(a,b)||sanctuaryAt(a,b)||hazardAt(a,b))continue;visited.add(k);queue.push([a,b])}}
  for(const [j,region] of (state.regions||[]).entries()){const eligible=p=>regionContains(region,p.x,p.y)&&!state.discoveries.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<8);let index=spots.findIndex(p=>eligible(p)&&region.structure?.cells.some(c=>c.x===p.x&&c.y===p.y&&c.role==='interior'));if(index<0)index=spots.findIndex(eligible);if(index<0)continue;const p=spots.splice(index,1)[0];state.discoveries.push({...p,id:state.floor+'-region-'+j,kind:'region',regionKind:region.kind,used:false});for(let k=spots.length-1;k>=0;k--)if(Math.hypot(spots[k].x-p.x,spots[k].y-p.y)<8)spots.splice(k,1)}
- for(let i=0;i<6&&spots.length;i++){const p=spots.splice(Math.floor(r()*spots.length),1)[0];state.discoveries.push({...p,id:state.floor+'-'+i,kind:i===0?discoveryThemes[state.floor-1][2]:i===1?'cache':'salvage',used:false});for(let j=spots.length-1;j>=0;j--)if(Math.hypot(spots[j].x-p.x,spots[j].y-p.y)<8)spots.splice(j,1)}
+ for(let i=0;i<6&&spots.length;i++){const p=spots.splice(Math.floor(r()*spots.length),1)[0];state.discoveries.push({...p,id:state.floor+'-'+i,kind:i===0?discoveryThemes[state.floor-1][2]:i===1?'cache':i>=3?'event':'salvage',...(i>=3?{eventKind:Math.floor(r()*fieldEncounterProfiles.length),eventRoll:r()}:{}),used:false});for(let j=spots.length-1;j>=0;j--)if(Math.hypot(spots[j].x-p.x,spots[j].y-p.y)<8)spots.splice(j,1)}
 }
-function discoveryInfo(d){if(d.kind==='region')return regionDiscoveryInfo(d)||['Forgotten site','A small cache remains.','cache'];return d.id.endsWith('-0')?discoveryThemes[state.floor-1]:d.kind==='cache'?['Hidden supply cache','A concealed compartment contains supplies.','cache']:['Damaged salvage container','The casing can be forced open, but it may spring back.','salvage']}
+function discoveryInfo(d){if(d.kind==='event'){const p=fieldEncounterProfiles[d.eventKind];return [p?.name||'Unknown encounter',p?.line||'Something remains here.','event']}if(d.kind==='region')return regionDiscoveryInfo(d)||['Forgotten site','A small cache remains.','cache'];return d.id.endsWith('-0')?discoveryThemes[state.floor-1]:d.kind==='cache'?['Hidden supply cache','A concealed compartment contains supplies.','cache']:['Damaged salvage container','The casing can be forced open, but it may spring back.','salvage']}
 function discoveryMenu(d){
  if(!d||d.used||partyGuest())return;
+ if(d.kind==='event'){fieldEncounterMenu(d);return}
  const [name,line,kind]=discoveryInfo(d),labels={cache:'Open cache',salvage:'Force open casing',map:'Study the map',disable:'Disable nearby hazards',lore:'Study the relic',mana:'Absorb stored mana',region:'Search the remains'};
  showModal('<small>FIELD DISCOVERY</small><h2>'+safeAttr(name)+'</h2><p>'+safeAttr(line)+'</p><button class="widebtn" id="discoverUse">'+labels[kind]+'</button><button class="widebtn" id="discoverLeave">Leave untouched</button>');
  $('#discoverLeave').onclick=closeModal;$('#discoverUse').onclick=()=>{if(d.used)return;campaignRecord().finds++;d.used=true;closeModal();let message='';
@@ -2043,7 +2064,7 @@ function discoveryMenu(d){
  if(kind==='mana'){state.mp=Math.min(state.maxMp,state.mp+20+state.floor*2);message='Stored mana absorbed.'}
  feed(safeAttr(name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
 }
-function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦',region:'◇'})[d.kind],x+16,y+21);ctx.restore()}
+function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦',region:'◇',event:'?'})[d.kind],x+16,y+21);ctx.restore()}
 const scenerySalvageKinds=['barricade','broken desk','stone effigy','rusted cabinet','cracked cache wall','ore deposit'];
 function breakableKind(floor,index){
  const original=['crate','urn','barrel','supply chest'];
