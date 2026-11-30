@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.44.7)
+## Current counts (0.44.8)
 - 🔵 Implemented — verification outstanding: 73
-- 🟡 In development: 26
-- ⚪ Pending / not confirmed: 16
+- 🟡 In development: 27
+- ⚪ Pending / not confirmed: 15
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -57,7 +57,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 05.02 🟡 In development — 360-degree attack, dodge and impact effects
 - [ ] 05.03 🔵 Implemented — verification outstanding — Damage screen effects and enemy health bars
 - [ ] 05.04 🟡 In development — Weapon-specific animations
-- [ ] 05.05 ⚪ Pending / not confirmed — Expedition 33-style presentation and expanded spell effects
+- [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects
 - [ ] 05.06 🟠 Testing required — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
 
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.7
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.8
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -252,3 +252,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.44.6: e08837c0052c0f7e27e4db3573e672b28dd2308b — all 18 additional floor-native species redrawn at 64×64 with family and species details; directional facing for predatory beasts and extended death-style classification. JavaScript parse passed before commit. Cache release 7694576ffae1efa5655297c142e19dc9219d9aa8. Items 06.01/06.03 remain in development pending legacy species artwork and visual acceptance; no gameplay balance changes.
 
 - 0.44.7: df55bb861bd393411d74a1c0ced674a3412c127a — one-time first-turn cinematic boss reveals, themed title cards, reduced-motion fallback, nonblocking presentation. JavaScript parse passed; runtime and visual acceptance outstanding. 07.07 moved to implemented. Cache release 14dcd4c17e8ba39a1f98adb95ce062f0ff2fe966.
+
+- 0.44.8: 765bd1a4c34bdceb27632d3d193c669dcfdabf02 — differentiated hammer and blade motion, layered trails, enhanced lightning, vortex, healing and impact effects. JavaScript parse passed; runtime and visual acceptance outstanding. 05.04 remains in development; 05.05 moved to in development. Cache release 5d22f2324d2b8a7bd6925d4d0da803cf1a5dadff. No combat-stat changes.
