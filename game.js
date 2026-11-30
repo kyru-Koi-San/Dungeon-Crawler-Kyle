@@ -1842,6 +1842,16 @@ function chooseLanding(){
 }
 
 const hazardTypes=[null,['Toxic runoff','#75bf68','poison'],['Live rail','#e7ba58','shock'],['Electrical arc','#70d5ef','shock'],['Cursed ink','#b18cdb','mana'],['Steam vent','#e1c6a1','heat'],['Pressure jet','#77bcca','shock'],['Splintered bridge','#c9a36f','bleed'],['Mirror curse','#91c5eb','mana'],['Furnace vent','#f18048','heat'],['Broken glass','#bbc5d5','bleed'],['Ember fissure','#f59a62','heat'],['Salt shards','#d1e3db','bleed'],['Watchtower trap','#c2b2a0','shock'],['Judgment seal','#c5a0ec','mana'],['Blackwater seep','#79b89a','poison'],['Crypt miasma','#a0b1dc','poison'],['Bell resonance','#ebcc77','mana']];
+const extraHazardTypes={plate:['Pressure plate','#d4b17a','bleed'],debris:['Falling debris','#c8a38c','fracture'],gas:['Poisonous gas','#97c771','poison'],arc:['Electrical discharge','#85d9ef','mana'],crumble:['Unstable floor','#dbad79','fracture']};
+function extraHazardKind(floor,index){if(index%3!==1)return null;return floor<5?'plate':floor<9?'debris':floor<13?'gas':floor<16?'arc':'crumble'}
+function hazardProfile(h,floor){return extraHazardTypes[h?.kind]||hazardTypes[floor-1]}
+function hazardPhase(h,seconds){
+ if(h.spent)return 'spent';
+ if(h.kind==='plate'||h.kind==='crumble')return 'armed';
+ const cycle=((Math.floor((900-seconds)/2)+(h.phase||0))%6+6)%6;
+ return cycle>=3?'active':cycle===2?'warning':'quiet';
+}
+function hazardDamage(floor,armor,kind){return Math.max(2,Math.ceil(3+floor*1.15-armor*.2+(kind==='debris'||kind==='crumble'?2:0)))}
 function hazardAt(x,y){if(state.hazardFloor!==state.floor)return null;return state.hazards?.[y*W+x]||null}
 function populateHazards(){
  if(state.chapter!=='mine'||state.hazardFloor===state.floor)return;
@@ -1854,17 +1864,17 @@ function populateHazards(){
  if(open)candidates.push({x,y});
  }
  const count=Math.min(candidates.length,8+state.floor*2);
- for(let i=0;i<count&&candidates.length;i++){const p=candidates.splice(Math.floor(r()*candidates.length),1)[0];state.hazards[p.y*W+p.x]={...p,phase:Math.floor(r()*6)};for(let j=candidates.length-1;j>=0;j--)if(Math.hypot(candidates[j].x-p.x,candidates[j].y-p.y)<3)candidates.splice(j,1)}
+ for(let i=0;i<count&&candidates.length;i++){const p=candidates.splice(Math.floor(r()*candidates.length),1)[0];state.hazards[p.y*W+p.x]={...p,phase:Math.floor(r()*6),kind:extraHazardKind(state.floor,i)};for(let j=candidates.length-1;j>=0;j--)if(Math.hypot(candidates[j].x-p.x,candidates[j].y-p.y)<3)candidates.splice(j,1)}
 }
 function nearHazardObject(x,y){return [state.relay,state.npc,state.wildAnimal,...(state.rivals||[]),...(state.scenery||[])].some(p=>p&&Math.hypot(x-p.x,y-p.y)<1.5)}
-function hazardActive(h){return (Math.floor((900-(state.collapseLeft||0))/2)+h.phase)%6>=3}
+function hazardActive(h){return ['active','armed'].includes(hazardPhase(h,state.collapseLeft??900))}
 function triggerHazard(x,y){
- const h=hazardAt(x,y),type=hazardTypes[state.floor-1];if(!h||!type||!hazardActive(h)||state.dead||state.hall||sanctuaryAt(x,y))return false;
- const [name,,effect]=type,damage=Math.max(2,Math.ceil(3+state.floor*1.15-state.armor*.2));state.hp=Math.max(0,state.hp-damage);
- const w=state.wounds??={};if(effect==='poison')w.poison=true;if(effect==='bleed')w.bleed=true;if(effect==='mana')state.mp=Math.max(0,state.mp-3-Math.floor(state.floor/3));
+ const h=hazardAt(x,y),type=hazardProfile(h,state.floor);if(!h||!type||!hazardActive(h)||state.dead||state.hall||sanctuaryAt(x,y))return false;
+ const [name,,effect]=type,damage=hazardDamage(state.floor,state.armor,h.kind);if(h.kind==='plate'||h.kind==='crumble')h.spent=true;state.hp=Math.max(0,state.hp-damage);
+ const w=state.wounds??={};if(effect==='poison')w.poison=true;if(effect==='bleed')w.bleed=true;if(effect==='fracture')w.fracture=true;if(effect==='mana')state.mp=Math.max(0,state.mp-3-Math.floor(state.floor/3));
  hurtAt=performance.now();particles.push({x,y,t:0,kind:'hurt',text:'-'+damage});notify(name+' · '+damage+' damage');feed(safeAttr(name)+' strikes for '+damage+' damage.');if(state.hp<=0){state.dead=true;persistCampaign();openDeath()}else persistCampaign();return true;
 }
-function paintHazard(x,y,px,py){const h=hazardAt(x,y),type=hazardTypes[state.floor-1];if(!h||!type)return;const active=hazardActive(h);ctx.save();ctx.globalAlpha=active?.85:.35;ctx.strokeStyle=type[1];ctx.lineWidth=2;ctx.strokeRect(px+3,py+3,26,26);ctx.fillStyle=type[1];ctx.font='bold 15px monospace';ctx.textAlign='center';ctx.fillText(active?'!':'·',px+16,py+21);ctx.restore()}
+function paintHazard(x,y,px,py){const h=hazardAt(x,y),type=hazardProfile(h,state.floor);if(!h||!type)return;const phase=hazardPhase(h,state.collapseLeft??900),active=phase==='active'||phase==='armed';ctx.save();ctx.globalAlpha=phase==='spent'?.25:active?.85:phase==='warning'?.7:.35;ctx.strokeStyle=phase==='warning'?'#f1ce76':type[1];ctx.lineWidth=2;ctx.strokeRect(px+3,py+3,26,26);ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 15px monospace';ctx.textAlign='center';ctx.fillText(phase==='spent'?'×':active?'!':phase==='warning'?'?':'·',px+16,py+21);ctx.restore()}
 const discoveryThemes=[
  ['Sealed salvage crate','A brass lock holds a forgotten emergency cache.','cache'],['Floodgate wheel','The rusted wheel could isolate the toxic runoff.','disable'],['Abandoned mine cart','A cargo wagon rattles against its rusted brake.','salvage'],['Signal console','A flickering terminal shows a partial map of the tunnels.','map'],['Forbidden manuscript','A chained book whispers promises of knowledge.','lore'],['Copper capacitor','Residual energy hums within its copper coils.','mana'],['Pressure control valve','The valve could vent the pressure jets safely.','disable'],['Counterweight chest','A suspended chest balances against a broken mechanism.','salvage'],['Mirror reliquary','Something glimmers behind a fractured reflection.','cache'],['Emergency boiler cutoff','The cutoff switch can isolate the furnace vents.','disable'],['Lost luggage locker','An abandoned traveler left a locked locker.','salvage'],['Ashen offering altar','A bowl of warm ash surrounds a forgotten offering.','lore'],['Salt crystal cluster','A rare formation catches your torchlight.','cache'],['Watchtower survey lens','The lens records nearby rooms and passageways.','map'],['Tribunal evidence chest','Confiscated possessions lie behind a judgment seal.','cache'],['Blackwater sluice','A mechanical sluice controls the poisonous seepage.','disable'],['Ancient burial niche','The burial recess holds an untouched relic.','lore'],['Resonance console','A golden instrument hums with residual mana.','mana']
 ];
