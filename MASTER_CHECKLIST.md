@@ -9,9 +9,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.1)
-- 🔵 Implemented — verification outstanding: 74
-- 🟡 In development: 28
+## Current counts (0.45.2)
+- 🔵 Implemented — verification outstanding: 75
+- 🟡 In development: 27
 - ⚪ Pending / not confirmed: 13
 - 🟠 Testing required: 30
 - Verified on current build: 0
@@ -90,7 +90,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
-- [ ] 08.04 🟡 In development — Greater room and corridor variation
+- [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
 - [ ] 08.05 🟠 Testing required — All stairs and required objectives reachable
 - [ ] 08.06 🟠 Testing required — Full 18-floor campaign
 
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.1
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.2
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -260,3 +260,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.0: d5c6bbf9176f7c2fdf5ba020d1f39c99148d318b — staged roof collapse, falling fragments, damaged facades, progressive window darkening and dust clouds in Seattle prologue; fire lighting. JavaScript parse passed. 01.05 moved to implemented, pending visual acceptance; 01.06 remains in development. Cache release d44d14cd79f319c267bcc86da7e1328cf4deb059.
 
 - 0.45.1: 2679601f1066882aa53a7a07c38c1653c61b89ac — geometry-aware passage, junction, dead-end and chamber details across existing dungeon tiles; region and sanctuary art preserved. JavaScript parse passed. 08.04 moved to in development; actual geometry changes and visual acceptance outstanding. Cache release f55f3a94271ff38d9e28ff67de2cf3cccac8bc2b.
+
+- 0.45.2: 4f7518b26656ab3dabfdbdb0885fa3f2343c4b3e — five additional connected chamber footprints for newly generated floors, layout version 3. JavaScript parse and 5,000 isolated footprint connectivity tests passed; complete generated-floor reachability, saved-game compatibility and visual acceptance outstanding. 08.04 moved to implemented. Cache release 35bb4b70b8a7a6fda024c7627ff11a433cecb62b.
