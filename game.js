@@ -1336,6 +1336,16 @@ function surfaceWreck(px,py,variant){
  f(-14,-7,28,14,['#73504b','#596c7a','#77766b'][variant%3]);f(-13,-6,9,11,'#918078');f(-3,-6,13,11,'#303b45');f(0,-4,6,8,'#65717a');f(-2,-1,13,3,'#514b4e');f(9,-6,5,11,'#534c4d');f(-14,-5,2,3,'#c1af85');f(12,3,2,3,'#a45147');
  ctx.strokeStyle='#1b2028';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(-5,1);ctx.lineTo(-10,6);ctx.moveTo(2,-5);ctx.lineTo(5,1);ctx.lineTo(1,5);ctx.stroke();ctx.restore();
 }
+function surfaceRuinedBlock(x,y){
+ const px=x*TILE,py=y*TILE,k=(x*37+y*19)%11;
+ const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(px+a,py+b,w,h)};
+ R(0,0,32,32,'#282b33');R(0,27,32,5,'#20242a');
+ if(k<5){const h=10+k*3;R(1,2,30,h,'#51494a');R(1,2,30,2,'#71635d');R(2,h+2,28,3,'#36343a');for(let i=0;i<3;i++){R(4+i*9,6,6,7,'#171e28');R(4+i*9,6,1,7,'#77716c');R(6+i*9,10,3,1,'#3e4851')}R(12,3,3,h,'#292930');R(14,6,3,3,'#272a30');R(16,10,5,2,'#292930');}
+ else if(k<8){R(3,3,26,4,'#766b63');R(5,7,4,21,'#585b61');R(23,6,4,21,'#53535b');ctx.strokeStyle='#77695d';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px+5,py+8);ctx.lineTo(px+26,py+24);ctx.moveTo(px+24,py+7);ctx.lineTo(px+7,py+26);ctx.stroke();}
+ else{R(3,4,25,15,'#4a4444');R(5,7,19,9,'#212830');R(2,20,28,5,'#62574e');}
+ for(let i=0;i<8;i++){const ax=(x*11+y*7+i*13)%27,ay=18+(x*3+y*9+i*7)%11,w=3+i%5;R(ax,ay,w,3,i%2?'#77645a':'#565157');R(ax,ay+3,w,1,'#343238');}
+ if(k===10)surfaceWreck(px,py,x+y);
+}
 function surfaceTile(x,y,t){
   const px=x*TILE,py=y*TILE;
   const fill=(dx,dy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(px+dx,py+dy,w,h)};
@@ -1344,6 +1354,7 @@ function surfaceTile(x,y,t){
    if(W>=44&&seattleWater(x,y)){fill(0,0,32,32,'#203743');const wave=ambientMotion.matches?0:Math.floor(performance.now()/450)%8;for(let i=0;i<4;i++)fill((x*7+i*11+wave)%23,(y*9+i*7)%30,8,1,'#49616a');return}
    fill(0,0,32,32,t===2?'#262b32':'#343941');
    if(t===2){
+    if(W>=44&&x>=4&&x<=40&&y>=5&&y<=37&&Math.abs(x-12)>4){surfaceRuinedBlock(x,y);return;}
     fill(0,0,32,32,'#33333b');fill(0,27,32,5,'#25272d');
     if(y<17&&Math.abs(x-12)>=3){fill(0,0,32,10+seed,'#50464a');fill(4,3,7,7,'#171d27');fill(20,4,8,6,'#20252e');fill(0,12+seed,18,4,'#766258');fill(22,16,10,9,'#443e40')}
     for(let i=0;i<7;i++){let a=(x*11+y*7+i*13)%28,b=(y*9+x*3+i*7)%27;fill(a,b,3+i%5,2+i%4,i%2?'#70625b':'#49464a')}
@@ -1366,6 +1377,11 @@ function surfaceTile(x,y,t){
    if(seed===5){fill(4,9,11,2,'#757776');fill(7,7,2,8,'#4b5056');fill(20,22,3,3,'#9ca6a9');fill(23,19,2,2,'#a7afb0')}
    if(seed===7){fill(2,24,9,5,'#514842');fill(3,23,7,2,'#756159')}
    if(x===10&&[8,12,16].includes(y)){fill(3,7,3,18,'#554a40');fill(2,4,6,5,'#c09260')}
+   if(W>=44&&t===1&&x>=4&&x<=40&&y>=5&&y<=37){
+    if((x*31+y*17)%37===0&&Math.abs(x-12)>3){fill(4,20,21,6,'#24262d');surfaceWreck(px,py,x+y)}
+    else if([9,14,19,24,31,36].includes(y)&&x%3===0)fill(9,15,14,1,'#817963');
+    if((x*7+y*13)%17===0){fill(3,3,12,2,'#6a6158');fill(5,5,8,2,'#413c40');fill(19,25,4,2,'#8b8172')}
+   }
    if(t===3){fill(0,0,32,32,'#211a2d');fill(2,2,28,30,'#72637e');fill(6,6,20,26,'#36274f');fill(10,8,12,24,'#9a7ac9');fill(14,9,4,22,'#d2b5ef')}
    return;
   }
@@ -1727,6 +1743,16 @@ function surfaceAtmosphere(now,visible){
   }catch{}
  }
  const reduced=ambientMotion.matches;
+ if(W>=44){
+  for(const [x,y] of [[8,6],[17,11],[24,16],[31,22],[7,27],[34,33]]){
+   if(!visible(x,y))continue;const px=x*TILE+16,py=y*TILE+18,t=reduced?0:now/1000+x;
+   ctx.save();const flicker=.22+.07*Math.sin(t*5),glow=ctx.createRadialGradient(px,py,2,px,py,34);glow.addColorStop(0,'rgba(239,120,48,'+flicker+')');glow.addColorStop(1,'rgba(239,120,48,0)');ctx.fillStyle=glow;ctx.fillRect(px-34,py-34,68,68);
+   for(let i=0;i<4;i++){const h=5+Math.round(3*Math.sin(t*7+i*2));ctx.fillStyle=i%2?'#e6a04c':'#b95632';ctx.fillRect(px-6+i*3,py-h,3,h)}
+   for(let i=0;i<6;i++){const f=reduced?i/6:(t*.18+i/6)%1,w=5+f*15;ctx.globalAlpha=.18*(1-f);ctx.fillStyle='#8a827d';ctx.fillRect(Math.round(px+f*15-w/2),Math.round(py-8-f*48),Math.round(w),Math.round(5+f*7));}
+   ctx.restore();
+  }
+  for(const [x,y] of [[6,14],[19,9],[27,24],[36,31]]){if(!visible(x,y))continue;const px=x*TILE+16,py=y*TILE+16,t=reduced?0:now/1400+x;ctx.save();const c=Math.sin(t)>0?'215,75,70':'75,125,210',g=ctx.createRadialGradient(px,py,0,px,py,26);g.addColorStop(0,'rgba('+c+',.24)');g.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=g;ctx.fillRect(px-26,py-26,52,52);ctx.restore()}
+ }
  if(visible(12,22)){
   const px=12*TILE+16,py=22*TILE+13,t=reduced?0:now/1000;
   ctx.save();const g=ctx.createRadialGradient(px,py,2,px,py,62);
