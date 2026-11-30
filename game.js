@@ -3327,6 +3327,22 @@ function showCompanionReactions(stage,before){
  for(const img of stage.querySelectorAll('.duel-crawler-ally')){const a=recruitedCrawlers().find(a=>String(a.id)===img.dataset.allyId);if(a)react(img,a.hp,before.allies.get(String(a.id)),a.maxHp)}
  const p=state.pet,stats=petStats();if(p&&stats)react(stage.querySelector('.duel-companion'),p.hp,before.pet,stats.maxHp);
 }
+const revealedBossEntrances=new WeakSet();
+function presentBossEntrance(stage,battle,enemy,theme){
+ if(!(enemy.boss||enemy.localBoss||enemy.chief)||battle.turn!==1||revealedBossEntrances.has(battle))return;
+ revealedBossEntrances.add(battle);
+ const reduced=ambientMotion.matches,color=theme?.color||'#e0aa79',foe=stage.querySelector('.opponent img');
+ const overlay=document.createElement('div');overlay.setAttribute('aria-hidden','true');
+ overlay.style.cssText='position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:10px;box-sizing:border-box;background:linear-gradient(0deg,#080a10e8,transparent 55%)';
+ const tag=document.createElement('small');tag.textContent=enemy.boss?'FLOOR GUARDIAN':enemy.localBoss?'HIDDEN BOSS':'ROAMING MINIBOSS';tag.style.cssText='font-weight:800;letter-spacing:.16em;color:'+color+';text-shadow:1px 2px #101019';
+ const name=document.createElement('strong');name.textContent=enemy.name;name.style.cssText='color:#f8e7cc;font-size:clamp(14px,4vw,24px);text-align:center;text-shadow:2px 2px #101019';
+ overlay.append(tag,name);stage.appendChild(overlay);
+ if(!reduced&&foe?.animate){
+  foe.animate([{filter:'brightness(.12)',opacity:.25,transform:'translateY(6px) scale(.88)'},{filter:'brightness(.55)',opacity:1,transform:'translateY(0) scale(1.07)',offset:.55},{filter:foe.style.filter||'none',opacity:1,transform:'none'}],{duration:1050,easing:'ease-out'});
+ }
+ if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
+ setTimeout(()=>overlay.remove(),reduced?1100:1800);
+}
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
@@ -3358,7 +3374,8 @@ function encounterScreen(spellMenu=false){
 }const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=original.toDataURL();opponent.style.filter='none';opponent.style.imageRendering='pixelated'}else opponent.style.filter=enemyArtFilter(enemy);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
-  $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
+  presentBossEntrance(stage,battle,enemy,theme);
+  $('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
 }
 function battleFrames(duration,paint,valid){
   return new Promise(resolve=>{
