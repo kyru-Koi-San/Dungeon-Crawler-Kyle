@@ -4487,6 +4487,14 @@ function playDuelStrike(stage,battle){
 let allyTrail=[],allyTrailFloor=0;
 function rememberAllyStep(x,y){if(allyTrailFloor!==state.floor){allyTrail=[];allyTrailFloor=state.floor}allyTrail.unshift({x,y});allyTrail=allyTrail.slice(0,8)}
 function drawCrawlerFollowers(x,y){if(state.hall||state.chapter!=='mine'||allyTrailFloor!==state.floor)return;const active=recruitedCrawlers().filter(a=>a.hp>0&&!allyCaptive(a));for(let i=0;i<active.length;i++){const a=active[i],p=allyTrail[i+1]||allyTrail[i];if(!p||solid(p.x,p.y)||sanctuaryAt(p.x,p.y)||Math.hypot(p.x-x,p.y-y)>5)continue;const next=allyTrail[i+2]||p,progress=step?Math.min(1,Math.max(0,(performance.now()-step.start)/step.duration)):1;const fx=next.x+(p.x-next.x)*progress,fy=next.y+(p.y-next.y)*progress;const dir=p.y<next.y?'up':p.y>next.y?'down':p.x!==next.x?'side':'down';ctx.save();ctx.translate(fx*TILE+16,fy*TILE+27);if(dir==='side'&&p.x<next.x)ctx.scale(-1,1);ctx.fillStyle='#0007';ctx.fillRect(-9,-2,18,3);if(companionVisualState(a.hp,a.maxHp)==='wounded')ctx.globalAlpha=.8;const frame=step&&!ambientMotion.matches?Math.floor(progress*16)%16:0;ctx.drawImage(crawlerPose(dir,frame,a.profile,allyLook(a)),-12,-32+(step&&!ambientMotion.matches?Math.sin(progress*Math.PI)*-1:0),24,32);ctx.restore()}}
+const JUMP_MS=460,JUMP_COOLDOWN_MS=720;
+let jumpStarted=-Infinity;
+function jumpHeight(elapsed){const p=elapsed/JUMP_MS;return p>0&&p<1?Math.sin(Math.PI*p)*12:0}
+function jump(){
+ const now=performance.now();
+ if(now-jumpStarted<JUMP_COOLDOWN_MS||state.dead||bossFight||modalOpen()||pauseStarted!==null||window.DCKNet?.recovering||state.chapter==='create'||state.hall||state.cityInterior||state.bike?.mounted||$('#audioPanel').open||document.body.classList.contains('status-open'))return false;
+ jumpStarted=now;beep(140,.08,'triangle');return true;
+}
 function drawHero(x,y){drawCrawlerFollowers(x,y);
   if(state.pet&&!orphanedPet()){const pet=petPosition(x,y);if(pet)drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing)}
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
@@ -4494,18 +4502,20 @@ function drawHero(x,y){drawCrawlerFollowers(x,y);
   const phase=step?((stepCount-1+p)*.5)%1:0;
   const running=!!step&&step.duration<=RUN_MS, mounted=state.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0;
   const idleBreath=!step&&!ambientMotion.matches?Math.round(Math.sin(now/480)*.65):0;
-  const bob=step&&!ambientMotion.matches&&!mounted?Math.sin(p*Math.PI)*(running?2.5:1.15):0;
+  const airborne=mounted?0:jumpHeight(now-jumpStarted),jumpLift=ambientMotion.matches?0:airborne;
+  const bob=step&&!ambientMotion.matches&&!mounted&&!airborne?Math.sin(p*Math.PI)*(running?2.5:1.15):0;
   const frame=step?Math.round(phase*16)%16:0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
-  ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0),3,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0)-jumpLift*.22,3-jumpLift*.1,0,0,Math.PI*2);ctx.fill();
+  const land=now-jumpStarted-JUMP_MS;if(land>=0&&land<180&&!ambientMotion.matches&&!mounted){ctx.save();ctx.globalAlpha=(1-land/180)*.55;ctx.fillStyle='#a69a80';for(let i=0;i<6;i++){const d=3+land*.045+i%3;ctx.fillRect(Math.round(px+(i%2?1:-1)*d),Math.round(ground-2-i%3),2,1)}ctx.restore()}
   if(running&&!mounted&&!ambientMotion.matches&&p<.42){const dx=step.nx-step.x,dy=step.ny-step.y;ctx.save();ctx.globalAlpha=(1-p/.42)*.5;ctx.fillStyle=state.chapter==='surface'?'#a7a4a0':'#b5a68a';for(let i=0;i<3;i++)ctx.fillRect(Math.round(px-dx*(6+i*3+p*8)+(dy?i*3-3:0)),Math.round(ground-dy*(4+i*2+p*5)-i%2),2+i%2,1);ctx.restore()}
-  ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob));
+  ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob-jumpLift));
   if(state.facing==='left')ctx.scale(-1,1);
   ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
-  }else {const pose=crawlerPose(dir,frame);if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){ctx.drawImage(pose,0,40,48,24,-12,-12,24,12);ctx.drawImage(pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
+  }else {const pose=crawlerPose(dir,frame);if(jumpLift>0){ctx.drawImage(pose,0,0,48,40,-12,-32,24,20);ctx.drawImage(pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){ctx.drawImage(pose,0,40,48,24,-12,-12,24,12);ctx.drawImage(pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
@@ -4897,7 +4907,7 @@ function resetStick(){
   $('#joyKnob').style.transform='';
 }
 function clearMovement(){
-  resetStick();runPointer=null;keys={};updatePace();clearInterval(touchMove);
+  jumpStarted=-Infinity;resetStick();runPointer=null;keys={};updatePace();clearInterval(touchMove);
 }
 function bindMovementControls(){
   const joy=$('#joystick'),run=$('#runButton'),knob=$('#joyKnob');
@@ -5012,7 +5022,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendSolo
 document.addEventListener('keydown',e=>{
 if($('#audioPanel').open||pauseStarted!==null||modalOpen()||document.body.classList.contains('status-open')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
 if(e.target instanceof Element&&e.target.closest('button')&&[' ','Enter'].includes(e.key))return;
-let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(k==='w'||k==='arrowup')move(0,-1);if(k==='s'||k==='arrowdown')move(0,1);if(k==='a'||k==='arrowleft')move(-1,0);if(k==='d'||k==='arrowright')move(1,0);});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
+let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='q'&&!e.repeat)jump();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(k==='w'||k==='arrowup')move(0,-1);if(k==='s'||k==='arrowdown')move(0,1);if(k==='a'||k==='arrowleft')move(-1,0);if(k==='d'||k==='arrowright')move(1,0);});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
   context:()=>audio??=new(window.AudioContext||window.webkitAudioContext)(),
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
@@ -5326,7 +5336,7 @@ function syncLoot(session){
 
 function loot(){if(window.DCKNet?.recovering)return;if(state.hall&&!state.dead&&!activeLoot&&!remoteLoot){hallInteract();return}if(state.dead||activeLoot||remoteLoot)return;if(state.chapter==='create'||state.chapter==='surface'||state.chapter==='descent')return;if(bossFight)return;const nearby=nearbyContainers(state);
 if(nearby.length){if(partyGuest())window.DCKNet.sendIntent('loot');else startLoot(nearby,null);return}
-let sanctuary=sanctuaryAt(state.x,state.y);if(sanctuary){sanctuaryMenu(sanctuary);return}notify('No remains or cache nearby.')}function action(a){if(a==='loot')loot();if(a==='attack')attack();if(a==='interact')interact();if(a==='hot')hotUse()}
+let sanctuary=sanctuaryAt(state.x,state.y);if(sanctuary){sanctuaryMenu(sanctuary);return}notify('No remains or cache nearby.')}function action(a){if(a==='loot')loot();if(a==='attack')attack();if(a==='interact')interact();if(a==='hot')hotUse();if(a==='jump')jump()}
 let worldClock=0;const remoteCooldown=new Map();
 function partyGuest(){return !!window.DCKNet?.inRoom&&!window.DCKNet.isHost}
 let partyEncounter=null,partySelectedTarget=null;
