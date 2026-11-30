@@ -4,15 +4,15 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## Tracker rules
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
-- Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Show the full master list in development updates.
+- Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Baseline counts
+## Current counts (0.44.4)
 - 🔵 Implemented — verification outstanding: 72
-- 🟡 In development: 25
-- ⚪ Pending / not confirmed: 18
+- 🟡 In development: 26
+- ⚪ Pending / not confirmed: 17
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -65,7 +65,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 - [ ] 06.01 🟡 In development — Floor-specific mob sprites and species
 - [ ] 06.02 🟡 In development — Enemy attack animations
-- [ ] 06.03 ⚪ Pending / not confirmed — More frightening creatures and unique death sequences
+- [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 ⚪ Pending / not confirmed — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
 - [ ] 06.06 🔵 Implemented — verification outstanding — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
@@ -244,3 +244,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.44.2: 397625319c173a95f775d9f1f0db26dddaca9524 — crawler shading, clothing, stride and surface portrait gear suppression.
 - 0.44.3: af49f987701c2de65e0ff1055d29c4638029a49e — running, idle and indoor movement; cache release 19f7032ff1e1f990be128a8560477d6c5c5abb7d.
 - Current blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
+
+- 0.44.4: 77e0b2ffa10719841e6fe3da95c5d6c0bdf5861c — creature-specific idle, attack motion and death effects; cache release 68a5ffd32aa6e75db387fc2901013143684a70be. 06.03 moved to in development; frightening artwork and runtime verification remain outstanding. 06.02 improved, remains in development.
