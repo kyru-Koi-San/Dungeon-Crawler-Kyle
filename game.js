@@ -3412,11 +3412,11 @@ function combatEffect(stage,theme,target,battle,duration=420){
  if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
  else if(kind==='slash'){g.lineWidth=4;g.beginPath();g.arc(0,0,27,-2.4+p,0.6+p);g.stroke();g.lineWidth=1;g.beginPath();g.arc(0,0,32,-2.4+p,0.6+p);g.stroke()}
  else if(kind==='arrow'){const direction=target==='hero'?-1:1;for(let i=0;i<3;i++){const x=direction*(-95*(1-p)-i*12),y=-12+i*9;g.fillRect(x,y,20,2);g.fillRect(x+(direction===1?17:0),y-3,4,8)}}
- else if(kind==='lightning'){for(let i=0;i<3;i++){g.beginPath();g.moveTo(-16+i*15,-70);g.lineTo(-10+i*15,-42);g.lineTo(-24+i*15,-33);g.lineTo(i*12,0);g.stroke()}ring(15+20*p)}
- else if(kind==='vortex'){for(let i=0;i<14;i++){const angle=i*.9+p*8,rad=35*(1-p)+5;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad,3,3)}ring(10+20*(1-p))}
- else if(kind==='heal'){for(let i=0;i<6;i++){const x=-20+i*8,y=12-40*p+(i%2)*10;g.fillRect(x-3,y,7,2);g.fillRect(x,y-3,2,7)}}
+ else if(kind==='lightning'){for(let i=0;i<3;i++){const x=-16+i*15,shift=Math.sin(p*13+i)*5;g.beginPath();g.moveTo(x,-70);g.lineTo(x+6+shift,-42);g.lineTo(x-8,-33);g.lineTo(i*12-12,0);g.lineWidth=5;g.globalAlpha=(1-p)*.25;g.stroke();g.globalAlpha=1-p;g.lineWidth=2;g.stroke();g.strokeStyle='#e7f6ff';g.lineWidth=1;g.stroke();g.strokeStyle=color;g.beginPath();g.moveTo(x-8,-33);g.lineTo(x+12,-20);g.lineTo(x+5,-8);g.stroke()}ring(15+20*p)}
+ else if(kind==='vortex'){for(let i=0;i<24;i++){const angle=i*.78+p*9,rad=(35*(1-p)+5)*(i%2?.65:1);g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad*.8),2+i%3,2)}ring(10+20*(1-p));g.globalAlpha=(1-p)*.45;ring(18+22*(1-p));g.fillRect(-3,-3,6,6)}
+ else if(kind==='heal'){g.globalAlpha=(1-p)*.55;g.beginPath();g.ellipse(0,14,22+7*p,7+2*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p;for(let i=0;i<9;i++){const x=-24+i*6+Math.sin(p*5+i)*3,y=14-45*p+(i%3)*7;g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,5)}}
  else if(kind==='poison'){for(let i=0;i<12;i++){const angle=i*2.4,rad=8+28*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad-12*p,5,5)}}
- else {ring(7+35*p);for(let i=0;i<10;i++){const angle=i*Math.PI/5,rad=8+32*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad,4,3)}}
+ else {ring(7+35*p);if(kind==='impact'){g.globalAlpha=(1-p)*.5;g.beginPath();g.ellipse(0,9,10+39*p,4+12*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p}for(let i=0;i<14;i++){const angle=i*Math.PI/7,rad=8+32*p;g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad),4-i%3,2+i%2)}}
  g.restore()};
  return battleFrames(reduced?1:duration,p=>paint(reduced?.4:p),()=>bossFight===battle&&stage.isConnected).finally(()=>c.remove())
 }
@@ -4314,8 +4314,8 @@ function drawStrike(g,p,dir='side',aim=0){
   g.rotate(forward*(.19*reach-.13*coil));
   g.drawImage(body,0,0,24,21,-12,-21,24,21);
   const shoulderX=3, shoulderY=-7;
-  const angle=aim+(weapon?(-1.95*coil+.23*reach-.36*(1-wind)):(.72*coil-.05*reach));
-  const extension=weapon?5+4*reach:3+10*reach;
+  const angle=aim+(heavy?(-2.35*coil+.58*reach-.42*(1-wind)):weapon?(-1.45*coil+.12*reach-.22*(1-wind)):(.72*coil-.05*reach));
+  const extension=heavy?5+5*reach:weapon?5+7*reach:3+10*reach;
   const handX=shoulderX+Math.cos(angle)*extension,handY=shoulderY+Math.sin(angle)*extension;
   const elbowX=shoulderX+forward*(reach*4-coil*4),elbowY=shoulderY+5+drop*reach;
   g.lineCap='round';g.lineJoin='round';
@@ -4326,11 +4326,11 @@ function drawStrike(g,p,dir='side',aim=0){
     if(p>contact-.13&&p<contact+.16){
       const opacity=Math.sin(Math.PI*(p-contact+.13)/.29)*.65;
       g.save();g.translate(shoulderX,shoulderY);g.strokeStyle=(weapon==='contractblade'?'rgba(210,157,235,':'rgba(247,218,161,')+opacity+')';g.lineWidth=heavy?2.2:1.4;
-      g.beginPath();g.arc(0,0,heavy?20:18,bladeAngle-.85,bladeAngle);g.stroke();g.restore();
+      g.beginPath();g.arc(0,0,heavy?22:19,bladeAngle-(heavy?1.4:.75),bladeAngle);g.stroke();g.globalAlpha=.45;g.lineWidth=1;g.beginPath();g.arc(0,0,heavy?25:22,bladeAngle-1.1,bladeAngle-.2);g.stroke();g.restore();
     }
     g.save();g.translate(handX,handY);g.rotate(bladeAngle);
     g.fillStyle='#815638';g.fillRect(-2,-1,heavy?12:5,2);
-    if(heavy){g.fillStyle='#778491';g.fillRect(8,-4,5,8);g.fillStyle='#d0d1bb';g.fillRect(8,-4,5,2)}
+    if(heavy){g.fillStyle='#303640';g.fillRect(7,-5,7,10);g.fillStyle='#778491';g.fillRect(8,-4,5,8);g.fillStyle='#d0d1bb';g.fillRect(8,-4,5,2);g.fillStyle='#444d55';g.fillRect(8,2,5,2)}
     else{g.fillStyle=weapon==='contractblade'?'#b96662':'#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle=weapon==='contractblade'?'#d9c1ee':'#dce7e1';g.beginPath();g.moveTo(3,-1.4);g.lineTo(13,-.6);g.lineTo(10,1.2);g.lineTo(3,1.2);g.fill()}
     g.restore();
   }
