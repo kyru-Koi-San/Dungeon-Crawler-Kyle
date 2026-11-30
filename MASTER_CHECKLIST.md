@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.7)
-- 🔵 Implemented — verification outstanding: 80
+## Current counts (0.45.8)
+- 🔵 Implemented — verification outstanding: 81
 - 🟡 In development: 28
-- ⚪ Pending / not confirmed: 7
+- ⚪ Pending / not confirmed: 6
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -47,7 +47,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 04.01 🔵 Implemented — verification outstanding — Virtual joystick and camera follow
 - [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
-- [ ] 04.04 ⚪ Pending / not confirmed — Jump animation and mechanics
+- [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
 
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.7
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.8
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -272,3 +272,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.6: c30afbda8b66d0de8bee4af6361232ad7c9f2bcc — twelve equipment appearance families receive detailed armor, weapon and accessory art in the 48×64 sprite renderer. Syntax validation passed; visual/runtime acceptance outstanding. 03.04 moved to implemented for initial artwork pass; equipment animation remains pending. Cache release 581ff5b3bd944543550cf3e89b3f140937c503ad.
 
 - 0.45.7: cbac255bc243f9d15638a3dbb87961fabb8c461d — stride-driven coat hems, weapon weight and pendant sway; syntax passed. 04.05 implemented, visual/runtime acceptance outstanding. Version and cache synchronization completed following interrupted connection.
+
+- 0.45.8: 5f6c59c1071074a7ccd3e1c378ebfd6b6dfc6729 — local jump arc, tucked pose, shadow, landing particles, cooldown, Q key and mobile button. Syntax and 901 isolated arc samples passed. 04.04 implemented for collision-preserving local jumping; no obstacle vaulting or remote jump replication. Physical touch and runtime acceptance outstanding. Cache release 655f7172405ea146e67a9d07cef40e83cd990067.
