@@ -4213,6 +4213,34 @@ function paintFieldLighting(camX,camY,zoom,now){
  ctx.restore();
 }
 // Local geometry provides visual transitions without altering collision or saved layouts.
+// Deterministic, noninteractive evidence of prior expeditions and local ecology.
+function dungeonStoryKind(floor,x,y){
+ const hash=(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(floor,83492791))>>>0;
+ if(hash%47!==0)return -1;
+ return (Math.floor(hash/47)+floor)%6;
+}
+function paintDungeonStory(x,y,px,py){
+ const kind=dungeonStoryKind(state.floor,x,y);if(kind<0||inArena(x,y)||sanctuaryAt(x,y)||regionAt(x,y))return;
+ const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(px+a,py+b,w,h)};
+ const floor=state.floor,wet=[2,7,13,16].includes(floor),industrial=[3,4,6,10,11,12,14,15].includes(floor);
+ if(kind===0){ // Discarded expedition pack, torn straps and ration wrappers.
+  R(4,21,19,5,'#11182066');R(7,12,12,11,'#2b2424');R(8,13,10,8,'#655043');R(9,14,8,2,'#94755a');R(8,17,2,5,'#373238');R(16,17,2,7,'#3d3533');R(20,22,5,2,'#a89c80');R(23,25,3,2,'#7b786d');
+ }else if(kind===1){ // Cold campfire, bedroll and scattered supplies.
+  R(4,8,10,13,'#3d3c3e');R(5,9,8,11,'#776e60');R(5,12,8,1,'#4d4944');R(5,17,8,1,'#4d4944');R(18,14,9,9,'#191b21');R(20,15,5,6,'#514743');R(19,17,7,2,'#81705b');R(22,13,2,9,'#312d2d');R(25,8,4,4,'#63574b');
+ }else if(kind===2){ // Broken warning sign; no misleading directional arrows.
+  R(7,9,18,10,'#26292d');R(8,10,16,7,'#73634c');R(11,11,2,4,'#d2b578');R(11,16,2,1,'#d2b578');R(16,12,5,1,'#af9b75');R(16,15,4,1,'#af9b75');R(14,19,3,7,'#51463b');R(19,23,6,2,'#625649');
+ }else if(kind===3){ // Creature tracks and shed material, adapted to floor ecology.
+  const tone=wet?'#4b7777':industrial?'#74644e':'#796b58';
+  for(let i=0;i<3;i++){const a=5+i*8,b=8+i*6;R(a,b,4,3,tone);R(a-1,b-2,1,2,tone);R(a+2,b-3,1,2,tone);R(a+4,b-2,1,2,tone)}
+  R(24,6,4,3,'#a59b83');R(26,5,2,2,'#7c7465');
+ }else if(kind===4){ // Abandoned local machinery or ancient relic fragments.
+  if(industrial){R(6,10,17,12,'#242931');R(8,12,13,8,'#545b60');R(9,13,11,2,'#828b86');R(11,16,5,3,'#242931');R(23,17,5,2,'#786654');R(26,19,2,7,'#786654')}
+  else{R(6,18,19,5,'#25252a');R(9,12,6,8,'#77746b');R(10,12,4,2,'#a29b84');R(17,15,6,5,'#5c5c57');R(18,15,3,1,'#99927a')}
+ }else{ // Improvised shelter remnants or torn webbing.
+  if(wet){R(6,18,21,2,'#52767b');R(10,20,12,1,'#729293');R(14,10,5,8,'#56635a');R(15,11,3,2,'#8f9983')}
+  else{R(5,9,21,2,'#4c413a');R(6,11,3,12,'#665143');R(23,11,3,12,'#665143');R(10,11,11,8,'#69635b55');R(12,12,7,1,'#a2998055');R(16,13,1,6,'#a2998055');R(8,23,6,2,'#4d4440')}
+ }
+}
 function paintDungeonPassageDetail(x,y,px,py){
  if(inArena(x,y)||sanctuaryAt(x,y)||regionAt(x,y))return;
  const open=(a,b)=>tile(x+a,y+b)===1||tile(x+a,y+b)===3;
@@ -4242,7 +4270,7 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
   edge(0,1,0,28,32,4);edge(0,-1,0,0,32,3);edge(-1,0,0,0,3,32);edge(1,0,29,0,3,32);
 }
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
-if(t===1){paintDungeonPassageDetail(x,y,px,py);paintRegionTile(x,y,px,py);}if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
+if(t===1){paintDungeonPassageDetail(x,y,px,py);paintDungeonStory(x,y,px,py);paintRegionTile(x,y,px,py);}if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
 function deathStyle(e){const s=enemySprite(e);return e.hostileCrawler?'crawler':/skeleton|bone/.test(s)?'bones':/wraith|ghost/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|rat|llama|dingo|hound|jackal|toad|salamander|stalker|moth|crab|mite/.test(s)?'beast':'fallen'}
 function drawRemains(e){
