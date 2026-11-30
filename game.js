@@ -2670,7 +2670,7 @@ function guardianRewardTier(floor){return floor>=18?'Celestial':floor>=9?'Legend
 function guardianBalance(floor){const rank=Math.max(1,Math.floor(floor/3));return {hp:Math.round(70+rank*55+rank*rank*9),atk:13+rank*7,armor:rank*2,xp:180+rank*110}}
 function floorDifficulty(floor){
  const f=Math.max(1,Math.min(18,Math.floor(floor)||1));
- return {density:f===1?.012:.024+(f-2)*.0022,cap:f===1?110:Math.min(210,90+(f-2)*9),reinforcements:f===1?0:f<=5?1:f<=10?2:3,groupDamage:Math.min(.65,.30+f*.018)};
+ return {density:f===1?.012:.027+(f-2)*.0024,cap:f===1?110:Math.min(225,98+(f-2)*9),reinforcements:f===1?0:f<=5?1:f<=10?2:3,groupDamage:Math.min(.68,.32+f*.019)};
 }
 function grubHatchAllowance(living){return Math.max(0,Math.min(3,500-Math.max(0,living)))}
 function speciesBalance(sprite,floor){
@@ -2682,8 +2682,8 @@ function floorEnemy(floor,index,x,y){
  const roster=floorMobs[Math.min(floor,18)-1];
  const entry=roster[floor===1?[0,0,1,0,2,3,4][index%7]:index%roster.length];
  const [name,sprite]=entry,heavy=['bone-champion','pack-llama','goblin'].includes(sprite);
- const balance=speciesBalance(sprite,floor),hp=floor===1?(heavy?13:7)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*balance.hp);
- return {type:'enemy',name,sprite,x,y,hp,max:hp,atk:floor===1?(heavy?3:2):Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
+ const balance=speciesBalance(sprite,floor),hp=floor===1?(heavy?13:7)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*(1+Math.min(.16,.04+(floor-2)*.008))*balance.hp);
+ return {type:'enemy',name,sprite,x,y,hp,max:hp,atk:floor===1?(heavy?3:2):Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk*(1+Math.min(.12,.025+(floor-2)*.006))),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
  ...(sprite==='pack-llama'?{contents:[{id:'meth-cargo',qty:1},{id:'gold',qty:5}]}:newSpeciesLoot(sprite,floor).length?{contents:newSpeciesLoot(sprite,floor)}:{})};
 }
 function spawnEnemy(x,y,r=Math.random){
@@ -3905,10 +3905,10 @@ function roomFootprint(shape,dx,dy,ox,oy){
  if(shape==='twin')return dx>=.3||dy<=.32;
  return true;
 }
-function survivalEquipmentChance(tier){return ({Bronze:.12,Silver:.28,Gold:.62,Legendary:.85,Celestial:1})[tier]??.12}
+function survivalEquipmentChance(tier){return ({Bronze:.08,Silver:.20,Gold:.55,Legendary:.85,Celestial:1})[tier]??.08}
 function survivalLootRank(tier,floor){return Math.min(({Bronze:1,Silver:2,Gold:3,Legendary:4,Celestial:5})[tier]||1,1+Math.floor(Math.max(0,floor-1)/3))}
 function survivalSupplyReward(tier,random){const pool=['food','torch','scrap','wire','tonic'];return {id:pool[Math.min(4,Math.floor(random()*5))],qty: ['Gold','Legendary','Celestial'].includes(tier)?3:2}}
-function survivalThreat(floor,index){return floor>=2&&index%37===17}
+function survivalThreat(floor,index){const interval=floor<6?31:floor<12?27:23;return floor>=2&&index%interval===17}
 function rollReward(tier){
  if(Math.random()>=survivalEquipmentChance(tier)){const supply=survivalSupplyReward(tier,Math.random);giveItem(supply.id,supply.qty);const item=state.inventory.find(i=>i.id===supply.id);return item}
   const pool=rewardCatalog.filter(i=>!i.factionExclusive).filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||state.floor>=6&&['Gold','Legendary','Celestial'].includes(tier));
