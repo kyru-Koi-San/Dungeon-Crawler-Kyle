@@ -1908,6 +1908,35 @@ function scenerySalvage(kind,floor){
  if(kind==='ore deposit')return [{id:'scrap',qty:3},...(floor>=6?[{id:'tempered-alloy',qty:1}]:[])];
  return [];
 }
+const secretRoomTypes=['vault','hideout','workshop','shrine','archive'];
+function secretRoomLimit(floor){return Math.min(4,2+Math.floor(floor/6))}
+function secretFootprintsOverlap(a,b){return Math.abs(a.cx-b.cx)<=5&&Math.abs(a.cy-b.cy)<=5||Math.abs(a.approachX-b.cx)<=2&&Math.abs(a.approachY-b.cy)<=2||Math.abs(b.approachX-a.cx)<=2&&Math.abs(b.approachY-a.cy)<=2}
+function selectSecretRooms(candidates,floor,rand){
+ const pool=candidates.slice(),chosen=[];
+ while(pool.length&&chosen.length<secretRoomLimit(floor)){
+ const p=pool.splice(Math.floor(rand()*pool.length),1)[0];
+ if(chosen.some(q=>secretFootprintsOverlap(p,q)))continue;
+ const index=chosen.length;chosen.push({...p,opened:false,id:floor+'-secret-'+index,kind:secretRoomTypes[(floor-1+index)%secretRoomTypes.length]});
+ }
+ return chosen;
+}
+function secretRoomReward(kind,floor){
+ switch(kind){
+ case 'hideout':return {name:'Abandoned crawler pack',contents:[{id:'food',qty:3},{id:'tonic',qty:2},{id:'torch',qty:2}]};
+ case 'workshop':return {name:'Forgotten workshop supplies',contents:[{id:'scrap',qty:5},{id:'wire',qty:3},{id:'rubber',qty:2},...(floor>=6?[{id:'tempered-alloy',qty:1}]:[])]};
+ case 'shrine':return {name:'Sealed shrine offering',contents:[{id:'shard',qty:2},{id:'gold',qty:20+floor*5},{id:'box-Silver',qty:1}]};
+ case 'archive':return {name:'Lost archive cache',contents:[{id:'gold',qty:25+floor*5},{id:'torch',qty:2},{id:floor>=10?'box-Gold':'box-Silver',qty:1}]};
+ default:return {name:'Concealed treasure chest',contents:[{id:floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+floor*8},{id:'tonic',qty:2}]};
+ }
+}
+function secretRoomClear(p){
+ if(!p||p.opened||!Number.isInteger(p.cx)||!Number.isInteger(p.cy)||p.cx<3||p.cy<3||p.cx>=W-3||p.cy>=H-3)return false;
+ if(tile(p.x,p.y)!==2||tile(p.approachX??p.x-p.dx,p.approachY??p.y-p.dy)!==1)return false;
+ for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){
+ const x=p.cx+i,y=p.cy+j;if(![0,2].includes(tile(x,y))||sanctuaryAt(x,y)||inArena(x,y)||entities.some(e=>e.x===x&&e.y===y))return false;
+ }
+ return true;
+}
 function populateSecrets(){
  if(state.chapter!=='mine'||state.secretFloor===state.floor)return;
  state.secretFloor=state.floor;state.secrets=[];state.breakables=[];
@@ -1920,12 +1949,12 @@ function populateSecrets(){
  let clear=true;for(let j=-2;j<=2;j++)for(let m=-2;m<=2;m++){const xx=cx+m,yy=cy+j;if(xx===a&&yy===b)continue;if((tile(xx,yy)!==0&&tile(xx,yy)!==2)||sanctuaryAt(xx,yy)||inArena(xx,yy))clear=false}
  if(clear)candidates.push({x:a,y:b,cx,cy,dx,dy,approachX:x,approachY:y});
  }}
- if(candidates.length){const p=candidates[Math.floor(rand()*candidates.length)];state.secrets.push({...p,opened:false,id:state.floor+'-secret'});}
+ state.secrets=selectSecretRooms(candidates,state.floor,rand);
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
  for(let i=0;i<Math.min(18,6+Math.floor(state.floor/2))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];const kind=breakableKind(state.floor,i),hp=breakableIntegrity(kind,state.floor);state.breakables.push({x,y,kind,hp,maxHp:hp,broken:false});}
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
-function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;entities.push({type:'loot',name:'Concealed treasure chest',x:p.cx,y:p.cy,alive:true,contents:[{id:state.floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+state.floor*8},{id:'tonic',qty:2}]});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET CHAMBER DISCOVERED')}
+function openSecret(p){if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;if(!secretRoomClear(p)){notify('This passage is obstructed.');return}const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;const reward=secretRoomReward(p.kind,state.floor);entities.push({type:'loot',x:p.cx,y:p.cy,alive:true,...reward});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET DISCOVERED · '+(p.kind||'vault').toUpperCase())}
 const rareMaterialRules=[
  {id:'silk-fiber',floor:5,sprites:['spider'],chance:.38},
  {id:'echo-dust',floor:5,sprites:['wraith','mimic'],chance:.32},
