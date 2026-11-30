@@ -2039,22 +2039,78 @@ function fieldEncounterMenu(d){
  const resolve=risky=>{if(!valid())return;const o=fieldEncounterOutcome(d.eventKind,risky,state.floor,d.eventRoll??.5);d.used=true;d.choice=risky?'risk':'safe';campaignRecord().finds++;giveItem(o.id,o.qty);state.xp+=o.xp;checkLevel();const damage=Math.min(Math.max(0,state.hp-1),o.damage);state.hp-=damage;if(damage){state.wounds??={};state.wounds.bleed=true;beep(60,.3,'triangle')}closeModal();const message='Recovered '+o.qty+' '+(supplies[o.id]?.name||o.id)+(damage?' · suffered '+damage+' damage and bleeding.':'.');feed(safeAttr(p.name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
  $('#eventSafe').onclick=()=>resolve(false);$('#eventRisk').onclick=()=>resolve(true);
 }
+const landmarkProfiles=[
+ ['The Last Shift','A clock and abandoned helmets mark the last shift of the mine.','scrap','#b6a183','clock'],
+ ['The Drowned Pump','A maintenance pump is surrounded by drowned warning signs.','wire','#76afb5','pump'],
+ ['Platform Zero','An empty rail platform holds luggage that never reached its destination.','food','#b5a28d','rail'],
+ ['The Dead Signal','A silent communications mast points toward the ceiling.','wire','#79b6d7','mast'],
+ ['The Index of Names','Shelves hold records of missing crawlers, with blank pages waiting.','torch','#b49ac8','shelves'],
+ ['The Copper Heart','A stopped generator sits beneath a nest of copper conduits.','scrap','#d2a273','pump'],
+ ['The Floodgate Memorial','Names have been carved into a broken floodgate.','wire','#81b7ac','gate'],
+ ['The Hanging Crossing','Rope anchors are all that remain of a vanished crossing.','rubber','#b39c76','gate'],
+ ['The Unbroken Mirror','A mirror reflects an empty room that no longer exists.','shard','#afd1e5','mirror'],
+ ['The Cold Furnace','A great furnace has gone cold; its tools remain.','scrap','#d9926a','pump'],
+ ['The Last Departure','An abandoned ticket booth lists departures without destinations.','food','#b8bfaf','rail'],
+ ['The Ash Testament','A stone tablet preserves a message written before the fires.','shard','#c8a18d','tablet'],
+ ['The Salt Garden','Pillars of salt surround a forgotten supply offering.','food','#c2d5cf','pillars'],
+ ['The Blind Beacon','A watchtower lamp is dark; its maintenance kit remains.','wire','#a4b8d8','mast'],
+ ['The Empty Tribunal','An empty judgment seat faces rows of abandoned benches.','shard','#bdabd3','tablet'],
+ ['The Blackwater Gauge','A corroded gauge records a water level that cannot be true.','rubber','#80b6a5','pump'],
+ ['The Nameless Crypt','An unmarked tomb holds a sealed medical satchel.','tonic','#b8b8ca','pillars'],
+ ['The Silent Bell','An immense bell hangs without a clapper, surrounded by offerings.','shard','#d9c28b','bell']
+];
+function landmarkPattern(kind){
+ const cells=[];
+ for(let dy=-2;dy<=2;dy++)for(let dx=-3;dx<=3;dx++){
+ let role='paving';
+ if(dx===0&&dy===0)role='center';
+ else if(kind==='rail'&&Math.abs(dy)===1)role='track';
+ else if(kind==='shelves'&&Math.abs(dx)===2)role='fixture';
+ else if(kind==='pillars'&&Math.abs(dx)===2&&Math.abs(dy)===1)role='fixture';
+ else if(kind==='gate'&&Math.abs(dx)===2)role='fixture';
+ else if(kind==='pump'&&dy===-1)role='conduit';
+ else if(kind==='mast'&&dx===0)role='conduit';
+ else if(kind==='clock'&&Math.abs(dx)+Math.abs(dy)===2)role='inscription';
+ else if(kind==='mirror'&&dy===-2)role='fixture';
+ else if(kind==='tablet'&&dy===1&&dx!==0)role='inscription';
+ else if(kind==='bell'&&Math.abs(dx)===3)role='fixture';
+ cells.push({dx,dy,role});
+ }return cells;
+}
+function chooseLandmarkSpot(spots,allowed,floor){
+ const profile=landmarkProfiles[floor-1];if(!profile)return null;
+ const pattern=landmarkPattern(profile[4]);
+ for(const p of spots){if(pattern.every(c=>allowed(p.x+c.dx,p.y+c.dy)))return {...p,pattern};}
+ return null;
+}
+function paintLandmarkTile(x,y,px,py){
+ const d=state.landmark;if(!d||Math.abs(x-d.x)>3||Math.abs(y-d.y)>2)return;
+ const c=d.pattern.find(c=>c.dx===x-d.x&&c.dy===y-d.y);if(!c)return;
+ const p=landmarkProfiles[state.floor-1],color=p[3],R=(a,b,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(px+a,py+b,w,h)};
+ R(0,0,32,32,'#252930');R(1,1,30,30,'#363a3d');R(1,1,30,1,color+'55');
+ if(c.role==='track'||c.role==='conduit'){R(0,9,32,3,color);R(0,21,32,3,color);for(let i=0;i<32;i+=8)R(i,5,2,22,'#55504b')}
+ if(c.role==='fixture'){R(5,5,22,24,'#171c23');R(7,4,18,19,color);R(9,6,14,3,'#d3c9b066');R(8,20,16,4,'#57535a')}
+ if(c.role==='inscription'){R(5,9,22,14,color+'88');for(let i=0;i<3;i++)R(8,12+i*4,16,1,'#33333a')}
+ if(c.role==='center'){R(3,4,26,24,'#181c23');R(5,5,22,20,color);R(8,8,16,14,'#42444a');R(13,10,6,9,color);R(3,26,26,3,color)}
+}
 function populateDiscoveries(){
  if(state.chapter!=='mine'||state.discoveryFloor===state.floor)return;
  state.discoveryFloor=state.floor;state.discoveries=[];
  const r=rng(state.floor*61319),spots=[],visited=new Set([state.y*W+state.x]),queue=[[state.x,state.y]];
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(tile(x,y)===1&&!inArena(x,y)&&!hazardAt(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!state.sanctuaries?.some(q=>Math.hypot(x-(q.door||q).x,y-(q.door||q).y)<3))spots.push({x,y});
  for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){const a=x+dx,b=y+dy,k=b*W+a;if(a<0||a>=W||b<0||b>=H||visited.has(k)||solid(a,b)||sanctuaryAt(a,b)||hazardAt(a,b))continue;visited.add(k);queue.push([a,b])}}
+ const eligibleLandmark=new Set(spots.map(p=>p.y*W+p.x));const allowed=(x,y)=>eligibleLandmark.has(y*W+x)&&!submerged(x,y)&&!state.regions?.some(p=>p.structure?.cells.some(c=>c.x===x&&c.y===y))&&!(state.npc?.x===x&&state.npc?.y===y)&&!nearHazardObject(x,y);const start=Math.floor(r()*Math.max(1,spots.length));const site=chooseLandmarkSpot(spots.slice(start).concat(spots.slice(0,start)),allowed,state.floor);if(site){state.landmark=site;state.discoveries.push({x:site.x,y:site.y,id:state.floor+'-landmark',kind:'landmark',used:false});for(let i=spots.length-1;i>=0;i--)if(Math.hypot(spots[i].x-site.x,spots[i].y-site.y)<8)spots.splice(i,1)}
  for(const [j,region] of (state.regions||[]).entries()){const eligible=p=>regionContains(region,p.x,p.y)&&!state.discoveries.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<8);let index=spots.findIndex(p=>eligible(p)&&region.structure?.cells.some(c=>c.x===p.x&&c.y===p.y&&c.role==='interior'));if(index<0)index=spots.findIndex(eligible);if(index<0)continue;const p=spots.splice(index,1)[0];state.discoveries.push({...p,id:state.floor+'-region-'+j,kind:'region',regionKind:region.kind,used:false});for(let k=spots.length-1;k>=0;k--)if(Math.hypot(spots[k].x-p.x,spots[k].y-p.y)<8)spots.splice(k,1)}
  for(let i=0;i<6&&spots.length;i++){const p=spots.splice(Math.floor(r()*spots.length),1)[0];state.discoveries.push({...p,id:state.floor+'-'+i,kind:i===0?discoveryThemes[state.floor-1][2]:i===1?'cache':i>=3?'event':'salvage',...(i>=3?{eventKind:Math.floor(r()*fieldEncounterProfiles.length),eventRoll:r()}:{}),used:false});for(let j=spots.length-1;j>=0;j--)if(Math.hypot(spots[j].x-p.x,spots[j].y-p.y)<8)spots.splice(j,1)}
 }
-function discoveryInfo(d){if(d.kind==='event'){const p=fieldEncounterProfiles[d.eventKind];return [p?.name||'Unknown encounter',p?.line||'Something remains here.','event']}if(d.kind==='region')return regionDiscoveryInfo(d)||['Forgotten site','A small cache remains.','cache'];return d.id.endsWith('-0')?discoveryThemes[state.floor-1]:d.kind==='cache'?['Hidden supply cache','A concealed compartment contains supplies.','cache']:['Damaged salvage container','The casing can be forced open, but it may spring back.','salvage']}
+function discoveryInfo(d){if(d.kind==='landmark'){const p=landmarkProfiles[state.floor-1];return [p[0],p[1],'landmark']}if(d.kind==='event'){const p=fieldEncounterProfiles[d.eventKind];return [p?.name||'Unknown encounter',p?.line||'Something remains here.','event']}if(d.kind==='region')return regionDiscoveryInfo(d)||['Forgotten site','A small cache remains.','cache'];return d.id.endsWith('-0')?discoveryThemes[state.floor-1]:d.kind==='cache'?['Hidden supply cache','A concealed compartment contains supplies.','cache']:['Damaged salvage container','The casing can be forced open, but it may spring back.','salvage']}
 function discoveryMenu(d){
  if(!d||d.used||partyGuest())return;
  if(d.kind==='event'){fieldEncounterMenu(d);return}
- const [name,line,kind]=discoveryInfo(d),labels={cache:'Open cache',salvage:'Force open casing',map:'Study the map',disable:'Disable nearby hazards',lore:'Study the relic',mana:'Absorb stored mana',region:'Search the remains'};
+ const [name,line,kind]=discoveryInfo(d),labels={cache:'Open cache',salvage:'Force open casing',map:'Study the map',disable:'Disable nearby hazards',lore:'Study the relic',mana:'Absorb stored mana',region:'Search the remains',landmark:'Examine landmark'};
  showModal('<small>FIELD DISCOVERY</small><h2>'+safeAttr(name)+'</h2><p>'+safeAttr(line)+'</p><button class="widebtn" id="discoverUse">'+labels[kind]+'</button><button class="widebtn" id="discoverLeave">Leave untouched</button>');
  $('#discoverLeave').onclick=closeModal;$('#discoverUse').onclick=()=>{if(d.used)return;campaignRecord().finds++;d.used=true;closeModal();let message='';
+ if(kind==='landmark'){const p=landmarkProfiles[state.floor-1];giveItem(p[2],2);state.xp+=15+state.floor*3;checkLevel();message='Recorded '+p[0]+' and recovered supplies.'}
  if(kind==='region'){const p=regionProfiles[d.regionKind];giveItem(p.reward,2);state.xp+=10+state.floor*3;checkLevel();message='Recovered supplies from '+p.name+'.'}
  if(kind==='cache'){state.gold+=12+state.floor*4;giveItem('tonic',1);message='Recovered gold and a health potion.'}
  if(kind==='salvage'){state.gold+=20+state.floor*5;giveItem('torch',1);const cost=Math.min(Math.max(0,state.hp-1),Math.max(1,Math.floor(state.floor*.8)));state.hp-=cost;message='Recovered salvage. The casing struck you for '+cost+' damage.'}
@@ -2064,7 +2120,7 @@ function discoveryMenu(d){
  if(kind==='mana'){state.mp=Math.min(state.maxMp,state.mp+20+state.floor*2);message='Stored mana absorbed.'}
  feed(safeAttr(name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
 }
-function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦',region:'◇',event:'?'})[d.kind],x+16,y+21);ctx.restore()}
+function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦',region:'◇',event:'?',landmark:'★'})[d.kind],x+16,y+21);ctx.restore()}
 const scenerySalvageKinds=['barricade','broken desk','stone effigy','rusted cabinet','cracked cache wall','ore deposit'];
 function breakableKind(floor,index){
  const original=['crate','urn','barrel','supply chest'];
@@ -2164,7 +2220,7 @@ function paintBreakable(p){
  else{R(7,9,18,17,'#3c2a21');R(9,10,14,13,color);R(9,12,14,2,'#c39b65');R(14,10,3,14,kind==='supply chest'?'#d2bc80':'#c39b65');if(kind==='supply chest')R(14,17,4,4,'#e5c880')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
-function generate(){state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
+function generate(){state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
@@ -4030,7 +4086,7 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
   edge(0,1,0,28,32,4);edge(0,-1,0,0,32,3);edge(-1,0,0,0,3,32);edge(1,0,29,0,3,32);
 }
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
-if(t===1)paintRegionTile(x,y,px,py);if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1)paintHazard(x,y,px,py);
+if(t===1)paintRegionTile(x,y,px,py);if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintHazard(x,y,px,py);}
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
 function deathStyle(e){const s=enemySprite(e);return e.hostileCrawler?'crawler':/skeleton|bone/.test(s)?'bones':/wraith|ghost/.test(s)?'spirit':/grub|slime/.test(s)?'ooze':/spider|rat|llama|dingo/.test(s)?'beast':'fallen'}
 function drawRemains(e){
