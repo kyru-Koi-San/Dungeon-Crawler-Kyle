@@ -2292,16 +2292,16 @@ function generate(){state.shortcuts=[];state.landmark=null;state.nests=[];state.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
 ];
-const [layout,bw,bh,vw,vh,wide,shape]=layoutProfiles[depth];state.layoutTheme=layout;state.layoutVersion=2;
+const [layout,bw,bh,vw,vh,wide,shape]=layoutProfiles[depth];state.layoutTheme=layout;state.layoutVersion=3;
 const limit=state.floor%3===0?W-12:W;
 let rooms=[];
 function carve(x,y){if(x>0&&x<limit-1&&y>0&&y<H-1)tiles[y][x]=1}
 for(let i=0;i<8*(54-depth*2);i++){
- const spec=variedRoomSpec(i,bw,bh,vw,vh,shape);let rw=spec.w+Math.floor(r()*vw),rh=spec.h+Math.floor(r()*vh),rx=1+Math.floor(r()*(limit-rw-2)),ry=1+Math.floor(r()*(H-rh-2));
+ const spec=variedRoomSpec(i,bw,bh,vw,vh,shape,state.floor);let rw=spec.w+Math.floor(r()*vw),rh=spec.h+Math.floor(r()*vh),rx=1+Math.floor(r()*(limit-rw-2)),ry=1+Math.floor(r()*(H-rh-2));
  let room={x:rx,y:ry,w:rw,h:rh,cx:Math.floor(rx+rw/2),cy:Math.floor(ry+rh/2)};
  for(let y=ry;y<ry+rh;y++)for(let x=rx;x<rx+rw;x++){
  const dx=Math.abs((x-room.cx)/(rw/2)),dy=Math.abs((y-room.cy)/(rh/2));
- if(spec.shape==='diamond'&&dx+dy>1.16||spec.shape==='cross'&&dx>.42&&dy>.42||spec.shape==='octagon'&&dx+dy>1.48)continue;carve(x,y)}
+ if(!roomFootprint(spec.shape,dx,dy,x-room.cx,y-room.cy))continue;carve(x,y)}
  if(rooms.length){const p=rooms[rooms.length-1];let x=room.cx,y=room.cy;
  const horizontal=()=>{while(x!==p.cx){carve(x,y);if(wide)carve(x,y+1);x+=Math.sign(p.cx-x)}};
  const vertical=()=>{while(y!==p.cy){carve(x,y);if(wide)carve(x+1,y);y+=Math.sign(p.cy-y)}};
@@ -3877,13 +3877,33 @@ const rewardCatalog=[
  {id:'undertow',name:'Boon of the Undertow',icon:'≈',effect:'boon'}
 ];
 function rankedModifiers(base,rank){return Object.fromEntries(Object.entries(base.mods||{}).map(([key,n])=>[key,n>0?n+(rank-1)*(base.slot==='armor'||base.slot==='weapon'?2:1):n]))}
-function variedRoomSpec(index,bw,bh,vw,vh,shape){
+function variedRoomSpec(index,bw,bh,vw,vh,shape,floor=0){
+ // Preserve the old signature for existing callers; newly generated maps opt in.
  const kind=index%12;
+ if(floor>0&&index>1){
+  if(kind===1)return {w:bw+5,h:bh+5,shape:'alcove'};
+  if(kind===3)return {w:bw+10,h:bh+2,shape:'gallery'};
+  if(kind===6)return {w:bw+6,h:bh+6,shape:'ring'};
+  if(kind===9)return {w:bw+5,h:bh+7,shape:'stepped'};
+  if(kind===11)return {w:bw+9,h:bh+5,shape:'twin'};
+ }
  if(kind===2)return {w:bw+12,h:bh+9,shape:'octagon'};
  if(kind===5)return {w:bw+8,h:bh+4,shape:'cross'};
  if(kind===8)return {w:bw+10,h:bh+10,shape:'diamond'};
  if(kind===10)return {w:Math.max(4,bw-2),h:bh+9,shape:'rect'};
  return {w:bw,h:bh,shape};
+}
+function roomFootprint(shape,dx,dy,ox,oy){
+ if(shape==='diamond')return dx+dy<=1.16;
+ if(shape==='cross')return dx<=.42||dy<=.42;
+ if(shape==='octagon')return dx+dy<=1.48;
+ if(shape==='alcove')return dy<=.55||dx<=.45||ox<0&&oy<0;
+ if(shape==='gallery')return dy<=.48||dx<=.22||dx>=.65;
+ // Pillars leave a central cross open to every corridor and room center.
+ if(shape==='ring')return !(dx>.22&&dx<.55&&dy>.22&&dy<.55);
+ if(shape==='stepped')return dx<=.35||dy<=.35||dx+dy<=1.32;
+ if(shape==='twin')return dx>=.3||dy<=.32;
+ return true;
 }
 function survivalEquipmentChance(tier){return ({Bronze:.12,Silver:.28,Gold:.62,Legendary:.85,Celestial:1})[tier]??.12}
 function survivalLootRank(tier,floor){return Math.min(({Bronze:1,Silver:2,Gold:3,Legendary:4,Celestial:5})[tier]||1,1+Math.floor(Math.max(0,floor-1)/3))}
