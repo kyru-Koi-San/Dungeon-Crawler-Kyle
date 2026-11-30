@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.2)
-- 🔵 Implemented — verification outstanding: 75
+## Current counts (0.45.3)
+- 🔵 Implemented — verification outstanding: 76
 - 🟡 In development: 27
-- ⚪ Pending / not confirmed: 13
+- ⚪ Pending / not confirmed: 12
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -99,7 +99,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
 - [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
 - [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
-- [ ] 09.04 ⚪ Pending / not confirmed — Environmental storytelling and meaningful exploration
+- [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.2
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.3
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -262,3 +262,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.1: 2679601f1066882aa53a7a07c38c1653c61b89ac — geometry-aware passage, junction, dead-end and chamber details across existing dungeon tiles; region and sanctuary art preserved. JavaScript parse passed. 08.04 moved to in development; actual geometry changes and visual acceptance outstanding. Cache release f55f3a94271ff38d9e28ff67de2cf3cccac8bc2b.
 
 - 0.45.2: 4f7518b26656ab3dabfdbdb0885fa3f2343c4b3e — five additional connected chamber footprints for newly generated floors, layout version 3. JavaScript parse and 5,000 isolated footprint connectivity tests passed; complete generated-floor reachability, saved-game compatibility and visual acceptance outstanding. 08.04 moved to implemented. Cache release 35bb4b70b8a7a6fda024c7627ff11a433cecb62b.
+
+- 0.45.3: a08359c84dfd33d793aebec98a61beb07f85d4a3 — six deterministic environmental storytelling categories with floor-specific variants, noninteractive scenery and preserved arena/sanctuary art. JavaScript parse and 86,400 coordinate samples passed; runtime and visual acceptance outstanding. 09.04 moved to implemented for initial storytelling pass. Cache release 50ae01dc64258ae6e6e5a9e7f305a3d66e7d03d8.
