@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.5)
-- 🔵 Implemented — verification outstanding: 78
+## Current counts (0.45.6)
+- 🔵 Implemented — verification outstanding: 79
 - 🟡 In development: 28
-- ⚪ Pending / not confirmed: 9
+- ⚪ Pending / not confirmed: 8
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -39,7 +39,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 03.01 🔵 Implemented — verification outstanding — Character sprite shading and detailed clothing textures
 - [ ] 03.02 🟡 In development — Higher-resolution reference-inspired modern dark pixel art
 - [ ] 03.03 🟡 In development — Dynamic lighting, shadows and weather
-- [ ] 03.04 ⚪ Pending / not confirmed — Unique detailed equipment artwork
+- [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
 
 ## 04. Character movement and animation
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.5
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.6
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -268,3 +268,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.4: e05aea622bec215f47f5cb16905d567945ba61c3 — increased post-floor-one health, attack, patrol density and Dread frequency; reduced Bronze/Silver/Gold equipment odds. Syntax and 529 difficulty/cap checks passed; full campaign balance, multiplayer reward parity and runtime acceptance outstanding. 06.04 and 16.04 moved to implemented for initial balance pass. Cache release 211ec85fc98abfa0dee52bba5b58b5a0f00df266.
 
 - 0.45.5: 50cdfbfa4fdcc7a331f604bdbca7c35492c1f4c7 — crawler sprites upgraded to 48×64 with native half-unit detailing, adjusted injury overlays and source crops for idle and strike animations. JavaScript parse passed. 03.02 moved to in development; reference-art match, rendering and mobile performance require acceptance. Cache release 2c3f2d020b2d93609ba18a4c9a83b8309cba6bb4.
+
+- 0.45.6: c30afbda8b66d0de8bee4af6361232ad7c9f2bcc — twelve equipment appearance families receive detailed armor, weapon and accessory art in the 48×64 sprite renderer. Syntax validation passed; visual/runtime acceptance outstanding. 03.04 moved to implemented for initial artwork pass; equipment animation remains pending. Cache release 581ff5b3bd944543550cf3e89b3f140937c503ad.
