@@ -1891,6 +1891,23 @@ function discoveryMenu(d){
  feed(safeAttr(name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
 }
 function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦'})[d.kind],x+16,y+21);ctx.restore()}
+const scenerySalvageKinds=['barricade','broken desk','stone effigy','rusted cabinet','cracked cache wall','ore deposit'];
+function breakableKind(floor,index){
+ const original=['crate','urn','barrel','supply chest'];
+ const kinds=floor<3?original.concat(['barricade','broken desk']):original.concat(scenerySalvageKinds);
+ return kinds[index%kinds.length];
+}
+function breakableIntegrity(kind,floor){
+ return (kind==='urn'?1:['supply chest','barricade','rusted cabinet'].includes(kind)?3:['stone effigy','cracked cache wall','ore deposit'].includes(kind)?4:2)+Math.floor(floor/6);
+}
+function scenerySalvage(kind,floor){
+ if(kind==='barricade'||kind==='broken desk')return [{id:'scrap',qty:2}];
+ if(kind==='rusted cabinet')return [{id:'wire',qty:2},{id:'rubber',qty:1}];
+ if(kind==='stone effigy')return [{id:'shard',qty:1},{id:'gold',qty:floor*3}];
+ if(kind==='cracked cache wall')return [{id:floor>=10?'box-Silver':'box-Bronze',qty:1},{id:'gold',qty:floor*4}];
+ if(kind==='ore deposit')return [{id:'scrap',qty:3},...(floor>=6?[{id:'tempered-alloy',qty:1}]:[])];
+ return [];
+}
 function populateSecrets(){
  if(state.chapter!=='mine'||state.secretFloor===state.floor)return;
  state.secretFloor=state.floor;state.secrets=[];state.breakables=[];
@@ -1905,7 +1922,7 @@ function populateSecrets(){
  }}
  if(candidates.length){const p=candidates[Math.floor(rand()*candidates.length)];state.secrets.push({...p,opened:false,id:state.floor+'-secret'});}
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
- for(let i=0;i<Math.min(18,6+Math.floor(state.floor/2))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];const kind=['crate','urn','barrel','supply chest'][i%4],hp=(kind==='urn'?1:kind==='supply chest'?3:2)+Math.floor(state.floor/6);state.breakables.push({x,y,kind,hp,maxHp:hp,broken:false});}
+ for(let i=0;i<Math.min(18,6+Math.floor(state.floor/2))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];const kind=breakableKind(state.floor,i),hp=breakableIntegrity(kind,state.floor);state.breakables.push({x,y,kind,hp,maxHp:hp,broken:false});}
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
 function openSecret(p){if(partyGuest())return;const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;entities.push({type:'loot',name:'Concealed treasure chest',x:p.cx,y:p.cy,alive:true,contents:[{id:state.floor>=10?'box-Gold':'box-Silver',qty:1},{id:'gold',qty:30+state.floor*8},{id:'tonic',qty:2}]});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET CHAMBER DISCOVERED')}
@@ -1926,8 +1943,8 @@ function rareContainerMaterial(kind,floor,roll=Math.random){
  if(roll()>=.12)return null;
  return floor>=13?'brine-pearl':floor>=10?'venom-crystal':floor>=6?'tempered-alloy':floor>=5?'echo-dust':null;
 }
-function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor);return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
-function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify('Container shattered — salvage exposed.')}else notify('Container damaged');persistCampaign();sendPartyWorld();render();return true}
+function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor),special=scenerySalvage(kind,floor);if(special.length)return special;return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
+function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify((p.kind||'Container')+' destroyed — salvage exposed.')}else notify((p.kind||'Container')+' · '+p.hp+'/'+(p.maxHp||p.hp)+' integrity');persistCampaign();sendPartyWorld();render();return true}
 function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){
  const x=p.x*TILE,y=p.y*TILE,kind=p.kind||'crate',color=kind==='urn'?'#a79c8d':kind==='supply chest'?'#a28b58':'#936943';ctx.save();
@@ -1935,6 +1952,12 @@ function paintBreakable(p){
  if(p.broken){const age=performance.now()-(p.shatterAt??-1000),t=!ambientMotion.matches&&age>=0&&age<650?age/650:1;for(let i=0;i<7;i++){const a=i*2.4,d=4+t*(5+i%4);R(15+Math.cos(a)*d,22+Math.sin(a)*d-Math.sin(t*Math.PI)*9,3+i%2,2,color)}ctx.restore();return}
  if(kind==='urn'){R(10,9,12,3,'#60585a');R(12,12,8,4,color);R(8,16,16,8,color);R(11,24,10,2,'#60585a');R(10,17,12,2,'#716b65')}
  else if(kind==='barrel'){R(8,9,16,17,color);R(7,12,18,3,'#53565b');R(7,22,18,3,'#53565b');R(13,10,1,15,'#65452d')}
+ else if(kind==='barricade'){for(let i=0;i<4;i++){R(5+i*6,7+(i%2)*3,5,20,'#654733');R(6+i*6,8+(i%2)*3,2,16,'#a9875d')}R(3,13,26,4,'#88715a');R(3,21,26,3,'#594632')}
+ else if(kind==='broken desk'){R(4,11,24,5,'#98734d');R(6,16,4,12,'#654733');R(22,16,4,10,'#654733');R(12,17,9,5,'#7c5a42');R(15,18,4,1,'#c4a374')}
+ else if(kind==='stone effigy'){R(7,24,18,4,'#55575b');R(11,12,10,12,'#777a79');R(12,4,8,8,'#a3a29a');R(8,14,4,6,'#626666');R(20,14,4,6,'#626666');R(14,6,2,2,'#383b40')}
+ else if(kind==='rusted cabinet'){R(7,4,18,24,'#45484b');R(9,6,14,20,'#7c7469');R(15,7,1,18,'#3e3e40');R(11,16,3,2,'#b3986b');R(18,16,3,2,'#b3986b');R(9,22,6,3,'#9b5d3e')}
+ else if(kind==='cracked cache wall'){R(3,5,26,23,'#57545a');for(let i=0;i<3;i++){R(4,10+i*7,24,1,'#333139');R(10+(i%2)*9,5+i*7,1,6,'#343139')}R(14,7,2,7,'#b79c70');R(16,14,2,4,'#b79c70');R(13,18,3,5,'#b79c70')}
+ else if(kind==='ore deposit'){R(4,19,24,8,'#55535c');R(8,10,16,12,'#777583');R(11,8,5,13,'#b4b5aa');R(19,14,5,8,'#8aa7aa');R(6,21,6,3,'#a7a69a')}
  else{R(7,9,18,17,'#3c2a21');R(9,10,14,13,color);R(9,12,14,2,'#c39b65');R(14,10,3,14,kind==='supply chest'?'#d2bc80':'#c39b65');if(kind==='supply chest')R(14,17,4,4,'#e5c880')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
