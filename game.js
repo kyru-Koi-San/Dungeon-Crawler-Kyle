@@ -2087,8 +2087,8 @@ function populateWorksites(){
  const start=state.hall?{x:state.hall.returnX,y:state.hall.returnY}:state,queue=[[start.x,start.y]],seenKeys=new Set([start.y*W+start.x]),spots=[],blocked=new Set([...entities,...(state.scenery||[]),...(state.discoveries||[]),state.relay,state.npc,state.wildAnimal,...(state.sanctuaries||[]).map(q=>q.door)].filter(Boolean).map(p=>p.y*W+p.x));
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(tile(x,y)===1&&!inArena(x,y)&&!sanctuaryAt(x,y)&&!blocked.has(y*W+x)&&Math.hypot(x-start.x,y-start.y)>8)spots.push({x,y});for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy,k=b*W+a;if(a<0||a>=W||b<0||b>=H||seenKeys.has(k)||solid(a,b)||tile(a,b)!==1||sanctuaryAt(a,b))continue;seenKeys.add(k);queue.push([a,b])}}
  const rand=rng(state.floor*91991),count=state.floor===2?8:6;
- for(let i=0;i<count&&spots.length;i++){const p=spots.splice(Math.floor(rand()*spots.length),1)[0];const site={...p,kind:state.floor===2?'grub':'craft',claimed:false};state.worksites.push(site);
- if(site.kind==='grub'){let living=entities.filter(e=>e.alive&&e.sprite==='flood-grub').length;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy;if(living>=500||tile(x,y)!==1||solid(x,y)||sanctuaryAt(x,y)||blocked.has(y*W+x))continue;const e=floorEnemy(2,0,x,y);e.passiveGrub=true;e.community=true;e.den={x,y};entities.push(e);blocked.add(y*W+x);living++}}
+ for(let i=0;i<count&&spots.length;i++){const p=spots.splice(Math.floor(rand()*spots.length),1)[0];const site={...p,kind:state.floor===2?'grub':'craft',claimed:false,...(state.floor===2?{campType:i%4}:{})};state.worksites.push(site);
+ if(site.kind==='grub'){let living=entities.filter(e=>e.alive&&e.sprite==='flood-grub').length;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=p.x+dx,y=p.y+dy;if(living>=500||tile(x,y)!==1||solid(x,y)||sanctuaryAt(x,y)||blocked.has(y*W+x))continue;const e=floorEnemy(2,0,x,y);e.passiveGrub=true;e.community=true;e.den={x,y};e.communityHome={x:p.x,y:p.y};entities.push(e);blocked.add(y*W+x);living++}}
  }
  classifyGrubs();
 }
@@ -2152,9 +2152,28 @@ function craftAt(site,id){
  if(id==='bike')state.bike={durability:100,mounted:false};else if(id==='repair')state.bike.durability=100;else if(recipe.gear)recoverRankedGear(id,1);else giveItem(id,1);
  recordCraft(recipe);persistCampaign();return true;
 }
+const grubCampTypes=[{name:'Reed Nest',reward:{scrap:3,rubber:2,wire:2,fuel:1,food:2},trade:'wire'},{name:'Mud Market',reward:{scrap:5,wire:2,food:2},trade:'rubber'},{name:'Glow Nursery',reward:{food:4,torch:2,tonic:1},trade:'scrap'},{name:'Salvage Burrow',reward:{scrap:4,wire:3,fuel:2},trade:'fuel'}];
+function grubCampProfile(site){return grubCampTypes[(site.campType||0)%grubCampTypes.length]||grubCampTypes[0]}
+function grubCampValid(site){return state.floor===2&&state.chapter==='mine'&&!state.hall&&!state.dead&&!bossFight&&!partyGuest()&&state.worksites?.includes(site)&&site.kind==='grub'&&near(site,1.65)}
+function grubCampThreat(site){return entities.some(e=>e.alive&&e.type==='enemy'&&!e.passiveGrub&&!e.boss&&Math.hypot(e.x-site.x,e.y-site.y)<=3)}
+function grubCampAction(site,action){
+ if(!grubCampValid(site)||grubCampThreat(site))return false;
+ const profile=grubCampProfile(site);
+ if(action==='claim'&&!site.claimed){site.claimed=true;for(const [id,n] of Object.entries(profile.reward))giveItem(id,n)}
+ else if(action==='trade'&&!site.traded&&quantity('food')>=2){state.inventory.find(i=>i.id==='food').qty-=2;giveItem(profile.trade,3);site.traded=true}
+ else if(action==='donate'&&!site.donated&&quantity('tonic')>=1){state.inventory.find(i=>i.id==='tonic').qty--;site.donated=true;giveItem('scrap',2);giveItem('wire',1);const residents=entities.filter(e=>e.alive&&e.community&&e.passiveGrub&&Math.hypot(e.x-site.x,e.y-site.y)<=5);for(const e of residents)e.hp=Math.min(e.max,e.hp+5)}
+ else return false;
+ persistCampaign();return true;
+}
+function grubCampMenu(site){
+ const p=grubCampProfile(site),danger=grubCampThreat(site);
+ showModal('<small>FLOOR 2 · GRUB COMMUNITY</small><h2>'+p.name+'</h2><p>'+(danger?'The grubs retreat into their shelters. Clear nearby hostile mobs before trading.':'The grubs offer salvaged supplies in exchange for provisions. They remain peaceful toward crawlers.')+'</p>'+button('grubTake',site.claimed?'Supplies collected':'Accept community supplies',site.claimed||danger)+button('grubTrade',site.traded?'Trade completed':'Trade 2 rations for 3 '+p.trade,site.traded||danger||quantity('food')<2)+button('grubDonate',site.donated?'Nursery tended':'Donate 1 tonic · receive scrap and wire',site.donated||danger||quantity('tonic')<1)+button('workClose','Leave'));
+ for(const [id,action] of [['grubTake','claim'],['grubTrade','trade'],['grubDonate','donate']])$('#'+id).onclick=()=>{if(grubCampAction(site,action)){render();grubCampMenu(site)}};
+ $('#workClose').onclick=closeModal;
+}
 function worksiteMenu(site){
  if(partyGuest()){notify('The host handles crafting and community supplies.');return}
- if(site.kind==='grub'){showModal('<small>FLOOR 2 · PEACEFUL GRUB COMMUNITY</small><h2>Grub settlement</h2><p>Small grubs trade salvaged parts and offer supplies. They do not fight crawlers.</p>'+button('grubTake',site.claimed?'Supplies collected':'Accept crafting supplies',site.claimed)+button('workClose','Leave'));$('#grubTake').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:2,fuel:1,food:2}))giveItem(id,n);persistCampaign();worksiteMenu(site)}}
+ if(site.kind==='grub'){grubCampMenu(site);return}
  else{showModal('<small>GOBLIN WORKSHOP</small><h2>Crafting table</h2><p>“Guaranteed to work until it stops working.” — Goblin mechanic</p>'+craftingMasteryPanel()+button('workSalvage',site.claimed?'Salvage collected':'Collect workshop salvage',site.claimed)+craftRecipes.filter(r=>state.floor>=(r.floor||3)).map(r=>button('recipe-'+r.id,r.label+' · '+recipeProfession(r)+' · '+Object.entries(actualCraftCost(r)).map(([k,v])=>v+' '+k).join(', '),craftUnavailable(r))).join('')+(state.bike?.durability>0?button('bikeMount',state.bike.mounted?'Dismount bike':'Mount bike · '+state.bike.durability+'%'):'')+button('workClose','Leave'));$('#workSalvage').onclick=()=>{if(site.claimed)return;site.claimed=true;for(const [id,n] of Object.entries({scrap:3,rubber:2,wire:1,fuel:1}))giveItem(id,n);persistCampaign();worksiteMenu(site)};for(const r of craftRecipes){const btn=$('#recipe-'+r.id);if(btn)btn.onclick=()=>{if(craftAt(site,r.id)){render();worksiteMenu(site);notify('Crafted '+r.label)}}}if($('#bikeMount'))$('#bikeMount').onclick=()=>{state.bike.mounted=!state.bike.mounted;persistCampaign();closeModal();render()}}
  $('#workClose').onclick=closeModal;
 }
@@ -2290,7 +2309,7 @@ function drawFactionCamps(visible){
  ctx.fillStyle='#decda8';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(crawlerFactions[campOwner(p)].name.toUpperCase()+(p.contested?' · CONTESTED':''),x+16,y-17);ctx.restore()}
 }
 function drawWorksites(visible){
- for(const p of state.worksites||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*32,y=p.y*32;ctx.fillStyle=p.kind==='grub'?'#64734a':'#785b43';ctx.fillRect(x+3,y+9,26,20);ctx.fillStyle='#c5af79';ctx.fillRect(x+6,y+6,20,5);ctx.fillStyle='#1e2930';ctx.fillRect(x+7,y+13,7,7);ctx.fillRect(x+18,y+13,7,7);ctx.font='bold 9px monospace';ctx.fillStyle='#e8d6ac';ctx.fillText(p.kind==='grub'?'GRUB CAMP':'WORKBENCH',x-10,y-4)}
+ for(const p of state.worksites||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*32,y=p.y*32;ctx.fillStyle=p.kind==='grub'?'#64734a':'#785b43';ctx.fillRect(x+3,y+9,26,20);ctx.fillStyle='#c5af79';ctx.fillRect(x+6,y+6,20,5);ctx.fillStyle='#1e2930';ctx.fillRect(x+7,y+13,7,7);ctx.fillRect(x+18,y+13,7,7);ctx.font='bold 9px monospace';ctx.fillStyle='#e8d6ac';ctx.fillText(p.kind==='grub'?grubCampProfile(p).name.toUpperCase():'WORKBENCH',x-10,y-4);if(p.kind==='grub'){ctx.fillStyle='#a1b36d';ctx.fillRect(x+3,y+22,6,5);ctx.fillRect(x+22,y+22,6,5);ctx.fillStyle='#e0c886';ctx.fillRect(x+14,y+8,3,4)}}
 }
 let thoughtUntil=0,thoughtNext=0,thoughtText='';
 function drawBikeAndThought(px,ground,now){
