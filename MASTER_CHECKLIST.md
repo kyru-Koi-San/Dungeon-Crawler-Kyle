@@ -9,9 +9,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.44.9)
-- 🔵 Implemented — verification outstanding: 73
-- 🟡 In development: 28
+## Current counts (0.45.0)
+- 🔵 Implemented — verification outstanding: 74
+- 🟡 In development: 27
 - ⚪ Pending / not confirmed: 14
 - 🟠 Testing required: 30
 - Verified on current build: 0
@@ -23,7 +23,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.02 🔵 Implemented — verification outstanding — Seattle starting location, expanded streets and waterfront
 - [ ] 01.03 🔵 Implemented — verification outstanding — Space Needle, Pike Place, Great Wheel, Elliott Bay and ferry terminal
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
-- [ ] 01.05 🟡 In development — Animated building collapse, smoke, debris, fires and emergency lighting
+- [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
 
 ## 02. Character creation and customization
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.9
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.0
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -256,3 +256,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.44.8: 765bd1a4c34bdceb27632d3d193c669dcfdabf02 — differentiated hammer and blade motion, layered trails, enhanced lightning, vortex, healing and impact effects. JavaScript parse passed; runtime and visual acceptance outstanding. 05.04 remains in development; 05.05 moved to in development. Cache release 5d22f2324d2b8a7bd6925d4d0da803cf1a5dadff. No combat-stat changes.
 
 - 0.44.9: 44e8fc97ee54158e7249a9f2fc312244bffff5bf — expanded Seattle ruins, street wrecks, debris, animated fire/smoke and emergency lighting. JavaScript parse passed. 01.05 moved to in development; building-collapse animation and visual acceptance outstanding. 01.04/01.06 remain in development. Cache release 339c61fa1a3ca1fc95b960ca776d659008851f97. No map collision changes.
+
+- 0.45.0: d5c6bbf9176f7c2fdf5ba020d1f39c99148d318b — staged roof collapse, falling fragments, damaged facades, progressive window darkening and dust clouds in Seattle prologue; fire lighting. JavaScript parse passed. 01.05 moved to implemented, pending visual acceptance; 01.06 remains in development. Cache release d44d14cd79f319c267bcc86da7e1328cf4deb059.
