@@ -27,7 +27,7 @@ function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
  clearInterval(dialogueTimer);
  showModal('<section class="conversation"><div class="conversation-head"><canvas id="conversationPortrait" width="72" height="96"></canvas><div><small>'+safeAttr(tag)+'</small><h2>'+safeAttr(speaker)+'</h2><small>'+safeAttr(profile?.race||'')+(profile?.job?' · '+safeAttr(profile.job):'')+'</small></div></div><p id="conversationLine" aria-live="polite"></p><button id="conversationSkip" class="smallbtn">Reveal dialogue</button><div class="conversation-choices">'+choices.map((v,i)=>'<button class="widebtn'+(v.visited?' conversation-visited':'')+'" data-conversation="'+i+'" '+(v.disabled?'disabled':'')+'>'+safeAttr(v.label)+(v.visited?' <span class="visited-mark" aria-label="Previously discussed">✓</span>':'')+'</button>').join('')+'</div></section>');
  const portrait=$('#conversationPortrait'),g=portrait.getContext('2d');g.imageSmoothingEnabled=false;
- const p=profile||crawlerProfile(state.floor,9);g.drawImage(p.aiHost?hostPortrait():p.ratMaster?ratMasterArt():crawlerPose('down',0,p,p.gear||{}),0,0,72,96);
+ const p=profile||crawlerProfile(state.floor,9);g.drawImage(p.aiHost?hostPortrait():p.ratMaster?ratMasterArt():crawlerPose('down',0,p,state.chapter==='surface'||state.chapter==='create'?{}:p.gear||{}),0,0,72,96);
  const target=$('#conversationLine'),skip=$('#conversationSkip');let i=0;
  const finish=()=>{clearInterval(dialogueTimer);dialogueTimer=null;target.textContent=line;skip.hidden=true};
  skip.onclick=finish;if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else dialogueTimer=setInterval(()=>{if(!target.isConnected){clearInterval(dialogueTimer);dialogueTimer=null;return}i+=3;target.textContent=line.slice(0,i);if(i>=line.length)finish()},22);
@@ -4135,6 +4135,7 @@ const signatureLooks={'oathkeeper-guard':'oathkeeper','wayfarer-coat':'wayfarer'
 function equipmentLook(item){return signatureLooks[item.id.replace(/-\d+$/,'')]||item.look||({weapon:'knife',armor:'steel',charm:'bell'})[item.slot]}
 function gearLook(){
   const look={};
+  if(state?.chapter==='surface'||state?.chapter==='create')return look;
   for(const slot of ['weapon','armor','charm']){
     const id=state?.equipment?.[slot];if(!id)continue;
     const item=state.inventory.find(i=>i.id===id);
@@ -4187,19 +4188,23 @@ const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'P
 const dark='#40312e',light='#795441',mid='#5d4136';
 const bare=character?.shirt==='None',pants=character?.pants||'Trousers',shoes=character?.shoes||'Boots';const shirt=bare?skin:(character?.shirtColor||(woman?'#685567':'#667565')),seam=bare?skin:shirt;
 const sway=Math.round(stride);
+const shade=(color,f)=>{const m=/^#([0-9a-f]{6})$/i.exec(color||'');if(!m)return color;const n=parseInt(m[1],16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*f))).toString(16).padStart(2,'0')).join('')};
+const trousers=character?.pantsColor||'#414454', footwear=character?.shoeColor||'#53504b';
 for(let leg=0;leg<2;leg++){
-  const swing=leg?stride:-stride,x=(side?9:7)+leg*(side?3:6)+(side?2.8*swing:0),lift=-1.8*Math.max(0,swing);
-  rect(x,19+lift,4,9,skin);const length=pants==='Trousers'?9:pants==='Shorts'?5:pants==='Underwear'?3:0;if(length)rect(x,19+lift,4,length,character?.pantsColor||'#414454');rect(x-1,27+lift,6,3,shoes==='Barefoot'?skin:character?.shoeColor||'#53504b');rect(x-1,30+lift,6,1,shoes==='Barefoot'?skin:'#c3bda9');
+  const swing=leg?stride:-stride,x=Math.round((side?9:7)+leg*(side?3:6)+(side?3.4*swing:0)),lift=Math.round(-2.4*Math.max(0,swing)),far=side&&leg===0;
+  const tone=far?.76:1,cloth=shade(trousers,tone),boot=shoes==='Barefoot'?shade(skin,tone):shade(footwear,tone);
+  rect(x,19,4,9+lift,shade(skin,tone));const length=pants==='Trousers'?9:pants==='Shorts'?5:pants==='Underwear'?3:0;if(length){const h=Math.min(length,9+lift);rect(x,19,4,h,shade(cloth,.72));rect(x+1,19,3,h,cloth);if(h>4)rect(x+1,22,1,h-3,shade(cloth,1.24))}rect(x-1,27+lift,6,3,shade(boot,.7));rect(x,27+lift,4,2,boot);rect(x-1,30+lift,6,1,shoes==='Barefoot'?shade(skin,.8):'#8d8a81');
 }
 if(woman){
   poly([[8,11],[15,11],[17,14],[15,17],[17,22],[7,22],[9,17],[7,14]],shirt);
   rect(9,12,2,4,seam);rect(10,11,4,2,skin);rect(8,20,8,1,'#453e49');
 }else{rect(7,11,10,10,shirt);rect(8,12,2,8,seam);rect(7,20,10,2,'#495b50')}
 for(let arm=0;arm<2;arm++){
-  const x=(arm?(woman?15:16):(woman?6:5))+(side?(arm?-2:2)*stride:0),y=12+(arm?stride:-stride);
-  rect(x,y,3,8,skin);if(!bare&&character?.shirt!=='Tank top')rect(x,y,3,character?.shirt==='Long sleeve'?7:4,shirt);
+  const swing=(arm?stride:-stride),x=Math.round((arm?(woman?15:16):(woman?6:5))+(side?-3*swing:0)),y=12+Math.round(swing),tone=side&&!arm?.78:1;
+  rect(x,y,3,8,shade(skin,.72*tone));rect(x+1,y,2,7,shade(skin,tone));if(!bare&&character?.shirt!=='Tank top'){const h=character?.shirt==='Long sleeve'?7:4;rect(x,y,3,h,shade(shirt,.72*tone));rect(x+1,y,2,h,shade(shirt,tone))}
 }
-rect(9,3,7,7,skin);rect(woman?10:9,10,woman?5:7,1,skin);
+if(!bare){rect(7,12,1,7,shade(shirt,.65));rect(16,12,1,7,shade(shirt,.72));rect(9,12,5,1,shade(shirt,1.24));rect(9,17,2,1,shade(shirt,.77));rect(14,19,2,1,shade(shirt,.75));if(character?.shirt==='Jacket'){rect(11,13,2,7,shade(shirt,.58));rect(9,14,1,4,shade(shirt,1.25));rect(14,17,2,1,shade(shirt,.55))}}
+rect(9,3,7,7,shade(skin,.76));rect(10,4,5,5,skin);rect(10,4,3,1,shade(skin,1.14));if(!back)rect(side?15:12,8,1,1,shade(skin,.7));rect(woman?10:9,10,woman?5:7,1,shade(skin,.82));
 if(!back){rect(side?15:14,6,1,1,'#312c2a');if(!side)rect(10,6,1,1,'#312c2a')}
 if(hair!=='Shaved'){
   rect(8,3,9,3,dark);rect(9,2,7,2,mid);rect(10,2,4,1,light);
