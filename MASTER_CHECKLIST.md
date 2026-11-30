@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.45.3)
-- 🔵 Implemented — verification outstanding: 76
+## Current counts (0.45.4)
+- 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 27
-- ⚪ Pending / not confirmed: 12
+- ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -66,7 +66,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.01 🟡 In development — Floor-specific mob sprites and species
 - [ ] 06.02 🟡 In development — Enemy attack animations
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
-- [ ] 06.04 ⚪ Pending / not confirmed — Increased mob difficulty and survival tension
+- [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
 - [ ] 06.06 🔵 Implemented — verification outstanding — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
 - [ ] 06.07 🔵 Implemented — verification outstanding — Disease-spreading leprechauns
@@ -157,7 +157,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.01 🔵 Implemented — verification outstanding — Equipment slots and visible gear
 - [ ] 16.02 🔵 Implemented — verification outstanding — Ranked loot, rarity, modifiers, durability and special abilities
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
-- [ ] 16.04 ⚪ Pending / not confirmed — Scarcer weapons and armor, limited supplies
+- [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 
 ## 17. Inventory, looting and equipment management
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.3
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.45.4
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -264,3 +264,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.2: 4f7518b26656ab3dabfdbdb0885fa3f2343c4b3e — five additional connected chamber footprints for newly generated floors, layout version 3. JavaScript parse and 5,000 isolated footprint connectivity tests passed; complete generated-floor reachability, saved-game compatibility and visual acceptance outstanding. 08.04 moved to implemented. Cache release 35bb4b70b8a7a6fda024c7627ff11a433cecb62b.
 
 - 0.45.3: a08359c84dfd33d793aebec98a61beb07f85d4a3 — six deterministic environmental storytelling categories with floor-specific variants, noninteractive scenery and preserved arena/sanctuary art. JavaScript parse and 86,400 coordinate samples passed; runtime and visual acceptance outstanding. 09.04 moved to implemented for initial storytelling pass. Cache release 50ae01dc64258ae6e6e5a9e7f305a3d66e7d03d8.
+
+- 0.45.4: e05aea622bec215f47f5cb16905d567945ba61c3 — increased post-floor-one health, attack, patrol density and Dread frequency; reduced Bronze/Silver/Gold equipment odds. Syntax and 529 difficulty/cap checks passed; full campaign balance, multiplayer reward parity and runtime acceptance outstanding. 06.04 and 16.04 moved to implemented for initial balance pass. Cache release 211ec85fc98abfa0dee52bba5b58b5a0f00df266.
