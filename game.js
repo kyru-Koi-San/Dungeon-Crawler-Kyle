@@ -4192,13 +4192,37 @@ function paintFieldLighting(camX,camY,zoom,now){
  }
  ctx.restore();
 }
+// Local geometry provides visual transitions without altering collision or saved layouts.
+function paintDungeonPassageDetail(x,y,px,py){
+ if(inArena(x,y)||sanctuaryAt(x,y)||regionAt(x,y))return;
+ const open=(a,b)=>tile(x+a,y+b)===1||tile(x+a,y+b)===3;
+ const n=open(0,-1),e=open(1,0),south=open(0,1),w=open(-1,0);
+ const mask=(n?1:0)|(e?2:0)|(south?4:0)|(w?8:0),count=Number(n)+Number(e)+Number(south)+Number(w);
+ const [kind,accent]=floorArchitecture[(state.floor-1)%18],seed=((x*73856093^y*19349663^state.floor*83492791)>>>0)%29;
+ const R=(a,b,c,d,col)=>{ctx.fillStyle=col;ctx.fillRect(px+a,py+b,c,d)};
+ if(mask===5||mask===10){
+  const vertical=mask===5;
+  R(vertical?2:0,vertical?0:2,vertical?2:32,vertical?32:2,'#10151c55');R(vertical?28:0,vertical?0:28,vertical?2:32,vertical?32:2,'#10151c55');
+  if(seed%3===0){R(vertical?15:4,vertical?4:15,vertical?2:24,vertical?24:2,accent+'55');}
+  if(seed===7){R(12,12,8,8,'#25272c');R(13,13,6,1,accent+'88');R(15,15,2,2,'#bdb39b66')}
+ }else if(count===3){
+  R(12,12,8,8,'#191c2355');R(14,14,4,4,accent+'77');
+  if(n)R(15,0,2,11,accent+'33');if(south)R(15,21,2,11,accent+'33');if(e)R(21,15,11,2,accent+'33');if(w)R(0,15,11,2,accent+'33');
+ }else if(count===4&&seed%5===0){
+  if(['water','lock','channel'].includes(kind)){R(4,7,24,18,'#172c3555');R(6,8,16,1,accent+'88');R(12,22,13,1,accent+'55')}
+  else if(['rail','circuit','copper','platform','furnace'].includes(kind)){R(4,4,24,24,'#161a2155');R(6,6,20,2,accent+'77');R(6,24,20,2,accent+'55');for(let i=0;i<4;i++)R(8+i*5,10,2,12,'#15182177')}
+  else {R(4,4,24,24,'#161a2122');R(4,4,24,1,accent+'55');R(4,27,24,1,accent+'55');R(4,5,1,22,accent+'55');R(27,5,1,22,accent+'55');R(13,13,6,6,accent+'44')}
+ }else if(count<=1){
+  R(5,5,22,22,'#15192344');R(7,8,18,2,accent+'66');for(let i=0;i<4;i++)R(8+i*5,20+i%2,3,2,'#80746788');
+ }else if(seed%4===0){R(5,6,5,2,'#171a2044');R(21,24,5,2,accent+'55')}
+}
 function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t);if(state.chapter==="surface"||state.chapter==="create")return surfaceTile(x,y,t);const px=x*TILE,py=y*TILE,seed=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;if(t===0){ctx.fillStyle='#080c11';ctx.fillRect(px,py,TILE,TILE);return}if(t===2){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),true),px,py);if(seed>.91){paintWallLight(px,py,x,y)}}else if(t!==1){let palettes=[['#49463c','#3b3932','#34332e'],['#514039','#40322e','#332824'],['#3e4940','#303b34','#27322c'],['#394750','#303c46','#26323b'],['#484054','#393345','#30293b'],['#584036','#47312b','#362522']];let pal=palettes[(state.floor-1)%palettes.length];let tone=pal[seed>.72?0:seed>.38?1:2];ctx.fillStyle=tone;ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#555044';ctx.fillRect(px+1,py+1,30,1);for(let i=0;i<13;i++){let a=(x*17+y*11+i*13)%28+2,b=(x*7+y*19+i*9)%28+2;ctx.fillStyle=i%3?'#00000016':'#ffffff13';ctx.fillRect(px+a,py+b,2+i%3,1+i%2)}ctx.fillRect(px+1,py+1,1,30);ctx.fillStyle='#292b29';ctx.fillRect(px+1,py+30,30,1);ctx.fillRect(px+30,py+1,1,30);ctx.fillStyle='#252927';ctx.fillRect(px+((x*7+y*3)%23)+4,py+((x*11+y*5)%22)+4,2,2);if(seed>.82){ctx.strokeStyle='#77705d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+7,py+6);ctx.lineTo(px+11,py+11);ctx.lineTo(px+9,py+16);ctx.stroke()}if(seed>.93){ctx.fillStyle='#211d19';ctx.fillRect(px+6,py+19,12,5);ctx.fillStyle='#918574';ctx.fillRect(px+8,py+17,3,8);ctx.fillRect(px+13,py+19,7,2)}if(seed<.12){ctx.fillStyle='#68724d';ctx.fillRect(px+4,py+24,5,2);ctx.fillRect(px+7,py+22,2,2)}}if(t===1){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),false),px,py);if(tile(x,y-1)===2){ctx.fillStyle='#00000038';ctx.fillRect(px,py,32,6);ctx.fillStyle='#a69a7518';ctx.fillRect(px,py+6,32,1)}if(seed>.96&&!inArena(x,y)){const kind=floorArchitecture[(state.floor-1)%18][0];ctx.fillStyle='#00000030';ctx.fillRect(px+5,py+16,9,2);ctx.fillStyle=['water','channel','lock'].includes(kind)?'#527e76':['rail','circuit','copper','platform'].includes(kind)?'#73818a':'#81735e';ctx.fillRect(px+7,py+13,3,2);ctx.fillRect(px+11,py+15,2,1);ctx.fillStyle='#b6b3a044';ctx.fillRect(px+7,py+12,2,1)}}if(state.arena?.gates?.some(g=>g.x===x&&g.y===y)){ctx.fillStyle='#69513b';ctx.fillRect(px+2,py+2,28,3);ctx.fillRect(px+2,py+27,28,3);let closed=bossFight?1:0;for(let i=0;i<5;i++){let h=closed?24:5;ctx.fillStyle='#a7a39a';ctx.fillRect(px+5+i*5,py+4,2,h)}}if(t===2){
   ctx.fillStyle='#0a101947';ctx.fillRect(px,py,32,32);
   const edge=(dx,dy,a,b,w,h)=>{if([1,3].includes(tile(x+dx,y+dy))){ctx.fillStyle='#172027';ctx.fillRect(px+a,py+b,w,h);ctx.fillStyle='#bcab89';ctx.fillRect(px+a,py+b,w===32?32:1,h===32?32:1)}};
   edge(0,1,0,28,32,4);edge(0,-1,0,0,32,3);edge(-1,0,0,0,3,32);edge(1,0,29,0,3,32);
 }
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
-if(t===1)paintRegionTile(x,y,px,py);if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
+if(t===1){paintDungeonPassageDetail(x,y,px,py);paintRegionTile(x,y,px,py);}if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
 function deathStyle(e){const s=enemySprite(e);return e.hostileCrawler?'crawler':/skeleton|bone/.test(s)?'bones':/wraith|ghost/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|rat|llama|dingo|hound|jackal|toad|salamander|stalker|moth|crab|mite/.test(s)?'beast':'fallen'}
 function drawRemains(e){
