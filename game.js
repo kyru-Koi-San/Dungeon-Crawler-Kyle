@@ -4401,23 +4401,28 @@ if(pants==='Pixelated nude'){for(let j=0;j<3;j++)for(let i=0;i<5;i++)rect(7+i*2,
  const armor=look.armor,coat=armor==='coat'||armor==='wayfarer',mail=armor==='mail',oath=armor==='oathkeeper';
  const pal=armor==='wayfarer'?['#263e38','#52766a','#86a294','#c3ac77']:coat?['#594326','#ac843c','#edc678','#e0bb70']:mail?['#293b50','#55779c','#9ab5cb','#bac9ce']:oath?['#303c4e','#687f93','#c2d2d9','#e7c473']:['#343c45','#687781','#b1c8da','#a4a59a'];
  const [shadow,base,edge,trim]=pal;
- poly([[6,12],[9,11.5],[15,11.5],[18,12],[17,coat?23:20],[7,coat?23:20]],shadow);
+ const hem=coat?Math.round(stride*2)/2:0;
+ poly([[6,12],[9,11.5],[15,11.5],[18,12],[17+hem,coat?23:20],[7+hem,coat?23:20]],shadow);
  rect(7,12.5,10,coat?10:7,base);rect(7,12.5,10,1,edge);
- if(coat){rect(9,13.5,1,8,edge);rect(14,13.5,1,8,shadow);rect(11.5,13,1,9,shadow);for(let j=0;j<4;j++)rect(12.5,14+j*2,.5,.5,trim);rect(7.5,20,2.5,1.5,shadow);rect(14,20,2.5,1.5,shadow)}
+ if(coat){poly([[7,19],[17,19],[17+hem,23],[7+hem,23]],base);rect(7.5+hem,22,9,.5,edge);rect(9,13.5,1,8,edge);rect(14,13.5,1,8,shadow);rect(11.5,13,1,9,shadow);for(let j=0;j<4;j++)rect(12.5,14+j*2,.5,.5,trim);rect(7.5,20,2.5,1.5,shadow);rect(14,20,2.5,1.5,shadow)}
  else if(mail){for(let j=0;j<5;j++)for(let k=0;k<6;k++){let x=7.5+k*1.5+(j%2)*.5,y=14+j;rect(x,y,1,.5,edge);rect(x+.5,y+.5,1,.5,shadow)}}
  else{poly([[6,12],[9,12],[10,14],[8,15],[5.5,14]],edge);poly([[15,12],[18,12],[18.5,14],[16,15],[14,14]],edge);rect(9,14,6,1,edge);rect(9,16,6,.5,shadow);rect(8,18,8,1,shadow);rect(11.5,15,1,3,trim);if(oath){rect(11,13.5,2,5,trim);rect(9.5,15.5,5,1,trim)}}
  if(back){rect(9,14,6,4,shadow);rect(10,14.5,4,2.5,base);rect(11.5,15,1,1.5,trim)}
 }
 if(look.weapon){
- const x=back?5:18,hammer=look.weapon==='hammer',contract=look.weapon==='contractblade';
+ const hammer=look.weapon==='hammer',contract=look.weapon==='contractblade';
+ const swingX=Math.round(stride*(hammer?.5:1)*2)/2,swingY=Math.round(stride*(hammer?.5:1.5)*2)/2;
+ const x=back?5:18;g.save();g.translate(side?swingX:0,swingY);
  rect(x-.5,17,3,8,'#332b29');rect(x,18,2,6,'#835b38');for(let j=0;j<3;j++)rect(x,19+j*2,2,.5,'#bd9565');
  if(hammer){poly([[x-3.5,11.5],[x+4.5,11.5],[x+5,13],[x+4.5,17],[x-3.5,17],[x-4,15]],'#303640');rect(x-3,12,7.5,4.5,'#89949c');rect(x-2.5,12.5,6.5,.5,'#e2ddd0');rect(x-3,15.5,7.5,1,'#59616a');rect(x-1,13.5,3,1.5,'#6b747d')}
  else{const top=contract?6:9;poly([[x+1,top],[x+2.5,top+3],[x+2.5,17],[x-.5,17],[x-.5,top+3]],contract?'#625575':'#3a4a50');poly([[x+1,top+1],[x+2,top+3],[x+2,16.5],[x,16.5],[x,top+3]],contract?'#b8a7d9':'#c2d5d6');rect(x+.5,top+3,.5,13-top,'#f3e6d5');rect(x-2,17,6,1.5,contract?'#b96662':'#ba9362');rect(x-1.5,17,5,.5,'#e4bc82')}
+ g.restore();
 }
 if(look.charm&&!back){
  const charm=look.charm,col=charm==='glass'?'#78e5f2':charm==='iron'?'#a6a8b7':charm==='mercylight'?'#a6e8b6':'#e0aa41';
+ const pendantSway=Math.round(stride*2)/2;g.save();g.translate(pendantSway,Math.round(Math.abs(stride)*2)/2);
  rect(10.5,12,1,.5,'#dec789');rect(13,12,1,.5,'#dec789');rect(11,12.5,1,1,'#ad945f');rect(13,12.5,1,1,'#ad945f');
- poly([[12.5,13],[14.5,15],[14,18],[11,18],[10.5,15]],'#534b3b');poly([[12.5,13.5],[14,15],[13.5,17.5],[11.5,17.5],[11,15]],col);rect(12,14.5,1,1,'#fff0c6');
+ poly([[12.5,13],[14.5,15],[14,18],[11,18],[10.5,15]],'#534b3b');poly([[12.5,13.5],[14,15],[13.5,17.5],[11.5,17.5],[11,15]],col);rect(12,14.5,1,1,Math.abs(stride)>.7?'#fff9dd':'#fff0c6');g.restore();
 }
 if(character?.race==='Elf'&&!back){rect(side?13:7,8,2,2,skinTones[character.skin]);rect(side?12:6,7,1,2,skinTones[character.skin])}
 if(character?.race==='Cat'||character?.race==='Dog'){rect(7,1,3,5,skin);rect(15,1,3,5,skin);rect(17,21,3,7,skin)}if(character?.race==='Mutant Crab'){rect(3,15,5,5,'#b7654c');rect(17,15,5,5,'#b7654c');rect(4,13,2,3,'#e5a17b');rect(19,13,2,3,'#e5a17b')}if(character?.race==='Wizard'){rect(5,3,14,2,'#735a99');rect(10,0,5,4,'#735a99')}if(character?.race==='Zombie'){rect(9,5,7,5,'#859c78');rect(10,6,1,1,'#e3e6ac');rect(14,6,1,1,'#e3e6ac')}if(character?.race==='Dwarf'){rect(5,14,4,3,'#b18954');rect(15,14,4,3,'#b18954');rect(10,15,4,3,'#cea668')}
