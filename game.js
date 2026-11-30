@@ -2033,11 +2033,11 @@ const limit=state.floor%3===0?W-12:W;
 let rooms=[];
 function carve(x,y){if(x>0&&x<limit-1&&y>0&&y<H-1)tiles[y][x]=1}
 for(let i=0;i<8*(54-depth*2);i++){
- let rw=bw+Math.floor(r()*vw),rh=bh+Math.floor(r()*vh),rx=1+Math.floor(r()*(limit-rw-2)),ry=1+Math.floor(r()*(H-rh-2));
+ const spec=variedRoomSpec(i,bw,bh,vw,vh,shape);let rw=spec.w+Math.floor(r()*vw),rh=spec.h+Math.floor(r()*vh),rx=1+Math.floor(r()*(limit-rw-2)),ry=1+Math.floor(r()*(H-rh-2));
  let room={x:rx,y:ry,w:rw,h:rh,cx:Math.floor(rx+rw/2),cy:Math.floor(ry+rh/2)};
  for(let y=ry;y<ry+rh;y++)for(let x=rx;x<rx+rw;x++){
  const dx=Math.abs((x-room.cx)/(rw/2)),dy=Math.abs((y-room.cy)/(rh/2));
- if(shape==='diamond'&&dx+dy>1.16||shape==='cross'&&dx>.42&&dy>.42||shape==='octagon'&&dx+dy>1.48)continue;carve(x,y)}
+ if(spec.shape==='diamond'&&dx+dy>1.16||spec.shape==='cross'&&dx>.42&&dy>.42||spec.shape==='octagon'&&dx+dy>1.48)continue;carve(x,y)}
  if(rooms.length){const p=rooms[rooms.length-1];let x=room.cx,y=room.cy;
  const horizontal=()=>{while(x!==p.cx){carve(x,y);if(wide)carve(x,y+1);x+=Math.sign(p.cx-x)}};
  const vertical=()=>{while(y!==p.cy){carve(x,y);if(wide)carve(x+1,y);y+=Math.sign(p.cy-y)}};
@@ -2430,7 +2430,7 @@ function populatePatrols(upgrading=false){
    const first=Math.floor(i*spots.length/count),end=Math.floor((i+1)*spots.length/count);
    const {x,y}=spots[first+Math.floor(random()*(end-first))];
    const enemy=floorEnemy(state.floor,existing+i,x,y);
-   enemy.den={x,y};
+   enemy.den={x,y};if(survivalThreat(state.floor,i)&&enemy.sprite!=='flood-grub'){enemy.dread=true;enemy.name='Dread '+enemy.name;enemy.max=Math.ceil(enemy.max*1.7);enemy.hp=enemy.max;enemy.atk=Math.ceil(enemy.atk*1.4);enemy.xp=Math.ceil(enemy.xp*1.8);}
    const chief=i===Math.floor(count*.35)?'bruiser':i===Math.floor(count*.78)?'hexer':null;
    if(chief){
      enemy.chief=chief;enemy.name+=(chief==='bruiser'?' Pit Champion':' Hexcaller');
@@ -2964,6 +2964,7 @@ function bossIntent(b){
    if(job==='Survivor'&&b.turn%4===2)return b.e.profile.gear?.weapon==='hammer'?'ARMOR SHATTER':'AIMED SHOT';
  }
  if(!b.e.boss){
+   if(b.e.dread&&b.e.hp<=b.e.max*.45&&b.turn%2===0)return 'DEVASTATING STRIKE';
    const signature=newSpeciesIntent(b.e.sprite,b.turn);if(signature)return signature;
    if(b.turn%4===0&&state.floor>=7&&['bone-champion','skeleton','goblin'].includes(b.e.sprite))return 'DEFENSIVE STANCE';
    if(b.turn%4===2&&state.floor>=5&&['wraith','shaman'].includes(b.e.sprite))return 'SOUL SIPHON';
@@ -3293,7 +3294,7 @@ function bossTurn(action,strike){let b=bossFight;if(!b||state.dead)return;let e=
 state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.allyNemesis)finishAllyNemesis(e);if(e.allyCaptor)finishAllyRescue(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
-if(!e.hatchling&&Math.random()<.08+state.floor*.003)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
+if(!e.hatchling&&Math.random()<.025+state.floor*.0015)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
 if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true});
 closeModal();if(state.kills===1){unlock('First blood');ridiculous('Local Pest Control')}checkLevel();feed(e.name+' falls. Search its belongings with Loot.');persistCampaign();render();return
 }recordGuardian(state.floor,e.name,b.turn,b.guards||0);const relicReward=awardGuardianRelic(state.floor);state.xp+=e.xp+100;state.gold+=250+state.floor*50;if(window.DCKNet?.isHost)for(let [id,p] of Object.entries(netPlayers))if(p.floor===state.floor&&Math.hypot(p.x-e.x,p.y-e.y)<=8)window.DCKNet.sendReward(id,50,e.xp||100,'tonic',{floor:state.floor,name:e.name});giveItem('tonic',2+Math.floor(state.floor/6));if(state.floor>=6)giveItem('shard',2);if(state.floor>=3&&!window.DCKNet?.inRoom){const gem=guardianGem(state.floor);giveItem(gem,1);feed('Guardian gemstone recovered: '+supplies[gem].name)}if(state.achievements.includes('Management Has Been Terminated'))awardBox('Gold');else ridiculous('Management Has Been Terminated','Gold');awardBox(guardianRewardTier(state.floor));checkLevel();$('#bossbar').classList.add('hidden');bossFight=null;showModal('<h2>GUARDIAN DEFEATED</h2><p>Two premium loot boxes and bonus gold awarded. Loot the remains in the dungeon.</p>'+(relicReward?'<p>Legendary relic: '+safeAttr(relicReward.name)+' · '+safeAttr(relicReward.ability)+'</p>':'')+'<button class="widebtn" id="bossDone">CONTINUE</button>');if(state.floor===3&&state.foundKeeper){state.minersFree=true;caption('Iven','Hear that? Three bells. The cage is moving. My crew is going home.',true)}$('#bossDone').onclick=closeModal;save();render();return}let hit=Math.max(1,Math.floor((e.atk*(intent==='AIMED SHOT'?1.5:intent==='DEVASTATING STRIKE'?1.7:intent==='ENRAGED ATTACK'?1.25:1)-state.armor)*(guard?.25:1)));partyRoundDamage(b,e);if(intent==='BUDDING'&&hatchGrub(e)){b.log='The grub splits. A hatchling wriggles onto the floor beside it.';b.turn++;persistCampaign();sendPartyWorld();bossScreen();render();return}
@@ -3566,13 +3567,26 @@ const rewardCatalog=[
  {id:'undertow',name:'Boon of the Undertow',icon:'≈',effect:'boon'}
 ];
 function rankedModifiers(base,rank){return Object.fromEntries(Object.entries(base.mods||{}).map(([key,n])=>[key,n>0?n+(rank-1)*(base.slot==='armor'||base.slot==='weapon'?2:1):n]))}
+function variedRoomSpec(index,bw,bh,vw,vh,shape){
+ const kind=index%12;
+ if(kind===2)return {w:bw+12,h:bh+9,shape:'octagon'};
+ if(kind===5)return {w:bw+8,h:bh+4,shape:'cross'};
+ if(kind===8)return {w:bw+10,h:bh+10,shape:'diamond'};
+ if(kind===10)return {w:Math.max(4,bw-2),h:bh+9,shape:'rect'};
+ return {w:bw,h:bh,shape};
+}
+function survivalEquipmentChance(tier){return ({Bronze:.12,Silver:.28,Gold:.62,Legendary:.85,Celestial:1})[tier]??.12}
+function survivalLootRank(tier,floor){return Math.min(({Bronze:1,Silver:2,Gold:3,Legendary:4,Celestial:5})[tier]||1,1+Math.floor(Math.max(0,floor-1)/3))}
+function survivalSupplyReward(tier,random){const pool=['food','torch','scrap','wire','tonic'];return {id:pool[Math.min(4,Math.floor(random()*5))],qty: ['Gold','Legendary','Celestial'].includes(tier)?3:2}}
+function survivalThreat(floor,index){return floor>=2&&index%37===17}
 function rollReward(tier){
-  const pool=rewardCatalog.filter(i=>!i.factionExclusive).filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||['Gold','Legendary','Celestial'].includes(tier));
+ if(Math.random()>=survivalEquipmentChance(tier)){const supply=survivalSupplyReward(tier,Math.random);giveItem(supply.id,supply.qty);const item=state.inventory.find(i=>i.id===supply.id);return item}
+  const pool=rewardCatalog.filter(i=>!i.factionExclusive).filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||state.floor>=6&&['Gold','Legendary','Celestial'].includes(tier));
   // Premium boxes favor equipment for empty slots, without changing the reward rank.
   const missing=pool.filter(i=>i.slot&&!state.equipment?.[i.slot]&&!state.inventory.some(owned=>owned.slot===i.slot&&owned.qty>0));
   const choices=['Gold','Legendary','Celestial'].includes(tier)&&missing.length&&Math.random()<.65?missing:pool;
   const item=choices[Math.floor(Math.random()*choices.length)];
-  const rank=({Bronze:1,Silver:2,Gold:3,Legendary:4,Celestial:5})[tier]||1;
+  const rank=survivalLootRank(tier,state.floor);
   const mods=rankedModifiers(item,rank);
   const label={power:'power',armor:'armor',spellBonus:'spell damage'};
   const desc=item.effect==='buff'?'Gain '+(2+rank)+' power until you leave this floor. Replaces any active tea.':
