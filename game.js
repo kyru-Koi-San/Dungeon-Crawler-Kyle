@@ -1909,6 +1909,46 @@ const regionProfiles=[
  {name:'Forgotten shrine',color:'#443b55',accent:'#bca5d2',reward:'shard',line:'A cracked altar bears names scratched into stone.'},
  {name:'Burial ruins',color:'#454a48',accent:'#a7ada0',reward:'tonic',line:'A sealed medical satchel lies beside a ruined stone monument.'}
 ];
+function regionStructurePlan(p){
+ const water=p.kind===1,grove=p.kind===0,kind=water?'bridge':grove?'grove':p.kind===2?'cabin':p.kind===3?'workshop':p.kind===4?'chapel':'crypt';
+ const cells=[];
+ for(let dy=-2;dy<=2;dy++)for(let dx=-3;dx<=3;dx++){
+ const edge=Math.abs(dx)===3||Math.abs(dy)===2;
+ let role='interior';
+ if(water)role=dy===0?'bridge':'pool';
+ else if(grove)role=edge&&Math.abs(dx)===3&&dy!==0?'trunk':'grove';
+ else if(edge)role=dx===0&&Math.abs(dy)===2||dy===0&&Math.abs(dx)===3?'door':'wall';
+ cells.push({x:p.x+dx,y:p.y+dy,role});
+ }
+ return {kind,cells};
+}
+function regionStructureFits(plan,allowed){
+ for(const c of plan.cells)if(!allowed(c.x,c.y))return false;
+ // Require a full open perimeter so no existing corridor is severed.
+ const x=plan.cells[0].x,y=plan.cells[0].y;
+ for(let j=-1;j<=5;j++)for(let i=-1;i<=7;i++)if(i===-1||i===7||j===-1||j===5)if(!allowed(x+i,y+j))return false;
+ return true;
+}
+function regionStructureBlocked(c){return ['wall','pool','trunk'].includes(c.role)}
+function buildRegionStructures(){
+ for(const p of state.regions||[]){
+ const plan=regionStructurePlan(p);
+ const allowed=(x,y)=>tile(x,y)===1&&!solid(x,y)&&!sanctuaryAt(x,y)&&!inArena(x,y)&&!state.sanctuaries?.some(q=>q.door?.x===x&&q.door.y===y)&&Math.hypot(x-state.x,y-state.y)>7&&!(state.npc?.x===x&&state.npc?.y===y)&&!entities.some(e=>e.x===x&&e.y===y);
+ if(!regionStructureFits(plan,allowed))continue;
+ p.structure=plan;
+ for(const c of plan.cells)if(regionStructureBlocked(c))tiles[c.y][c.x]=2;
+ }
+}
+function paintRegionStructure(x,y,px,py){
+ const p=regionAt(x,y),c=p?.structure?.cells.find(c=>c.x===x&&c.y===y);if(!c)return;
+ const a=regionProfiles[p.kind],R=(dx,dy,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(px+dx,py+dy,w,h)};
+ if(c.role==='wall'){R(0,0,32,32,'#302e33');R(1,2,30,11,a.color);R(1,13,30,3,a.accent);R(2,17,28,13,'#4b4141');R(4,19,24,2,'#6a5b50');R(15,21,2,9,'#24262c')}
+ else if(c.role==='pool'){R(0,0,32,32,'#213e4b');R(2,7,21,1,'#5a8391');R(10,22,19,1,'#426774')}
+ else if(c.role==='bridge'){R(0,0,32,32,'#6b5946');for(let i=0;i<32;i+=8)R(i,0,2,32,'#352f2d');R(0,2,32,3,'#a38a67');R(0,27,32,3,'#a38a67')}
+ else if(c.role==='trunk'){R(0,0,32,32,'#293a32');R(12,4,9,24,'#6b6450');R(3,3,26,13,'#526d50');R(8,0,16,9,'#7c9873')}
+ else if(c.role==='door'){R(0,0,32,32,'#554b40');R(0,2,4,28,a.accent);R(28,2,4,28,a.accent)}
+ else if(c.role==='interior'){R(0,0,32,32,a.color);R(0,15,32,1,'#25252a');R(15,0,1,32,'#25252a');if(x===p.x&&y===p.y){R(7,7,18,14,'#302d31');R(8,8,16,3,a.accent)}}
+}
 function regionSelection(rooms,floor){
  const chosen=[];
  for(let i=2;i<rooms.length&&chosen.length<8;i+=3){
@@ -1938,7 +1978,7 @@ function populateDiscoveries(){
  const r=rng(state.floor*61319),spots=[],visited=new Set([state.y*W+state.x]),queue=[[state.x,state.y]];
  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];if(tile(x,y)===1&&!inArena(x,y)&&!hazardAt(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!state.sanctuaries?.some(q=>Math.hypot(x-(q.door||q).x,y-(q.door||q).y)<3))spots.push({x,y});
  for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){const a=x+dx,b=y+dy,k=b*W+a;if(a<0||a>=W||b<0||b>=H||visited.has(k)||solid(a,b)||sanctuaryAt(a,b)||hazardAt(a,b))continue;visited.add(k);queue.push([a,b])}}
- for(const [j,region] of (state.regions||[]).entries()){const index=spots.findIndex(p=>regionContains(region,p.x,p.y)&&!state.discoveries.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<8));if(index<0)continue;const p=spots.splice(index,1)[0];state.discoveries.push({...p,id:state.floor+'-region-'+j,kind:'region',regionKind:region.kind,used:false});for(let k=spots.length-1;k>=0;k--)if(Math.hypot(spots[k].x-p.x,spots[k].y-p.y)<8)spots.splice(k,1)}
+ for(const [j,region] of (state.regions||[]).entries()){const eligible=p=>regionContains(region,p.x,p.y)&&!state.discoveries.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<8);let index=spots.findIndex(p=>eligible(p)&&region.structure?.cells.some(c=>c.x===p.x&&c.y===p.y&&c.role==='interior'));if(index<0)index=spots.findIndex(eligible);if(index<0)continue;const p=spots.splice(index,1)[0];state.discoveries.push({...p,id:state.floor+'-region-'+j,kind:'region',regionKind:region.kind,used:false});for(let k=spots.length-1;k>=0;k--)if(Math.hypot(spots[k].x-p.x,spots[k].y-p.y)<8)spots.splice(k,1)}
  for(let i=0;i<6&&spots.length;i++){const p=spots.splice(Math.floor(r()*spots.length),1)[0];state.discoveries.push({...p,id:state.floor+'-'+i,kind:i===0?discoveryThemes[state.floor-1][2]:i===1?'cache':'salvage',used:false});for(let j=spots.length-1;j>=0;j--)if(Math.hypot(spots[j].x-p.x,spots[j].y-p.y)<8)spots.splice(j,1)}
 }
 function discoveryInfo(d){if(d.kind==='region')return regionDiscoveryInfo(d)||['Forgotten site','A small cache remains.','cache'];return d.id.endsWith('-0')?discoveryThemes[state.floor-1]:d.kind==='cache'?['Hidden supply cache','A concealed compartment contains supplies.','cache']:['Damaged salvage container','The casing can be forced open, but it may spring back.','salvage']}
@@ -2084,7 +2124,7 @@ state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[
 if(state.floor===1)for(let i=0;i<110;i++){let room=rooms[1+Math.floor(r()*(rooms.length-1))],ex=room.cx+Math.floor(r()*3)-1,ey=room.cy+Math.floor(r()*3)-1;if(!sanctuaryAt(ex,ey)&&!solid(ex,ey)&&!entities.some(e=>e.x===ex&&e.y===ey)&&Math.abs(ex-state.x)+Math.abs(ey-state.y)>5)spawnEnemy(ex,ey,r)}
 let dist=Array.from({length:H},()=>Array(W).fill(-1)),queue=[[state.x,state.y]];dist[state.y][state.x]=0;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(tile(a,b)===1&&!sanctuaryAt(a,b)&&!state.sanctuaries.some(q=>q.door?.x===a&&q.door?.y===b)&&dist[b][a]<0){dist[b][a]=dist[y][x]+1;queue.push([a,b])}}}let end=rooms.slice(1).sort((a,b)=>dist[b.cy][b.cx]-dist[a.cy][a.cx])[0];const far=queue[queue.length-1];if(dist[end.cy][end.cx]<1||sanctuaryAt(end.cx,end.cy))end={...end,cx:far[0],cy:far[1]};tiles[end.cy][end.cx]=3;state.stairs=true;
 if(state.floor%3===0){let candidates=[];for(let y=2;y<H-9;y++)for(let x=2;x<W-11;x++){let w=8,h=6,clear=true;for(let j=y-1;j<=y+h;j++)for(let i=x-1;i<=x+w;i++)if(tile(i,j)===1||tile(i,j)===3)clear=false;if(!clear)continue;for(let [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){let gx=dx<0?x-1:dx>0?x+w:x+4,gy=dy<0?y-1:dy>0?y+h:y+3;if(tile(gx+dx,gy+dy)===1&&dist[gy+dy][gx+dx]>12)candidates.push({x,y,w,h,gx,gy,score:dist[gy+dy][gx+dx]})}}candidates.sort((a,b)=>b.score-a.score);let a=candidates[0];if(!a){let x=W-10,y=H-10,w=8,h=6,gx=x-1,gy=y+3;let nearest=queue.filter(([i,j])=>i<gx).sort((p,q)=>Math.abs(p[0]-gx)+Math.abs(p[1]-gy)-Math.abs(q[0]-gx)-Math.abs(q[1]-gy))[0];if(nearest){let [i,j]=nearest;while(j!==gy){tiles[j][i]=1;j+=Math.sign(gy-j)}while(i<gx){tiles[j][i]=1;i++}a={x,y,w,h,gx,gy}}}if(a){for(let j=a.y-1;j<=a.y+a.h;j++)for(let i=a.x-1;i<=a.x+a.w;i++)tiles[j][i]=i>=a.x&&i<a.x+a.w&&j>=a.y&&j<a.y+a.h?1:2;tiles[a.gy][a.gx]=1;state.arena={x:a.x,y:a.y,w:a.w,h:a.h,gates:[{x:a.gx,y:a.gy}]};spawnBoss(a.x+4,a.y+3)}else{let room=rooms.filter(q=>q!==end&&dist[q.cy][q.cx]>12).sort((a,b)=>b.w*b.h-a.w*a.h)[0]||rooms[1];state.arena={x:room.x,y:room.y,w:room.w,h:room.h,gates:[]};entities=entities.filter(e=>!(e.x>=room.x&&e.x<room.x+room.w&&e.y>=room.y&&e.y<room.y+room.h));spawnBoss(room.cx,room.cy)}}else state.arena=null;
-populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
+buildRegionStructures();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
  [['Flood grub','flood-grub'],['Mire leprechaun','mire-leprechaun']],
@@ -3922,7 +3962,7 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
   edge(0,1,0,28,32,4);edge(0,-1,0,0,32,3);edge(-1,0,0,0,3,32);edge(1,0,29,0,3,32);
 }
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
-if(t===1){paintRegionTile(x,y,px,py);paintHazard(x,y,px,py);}
+if(t===1)paintRegionTile(x,y,px,py);if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1)paintHazard(x,y,px,py);
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
 function deathStyle(e){const s=enemySprite(e);return e.hostileCrawler?'crawler':/skeleton|bone/.test(s)?'bones':/wraith|ghost/.test(s)?'spirit':/grub|slime/.test(s)?'ooze':/spider|rat|llama|dingo/.test(s)?'beast':'fallen'}
 function drawRemains(e){
