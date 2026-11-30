@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.44.4)
+## Current counts (0.44.5)
 - 🔵 Implemented — verification outstanding: 72
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 17
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.3
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.5
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -246,3 +246,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Current blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
 
 - 0.44.4: 77e0b2ffa10719841e6fe3da95c5d6c0bdf5861c — creature-specific idle, attack motion and death effects; cache release 68a5ffd32aa6e75db387fc2901013143684a70be. 06.03 moved to in development; frightening artwork and runtime verification remain outstanding. 06.02 improved, remains in development.
+
+- 0.44.5: 5bd7619e574a26ee51c098a1863a4fbd2d86bd19 — six ecology creature sprites redrawn at 64×64, with more distinct anatomy and animated appendages; mobile cache c77ffbca65fa8a9cf483ad7717a0970c676890e6. Items 06.01 and 06.03 remain in development: other species and visual/runtime acceptance still outstanding. No balance changes.
