@@ -4289,13 +4289,14 @@ function drawHero(x,y){drawCrawlerFollowers(x,y);
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
   const p=step?Math.min(1,Math.max(0,(now-step.start)/step.duration)):0;
   const phase=step?((stepCount-1+p)*.5)%1:0;
+  const idleBreath=!step&&!ambientMotion.matches?Math.sin(now/360)*.35:0;
   const bob=step&&!ambientMotion.matches?Math.sin(p*Math.PI)*1.15:0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
   ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9,3,0,0,Math.PI*2);ctx.fill();
-  ctx.save();ctx.translate(px,ground-bob);
+  ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob-idleBreath));
   if(state.facing==='left')ctx.scale(-1,1);
-  ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.globalAlpha=.55;
+  ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
   }else ctx.drawImage(crawlerPose(dir,Math.round(phase*16)%16),-12,-32,24,32);
@@ -4487,11 +4488,11 @@ function drawEnemy(e){
   const strike=Math.max(0,1-(now-(e.attackAt??-1000))/180);
   const w=e.small?(rat?20:e.boss?28:23):e.boss?54:39,h=e.small?(rat?14:e.boss?31:26):e.boss?53:43;
   ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,rat?2:4,0,0,Math.PI*2);ctx.fill();
-  ctx.save();ctx.translate(x+(state.x-e.x)*5*strike,y+(state.y-e.y)*5*strike);
+  ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
   if(rat)ctx.scale(m.facing,1);
-  if(now-m.hit<120)ctx.globalAlpha=.55;
+  const hitFlash=now-m.hit<120;
   ctx.filter=enemyArtFilter(e);
   const row=mobWalkRows.indexOf(base),frame=Math.floor(pose.phase*12+.5)%12,original=customEnemy(e,frame)||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
@@ -4501,11 +4502,11 @@ function drawEnemy(e){
     ctx.drawImage(mobWalkAtlas,frame*64,row*64,64,64,-w/2,-2-h+TILE*.18,w,h);
   }else spriteDraw(base,0,-2,w,h);
   ctx.filter='none';
+  if(hitFlash){ctx.fillStyle='#ffe2b5';ctx.fillRect(-w/3,-h*.65,2,2);ctx.fillRect(w/4,-h*.48,2,1);ctx.fillStyle='#dd825a';ctx.fillRect(-w/4,-h*.38,2,2)}
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
-  ctx.fillStyle='#3a1717';ctx.fillRect(x-11,y-26,22,3);
-  ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-11,y-26,22*Math.max(0,e.hp/e.max),3);
+  if(e.hp<e.max||e.boss){const barY=y-h-3;ctx.fillStyle='#160e12';ctx.fillRect(x-12,barY-1,24,5);ctx.fillStyle='#552728';ctx.fillRect(x-11,barY,22,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-11,barY,22*Math.max(0,Math.min(1,e.hp/e.max)),3)}
 }
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -4613,7 +4614,7 @@ if(state.chapter==='mine'){
  ctx.fillStyle=shade;ctx.fillRect(0,0,canvas.width,canvas.height);
  if(torch){const warm=ctx.createRadialGradient(sx,sy,0,sx,sy,radius*.72);warm.addColorStop(0,'rgba(255,175,72,.12)');warm.addColorStop(1,'rgba(255,175,72,0)');ctx.fillStyle=warm;ctx.fillRect(0,0,canvas.width,canvas.height)}
 }
-if(performance.now()-hurtAt<220){ctx.fillStyle='rgba(180,20,25,.15)';ctx.fillRect(0,0,canvas.width,canvas.height)}}
+if(now-hurtAt<220){const fade=Math.max(0,1-(now-hurtAt)/220);const edge=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*.22,canvas.width/2,canvas.height/2,Math.hypot(canvas.width,canvas.height)*.5);edge.addColorStop(0,'rgba(160,20,25,0)');edge.addColorStop(1,'rgba(180,20,25,'+(.42*fade)+')');ctx.fillStyle=edge;ctx.fillRect(0,0,canvas.width,canvas.height)}}
 let miniTerrain=null,miniTerrainKey='',miniSeen=null,miniPaintAt=0,miniTerrainRevision=-1;
 let miniDrawTime=-Infinity,miniDrawFloor=null,miniDrawSeen=null;
 function drawMini(){const stamp=performance.now(),floorKey=state.floor+'/'+(state.hall?.index??'field');if(miniDrawFloor===floorKey&&miniDrawSeen===seen&&stamp-miniDrawTime<120)return;miniDrawTime=stamp;miniDrawFloor=floorKey;miniDrawSeen=seen;if(state.hall){
