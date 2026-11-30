@@ -3165,11 +3165,32 @@ async function animateTurn(action){
     if(bossFight!==battle)return;
     // Counterattack feedback is displayed only after the resolved turn.
     if(bossFight!==battle)return;
-    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot();animatingTurn=false;bossTurn(action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,action);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
+    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;animatingTurn=false;bossTurn(action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
   }finally{animatingTurn=false}
 }
 
-function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss)show(enemyLoss,'enemy-hit');if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
+function creatureAttackFx(e,intent){
+ const sp=e.sprite||'';
+ if(intent==='DEFENSIVE STANCE')return {kind:'shield',color:'#a9c3d8',target:'enemy',motion:'brace'};
+ if(intent==='VENOM BITE'||intent==='SICKENING MIST')return {kind:'poison',color:'#9aca68',target:'hero',motion:intent==='VENOM BITE'?'lunge':'cast'};
+ if(intent==='MANA DRAIN'||intent==='SOUL SIPHON')return {kind:/drone|golem|automaton/.test(sp)?'lightning':'vortex',color:'#a9a1ef',target:'hero',motion:'cast'};
+ if(intent==='AIMED SHOT')return {kind:'arrow',color:'#e0c28b',target:'hero',motion:'cast'};
+ if(/hound|dingo|jackal|hyena|spider|scorpion|stalker|rat|toad/.test(sp))return {kind:'slash',color:'#e8a18a',target:'hero',motion:'lunge'};
+ if(/moth|bat|wraith/.test(sp))return {kind:'vortex',color:'#c1b5e5',target:'hero',motion:'swoop'};
+ return {kind:'burst',color:'#d5b18c',target:'hero',motion:'slam'};
+}
+function presentCreatureCounter(stage,battle,enemy,intent,damage){
+ if(!stage||!battle||!enemy||damage<=0)return;
+ const fx=creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
+ if(impact)impact.textContent=intent==='Standard attack'?enemy.name+' attacks':intent;
+ if(img?.animate&&!ambientMotion.matches){
+ const travel=Math.round(stage.clientWidth*.23);
+ const poses=fx.motion==='lunge'?[{transform:'translate(0,0)'},{transform:'translate(-'+travel+'px,-9px) scale(1.13)',offset:.42},{transform:'translate(0,0)'}]:fx.motion==='swoop'?[{transform:'translate(0,0)'},{transform:'translate(-'+travel+'px,-22px)',offset:.45},{transform:'translate(0,0)'}]:fx.motion==='brace'?[{transform:'scale(1)'},{transform:'scale(.94,1.08)'},{transform:'scale(1)'}]:fx.motion==='cast'?[{filter:'brightness(1)'},{filter:'brightness(1.55)'},{filter:'brightness(1)'}]:[{transform:'translateX(0)'},{transform:'translateX(-'+Math.round(travel*.5)+'px) scale(1.08)'},{transform:'translateX(0)'}];
+ img.animate(poses,{duration:360});
+ }
+ combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380);
+}
+function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss)show(enemyLoss,'enemy-hit');if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function bossScreen(){encounterScreen()}
 function activeRelic(slot,key){
  return !window.DCKNet?.inRoom&&equippedCondition(slot)>0&&state.inventory.some(i=>i.qty>0&&i.id===state.equipment?.[slot]&&i.relic===key);
