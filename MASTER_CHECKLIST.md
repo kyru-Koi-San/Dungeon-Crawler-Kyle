@@ -1,0 +1,246 @@
+# Dungeon Crawler Kyle — Permanent master checklist
+
+Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat requirements, prior status reports, current graphics commits and repository README. Not an exhaustive audit of every historical message or current source. Prior implementation claims are provisional until current acceptance tests pass. No feature is marked verified merely because code exists.
+
+## Tracker rules
+- ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
+- Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Show the full master list in development updates.
+- Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
+- Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- This is a public repository: do not record personal or secret information.
+
+## Baseline counts
+- 🔵 Implemented — verification outstanding: 72
+- 🟡 In development: 25
+- ⚪ Pending / not confirmed: 18
+- 🟠 Testing required: 30
+- Verified on current build: 0
+- Total tracked requirements: 145
+
+## 01. Seattle introduction and opening cinematic
+
+- [ ] 01.01 🔵 Implemented — verification outstanding — Midnight smoke outing, earthquake, building collapse and worldwide entrances
+- [ ] 01.02 🔵 Implemented — verification outstanding — Seattle starting location, expanded streets and waterfront
+- [ ] 01.03 🔵 Implemented — verification outstanding — Space Needle, Pike Place, Great Wheel, Elliott Bay and ferry terminal
+- [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
+- [ ] 01.05 ⚪ Pending / not confirmed — Animated building collapse, smoke, debris, fires and emergency lighting
+- [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
+
+## 02. Character creation and customization
+
+- [ ] 02.01 🔵 Implemented — verification outstanding — Customize gender, skin, hair, shirt, pants, shoes and colors
+- [ ] 02.02 🔵 Implemented — verification outstanding — Underwear and pixelated nudity options
+- [ ] 02.03 🔵 Implemented — verification outstanding — Enter with no dungeon equipment
+- [ ] 02.04 🔵 Implemented — verification outstanding — Surface NPC portraits display civilian clothes, no weapons or armor
+- [ ] 02.05 🟠 Testing required — Verify wardrobe and portrait continuity through descent
+
+## 03. Graphics and pixel-art quality
+
+- [ ] 03.01 🔵 Implemented — verification outstanding — Character sprite shading and detailed clothing textures
+- [ ] 03.02 ⚪ Pending / not confirmed — Higher-resolution reference-inspired modern dark pixel art
+- [ ] 03.03 🟡 In development — Dynamic lighting, shadows and weather
+- [ ] 03.04 ⚪ Pending / not confirmed — Unique detailed equipment artwork
+- [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
+
+## 04. Character movement and animation
+
+- [ ] 04.01 🔵 Implemented — verification outstanding — Virtual joystick and camera follow
+- [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
+- [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
+- [ ] 04.04 ⚪ Pending / not confirmed — Jump animation and mechanics
+- [ ] 04.05 ⚪ Pending / not confirmed — Unique equipment animations
+- [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
+
+## 05. Combat mechanics
+
+- [ ] 05.01 🔵 Implemented — verification outstanding — Turn-based encounters, punch/swing, guard, retreat, spells
+- [ ] 05.02 🟡 In development — 360-degree attack, dodge and impact effects
+- [ ] 05.03 🔵 Implemented — verification outstanding — Damage screen effects and enemy health bars
+- [ ] 05.04 🟡 In development — Weapon-specific animations
+- [ ] 05.05 ⚪ Pending / not confirmed — Expedition 33-style presentation and expanded spell effects
+- [ ] 05.06 🟠 Testing required — Regular retreat allowed, guardian retreat prohibited
+- [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
+
+## 06. Enemy design and artificial intelligence
+
+- [ ] 06.01 🟡 In development — Floor-specific mob sprites and species
+- [ ] 06.02 🟡 In development — Enemy attack animations
+- [ ] 06.03 ⚪ Pending / not confirmed — More frightening creatures and unique death sequences
+- [ ] 06.04 ⚪ Pending / not confirmed — Increased mob difficulty and survival tension
+- [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
+- [ ] 06.06 🔵 Implemented — verification outstanding — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
+- [ ] 06.07 🔵 Implemented — verification outstanding — Disease-spreading leprechauns
+- [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
+- [ ] 06.09 🟡 In development — Mobs interact and fight each other
+- [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
+
+## 07. Boss encounters and guardians
+
+- [ ] 07.01 🔵 Implemented — verification outstanding — Six guardians on floors 3, 6, 9, 12, 15, 18
+- [ ] 07.02 🔵 Implemented — verification outstanding — Multiple boss types, hidden bosses and dedicated chambers
+- [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
+- [ ] 07.04 🟡 In development — Flashing red Get Ready To Battle warning
+- [ ] 07.05 🟠 Testing required — Boss bar only in fight room
+- [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
+- [ ] 07.07 ⚪ Pending / not confirmed — Cinematic boss entrances
+- [ ] 07.08 🟠 Testing required — Guardian combat and progression
+
+## 08. All 18 dungeon floors
+
+- [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
+- [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
+- [ ] 08.03 🟡 In development — Distinct themes and species per floor
+- [ ] 08.04 ⚪ Pending / not confirmed — Greater room and corridor variation
+- [ ] 08.05 🟠 Testing required — All stairs and required objectives reachable
+- [ ] 08.06 🟠 Testing required — Full 18-floor campaign
+
+## 09. Environmental diversity and exploration
+
+- [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
+- [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
+- [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
+- [ ] 09.04 ⚪ Pending / not confirmed — Environmental storytelling and meaningful exploration
+- [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
+- [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+
+## 10. Safe rooms and sanctuaries
+
+- [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
+- [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
+- [ ] 10.03 🟡 In development — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom
+- [ ] 10.04 ⚪ Pending / not confirmed — Animated safe-room residents
+- [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
+- [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
+
+## 11. Collapse timers and dungeon rules
+
+- [ ] 11.01 🔵 Implemented — verification outstanding — Countdown and floor collapse
+- [ ] 11.02 🔵 Implemented — verification outstanding — Stairs unavailable until final five minutes
+- [ ] 11.03 🔵 Implemented — verification outstanding — No return to previous floor after descent
+- [ ] 11.04 🔵 Implemented — verification outstanding — No NPC foreknowledge of later floors
+- [ ] 11.05 🟠 Testing required — Evacuation gates, death, victory and timer behavior
+
+## 12. Television recaps and broadcasts
+
+- [ ] 12.01 🔵 Implemented — verification outstanding — Physical safe-room television
+- [ ] 12.02 🔵 Implemented — verification outstanding — Recap begins five minutes before collapse and alerts crawler
+- [ ] 12.03 🔵 Implemented — verification outstanding — Crawler must be in safe room to watch
+- [ ] 12.04 🟠 Testing required — Broadcast timing, access and persistence
+
+## 13. Campaign and story progression
+
+- [ ] 13.01 🟡 In development — Long campaign with objectives, rewards and cutscenes
+- [ ] 13.02 🔵 Implemented — verification outstanding — Branching decisions, factions and lasting consequences
+- [ ] 13.03 🔵 Implemented — verification outstanding — Crawler internal monologue above head
+- [ ] 13.04 🟡 In development — Story continuity, global entrances and lore
+- [ ] 13.05 🟠 Testing required — Campaign balancing and full narrative playthrough
+
+## 14. NPC dialogue and personalities
+
+- [ ] 14.01 🔵 Implemented — verification outstanding — Interactive attention-grabbing dialogue for NPCs and bosses
+- [ ] 14.02 🔵 Implemented — verification outstanding — Distinct crawlers with unique clothing and equipment
+- [ ] 14.03 🔵 Implemented — verification outstanding — Friendly, wary, hostile and deceptive crawlers
+- [ ] 14.04 🟡 In development — Betrayal and relationship consequences
+- [ ] 14.05 🟠 Testing required — No future-floor knowledge or early equipment
+- [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory
+
+## 15. Race, class and skill progression
+
+- [ ] 15.01 🔵 Implemented — verification outstanding — Floor 4 guild tutorial before race/class selection
+- [ ] 15.02 🔵 Implemented — verification outstanding — Eight races, six classes, twelve subclasses reported in README
+- [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
+- [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
+- [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
+
+## 16. Weapons, armor and enchantments
+
+- [ ] 16.01 🔵 Implemented — verification outstanding — Equipment slots and visible gear
+- [ ] 16.02 🔵 Implemented — verification outstanding — Ranked loot, rarity, modifiers, durability and special abilities
+- [ ] 16.03 🟡 In development — Enchantment and signature rewards
+- [ ] 16.04 ⚪ Pending / not confirmed — Scarcer weapons and armor, limited supplies
+- [ ] 16.05 🟠 Testing required — Equipment progression and balance
+
+## 17. Inventory, looting and equipment management
+
+- [ ] 17.01 🔵 Implemented — verification outstanding — Accessible backpack and quick inventory
+- [ ] 17.02 🔵 Implemented — verification outstanding — Body looting, dropped bags and recovery
+- [ ] 17.03 🔵 Implemented — verification outstanding — Separate for-sale inventory and loot-box section
+- [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison
+- [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
+- [ ] 17.06 ⚪ Pending / not confirmed — Ability to collect unusual items including mobs as requested
+- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
+
+## 18. Crafting and resource gathering
+
+- [ ] 18.01 🔵 Implemented — verification outstanding — Crafting tables after Floor 2
+- [ ] 18.02 🟡 In development — Grub communities with supplies and crafting materials
+- [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling
+- [ ] 18.04 🟠 Testing required — Crafting costs and progression
+
+## 19. Vehicles and transportation
+
+- [ ] 19.01 🔵 Implemented — verification outstanding — Motorized bikes and goblin-crafted unreliable vehicles
+- [ ] 19.02 🔵 Implemented — verification outstanding — Durability and breakdown behavior
+- [ ] 19.03 🟡 In development — Vehicle artwork and movement
+- [ ] 19.04 🟠 Testing required — Mount, dismount, repair and persistence
+
+## 20. Companions and pets
+
+- [ ] 20.01 🔵 Implemented — verification outstanding — Recruitable crawlers, companion management menu and equipment
+- [ ] 20.02 🔵 Implemented — verification outstanding — Loyalty and personality
+- [ ] 20.03 🟡 In development — Betrayal and rescue events
+- [ ] 20.04 🔵 Implemented — verification outstanding — Animal companions and pet gear
+- [ ] 20.05 🟠 Testing required — Companion behavior, combat and save recovery
+
+## 21. Achievements and dungeon AI commentary
+
+- [ ] 21.01 🔵 Implemented — verification outstanding — Random original snarky AI commentary
+- [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
+- [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
+- [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
+
+## 22. Cities, merchants, factions and economy
+
+- [ ] 22.01 🟡 In development — Detailed cities, settlements and unique interiors
+- [ ] 22.02 🔵 Implemented — verification outstanding — Merchants, sale inventory and city exchanges
+- [ ] 22.03 🔵 Implemented — verification outstanding — Faction reputation, quests and unique rewards
+- [ ] 22.04 🟡 In development — Faction territories and betrayal events
+- [ ] 22.05 🟠 Testing required — Economy, trade and reward balance
+
+## 23. User interface, controls and audio
+
+- [ ] 23.01 🔵 Implemented — verification outstanding — Mobile joystick, HP/MP/XP, gold and bottom menus
+- [ ] 23.02 🔵 Implemented — verification outstanding — Journal, map, backpack, skills and companion screens
+- [ ] 23.03 🔵 Implemented — verification outstanding — Loot and interaction controls
+- [ ] 23.04 🟡 In development — Combat menu styling and dialogue presentation
+- [ ] 23.05 🔵 Implemented — verification outstanding — Music, sound effects and settings
+- [ ] 23.06 🟠 Testing required — Touch targets, landscape/portrait and accessibility
+
+## 24. Private multiplayer and save management
+
+- [ ] 24.01 🔵 Implemented — verification outstanding — Solo and private co-op target
+- [ ] 24.02 🔵 Implemented — verification outstanding — Private parties up to four, host-synchronized world/combat, trading, shared loot and reconnect foundation (README)
+- [ ] 24.03 ⚪ Pending / not confirmed — Hosted secure relay and real remote device verification
+- [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart
+- [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
+- [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
+- [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
+
+## 25. Performance, testing and commercial release readiness
+
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.3
+- [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
+- [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
+- [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
+- [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
+- [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
+- [ ] 25.07 🟠 Testing required — Latest Pages deployment and asset validation
+- [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
+
+## Evidence and change log
+- 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
+- 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
+- 0.44.1: 581cabf4870d552b7f698cf5cd0000d3a016a4c9 — motion, enemy lunges, impact and health bars.
+- 0.44.2: 397625319c173a95f775d9f1f0db26dddaca9524 — crawler shading, clothing, stride and surface portrait gear suppression.
+- 0.44.3: af49f987701c2de65e0ff1055d29c4638029a49e — running, idle and indoor movement; cache release 19f7032ff1e1f990be128a8560477d6c5c5abb7d.
+- Current blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
