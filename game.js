@@ -2318,11 +2318,32 @@ function drawBikeAndThought(px,ground,now){
  if(now<thoughtUntil){ctx.save();ctx.globalAlpha=Math.min(1,(thoughtUntil-now)/500);ctx.font='10px monospace';ctx.textAlign='center';const w=ctx.measureText(thoughtText).width+12;ctx.fillStyle='#151c26e8';ctx.fillRect(px-w/2,ground-55,w,16);ctx.fillStyle='#e7dfca';ctx.fillText(thoughtText,px,ground-44);ctx.restore()}
 }
 let ecologyElapsed=0;
+function territoryProfile(e){
+ if(e.boss||e.localBoss||e.hostileCrawler||e.chief||e.campRaid||e.cityPit||e.allyCaptor||e.allyNemesis||e.courierGuard||e.courierAmbush)return {kind:'default',radius:Infinity,detect:1};
+ if(e.passiveGrub)return {kind:'colony',radius:e.community?3:5,detect:0};
+ const sp=e.sprite||'';
+ if(/dingo|hound|jackal|hyena|spider|scorpion|stalker/.test(sp))return {kind:'hunter',radius:16,detect:1.25};
+ if(/golem|automaton|drone|beetle|crab|mite|skeleton|champion/.test(sp))return {kind:'guard',radius:6,detect:.75};
+ if(/rat|llama|bat|moth|toad/.test(sp))return {kind:'forager',radius:10,detect:.8};
+ return {kind:'wanderer',radius:12,detect:1};
+}
+function territoryChase(e,hero,baseRadius){
+ const p=territoryProfile(e),home=e.den;
+ return !(e.lured>0)&&!e.passiveGrub&&Math.hypot(e.x-hero.x,e.y-hero.y)<baseRadius*p.detect&&(!home||Math.hypot(hero.x-home.x,hero.y-home.y)<=p.radius);
+}
+function territoryRival(a,b){
+ if(!b?.alive||a===b||a.sprite===b.sprite||b.boss||b.localBoss||b.hostileCrawler)return false;
+ const x=territoryProfile(a),y=territoryProfile(b);
+ if(b.passiveGrub)return x.kind==='hunter';
+ if(x.kind==='hunter')return y.kind==='forager'||y.kind==='wanderer'||y.kind==='hunter';
+ if(x.kind==='guard')return !!a.den&&Math.hypot(b.x-a.den.x,b.y-a.den.y)<=x.radius;
+ return y.kind==='hunter'||y.kind==='guard';
+}
 function ecologyTick(dt){
  ecologyElapsed+=dt;if(ecologyElapsed<1.5)return;ecologyElapsed=0;
- const mobs=entities.filter(e=>e.alive&&e.type==='enemy'&&!e.boss&&!e.localBoss&&!e.passiveGrub&&!e.hostileCrawler),byTile=new Map(mobs.map(e=>[e.y*W+e.x,e]));
+ const all=entities.filter(e=>e.alive&&e.type==='enemy'&&!e.boss&&!e.localBoss&&!e.hostileCrawler),mobs=all.filter(e=>!e.passiveGrub),byTile=new Map(all.map(e=>[e.y*W+e.x,e]));
  for(const e of mobs){if(!e.alive||e.skirmish>0||Math.hypot(e.x-state.x,e.y-state.y)<3||Math.random()>.18)continue;
- const other=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>byTile.get((e.y+dy)*W+e.x+dx)).find(v=>v?.alive&&v.sprite!==e.sprite&&!v.skirmish);if(!other)continue;
+ const other=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>byTile.get((e.y+dy)*W+e.x+dx)).find(v=>territoryRival(e,v)&&!v.skirmish);if(!other)continue;
  if(Math.random()<.35){e.skirmish=.8;other.skirmish=.8;continue}
  e.skirmish=1.5;other.skirmish=1.5;other.hp=Math.max(0,other.hp-Math.max(1,Math.floor(e.atk*.45)-(other.armor||0)));e.hp=Math.max(0,e.hp-Math.max(1,Math.floor(other.atk*.45)-(e.armor||0)));
  for(const v of [e,other]){if(v.hp===0){v.alive=false;v.contents??=[{id:'scrap',qty:1}];if(state.floor===2)hatchGrub(v)}if(Math.hypot(v.x-state.x,v.y-state.y)<12)particles.push({x:v.x,y:v.y,t:0,kind:'hit',text:'✦'})}
@@ -3255,11 +3276,12 @@ const chaseRadius=(state.floor===1?7:9+Math.floor(state.floor/5))+(state.season?
 for(let j=0;j<count;j++){const e=entities[(start+j)%count];if(!e.alive||e.type!=='enemy'||e.boss)continue;e.cool-=dt;
 let distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;if(e.lured>0)e.lured-=dt;
 if(e.passiveGrub){
- if(e.community&&Math.hypot(e.x-e.den.x,e.y-e.den.y)>2){const dx=Math.sign(e.den.x-e.x),dy=Math.sign(e.den.y-e.y);const x=e.x+dx,y=e.y+(dx?0:dy);if(!solid(x,y)&&!enemyOccupancy.has(y*W+x)&&!(x===state.x&&y===state.y)){release(e);e.x=x;e.y=y;occupy(e)}continue}
- if(Math.random()<patrolChance*.45){const [dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)],x=e.x+dx,y=e.y+dy;if(!(x===state.x&&y===state.y)&&!(step&&x===step.nx&&y===step.ny)&&!solid(x,y)&&tile(x,y)===1&&!sanctuaryAt(x,y)&&!submerged(x,y)&&!enemyOccupancy.has(y*W+x)){release(e);e.x=x;e.y=y;occupy(e)}}
+ if(e.community&&e.den&&Math.hypot(e.x-e.den.x,e.y-e.den.y)>2){const dx=Math.sign(e.den.x-e.x),dy=Math.sign(e.den.y-e.y);const x=e.x+dx,y=e.y+(dx?0:dy);if(!solid(x,y)&&!enemyOccupancy.has(y*W+x)&&!(x===state.x&&y===state.y)){release(e);e.x=x;e.y=y;occupy(e)}continue}
+ if(Math.random()<patrolChance*.45){const [dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)],x=e.x+dx,y=e.y+dy;if(!(x===state.x&&y===state.y)&&!(step&&x===step.nx&&y===step.ny)&&!solid(x,y)&&tile(x,y)===1&&!sanctuaryAt(x,y)&&!submerged(x,y)&&!enemyOccupancy.has(y*W+x)&&(!e.community||!e.den||Math.hypot(x-e.den.x,y-e.den.y)<=2)){release(e);e.x=x;e.y=y;occupy(e)}}
  continue;
 }
 if(e.skirmish>0){e.skirmish=Math.max(0,e.skirmish-dt);continue}if(e.avoid>0){e.avoid-=dt;continue}
+if(e.pursuit>0&&!territoryChase(e,state,chaseRadius*1.5)&&e.den&&Math.hypot(state.x-e.den.x,state.y-e.den.y)>territoryProfile(e).radius){e.pursuit=0}
 if(e.pursuit>0){
   e.pursuit-=dt;e.pursuitDelay-=dt;
   if(e.pursuitDelay<=0&&distanceSq>=1.96&&pursuitBudget>0){pursuitBudget--;release(e);pursueCrawler(e);occupy(e);distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;e.pursuitDelay=.48}
@@ -3268,7 +3290,7 @@ if(e.pursuit>0){
 if(state.retreatGrace&&distanceSq<1.96)continue;
 if(distanceSq<1.96){if(!partyGuest()&&!modalOpen()){enemyOccupancy=null;beginBoss(e);return}if(e.cool<=0){e.attackAt=performance.now();
  {if(e.sprite==='mire-leprechaun'&&Math.random()<.4){mistCloud(e);(state.wounds??={}).sick=true}takeDamage(e.atk,e)}e.cool=1.2+Math.random()*.45;if(state.dead)break}}else if(Math.random()<patrolChance){
-const chasing=!(e.lured>0)&&distanceSq<chaseRadiusSq;
+const chasing=territoryChase(e,state,chaseRadius);
 const target=chasing?state:e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];for(let [ax,ay] of opts)if((ax||ay)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);break}}}enemyOccupancy=null}
 function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level);unlock('Getting stronger');beep(660,.2,'sine')}}
