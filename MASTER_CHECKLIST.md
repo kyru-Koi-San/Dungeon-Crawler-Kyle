@@ -9,10 +9,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.44.6)
-- 🔵 Implemented — verification outstanding: 72
+## Current counts (0.44.7)
+- 🔵 Implemented — verification outstanding: 73
 - 🟡 In development: 26
-- ⚪ Pending / not confirmed: 17
+- ⚪ Pending / not confirmed: 16
 - 🟠 Testing required: 30
 - Verified on current build: 0
 - Total tracked requirements: 145
@@ -82,7 +82,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 07.04 🟡 In development — Flashing red Get Ready To Battle warning
 - [ ] 07.05 🟠 Testing required — Boss bar only in fight room
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
-- [ ] 07.07 ⚪ Pending / not confirmed — Cinematic boss entrances
+- [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
 - [ ] 07.08 🟠 Testing required — Guardian combat and progression
 
 ## 08. All 18 dungeon floors
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.6
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.44.7
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -250,3 +250,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.44.5: 5bd7619e574a26ee51c098a1863a4fbd2d86bd19 — six ecology creature sprites redrawn at 64×64, with more distinct anatomy and animated appendages; mobile cache c77ffbca65fa8a9cf483ad7717a0970c676890e6. Items 06.01 and 06.03 remain in development: other species and visual/runtime acceptance still outstanding. No balance changes.
 
 - 0.44.6: e08837c0052c0f7e27e4db3573e672b28dd2308b — all 18 additional floor-native species redrawn at 64×64 with family and species details; directional facing for predatory beasts and extended death-style classification. JavaScript parse passed before commit. Cache release 7694576ffae1efa5655297c142e19dc9219d9aa8. Items 06.01/06.03 remain in development pending legacy species artwork and visual acceptance; no gameplay balance changes.
+
+- 0.44.7: df55bb861bd393411d74a1c0ced674a3412c127a — one-time first-turn cinematic boss reveals, themed title cards, reduced-motion fallback, nonblocking presentation. JavaScript parse passed; runtime and visual acceptance outstanding. 07.07 moved to implemented. Cache release 14dcd4c17e8ba39a1f98adb95ce062f0ff2fe966.
