@@ -2873,6 +2873,28 @@ function roundRoster(b){
  if(b.hostChoice&&pendingRoundGuests(b).length){const force=document.createElement('button');force.className='widebtn';force.textContent='Resolve now · waiting allies guard';force.onclick=()=>{for(const [id] of pendingRoundGuests(b))(b.partyActions??={})[id]='guard';const action=b.hostChoice;b.hostChoice=null;animateTurn(action)};el.appendChild(force)}
  $('.duel-stage').after(el);
 }
+function companionVisualState(hp,max){
+ return hp<=0?'down':hp<=max*.3?'wounded':'ready';
+}
+function styleCompanionPose(img,hp,max){
+ const pose=companionVisualState(hp,max);img.dataset.pose=pose;
+ if(pose==='down'){img.style.transform='translateY(12px) rotate(75deg) scale(.8)';img.style.opacity='.55';img.style.filter='grayscale(.75)'}
+ else if(pose==='wounded'){img.style.filter='saturate(.6) brightness(.8)'}
+}
+function companionHealthSnapshot(){
+ return {allies:new Map(recruitedCrawlers().map(a=>[String(a.id),a.hp])),pet:state.pet?.hp};
+}
+function showCompanionReactions(stage,before){
+ if(!stage)return;
+ const react=(img,hp,old,max)=>{
+ if(!img||!Number.isFinite(old)||old===hp)return;
+ const loss=old-hp,tag=document.createElement('span');tag.textContent=hp<=0?'DOWN':loss>0?'−'+loss:'+'+(-loss);tag.style.cssText='position:absolute;z-index:8;pointer-events:none;font:bold 11px monospace;color:'+(loss>0?'#ff8888':'#a4f4b6')+';text-shadow:1px 1px #18151b;left:'+img.style.left+';bottom:35%';stage.appendChild(tag);setTimeout(()=>tag.remove(),900);
+ if(!ambientMotion.matches&&img.animate&&hp>0)img.animate(loss>0?[{transform:'translateX(0)',filter:'brightness(1)'},{transform:'translateX(-6px)',filter:'brightness(1.8) sepia(1) saturate(4)'},{transform:'translateX(0)'}]:[{filter:'brightness(1)'},{filter:'brightness(1.7)'},{filter:'brightness(1)'}],{duration:300});
+ styleCompanionPose(img,hp,max);
+ };
+ for(const img of stage.querySelectorAll('.duel-crawler-ally')){const a=recruitedCrawlers().find(a=>String(a.id)===img.dataset.allyId);if(a)react(img,a.hp,before.allies.get(String(a.id)),a.maxHp)}
+ const p=state.pet,stats=petStats();if(p&&stats)react(stage.querySelector('.duel-companion'),p.hp,before.pet,stats.maxHp);
+}
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
@@ -2886,7 +2908,7 @@ function encounterScreen(spellMenu=false){
   if(spellMenu)moves.splice(0,moves.length,...prepared().map(id=>[id,moveName(id)+' · '+abilityCost(id)+' MP']),['back','Back']);
   showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'Incoming: '+bossIntent(battle)+'</small><div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>'<button class="duel-command" data-boss="'+id+'" '+((techniques[id]&&state.mp<abilityCost(id))||(id==='mend'&&state.hp===state.maxHp&&!conditionText())||(id==='trap'&&battle.trapUsed)||(id==='heal'&&!quantity('tonic'))?'disabled':'')+'><i aria-hidden="true">'+(({attack:'⚔',guard:'⬟',heal:'✚',retreat:'↗',spells:'✧',trap:'⌖',back:'‹'})[id]||'✦')+'</i><span>'+label+'</span></button>').join('')+'</div></div>');
   $('#duelHero').src=crawlerPose('side',0).toDataURL();if(enemy.hostileCrawler&&enemy.profile)$ ('.fighter.opponent img').src=crawlerPose('side',0,enemy.profile,enemy.profile.gear).toDataURL();
-  const stage=$('.duel-stage');for(const [i,a] of recruitedCrawlers().filter(a=>a.hp>0&&!allyCaptive(a)).entries()){const img=document.createElement('img');img.className='duel-crawler-ally';img.dataset.role=a.role;img.dataset.allyId=String(a.id);img.src=crawlerPose('side',0,a.profile,allyLook(a)).toDataURL();img.alt=a.profile.name;img.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:2%;width:42px;height:56px;image-rendering:pixelated;z-index:3;pointer-events:none';stage.appendChild(img);const tag=document.createElement('span');tag.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:1%;font-size:9px;color:#e9ddc1;text-shadow:1px 1px #151219;z-index:4;pointer-events:none';tag.textContent=a.hp+'/'+a.maxHp;stage.appendChild(tag)}const pet=readyPet();if(pet){const portrait=document.createElement('canvas');portrait.width=32;portrait.height=32;portrait.className='duel-companion';portrait.setAttribute('aria-label','Companion crawler');portrait.style.cssText='position:absolute;left:9%;bottom:9%;width:56px;height:56px;image-rendering:pixelated;pointer-events:none;z-index:3';drawAnimal(pet.p.species,0,0,true,false,portrait.getContext('2d'));stage.appendChild(portrait);const info=document.createElement('p');info.textContent=(pet.p.name||animalNames[pet.p.species])+' · '+pet.p.hp+'/'+pet.stats.maxHp+' HP · Attack '+pet.stats.power;stage.after(info)}if(allies.length){
+  const stage=$('.duel-stage');for(const [i,a] of recruitedCrawlers().filter(a=>!allyCaptive(a)).entries()){const img=document.createElement('img');img.className='duel-crawler-ally';img.dataset.role=a.role;img.dataset.allyId=String(a.id);img.src=crawlerPose('side',0,a.profile,allyLook(a)).toDataURL();img.alt=a.profile.name;img.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:2%;width:42px;height:56px;image-rendering:pixelated;z-index:3;pointer-events:none';styleCompanionPose(img,a.hp,a.maxHp);stage.appendChild(img);const tag=document.createElement('span');tag.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:1%;font-size:9px;color:#e9ddc1;text-shadow:1px 1px #151219;z-index:4;pointer-events:none';tag.textContent=a.hp<=0?'DOWN':a.hp+'/'+a.maxHp;stage.appendChild(tag)}const pet=readyPet()||(!orphanedPet()&&state.pet?.crawler&&petStats()?{p:state.pet,stats:petStats()}:null);if(pet){const portrait=document.createElement('canvas');portrait.width=32;portrait.height=32;portrait.className='duel-companion';portrait.setAttribute('aria-label','Companion crawler');portrait.style.cssText='position:absolute;left:9%;bottom:9%;width:56px;height:56px;image-rendering:pixelated;pointer-events:none;z-index:3';drawAnimal(pet.p.species,0,0,true,false,portrait.getContext('2d'));styleCompanionPose(portrait,pet.p.hp,pet.stats.maxHp);stage.appendChild(portrait);const info=document.createElement('p');info.textContent=(pet.p.name||animalNames[pet.p.species])+' · '+pet.p.hp+'/'+pet.stats.maxHp+' HP · Attack '+pet.stats.power;stage.after(info)}if(allies.length){
  const roster=document.createElement('div');roster.className='group-roster enemy-target-roster';
  const select=ally=>{if(animatingTurn||bossFight!==battle||!ally.alive||battle.hostChoice||Object.keys(battle.partyActions||{}).length||ally===battle.e)return;battle.group=battle.group.filter(i=>entities[i]!==ally);battle.group.push(entities.indexOf(battle.e));battle.e=ally;persistCampaign();encounterScreen(spellMenu)};
  stage.classList.add('group-battle');
@@ -2996,7 +3018,7 @@ async function animateTurn(action){
     if(bossFight!==battle)return;
     // Counterattack feedback is displayed only after the resolved turn.
     if(bossFight!==battle)return;
-    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp;animatingTurn=false;bossTurn(action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,action);
+    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot();animatingTurn=false;bossTurn(action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,action);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
   }finally{animatingTurn=false}
 }
 
@@ -3752,7 +3774,7 @@ function playDuelStrike(stage,battle){
 }
 let allyTrail=[],allyTrailFloor=0;
 function rememberAllyStep(x,y){if(allyTrailFloor!==state.floor){allyTrail=[];allyTrailFloor=state.floor}allyTrail.unshift({x,y});allyTrail=allyTrail.slice(0,8)}
-function drawCrawlerFollowers(x,y){if(state.hall||state.chapter!=='mine'||allyTrailFloor!==state.floor)return;const active=recruitedCrawlers().filter(a=>a.hp>0&&!allyCaptive(a));for(let i=0;i<active.length;i++){const a=active[i],p=allyTrail[i+1]||allyTrail[i];if(!p||solid(p.x,p.y)||sanctuaryAt(p.x,p.y)||Math.hypot(p.x-x,p.y-y)>5)continue;const next=allyTrail[i+2]||p,progress=step?Math.min(1,Math.max(0,(performance.now()-step.start)/step.duration)):1;const fx=next.x+(p.x-next.x)*progress,fy=next.y+(p.y-next.y)*progress;const dir=p.y<next.y?'up':p.y>next.y?'down':p.x!==next.x?'side':'down';ctx.save();ctx.translate(fx*TILE+16,fy*TILE+27);if(dir==='side'&&p.x<next.x)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,step?Math.floor(progress*16)%16:0,a.profile,allyLook(a)),-12,-32,24,32);ctx.restore()}}
+function drawCrawlerFollowers(x,y){if(state.hall||state.chapter!=='mine'||allyTrailFloor!==state.floor)return;const active=recruitedCrawlers().filter(a=>a.hp>0&&!allyCaptive(a));for(let i=0;i<active.length;i++){const a=active[i],p=allyTrail[i+1]||allyTrail[i];if(!p||solid(p.x,p.y)||sanctuaryAt(p.x,p.y)||Math.hypot(p.x-x,p.y-y)>5)continue;const next=allyTrail[i+2]||p,progress=step?Math.min(1,Math.max(0,(performance.now()-step.start)/step.duration)):1;const fx=next.x+(p.x-next.x)*progress,fy=next.y+(p.y-next.y)*progress;const dir=p.y<next.y?'up':p.y>next.y?'down':p.x!==next.x?'side':'down';ctx.save();ctx.translate(fx*TILE+16,fy*TILE+27);if(dir==='side'&&p.x<next.x)ctx.scale(-1,1);ctx.fillStyle='#0007';ctx.fillRect(-9,-2,18,3);if(companionVisualState(a.hp,a.maxHp)==='wounded')ctx.globalAlpha=.8;const frame=step&&!ambientMotion.matches?Math.floor(progress*16)%16:0;ctx.drawImage(crawlerPose(dir,frame,a.profile,allyLook(a)),-12,-32+(step&&!ambientMotion.matches?Math.sin(progress*Math.PI)*-1:0),24,32);ctx.restore()}}
 function drawHero(x,y){drawCrawlerFollowers(x,y);
   if(state.pet&&!orphanedPet()){const pet=petPosition(x,y);if(pet)drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing)}
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
