@@ -1304,9 +1304,23 @@ function surfaceCutscene(page,tag,line,next,skip){
   if(page===1&&!reduced){const shake=Math.sin(Math.PI*damage);g.translate(Math.sin(now/31)*5*shake,Math.cos(now/43)*3*shake)}
   rect(-5,124,394,100,'#29313a');rect(0,151,384,5,'#51504b');
   rect(294,28,4,82,'#4d5968');rect(283,39,26,5,'#718294');rect(289,35,14,12,'#718294');rect(295,17,2,18,'#718294');
-  for(let i=0;i<9;i++){const x=i*45-9,h=43+(i*37)%69,localDamage=page===1?Math.max(0,Math.min(1,(damage-(i%4)*.09)*1.5)):damage,drop=Math.floor(localDamage*(i%3===1?0:h*.65));rect(x,125-h+drop,37,h-drop,'#313a48');for(let y=130-h+drop;y<116;y+=12)for(let j=0;j<3;j++)rect(x+4+j*10,y,4,5,damage>.5?'#242b35':'#a58c60');if(drop)for(let j=0;j<7;j++)rect(x+(j*13)%35,118-(j*7)%18,8,7,'#5b514c')}
+  for(let i=0;i<9;i++){
+   const x=i*45-9,h=43+(i*37)%69,localDamage=page===1?Math.max(0,Math.min(1,(damage-(i%4)*.09)*1.5)):damage;
+   const drop=Math.floor(localDamage*(i%3===1?0:h*.65)),roof=125-h,base=roof+drop;
+   rect(x,base,37,h-drop,'#313a48');rect(x,base,37,3,'#4c515a');rect(x+34,base,3,h-drop,'#222934');
+   for(let y=base+6;y<116;y+=12)for(let j=0;j<3;j++){const lit=localDamage<.35&&(i+j+Math.floor(y/12))%4!==0;rect(x+4+j*10,y,5,6,'#19212c');rect(x+5+j*10,y+1,3,4,lit?'#b09a72':'#303845')}
+   if(localDamage>.12){g.strokeStyle='#171d25';g.lineWidth=2;g.beginPath();g.moveTo(x+11,base);g.lineTo(x+19,base+9);g.lineTo(x+15,base+16);g.lineTo(x+26,Math.min(124,base+28));g.stroke()}
+   if(drop){
+    if(page===1&&localDamage<1&&!reduced){const f=localDamage,fall=f*f*drop;g.save();g.translate(x+18+(i%2?1:-1)*f*9,roof+fall);g.rotate((i%2?1:-1)*f*.28);rect(-18,0,36,Math.max(4,drop*(1-f)),'#50515a');rect(-18,0,36,2,'#78736d');g.restore();
+     for(let j=0;j<8;j++){const q=Math.max(0,Math.min(1,f*1.5-j*.075));if(q>0&&q<1){const dx=(j%2?1:-1)*q*(7+j*3);rect(x+18+dx,roof+q*q*(h+20),3+j%5,2+j%4,j%2?'#79716a':'#555861')}}
+    }
+    for(let j=0;j<8;j++){const rx=x+(j*13)%35,ry=121-(j*7)%Math.max(4,Math.round(18*localDamage));rect(rx,ry,6+j%4,4+j%3,'#5b514c');rect(rx,ry,6+j%4,1,'#82736a')}
+    for(let j=0;j<6;j++){const f=reduced?j/6:(elapsed/2300+j/6+i*.07)%1;g.globalAlpha=.17*localDamage*(1-f);rect(x+10+f*28,121-f*42,12+f*22,5+f*12,'#b0a497')}g.globalAlpha=1;
+   }
+  }
   for(let i=0;i<3;i++){const x=55+i*114,y=166+i%2*17;rect(x,y+7,40,10,'#11151c');rect(x+3,y,33,12-damage*5,i%2?'#824b43':'#647786');rect(x+10,y-5+damage*7,17,8,'#394955');rect(x+4,y+12,8,6,'#10131a');rect(x+28,y+12,8,6,'#10131a')}
   if(damage){for(let i=0;i<35;i++){const x=(i*67)%384,y=134+(i*29)%76;rect(x,y,3+i%8,2+i%5,'#655b53')}g.strokeStyle='#11151c';g.lineWidth=3;g.beginPath();g.moveTo(0,205);g.lineTo(88,186);g.lineTo(125,203);g.lineTo(204,157);g.lineTo(384,196);g.stroke();for(let i=0;i<20;i++){g.globalAlpha=.10*damage;rect((i*53+now/60)%384,92+(i*17)%66,35,15,'#a79a85')}g.globalAlpha=1}
+  if(damage>.2){for(const [x,y] of [[83,157],[197,144],[309,174]]){const f=reduced?0:elapsed/1000+x;const glow=g.createRadialGradient(x,y,1,x,y,22);glow.addColorStop(0,'rgba(239,117,49,'+(.17+.08*Math.sin(f*4))+')');glow.addColorStop(1,'rgba(239,117,49,0)');g.fillStyle=glow;g.fillRect(x-22,y-22,44,44);for(let j=0;j<4;j++){const h=3+Math.round(2*Math.sin(f*6+j));rect(x-5+j*3,y-h,3,h,j%2?'#e8a458':'#a94d35')}}}
   if(page===2){for(const x of [133,262]){rect(x-7,163,46,8,'#17151e');rect(x,158-32*t,32,32*t,'#716777');rect(x+5,163-27*t,22,27*t,'#292044');rect(x+8,163-24*t,16,24*t,'#674f91');rect(x+13,163-20*t,6,20*t,'#b99cea')}}
   // Use the selected crawler's actual appearance, with a staged reaction.
   const stumble=page===1?Math.sin(Math.PI*damage)*13:0,heroX=34-stumble,heroY=184+(page===1?Math.sin(Math.PI*damage)*5:0);
