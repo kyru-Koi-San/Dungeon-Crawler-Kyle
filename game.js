@@ -3109,7 +3109,7 @@ function drawCityInterior(){
  if(site.id==='tavern')for(const [i,p] of tavernPatrons.entries()){const bob=ambientMotion.matches?0:Math.sin(now/650+i)*.8;g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,121+i),{}),p.x*32+4,p.y*32-9+bob,24,32);g.fillStyle='#d9c6a0';g.font='9px monospace';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-13)}
  g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,100+Object.keys(cityServices).indexOf(site.id)),{}),196,64,24,32);drawMerchantWork(g,site,now);cityAmbient(site,now);
  g.textAlign='center';g.font='bold 11px monospace';g.fillStyle='#efdbac';g.fillText(a.npc,208,61);g.fillText(a.name.toUpperCase(),208,29);g.fillText('EXIT',208,280);
- const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y,dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';g.save();g.translate(x*32+16,y*32+27);if(state.facing==='left')g.scale(-1,1);g.drawImage(crawlerPose(dir,step&&!ambientMotion.matches?Math.floor(now/100)%16:0),-12,-32,24,32);g.restore();
+ const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y;drawHero(x,y);
  g.restore();
 }
 function cityServiceInteract(site,skipInterview=false){
@@ -4294,17 +4294,20 @@ function drawHero(x,y){drawCrawlerFollowers(x,y);
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
   const p=step?Math.min(1,Math.max(0,(now-step.start)/step.duration)):0;
   const phase=step?((stepCount-1+p)*.5)%1:0;
-  const idleBreath=!step&&!ambientMotion.matches?Math.sin(now/360)*.35:0;
-  const bob=step&&!ambientMotion.matches?Math.sin(p*Math.PI)*1.15:0;
+  const running=!!step&&step.duration<=RUN_MS, mounted=state.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0;
+  const idleBreath=!step&&!ambientMotion.matches?Math.round(Math.sin(now/480)*.65):0;
+  const bob=step&&!ambientMotion.matches&&!mounted?Math.sin(p*Math.PI)*(running?2.5:1.15):0;
+  const frame=step?Math.round(phase*16)%16:0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
-  ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9,3,0,0,Math.PI*2);ctx.fill();
-  ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob-idleBreath));
+  ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0),3,0,0,Math.PI*2);ctx.fill();
+  if(running&&!mounted&&!ambientMotion.matches&&p<.42){const dx=step.nx-step.x,dy=step.ny-step.y;ctx.save();ctx.globalAlpha=(1-p/.42)*.5;ctx.fillStyle=state.chapter==='surface'?'#a7a4a0':'#b5a68a';for(let i=0;i<3;i++)ctx.fillRect(Math.round(px-dx*(6+i*3+p*8)+(dy?i*3-3:0)),Math.round(ground-dy*(4+i*2+p*5)-i%2),2+i%2,1);ctx.restore()}
+  ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob));
   if(state.facing==='left')ctx.scale(-1,1);
   ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
-  }else ctx.drawImage(crawlerPose(dir,Math.round(phase*16)%16),-12,-32,24,32);
+  }else {const pose=crawlerPose(dir,frame);if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){ctx.drawImage(pose,0,20,24,12,-12,-12,24,12);ctx.drawImage(pose,0,0,24,20,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
