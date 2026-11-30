@@ -23,6 +23,7 @@ const hairStyles=['Signature','Crop','Pixie','Bob','Curls','Ponytail','Braid','S
 let captionUntil=0;
 let dialogueTimer=null;
 function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
+ if(['create','surface'].includes(state.chapter)&&!profile?.aiHost)profile={...(profile||crawlerProfile(1,9)),race:'Human',job:'',gear:{}};
  clearInterval(dialogueTimer);
  showModal('<section class="conversation"><div class="conversation-head"><canvas id="conversationPortrait" width="72" height="96"></canvas><div><small>'+safeAttr(tag)+'</small><h2>'+safeAttr(speaker)+'</h2><small>'+safeAttr(profile?.race||'')+(profile?.job?' · '+safeAttr(profile.job):'')+'</small></div></div><p id="conversationLine" aria-live="polite"></p><button id="conversationSkip" class="smallbtn">Reveal dialogue</button><div class="conversation-choices">'+choices.map((v,i)=>'<button class="widebtn'+(v.visited?' conversation-visited':'')+'" data-conversation="'+i+'" '+(v.disabled?'disabled':'')+'>'+safeAttr(v.label)+(v.visited?' <span class="visited-mark" aria-label="Previously discussed">✓</span>':'')+'</button>').join('')+'</div></section>');
  const portrait=$('#conversationPortrait'),g=portrait.getContext('2d');g.imageSmoothingEnabled=false;
@@ -1218,7 +1219,27 @@ function drawHall(){
   g.restore();
 }
 
+function surfaceCivilian(id){
+ const p=crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[id]||2);
+ return {...p,race:'Human',job:'',level:1,gear:{},shirt:({mara:'Long sleeve',eli:'Jacket',plaza:'Shirt',alley:'Long sleeve'})[id]||'Shirt',pants:'Trousers',shoes:'Sneakers'};
+}
+function seattleWater(x,y){return x<=3&&y>=5&&y<=39&&![12,13,25,26,35,36].includes(y)}
+function seattleStreet(x,y){
+ if(x<1||x>42||y<1||y>39||seattleWater(x,y))return false;
+ return (x>=9&&x<=15&&y>=4&&y<=24)||(x>=4&&x<=40&&[8,9,10,13,14,15,18,19,20,23,24,25,30,31,32,35,36,37].includes(y))||([4,5,6,18,19,20,26,27,28,35,36,37].includes(x)&&y>=5&&y<=37)||(x>=1&&x<=6&&[12,13,25,26,35,36].includes(y));
+}
+const seattleLandmarks=[{x:22,y:6,name:'SPACE NEEDLE',kind:'needle'},{x:8,y:16,name:'PIKE PLACE MARKET',kind:'market'},{x:2,y:28,name:'SEATTLE GREAT WHEEL',kind:'wheel'},{x:2,y:21,name:'ELLIOTT BAY',kind:'bay'},{x:2,y:35,name:'FERRY TERMINAL',kind:'ferry'}];
+function paintSeattleLandmarks(visible,now){
+ if(state.chapter!=='surface'||W<44)return;
+ for(const p of seattleLandmarks){if(!visible(p.x,p.y))continue;const x=p.x*TILE+16,y=p.y*TILE+16;ctx.save();ctx.translate(x,y);const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(a,b,w,h)};
+ if(p.kind==='needle'){R(-3,-82,6,92,'#858d91');R(-19,-67,38,8,'#9ba6a7');R(-13,-75,26,9,'#a9b0ab');R(-2,-91,4,17,'#bfc2b7');R(-14,-64,28,2,'#e4c78b');R(-12,8,24,3,'#555963')}
+ else if(p.kind==='market'){R(-37,-23,74,29,'#493d3a');R(-38,-27,76,6,'#8a4843');R(-35,-20,70,11,'#592e31');ctx.font='bold 8px monospace';ctx.textAlign='center';ctx.fillStyle='#ed9e85';ctx.fillText('PUBLIC MARKET',0,-12);for(let i=0;i<5;i++)R(-31+i*13,-5,9,10,'#23292e')}
+ else if(p.kind==='wheel'){ctx.strokeStyle='#a5abb1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-31,31,0,Math.PI*2);ctx.stroke();for(let i=0;i<10;i++){let a=i*Math.PI/5+(ambientMotion.matches?0:now/35000);ctx.beginPath();ctx.moveTo(0,-31);ctx.lineTo(Math.cos(a)*31,-31+Math.sin(a)*31);ctx.stroke();R(Math.cos(a)*31-3,-34+Math.sin(a)*31,6,6,'#cabf99')}R(-3,-31,6,47,'#777f88')}
+ else if(p.kind==='ferry'){R(-30,-12,60,22,'#d0d0ba');R(-23,-23,45,15,'#526c70');for(let i=0;i<6;i++)R(-20+i*7,-19,5,6,'#d9c690');R(-26,10,54,4,'#343a43')}
+ ctx.font='bold 9px monospace';ctx.textAlign='center';ctx.fillStyle='#e3cfaa';ctx.fillText(p.name,0,25);ctx.restore()}
+}
 function surfaceWalkable(x,y){
+ if(W>=44)return seattleStreet(x,y);
  const main=y>=4&&y<=22&&Math.abs(x-12)<=(y<11?3:y<18?2:1);
  const west=y>=8&&y<=14&&x>=4&&x<=10&&((y>=10&&y<=12)||x<=7);
  const east=y>=12&&y<=19&&x>=14&&x<=21&&((y>=13&&y<=15)||x>=18);
@@ -1227,7 +1248,7 @@ function surfaceWalkable(x,y){
 function startStory(){
   if(window.DCKNet?.inRoom)window.DCKNet.leave();
   state=fresh();state.chapter='create';bossFight=null;step=null;visualX=null;
-  W=25;H=28;state.x=12;state.y=6;state.sanctuaries=[];entities=[];particles=[];
+  W=44;H=42;state.x=12;state.y=6;state.sanctuaries=[];entities=[];particles=[];
   tiles=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{
     if(y===22&&x===12)return 3;
     return surfaceWalkable(x,y)?1:2;
@@ -1320,6 +1341,7 @@ function surfaceTile(x,y,t){
   const fill=(dx,dy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(px+dx,py+dy,w,h)};
   const seed=(x*13+y*17)%9;
   if(state.chapter==='surface'){
+   if(W>=44&&seattleWater(x,y)){fill(0,0,32,32,'#203743');const wave=ambientMotion.matches?0:Math.floor(performance.now()/450)%8;for(let i=0;i<4;i++)fill((x*7+i*11+wave)%23,(y*9+i*7)%30,8,1,'#49616a');return}
    fill(0,0,32,32,t===2?'#262b32':'#343941');
    if(t===2){
     fill(0,0,32,32,'#33333b');fill(0,27,32,5,'#25272d');
@@ -1690,7 +1712,7 @@ function surfaceTalk(p){
  const finish=(choice,reply)=>{state.surfaceChoices??={};state.surfaceChoices[p.id]=true;state.surfaceDecisions??={};state.surfaceDecisions[p.id]=choice;if(['safety','names','shelter'].includes(choice))recordReputation('surface-'+p.id,1,'Offered help to '+p.name);if(p.id==='mara'&&choice!=='leave')state.heardRope=true;closeModal();caption(p.name,reply,true);persistCampaign();render()};
  if(p.id==='radio'){showModal('<h2>Emergency radio</h2><p>'+safeAttr(p.line)+'</p><button class="widebtn" id="radioDone">Keep moving</button>');$('#radioDone').onclick=()=>finish('heard',p.reply);return}
  const branches=surfaceBranches[p.id]||[];
- dialogueFrame(p.name,p.line,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),[...branches.map(([label,key,reply])=>({label,visited:state.surfaceDecisions?.[p.id]===key,run:()=>finish(key,reply)})),{label:'Keep moving',run:()=>finish(state.surfaceDecisions?.[p.id]||'leave',p.reply)}],'SEATTLE · SURVIVOR');
+ dialogueFrame(p.name,p.line,surfaceCivilian(p.id),[...branches.map(([label,key,reply])=>({label,visited:state.surfaceDecisions?.[p.id]===key,run:()=>finish(key,reply)})),{label:'Keep moving',run:()=>finish(state.surfaceDecisions?.[p.id]||'leave',p.reply)}],'SEATTLE · SURVIVOR');
 }
 let surfaceSirenAt=0;
 function surfaceAtmosphere(now,visible){
@@ -1728,9 +1750,10 @@ function surfaceAtmosphere(now,visible){
 }
 function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
+ paintSeattleLandmarks(visible,performance.now());
  for(const raw of surfaceEncounters()){const p=surfacePatrolPose(raw);if(!visible(p.x,p.y))continue;const x=Math.round(p.x*TILE),y=Math.round(p.y*TILE);
  if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}
- else {ctx.save();if(p.flip){ctx.translate(x*2+32,0);ctx.scale(-1,1)}const quake=!ambientMotion.matches&&performance.now()<surfaceQuakeUntil;const pose=crawlerPose(quake?'down':p.dir,quake?0:p.frame,crawlerProfile(1,({mara:5,eli:2,plaza:7,alley:11})[p.id]||2),{});ctx.drawImage(pose,x+4,y-5+(quake?5:0),24,quake?27:32);ctx.restore();if(quake){ctx.fillStyle='#ead0a0';ctx.font='bold 11px monospace';ctx.fillText('!',x+14,y-16)}}
+ else {ctx.save();if(p.flip){ctx.translate(x*2+32,0);ctx.scale(-1,1)}const quake=!ambientMotion.matches&&performance.now()<surfaceQuakeUntil;const pose=crawlerPose(quake?'down':p.dir,quake?0:p.frame,surfaceCivilian(p.id),{});ctx.drawImage(pose,x+4,y-5+(quake?5:0),24,quake?27:32);ctx.restore();if(quake){ctx.fillStyle='#ead0a0';ctx.font='bold 11px monospace';ctx.fillText('!',x+14,y-16)}}
  ctx.font='10px monospace';ctx.textAlign='center';ctx.fillStyle=state.surfaceChoices?.[p.id]?'#a3a5a5':'#f0cc91';ctx.fillText(p.name,x+16,y-10);ctx.textAlign='start';}
 }
 function interactionTarget(){
