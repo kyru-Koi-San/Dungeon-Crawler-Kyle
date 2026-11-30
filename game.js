@@ -4195,20 +4195,35 @@ function paintWallLight(px,py,x,y){
  else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
  ctx.restore();
 }
+function lightShade(distance,radius,local){
+ return Math.max(0,Math.min(.36,(distance-radius*.45)*.055)-local*.24);
+}
 function paintFieldLighting(camX,camY,zoom,now){
  if(state.chapter!=='mine')return;
  const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
  const torch=state.torchTurns>0,radius=torch?7:5,centerX=visualX??state.x,centerY=visualY??state.y;
+ const profile=fieldLightProfile(state.floor),reduced=ambientMotion.matches,lights=[];
+ // Match the deterministic fixture placement in drawTile; cap nearby sources.
+ for(let y=Math.max(0,y0-2);y<Math.min(H,y1+2);y++)for(let x=Math.max(0,x0-2);x<Math.min(W,x1+2);x++){
+  if(!seen[y]?.[x]||tile(x,y)!==2||Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1<=.91)continue;
+  lights.push({x,y,pulse:fieldLightPulse(now,x,y,reduced)});
+ }
+ lights.sort((a,b)=>Math.hypot(a.x-centerX,a.y-centerY)-Math.hypot(b.x-centerX,b.y-centerY));lights.length=Math.min(lights.length,12);
  ctx.save();
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
- if(!seen[y]?.[x]||tile(x,y)!==1)continue;
- const distance=Math.hypot(x-centerX,y-centerY),shade=Math.min(.25,Math.max(0,(distance-radius*.5)*.045));
- if(shade>0){ctx.fillStyle='rgba(9,12,22,'+shade+')';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}
+  if(!seen[y]?.[x]||tile(x,y)!==1)continue;
+  let local=0;for(const l of lights){const dx=x-l.x,dy=y-l.y,d=Math.abs(dx)+Math.abs(dy);if(d>2)continue;
+   if(d===2&&!(dx&&dy?(tile(l.x+dx,l.y)===1||tile(l.x,l.y+dy)===1):tile(l.x+Math.sign(dx),l.y+Math.sign(dy))===1))continue;
+   local=Math.max(local,(1-d/3)*l.pulse);
+  }
+  const distance=Math.hypot(x-centerX,y-centerY),shade=lightShade(distance,radius,local);
+  if(shade>0){ctx.fillStyle='rgba(9,12,22,'+shade+')';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}
+  if(local>0){ctx.save();ctx.globalAlpha=local*.23;ctx.fillStyle=profile.color;ctx.fillRect(x*TILE,y*TILE,TILE,TILE);ctx.restore()}
  }
  if(torch){
- const size=radius*TILE*2,px=centerX*TILE+16,py=centerY*TILE+16;
- ctx.beginPath();for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(seen[y]?.[x]&&tile(x,y)===1&&Math.hypot(x-centerX,y-centerY)<=radius)ctx.rect(x*TILE,y*TILE,TILE,TILE);
- ctx.clip();ctx.globalAlpha=fieldLightPulse(now,0,0,ambientMotion.matches);ctx.drawImage(fieldLightArt('#eeb56e'),px-size/2,py-size/2,size,size);
+  const size=radius*TILE*2,px=centerX*TILE+16,py=centerY*TILE+16;
+  ctx.beginPath();for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(seen[y]?.[x]&&tile(x,y)===1&&Math.hypot(x-centerX,y-centerY)<=radius)ctx.rect(x*TILE,y*TILE,TILE,TILE);
+  ctx.clip();ctx.globalAlpha=fieldLightPulse(now,0,0,reduced);ctx.drawImage(fieldLightArt('#eeb56e'),px-size/2,py-size/2,size,size);
  }
  ctx.restore();
 }
