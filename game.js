@@ -3704,7 +3704,47 @@ function terrainArt(biome,variant,wall){
  }
  paintFloorDetail(g,biome,variant,wall);return retainArt(terrainCache,key,c,72);
 }
-function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t);if(state.chapter==="surface"||state.chapter==="create")return surfaceTile(x,y,t);const px=x*TILE,py=y*TILE,seed=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;if(t===0){ctx.fillStyle='#080c11';ctx.fillRect(px,py,TILE,TILE);return}if(t===2){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),true),px,py);if(seed>.91){let flicker=ambientMotion.matches?.85:Math.sin(performance.now()/95+x*7+y)*.15+.85;let glow=ctx.createRadialGradient(px+8,py+7,1,px+8,py+7,25);glow.addColorStop(0,'rgba(255,171,73,'+(.25*flicker)+')');glow.addColorStop(1,'rgba(255,171,73,0)');ctx.fillStyle=glow;ctx.fillRect(px-17,py-18,50,50);ctx.fillStyle='#c17b42';ctx.fillRect(px+7,py+7,3,7);ctx.fillStyle='#ffb45e';ctx.fillRect(px+8,py+4,2,4);ctx.fillStyle='#e48a43';ctx.fillRect(px+5,py+6,7,2)}}else if(t!==1){let palettes=[['#49463c','#3b3932','#34332e'],['#514039','#40322e','#332824'],['#3e4940','#303b34','#27322c'],['#394750','#303c46','#26323b'],['#484054','#393345','#30293b'],['#584036','#47312b','#362522']];let pal=palettes[(state.floor-1)%palettes.length];let tone=pal[seed>.72?0:seed>.38?1:2];ctx.fillStyle=tone;ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#555044';ctx.fillRect(px+1,py+1,30,1);for(let i=0;i<13;i++){let a=(x*17+y*11+i*13)%28+2,b=(x*7+y*19+i*9)%28+2;ctx.fillStyle=i%3?'#00000016':'#ffffff13';ctx.fillRect(px+a,py+b,2+i%3,1+i%2)}ctx.fillRect(px+1,py+1,1,30);ctx.fillStyle='#292b29';ctx.fillRect(px+1,py+30,30,1);ctx.fillRect(px+30,py+1,1,30);ctx.fillStyle='#252927';ctx.fillRect(px+((x*7+y*3)%23)+4,py+((x*11+y*5)%22)+4,2,2);if(seed>.82){ctx.strokeStyle='#77705d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+7,py+6);ctx.lineTo(px+11,py+11);ctx.lineTo(px+9,py+16);ctx.stroke()}if(seed>.93){ctx.fillStyle='#211d19';ctx.fillRect(px+6,py+19,12,5);ctx.fillStyle='#918574';ctx.fillRect(px+8,py+17,3,8);ctx.fillRect(px+13,py+19,7,2)}if(seed<.12){ctx.fillStyle='#68724d';ctx.fillRect(px+4,py+24,5,2);ctx.fillRect(px+7,py+22,2,2)}}if(t===1){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),false),px,py);if(tile(x,y-1)===2){ctx.fillStyle='#00000038';ctx.fillRect(px,py,32,6);ctx.fillStyle='#a69a7518';ctx.fillRect(px,py+6,32,1)}if(seed>.96&&!inArena(x,y)){const kind=floorArchitecture[(state.floor-1)%18][0];ctx.fillStyle='#00000030';ctx.fillRect(px+5,py+16,9,2);ctx.fillStyle=['water','channel','lock'].includes(kind)?'#527e76':['rail','circuit','copper','platform'].includes(kind)?'#73818a':'#81735e';ctx.fillRect(px+7,py+13,3,2);ctx.fillRect(px+11,py+15,2,1);ctx.fillStyle='#b6b3a044';ctx.fillRect(px+7,py+12,2,1)}}if(state.arena?.gates?.some(g=>g.x===x&&g.y===y)){ctx.fillStyle='#69513b';ctx.fillRect(px+2,py+2,28,3);ctx.fillRect(px+2,py+27,28,3);let closed=bossFight?1:0;for(let i=0;i<5;i++){let h=closed?24:5;ctx.fillStyle='#a7a39a';ctx.fillRect(px+5+i*5,py+4,2,h)}}if(t===2){
+const fieldLightCache=new Map();
+function fieldLightProfile(floor){
+ const kinds=['flame','crystal','lamp','lamp','crystal','lamp','lamp','flame','crystal','flame','lamp','flame','crystal','lamp','crystal','crystal','crystal','flame'];
+ return {kind:kinds[floor-1]||'flame',color:ambientColors[floor-1]||ambientColors[0]};
+}
+function fieldLightPulse(now,x,y,reduced){return reduced?.85:.85+.15*Math.sin(now/160+x*7+y*3)}
+function fieldLightArt(color){
+ const old=fieldLightCache.get(color);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),grad=g.createRadialGradient(48,48,1,48,48,48);
+ grad.addColorStop(0,color+'55');grad.addColorStop(.35,color+'25');grad.addColorStop(1,color+'00');g.fillStyle=grad;g.fillRect(0,0,96,96);
+ return retainArt(fieldLightCache,color,c,20);
+}
+function paintWallLight(px,py,x,y){
+ const {kind,color}=fieldLightProfile(state.floor),pulse=fieldLightPulse(performance.now(),x,y,ambientMotion.matches);
+ // Keep light within revealed tiles; neighboring fog is never illuminated.
+ ctx.save();ctx.beginPath();ctx.rect(px,py,32,32);ctx.clip();ctx.globalAlpha=pulse;
+ ctx.drawImage(fieldLightArt(color),px-32,py-39,80,80);
+ ctx.globalAlpha=1;ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);ctx.fillStyle=color;
+ if(kind==='flame'){ctx.fillRect(px+7,py+7,3,6);ctx.fillRect(px+5,py+5,7,3);ctx.fillStyle='#ffe5ac';ctx.fillRect(px+8,py+3,2,5)}
+ else if(kind==='crystal'){ctx.fillRect(px+7,py+3,4,9);ctx.fillRect(px+5,py+6,8,4);ctx.fillStyle='#e0f4ee';ctx.fillRect(px+8,py+4,1,5)}
+ else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
+ ctx.restore();
+}
+function paintFieldLighting(camX,camY,zoom,now){
+ if(state.chapter!=='mine')return;
+ const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
+ const torch=state.torchTurns>0,radius=torch?7:5,centerX=visualX??state.x,centerY=visualY??state.y;
+ ctx.save();
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+ if(!seen[y]?.[x]||tile(x,y)!==1)continue;
+ const distance=Math.hypot(x-centerX,y-centerY),shade=Math.min(.25,Math.max(0,(distance-radius*.5)*.045));
+ if(shade>0){ctx.fillStyle='rgba(9,12,22,'+shade+')';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}
+ }
+ if(torch){
+ const size=radius*TILE*2,px=centerX*TILE+16,py=centerY*TILE+16;
+ ctx.beginPath();for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(seen[y]?.[x]&&tile(x,y)===1&&Math.hypot(x-centerX,y-centerY)<=radius)ctx.rect(x*TILE,y*TILE,TILE,TILE);
+ ctx.clip();ctx.globalAlpha=fieldLightPulse(now,0,0,ambientMotion.matches);ctx.drawImage(fieldLightArt('#eeb56e'),px-size/2,py-size/2,size,size);
+ }
+ ctx.restore();
+}
+function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t);if(state.chapter==="surface"||state.chapter==="create")return surfaceTile(x,y,t);const px=x*TILE,py=y*TILE,seed=Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1;if(t===0){ctx.fillStyle='#080c11';ctx.fillRect(px,py,TILE,TILE);return}if(t===2){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),true),px,py);if(seed>.91){paintWallLight(px,py,x,y)}}else if(t!==1){let palettes=[['#49463c','#3b3932','#34332e'],['#514039','#40322e','#332824'],['#3e4940','#303b34','#27322c'],['#394750','#303c46','#26323b'],['#484054','#393345','#30293b'],['#584036','#47312b','#362522']];let pal=palettes[(state.floor-1)%palettes.length];let tone=pal[seed>.72?0:seed>.38?1:2];ctx.fillStyle=tone;ctx.fillRect(px,py,TILE,TILE);ctx.fillStyle='#555044';ctx.fillRect(px+1,py+1,30,1);for(let i=0;i<13;i++){let a=(x*17+y*11+i*13)%28+2,b=(x*7+y*19+i*9)%28+2;ctx.fillStyle=i%3?'#00000016':'#ffffff13';ctx.fillRect(px+a,py+b,2+i%3,1+i%2)}ctx.fillRect(px+1,py+1,1,30);ctx.fillStyle='#292b29';ctx.fillRect(px+1,py+30,30,1);ctx.fillRect(px+30,py+1,1,30);ctx.fillStyle='#252927';ctx.fillRect(px+((x*7+y*3)%23)+4,py+((x*11+y*5)%22)+4,2,2);if(seed>.82){ctx.strokeStyle='#77705d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px+7,py+6);ctx.lineTo(px+11,py+11);ctx.lineTo(px+9,py+16);ctx.stroke()}if(seed>.93){ctx.fillStyle='#211d19';ctx.fillRect(px+6,py+19,12,5);ctx.fillStyle='#918574';ctx.fillRect(px+8,py+17,3,8);ctx.fillRect(px+13,py+19,7,2)}if(seed<.12){ctx.fillStyle='#68724d';ctx.fillRect(px+4,py+24,5,2);ctx.fillRect(px+7,py+22,2,2)}}if(t===1){ctx.drawImage(terrainArt((state.floor-1)%18,Math.floor(seed*12),false),px,py);if(tile(x,y-1)===2){ctx.fillStyle='#00000038';ctx.fillRect(px,py,32,6);ctx.fillStyle='#a69a7518';ctx.fillRect(px,py+6,32,1)}if(seed>.96&&!inArena(x,y)){const kind=floorArchitecture[(state.floor-1)%18][0];ctx.fillStyle='#00000030';ctx.fillRect(px+5,py+16,9,2);ctx.fillStyle=['water','channel','lock'].includes(kind)?'#527e76':['rail','circuit','copper','platform'].includes(kind)?'#73818a':'#81735e';ctx.fillRect(px+7,py+13,3,2);ctx.fillRect(px+11,py+15,2,1);ctx.fillStyle='#b6b3a044';ctx.fillRect(px+7,py+12,2,1)}}if(state.arena?.gates?.some(g=>g.x===x&&g.y===y)){ctx.fillStyle='#69513b';ctx.fillRect(px+2,py+2,28,3);ctx.fillRect(px+2,py+27,28,3);let closed=bossFight?1:0;for(let i=0;i<5;i++){let h=closed?24:5;ctx.fillStyle='#a7a39a';ctx.fillRect(px+5+i*5,py+4,2,h)}}if(t===2){
   ctx.fillStyle='#0a101947';ctx.fillRect(px,py,32,32);
   const edge=(dx,dy,a,b,w,h)=>{if([1,3].includes(tile(x+dx,y+dy))){ctx.fillStyle='#172027';ctx.fillRect(px+a,py+b,w,h);ctx.fillStyle='#bcab89';ctx.fillRect(px+a,py+b,w===32?32:1,h===32?32:1)}};
   edge(0,1,0,28,32,4);edge(0,-1,0,0,32,3);edge(-1,0,0,0,3,32);edge(1,0,29,0,3,32);
@@ -4164,6 +4204,7 @@ if(cameraX===null||Math.hypot(visualX-cameraX,visualY-cameraY)>2.5){cameraX=visu
 else{cameraX+=(visualX-cameraX)*blend;cameraY+=(visualY-cameraY)*blend}
 cameraTime=now;
 let camX=cameraX*TILE-canvas.width/(2*zoom)+TILE/2,camY=cameraY*TILE-canvas.height/(2*zoom)+TILE/2;ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoom);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine')paintTileDepth(x,y)}}
+paintFieldLighting(camX,camY,zoom,now);
 drawRelay();
 drawAmbient(camX,camY,zoom,now);
 const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoom)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom;
