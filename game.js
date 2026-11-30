@@ -2049,7 +2049,37 @@ const floorMobs=[
  [['Bellbound knight','bone-champion'],['Last chorister','shaman']]
 ];
 const extraFloorMobs=[["Scrap beetle","beetle"],["Spillway eel","eel"],["Cage dingo","dingo"],["Signal bat","bat"],["Archive mimic","mimic"],["Copper scorpion","scorpion"],["Lockjaw eel","eel"],["Bridge hyena","dingo"],["Glass beetle","beetle"],["Furnace scorpion","scorpion"],["Tunnel bat","bat"],["Ash mimic","mimic"],["Salt dingo","dingo"],["Beacon bat","bat"],["Iron scorpion","scorpion"],["Silt eel","eel"],["Crypt mimic","mimic"],["Bell beetle","beetle"]];
-for(let i=0;i<floorMobs.length;i++)floorMobs[i].push(extraFloorMobs[i]);
+const newSpecies=[
+ ['Rust mite','rust-mite'],['Mire toad','mire-toad'],['Rail hound','rail-hound'],['Signal drone','signal-drone'],['Ink ooze','ink-ooze'],['Copper golem','copper-golem'],['Sluice crab','sluice-crab'],['Rope stalker','rope-stalker'],['Prism moth','prism-moth'],['Ember salamander','ember-salamander'],['Ticket automaton','ticket-automaton'],['Ash jackal','ash-jackal'],['Salt crawler','salt-crawler'],['Beacon drone','beacon-drone'],['Judgment golem','judgment-golem'],['Blackwater toad','blackwater-toad'],['Crypt moth','crypt-moth'],['Resonance automaton','resonance-automaton']
+];
+function speciesFamily(sprite){if(/mite|crab|crawler/.test(sprite))return 'shell';if(/hound|jackal|salamander|stalker|toad/.test(sprite))return 'beast';if(/drone|automaton|golem/.test(sprite))return 'machine';if(/moth/.test(sprite))return 'wing';return 'ooze'}
+function newSpeciesIntent(sprite,turn){
+ if(!newSpecies.some(p=>p[1]===sprite))return null;
+ const family=speciesFamily(sprite);
+ if(family==='shell'&&turn%4===0)return 'DEFENSIVE STANCE';
+ if(family==='machine'&&turn%3===2)return 'MANA DRAIN';
+ if(family==='beast'&&turn%3===2)return /toad|salamander/.test(sprite)?'VENOM BITE':'DEVASTATING STRIKE';
+ if(family==='wing'&&turn%3===2)return 'SOUL SIPHON';
+ if(family==='ooze'&&turn%3===2)return 'SICKENING MIST';
+ return null;
+}
+function newSpeciesLoot(sprite,floor){
+ if(!newSpecies.some(p=>p[1]===sprite))return [];
+ const family=speciesFamily(sprite),id=family==='shell'?'scrap':family==='machine'?'wire':family==='wing'?'shard':family==='beast'?'food':'tonic';
+ return [{id:'gold',qty:5+floor},{id,qty:1}];
+}
+function newSpeciesArt(sprite,frame){
+ const index=newSpecies.findIndex(p=>p[1]===sprite);if(index<0)return null;
+ const phase=frame%4,key='new-species/'+sprite+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=40;const g=c.getContext('2d'),family=speciesFamily(sprite),color=floorArchitecture[index][1],dark='#26252d',R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},step=phase%2;
+ if(family==='shell'){R(8,15,24,18,dark);R(10,13,20,17,color);R(18,14,2,15,dark);for(let i=0;i<3;i++){R(3,16+i*6,8,3,color);R(29,16+i*6,8,3,color)}R(15,8,10,7,color);R(17,10,2,2,'#f5dfab');R(22,10,2,2,'#f5dfab')}
+ else if(family==='machine'){R(12,7,16,13,dark);R(14,9,12,9,color);R(16,12,8,3,'#e3f5e0');R(9,20,22,12,color);R(17,22,6,6,dark);R(5,19,5,12,color);R(30,19,5,12,color);R(12,31,6,7-step,color);R(23,31,6,6+step,color)}
+ else if(family==='wing'){R(16,13,8,20,color);R(3,9+step*4,13,17,color);R(24,9+step*4,13,17,color);R(6,14+step*4,7,6,dark);R(27,14+step*4,7,6,dark);R(17,9,2,5,color);R(22,9,2,5,color);R(18,17,4,2,'#f9df99')}
+ else if(family==='beast'){R(7,19,24,11,color);R(25,12,11,13,color);R(28,8,3,6,color);R(33,8,3,6,color);R(32,16,2,2,'#ffe2a1');R(32,22,6,4,dark);R(9,28,4,8-step,color);R(25,28,4,7+step,color);R(3,16,6,5,color);if(/toad/.test(sprite)){R(8,13,20,8,color);R(13,10,5,5,color)}}
+ else{R(7,22-step*2,26,12,color);R(11,15-step*2,18,12,color);R(15,10-step*2,10,10,color);R(15,22,3,3,dark);R(24,22,3,3,dark)}
+ return retainArt(customEnemyArt,key,c,96);
+}
+for(let i=0;i<floorMobs.length;i++)floorMobs[i].push(extraFloorMobs[i],newSpecies[i]);
 function populateWorksites(){
  if(state.chapter!=='mine'||state.worksiteFloor===state.floor)return;
  state.worksiteFloor=state.floor;state.worksites=[];
@@ -2284,11 +2314,11 @@ function guardianRewardTier(floor){return floor>=18?'Celestial':floor>=9?'Legend
 function guardianBalance(floor){const rank=Math.max(1,Math.floor(floor/3));return {hp:Math.round(70+rank*55+rank*rank*9),atk:13+rank*7,armor:rank*2,xp:180+rank*110}}
 function floorEnemy(floor,index,x,y){
  const roster=floorMobs[Math.min(floor,18)-1];
- const entry=roster[floor===1?[0,0,1,0,2,3][index%6]:index%roster.length];
+ const entry=roster[floor===1?[0,0,1,0,2,3,4][index%7]:index%roster.length];
  const [name,sprite]=entry,heavy=['bone-champion','pack-llama','goblin'].includes(sprite);
  const hp=floor===1?(heavy?13:7)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065));
  return {type:'enemy',name,sprite,x,y,hp,max:hp,atk:floor===1?(heavy?3:2):Math.ceil(4+floor*2.4+(heavy?3:0)),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0),xp:5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
- ...(sprite==='pack-llama'?{contents:[{id:'meth-cargo',qty:1},{id:'gold',qty:5}]}:{})};
+ ...(sprite==='pack-llama'?{contents:[{id:'meth-cargo',qty:1},{id:'gold',qty:5}]}:newSpeciesLoot(sprite,floor).length?{contents:newSpeciesLoot(sprite,floor)}:{})};
 }
 function spawnEnemy(x,y,r=Math.random){
  r(); // Preserve the seeded room placement sequence used by existing campaigns.
@@ -2863,6 +2893,7 @@ function bossIntent(b){
    if(job==='Survivor'&&b.turn%4===2)return b.e.profile.gear?.weapon==='hammer'?'ARMOR SHATTER':'AIMED SHOT';
  }
  if(!b.e.boss){
+   const signature=newSpeciesIntent(b.e.sprite,b.turn);if(signature)return signature;
    if(b.turn%4===0&&state.floor>=7&&['bone-champion','skeleton','goblin'].includes(b.e.sprite))return 'DEFENSIVE STANCE';
    if(b.turn%4===2&&state.floor>=5&&['wraith','shaman'].includes(b.e.sprite))return 'SOUL SIPHON';
    if(b.turn%3===2&&state.floor>=4&&b.e.sprite==='spider')return 'VENOM BITE';
@@ -3999,6 +4030,7 @@ const mobHues=[0,0,42,190,270,36,155,75,215,15,245,350,170,205,285,110,320,55];
 // Cached original 32x40 pixel silhouettes for the six guardians and floor three wildlife.
 const customEnemyArt=new Map();
 function customEnemy(e,frame=0){
+ const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
  const kind=e.boss?'guardian-'+floor:floor===3&&!e.chief?(e.sprite==='goblin'?'cage-runner':e.sprite==='sewer-rat'?'ironwhisker':null):null;
