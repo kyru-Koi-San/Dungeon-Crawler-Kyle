@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.8)
+## Current counts (0.46.9)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.8
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.9
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -294,3 +294,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.46.7: c4a70f97d69f1df549e12723e04eb3ffa79a543c — seven deep-floor legacy enemy families redesigned in 64×64 sprites, four frames, distinct anatomy and equipment, floor-specific accents. Syntax and 420 mocked sprite configurations across floors 4–18 passed (14,764 drawing operations). 06.01–06.03 remain in development pending further guardian, attack animation and visual/runtime acceptance. Existing stats and loot unchanged.
 
 - 0.46.8: 992e73db3f703c803008f9ab5539481c29b8e915 — differentiated seven encounter counterattack motion profiles with anticipation, recoil, recovery, species-specific ranged/magical/organic/heavy effects and existing reduced-motion handling. Syntax and 308 isolated species/intent/viewport keyframe checks passed. 06.01–06.03 remain in development pending guardian artwork and visual/runtime acceptance. Combat timing and damage unchanged.
+
+- 0.46.9: 9fb40a509ee3c729cfaf2c97d7df875a762aab35 — six main guardian sprite designs at 96×96 with four frames, signature silhouettes and equipment. Syntax and 24 mocked sprite configurations (844 drawing operations) passed. 07.03 remains in development pending boss environment and ability presentation, and visual/runtime acceptance. Boss statistics and rewards unchanged.
