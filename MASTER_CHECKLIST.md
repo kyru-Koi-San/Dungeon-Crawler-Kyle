@@ -9,9 +9,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.0)
-- 🔵 Implemented — verification outstanding: 82
-- 🟡 In development: 28
+## Current counts (0.46.1)
+- 🔵 Implemented — verification outstanding: 83
+- 🟡 In development: 27
 - ⚪ Pending / not confirmed: 5
 - 🟠 Testing required: 30
 - Verified on current build: 0
@@ -107,7 +107,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 - [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
 - [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
-- [ ] 10.03 🟡 In development — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom
+- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.0
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.1
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -278,3 +278,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.45.9: 537b30f834463a5be6f7c213801fe5a6d5490735 — local floor illumination from visible wall fixtures, capped at 12 sources, obstruction checks and bounded atmospheric shading. Syntax and 2,662 isolated shade checks passed. 03.03 remains in development because weather, visual fidelity and runtime performance need further work. Cache release 560087001de0c7059f3676d131531818d1d892b4.
 
 - 0.46.0: fc7d4f325e6b33ad2953dd226b6a94b173db0b67 — sanctuary resident routing around furniture, expanded walking frames, breathing and room-specific activity poses. Syntax and 62 simulated obstruction route tests passed; actual sanctuary navigation, animation, recap and multiplayer acceptance outstanding. 10.04 moved to implemented for initial resident animation pass. Cache release 937c73002d802666b45adccfda201bd02a061b2a.
+
+- 0.46.1: db622aa930c3874e3b0675e9164c8a1e2a053276 — room-specific furniture and flooring art across five existing sanctuary wings, preserving collision and dimensions. Syntax and 2,648 mock drawing operations passed; actual visual and mobile acceptance outstanding. 10.03 moved to implemented for initial expanded interior pass. Cache release dbadab5c6cf406d3ba29d0560b80db7ed2391d34.
