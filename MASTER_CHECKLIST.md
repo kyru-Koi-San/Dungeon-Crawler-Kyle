@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.5)
+## Current counts (0.46.6)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.5
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.6
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -288,3 +288,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.46.4: 329cd3262ac0bc904de35235a7b6ad4c36eef7a8 — six creature specimen collectible families, 12% eligible standard and 35% eligible Dread odds, one persisted roll per corpse, integrated with existing supplies and loot registry. Syntax and 54 isolated checks passed. 17.06 remains in development: whole-creature collection, merchant pricing and runtime/co-op testing outstanding. Cache release 885325385890e51a013dee40cd8ab61f13852fcf.
 
 - 0.46.5: 803502294429ef9225b0346d0bed28ec09b0b5cd — 28 whole defeated creature collectible types, registered as inert inventory supplies with one-time corpse offers and dedicated city exchange pricing. Syntax and 756 isolated eligibility and pricing checks passed. 17.06 implemented for defeated creature collection; live capture is not included, runtime inventory, persistence, balance and co-op acceptance outstanding.
+
+- 0.46.6: 7a2bf0c04c311a7895bc8565fc65fb561363204a — redraw five early-floor enemy families (drain rat, tunnel goblin, pack llama, flood grub, mire leprechaun) as 64×64 sprites with four animation frames. Syntax and 20 mock sprite configurations (492 drawing operations) passed. Existing floor-three and guardian art retained; 06.01–06.03 remain in development pending remaining legacy creature redesigns and visual/runtime acceptance. No enemy stat or loot changes.
