@@ -5103,6 +5103,31 @@ function realisticWraithArt(e,frame=0){
  if(floor===17){g.globalAlpha=.65;R(46,7,3,7,glow);R(42,10,11,2,glow)}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticBatArt(e,frame=0,dive=false){
+ const phase=((frame%12)+12)%12,floor=state.floor,key='bat-real/'+floor+'/'+Number(dive)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#1b1d27';
+ const fur=({4:'#59616e',11:'#77665b',14:'#9caaa9'})[floor]||'#756a78',mem=({4:'#485468',11:'#68504c',14:'#82959d'})[floor]||'#61576c';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const L=(pts,w,v)=>{g.strokeStyle=v;g.lineWidth=w;g.lineCap='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
+ const flap=dive?-.65:Math.sin(t),span=dive?32:Math.round(39-5*Math.abs(flap)),rise=Math.round(flap*17),bob=dive?4:Math.round(Math.cos(t)*2);
+ g.save();g.translate(0,bob);
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);
+ const shoulder=[7,40],elbow=[18,30+Math.round(rise*.45)],wrist=[span-6,25+rise],tip=[span+5,36+rise],digit2=[span,57+Math.round(rise*.7)],digit3=[span-13,65+Math.round(rise*.4)],digit4=[13,64];
+ P([shoulder,elbow,wrist,tip,[span-4,42+rise],digit2,[span-9,49+Math.round(rise*.5)],digit3,[18,51],digit4,[5,53]],d);
+ P([[9,40],elbow,wrist,[tip[0]-2,tip[1]-1],[span-7,42+rise],[digit2[0]-2,digit2[1]-3],[span-11,47+Math.round(rise*.5)],[digit3[0]-1,digit3[1]-4],[18,49],[13,60],[8,52]],mem);
+ for(const end of [tip,digit2,digit3,digit4]){L([wrist,end],2,'#30323b');L([wrist,[Math.round((wrist[0]+end[0])/2),Math.round((wrist[1]+end[1])/2)]],1,'#a09289')}
+ L([shoulder,elbow,wrist],4,d);L([shoulder,elbow,wrist],2,fur);R(wrist[0]-1,wrist[1]-1,3,2,'#c3ab92');
+ g.restore()}
+ P([[37,29],[40,21],[56,21],[60,30],[61,48],[55,62],[48,69],[41,62],[35,48]],d);
+ P([[40,30],[43,24],[53,24],[57,31],[57,47],[53,58],[48,64],[43,58],[39,47]],fur);
+ for(let i=0;i<6;i++){R(42+i%3*4,35+i*3,2,2,'#c1b5a1');R(43+i%3*4,37+i*3,2,1,'#45434a')}
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[5,25],[7,7],[14,12],[17,27],[12,32]],d);P([[7,23],[8,11],[12,15],[14,26]],'#9b7778');g.restore()}
+ P([[36,25],[42,20],[54,20],[60,26],[58,36],[52,42],[44,42],[38,36]],d);P([[39,26],[43,23],[53,23],[57,27],[55,35],[51,39],[45,39],[40,35]],fur);
+ R(41,28,4,2,'#e6ac65');R(51,28,4,2,'#e6ac65');R(46,32,4,3,'#32272c');R(43,37,10,2,d);R(44,38,2,dive?5:3,'#e0d3b3');R(50,38,2,dive?5:3,'#e0d3b3');
+ for(const x of [42,52]){L([[x,58],[x-2,65],[x+2,68]],3,d);R(x,66,3,2,'#b79e83')}
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
@@ -5115,6 +5140,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='archer')return realisticArcherArt(e,frame);
  if(!e.boss&&e.sprite==='shaman')return realisticShamanArt(e,frame);
  if(!e.boss&&e.sprite==='wraith')return realisticWraithArt(e,frame);
+ if(!e.boss&&e.sprite==='bat')return realisticBatArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
@@ -5297,7 +5323,7 @@ function drawEnemy(e){
   }
   const hitFlash=now-m.hit<120;
   ctx.filter=enemyArtFilter(e);
-  const row=mobWalkRows.indexOf(base),frame=Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,base==='flood-grub'?27:30,base==='flood-grub'?23:32);
