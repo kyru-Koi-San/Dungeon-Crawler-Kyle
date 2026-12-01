@@ -5071,6 +5071,38 @@ function realisticShamanArt(e,frame=0,cast=false){
  if(cast){g.save();g.globalAlpha=.25;g.fillStyle=magic;g.beginPath();g.arc(68,sy+5,13,0,Math.PI*2);g.fill();g.restore();for(let i=0;i<5;i++){const a=t+i*Math.PI*2/5;R(Math.round(68+Math.cos(a)*11),Math.round(sy+5+Math.sin(a)*11),2,2,magic)}R(left[0]-4,left[1]-5,3,3,magic)}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticWraithArt(e,frame=0){
+ const phase=((frame%12)+12)%12,floor=state.floor,key='wraith-real/'+floor+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6;
+ const col=floorArtColors[floor-1]||'#8296a4',glow=({5:'#c1a6e5',9:'#b8e3f4',11:'#9ac4df',15:'#d4b7e8',17:'#d7e1df'})[floor]||'#b9d9df';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const sway=Math.round(Math.sin(t)*4),bob=Math.round(Math.cos(t)*2),d='#202a36';
+ g.save();g.translate(0,bob);
+ // Fading trails behind the tattered robe.
+ for(let i=0;i<5;i++){const x=22+i*12,y=72+Math.round(Math.sin(t-i*.7)*5);g.globalAlpha=.12+i%2*.08;P([[x,y],[x+9,y-5],[x+13+sway,y+9],[x+3+sway,y+15]],glow)}
+ g.globalAlpha=.72;
+ P([[32,27],[62,27],[69,46],[66,59],[79+sway,79],[62+sway,75],[57+sway,90],[46+sway,80],[35+sway,91],[30+sway,76],[15+sway,83],[29,57],[25,43]],d);
+ P([[35,30],[59,30],[65,45],[60,60],[70+sway,75],[57+sway,71],[54+sway,84],[46+sway,76],[37+sway,85],[34+sway,72],[24+sway,77],[34,57],[29,43]],col);
+ P([[36,32],[43,35],[39,58],[35+sway,76],[31,58]],glow);P([[53,34],[59,38],[56,57],[61+sway,72],[51,59]],'#405366');
+ g.globalAlpha=.45;P([[43,40],[51,40],[54+sway,76],[47+sway,82],[40+sway,73]],glow);
+ g.globalAlpha=.9;
+ // Skeletal fingers extend from separate sleeves.
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const y=49+side*sway;
+ P([[13,33],[22,35],[27,y-7],[37,y-2],[33,y+7],[21,y+3],[12,43]],d);
+ P([[15,35],[20,37],[25,y-5],[33,y],[30,y+4],[23,y+1],[15,42]],col);
+ R(33,y-1,6,4,'#c4d2ce');for(let j=0;j<3;j++)R(37,y-2+j*2,5-j,1,glow);g.restore()}
+ // Hood encloses a weathered skull, rather than a featureless glowing face.
+ P([[29,20],[34,9],[47,3],[59,8],[67,20],[63,34],[55,40],[37,39],[29,32]],d);
+ P([[32,20],[37,12],[47,7],[57,11],[63,21],[59,32],[54,35],[39,35],[33,30]],col);
+ P([[37,19],[47,14],[57,19],[59,26],[54,32],[52,37],[42,37],[40,32],[35,27]],'#283440');
+ P([[40,20],[47,17],[54,20],[55,26],[51,31],[50,34],[44,34],[43,31],[39,26]],'#c4cfcb');
+ R(41,23,5,4,d);R(49,23,5,4,d);R(43,24,2,1,glow);R(50,24,2,1,glow);P([[47,27],[45,30],[49,30]],d);R(44,32,7,2,d);for(let i=0;i<3;i++)R(45+i*2,32,1,2,'#dfe5d9');
+ if(floor===9){g.globalAlpha=.8;P([[34,15],[40,19],[33,27]],glow);P([[58,39],[64,43],[58,48]],glow)}
+ if(floor===15){for(let i=0;i<4;i++){R(23+i*3,53+i*4,4,5,'#747984');R(24+i*3,54+i*4,2,3,d)}}
+ if(floor===17){g.globalAlpha=.65;R(46,7,3,7,glow);R(42,10,11,2,glow)}
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
@@ -5082,6 +5114,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='bone-champion')return realisticChampionArt(e,frame);
  if(!e.boss&&e.sprite==='archer')return realisticArcherArt(e,frame);
  if(!e.boss&&e.sprite==='shaman')return realisticShamanArt(e,frame);
+ if(!e.boss&&e.sprite==='wraith')return realisticWraithArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
