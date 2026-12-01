@@ -3580,19 +3580,31 @@ function creatureAttackFx(e,intent){
  if(intent==='DEFENSIVE STANCE')return {kind:'shield',color:'#a9c3d8',target:'enemy',motion:'brace'};
  if(intent==='VENOM BITE'||intent==='SICKENING MIST')return {kind:'poison',color:'#9aca68',target:'hero',motion:intent==='VENOM BITE'?'lunge':'cast'};
  if(intent==='MANA DRAIN'||intent==='SOUL SIPHON')return {kind:/drone|golem|automaton/.test(sp)?'lightning':'vortex',color:'#a9a1ef',target:'hero',motion:'cast'};
- if(intent==='AIMED SHOT')return {kind:'arrow',color:'#e0c28b',target:'hero',motion:'cast'};
- if(/hound|dingo|jackal|hyena|spider|scorpion|stalker|rat|toad/.test(sp))return {kind:'slash',color:'#e8a18a',target:'hero',motion:'lunge'};
+ if(intent==='AIMED SHOT'||sp==='archer')return {kind:'arrow',color:'#e0c28b',target:'hero',motion:'shot'};
+ if(/grub|ooze|mimic/.test(sp))return {kind:'poison',color:'#a4b879',target:'hero',motion:'surge'};
+ if(/hound|dingo|jackal|hyena|spider|scorpion|stalker|rat|toad|salamander|mite|crab/.test(sp))return {kind:'slash',color:'#e8a18a',target:'hero',motion:'lunge'};
  if(/moth|bat|wraith/.test(sp))return {kind:'vortex',color:'#c1b5e5',target:'hero',motion:'swoop'};
+ if(/shaman|leprechaun|drone/.test(sp))return {kind:'lightning',color:'#b2cfed',target:'hero',motion:'cast'};
+ if(/golem|champion|automaton/.test(sp)||e.boss)return {kind:'impact',color:'#e1b281',target:'hero',motion:'slam'};
  return {kind:'burst',color:'#d5b18c',target:'hero',motion:'slam'};
+}
+function creatureCounterPoses(motion,travel){
+ const rest={transform:'translate(0,0) scale(1)'},pull=Math.round(travel*.17),half=Math.round(travel*.5);
+ if(motion==='lunge')return [rest,{transform:'translate('+pull+'px,4px) scale(1.12,.85)',offset:.20},{transform:'translate(-'+travel+'px,-9px) scale(1.13)',offset:.43},{transform:'translate(-'+half+'px,2px) scale(.97,1.06)',offset:.65},rest];
+ if(motion==='swoop')return [rest,{transform:'translate('+pull+'px,-12px) scale(.9,1.1)',offset:.22},{transform:'translate(-'+travel+'px,-22px) scale(1.12)',offset:.48},rest];
+ if(motion==='brace')return [rest,{transform:'translateY(3px) scale(1.08,.91)',offset:.3},{transform:'scale(.94,1.08)',offset:.65},rest];
+ if(motion==='cast')return [{...rest,filter:'brightness(1)'},{transform:'translateY(-4px) scale(.97,1.06)',filter:'brightness(1.28)',offset:.3},{transform:'translateY(-7px) scale(1.04)',filter:'brightness(1.6)',offset:.5},{...rest,filter:'brightness(1)'}];
+ if(motion==='shot')return [rest,{transform:'translateX('+pull+'px) scale(.93,1.04)',offset:.28},{transform:'translateX(-'+Math.round(pull*.5)+'px) scale(1.08,.98)',offset:.43},rest];
+ if(motion==='surge')return [rest,{transform:'translateX('+pull+'px) scale(.76,1.24)',offset:.2},{transform:'translateX(-'+half+'px) scale(1.38,.74)',offset:.48},{transform:'scale(.93,1.06)',offset:.72},rest];
+ return [rest,{transform:'translate('+pull+'px,-7px) scale(.96,1.12)',offset:.23},{transform:'translate(-'+half+'px,5px) scale(1.16,.86)',offset:.5},{transform:'scale(.98,1.03)',offset:.72},rest];
 }
 function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(!stage||!battle||!enemy||damage<=0)return;
  const fx=creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
  if(impact)impact.textContent=intent==='Standard attack'?enemy.name+' attacks':intent;
  if(img?.animate&&!ambientMotion.matches){
- const travel=Math.round(stage.clientWidth*.23);
- const poses=fx.motion==='lunge'?[{transform:'translate(0,0)'},{transform:'translate(-'+travel+'px,-9px) scale(1.13)',offset:.42},{transform:'translate(0,0)'}]:fx.motion==='swoop'?[{transform:'translate(0,0)'},{transform:'translate(-'+travel+'px,-22px)',offset:.45},{transform:'translate(0,0)'}]:fx.motion==='brace'?[{transform:'scale(1)'},{transform:'scale(.94,1.08)'},{transform:'scale(1)'}]:fx.motion==='cast'?[{filter:'brightness(1)'},{filter:'brightness(1.55)'},{filter:'brightness(1)'}]:[{transform:'translateX(0)'},{transform:'translateX(-'+Math.round(travel*.5)+'px) scale(1.08)'},{transform:'translateX(0)'}];
- img.animate(poses,{duration:360});
+  const travel=Math.round(stage.clientWidth*.23);
+  img.animate(creatureCounterPoses(fx.motion,travel),{duration:360});
  }
  combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380);
 }
