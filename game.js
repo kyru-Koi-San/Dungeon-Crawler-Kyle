@@ -4945,6 +4945,35 @@ function realisticSkeletonArt(e,frame=0){
  const sy=47+step;R(56,sy-2,3,12,'#725b43');P([[55,sy-3],[54,sy-23],[58,sy-28],[62,sy-23],[60,sy-3]],d);P([[56,sy-5],[56,sy-22],[58,sy-25],[60,sy-22],[58,sy-5]],'#a5a69a');R(56,sy-20,1,12,'#ded6ba');R(53,sy-3,11,3,'#8c7856');
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticSpiderArt(e,frame=0){
+ const phase=((frame%12)+12)%12,floor=state.floor,key='spider-real/'+floor+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#171b21',col=floorArtColors[floor-1]||'#687463',hi='#a9a18a';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const L=(a,b,w,v)=>{g.strokeStyle=v;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()};
+ // Alternating tetrapod gait; each leg has its own hip, knee and tarsus.
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+  const wave=Math.sin(t+((i+(side===1?1:0))%2)*Math.PI),lift=Math.max(0,Math.cos(t+i*Math.PI+(side===1?Math.PI:0))),root=[48+side*11,44+i*5],knee=[48+side*(25+i%2*4),22+i*14+Math.round(wave*4)],ankle=[48+side*(37-i%2*2),32+i*14+Math.round(wave*6-lift*4)],tip=[48+side*(43-i%2*3),36+i*14+Math.round(wave*6-lift*4)];
+  for(const [a,b,w] of [[root,knee,6],[knee,ankle,4],[ankle,tip,2]]){L(a,b,w+2,d);L(a,b,w,col);L([a[0],a[1]-1],[b[0],b[1]-1],1,hi)}
+  R(knee[0]-2,knee[1]-2,4,4,'#343b3e');R(knee[0]-1,knee[1]-1,2,1,hi);
+ }
+ // Separate abdomen and cephalothorax, with a narrow connecting pedicel.
+ P([[34,12],[48,7],[62,12],[70,25],[68,40],[59,49],[37,49],[28,40],[26,25]],d);
+ P([[36,15],[48,10],[60,15],[66,26],[64,38],[57,45],[39,45],[32,38],[30,26]],col);
+ P([[36,16],[48,12],[58,16],[62,23],[51,20],[40,22],[33,28]],hi);
+ P([[35,31],[48,35],[61,31],[61,38],[55,44],[41,44],[35,38]],'#383d40');
+ if(floor===5){for(let j=0;j<4;j++){R(37+j%2*2,23+j*4,20-j%2*4,1,'#c7b6a1')}}
+ else if(floor===7||floor===13){for(const [x,y] of [[36,22],[53,24],[42,32],[56,36]]){R(x,y,5,4,'#d0cab1');R(x+1,y+1,2,2,'#65756d')}}
+ else if(floor===10){P([[48,15],[54,24],[48,37],[42,24]],'#d18a49');R(47,22,2,9,'#f1b76b')}
+ else {P([[39,18],[48,25],[57,18],[52,29],[48,33],[44,29]],'#b4b09b')}
+ R(43,44,10,9,d);P([[37,47],[59,47],[65,57],[60,69],[48,74],[36,69],[31,57]],d);
+ P([[39,50],[57,50],[61,57],[57,66],[48,70],[39,66],[35,57]],col);
+ P([[38,53],[48,51],[58,53],[53,57],[43,57]],hi);
+ for(const [x,y,n] of [[39,58,2],[44,56,3],[49,56,3],[55,58,2],[42,62,1],[46,61,2],[51,61,2],[55,62,1]]){R(x-1,y-1,n+2,n+2,d);R(x,y,n,n,'#e5a65f')}
+ const bite=Math.round(Math.sin(t)*2);
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[4,67],[12,65],[16,71+bite],[10,81+bite],[5,84+bite],[8,75+bite]],d);P([[7,68],[11,68],[13,72+bite],[8,80+bite],[10,73+bite]],'#d6c7a5');g.restore()}
+ return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
@@ -4952,6 +4981,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='sewer-rat')return realisticRatArt(e,frame);
  if(!e.boss&&e.sprite==='mire-leprechaun')return realisticMireArt(e,frame);
  if(!e.boss&&e.sprite==='skeleton')return realisticSkeletonArt(e,frame);
+ if(!e.boss&&e.sprite==='spider')return realisticSpiderArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
