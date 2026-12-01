@@ -4816,6 +4816,34 @@ function paintTileDepth(x,y){
  ctx.fillStyle='#ffffff0b';
  if(south)ctx.fillRect(px,py+TILE-2,TILE,1);
 }
+function environmentWeather(chapter,floor){
+ if(chapter==='surface')return 'rain';
+ if(chapter!=='mine')return null;
+ return ['dust','drip','dust','sparks','dust','sparks','drip','dust','mist','embers','sparks','embers','drip','dust','mist','drip','mist','embers'][floor-1]||null;
+}
+function weatherParticle(kind,seed,time,reduced){
+ const p=reduced?(seed%19)/19:(time+seed*.137)%1;
+ if(kind==='rain')return {x:Math.floor((seed%23+8*p)%24),y:Math.floor(p*23),w:1,h:5,alpha:.13};
+ if(kind==='drip')return {x:seed%23,y:Math.floor(p*24),w:1,h:3,alpha:.25*Math.sin(p*Math.PI)};
+ if(kind==='embers')return {x:Math.floor(seed%17+Math.sin(p*6)*3+3),y:Math.floor(23*(1-p)),w:2,h:2,alpha:.45*Math.sin(p*Math.PI)};
+ if(kind==='sparks')return {x:Math.floor(seed%18+4*p),y:Math.floor(seed%18+4*p),w:2,h:1,alpha:p<.22?.5*(1-p/.22):0};
+ if(kind==='mist')return {x:Math.floor(p*10),y:seed%19,w:12,h:3,alpha:.09*Math.sin(p*Math.PI)};
+ return {x:Math.floor(p*20),y:Math.max(0,Math.floor(seed%19+3*Math.sin(p*6))),w:1,h:1,alpha:.22*Math.sin(p*Math.PI)};
+}
+function drawEnvironmentWeather(camX,camY,zoom,now){
+ const kind=environmentWeather(state.chapter,state.floor);if(!kind||state.chapter==='surface'&&!state.introComplete)return;
+ const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
+ const color=({rain:'#9ab4c5',drip:'#92c2ca',embers:'#f1a35c',sparks:'#d5d6b1',mist:'#adc8d0',dust:'#b6a48a'})[kind],reduced=ambientMotion.matches;
+ ctx.save();ctx.fillStyle=color;
+ for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+  if(!seen[y]?.[x]||tile(x,y)!==1)continue;
+  const seed=(Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(state.floor,83492791))>>>0;
+  if(seed%(kind==='rain'?3:11)!==0)continue;
+  const p=weatherParticle(kind,seed,now/(kind==='rain'?850:2400),reduced);
+  if(p.alpha<=0)continue;ctx.globalAlpha=p.alpha;ctx.fillRect(x*TILE+4+p.x,y*TILE+3+p.y,p.w,p.h);
+ }
+ ctx.restore();
+}
 function drawAmbient(camX,camY,zoom,now){
  if(state.chapter!=='mine')return;
  const width=canvas.width/zoom,height=canvas.height/zoom,color=ambientColors[state.floor-1]||ambientColors[0];
@@ -4864,6 +4892,7 @@ let camX=cameraX*TILE-canvas.width/(2*zoom)+TILE/2,camY=cameraY*TILE-canvas.heig
 paintFieldLighting(camX,camY,zoom,now);
 drawRelay();
 drawAmbient(camX,camY,zoom,now);
+drawEnvironmentWeather(camX,camY,zoom,now);
 const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoom)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom;
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
