@@ -4631,6 +4631,32 @@ function pitBattleBackdrop(floor){
  for(const x of [14,226]){R(x-3,19,6,30,'#332927');R(x-5,16,10,10,'#e87936');R(x-2,12,4,12,'#ffd080')}
  g.textAlign='center';g.font='bold 9px monospace';g.fillStyle='#ebc994';g.fillText('THE IRON PIT',120,15);arenaArt.set(key,c);return c;
 }
+function guardianArenaArchitecture(g,kind,accent){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const P=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const L=(x,y,a,b,c)=>{g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()};
+ const dark='#171820';
+ if(kind===0){ // industrial prison: gantry and suspended chains
+  R(0,0,240,12,dark);R(0,9,240,3,'#76644b');
+  for(let x=12;x<240;x+=24){P([[x,12],[x+12,12],[x+6,23]],'#544638');for(let y=15;y<48;y+=6){R(x+4,y,4,5,dark);R(x+5,y+1,2,3,accent)}}
+  for(let y=76;y<120;y+=9){R(0,y,22,2,'#716047');R(218,y,22,2,'#716047')}
+ }else if(kind===1){ // organic hatchery: ribbed cavern and clustered eggs
+  for(let x=0;x<240;x+=30){P([[x,0],[x+26,0],[x+18,13],[x+12,31],[x+8,13]],'#24352e');L(x+8,2,x+12,27,'#60745b')}
+  for(const side of [0,1])for(let i=0;i<6;i++){const x=side?214-i*4:8+i*4,y=82+(i%3)*7;P([[x,y],[x+4,y-6],[x+8,y],[x+6,y+5],[x+2,y+5]],'#53664b');R(x+3,y-2,2,3,accent)}
+ }else if(kind===2){ // shattered palace: vaulted glass and scattered shards
+  for(let x=0;x<240;x+=60){P([[x,0],[x+60,0],[x+30,27]],'#192839');L(x,0,x+30,27,'#57778f');L(x+60,0,x+30,27,'#57778f')}
+  for(let i=0;i<10;i++){const x=i<5?8+i*9:190+(i-5)*9,y=92+i%3*6;P([[x,y],[x+7,y-8],[x+5,y+2]],i%2?'#769bb3':'#3c566e')}
+ }else if(kind===3){ // furnace cathedral: chimney arches and slag channels
+  for(const x of [0,192]){P([[x,0],[x+48,0],[x+42,12],[x+8,12]],'#25191c');for(let j=0;j<4;j++)R(x+5+j*10,3,3,6,'#b85d36')}
+  for(const x of [3,217]){P([[x,73],[x+12,73],[x+20,120],[x,120]],'#6d3026');L(x+6,74,x+12,119,'#ed793a')}
+ }else if(kind===4){ // tribunal: monumental columns and stepped dais
+  for(const x of [4,66,164,226]){R(x,0,9,68,'#252330');R(x+2,4,2,57,'#8a789d');R(x-2,0,13,4,accent)}
+  for(let i=0;i<3;i++){R(76-i*7,65+i*3,88+i*14,3,'#272330');R(78-i*7,65+i*3,84+i*14,1,'#776587')}
+ }else if(kind===5){ // ancient bell tower: tall ribs and concentric stonework
+  for(let x=0;x<240;x+=48){P([[x,0],[x+48,0],[x+24,16]],'#332d22');L(x,0,x+24,16,'#8c794a');L(x+48,0,x+24,16,'#8c794a')}
+  for(let i=0;i<4;i++){g.strokeStyle=i%2?'#77643f':'#51462e';g.beginPath();g.ellipse(120,101,68+i*15,8+i*3,0,0,Math.PI*2);g.stroke()}
+ }
+}
 function guardianArenaScenery(g,kind,accent){
  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  const P=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -4680,6 +4706,9 @@ function battleBackdrop(floor,boss=false){
  }
  }
  if(theme){
+
+  // Each guardian has a distinct architectural silhouette behind its existing props.
+  guardianArenaArchitecture(g,theme.kind,accent);
   guardianArenaScenery(g,theme.kind,accent);
   // Low-resolution, cached arena framing; keep the combatant silhouettes readable.
   for(const x of [3,222]){R(x,0,15,70,'#11151b');R(x+2,4,11,61,pal[0]);R(x+2,4,2,61,pal[1]);R(x-2,65,19,6,pal[2]);R(x,1,15,3,accent)}
