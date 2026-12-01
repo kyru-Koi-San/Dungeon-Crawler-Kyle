@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.7)
+## Current counts (0.46.8)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.7
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.8
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -292,3 +292,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.46.6: 7a2bf0c04c311a7895bc8565fc65fb561363204a — redraw five early-floor enemy families (drain rat, tunnel goblin, pack llama, flood grub, mire leprechaun) as 64×64 sprites with four animation frames. Syntax and 20 mock sprite configurations (492 drawing operations) passed. Existing floor-three and guardian art retained; 06.01–06.03 remain in development pending remaining legacy creature redesigns and visual/runtime acceptance. No enemy stat or loot changes.
 
 - 0.46.7: c4a70f97d69f1df549e12723e04eb3ffa79a543c — seven deep-floor legacy enemy families redesigned in 64×64 sprites, four frames, distinct anatomy and equipment, floor-specific accents. Syntax and 420 mocked sprite configurations across floors 4–18 passed (14,764 drawing operations). 06.01–06.03 remain in development pending further guardian, attack animation and visual/runtime acceptance. Existing stats and loot unchanged.
+
+- 0.46.8: 992e73db3f703c803008f9ab5539481c29b8e915 — differentiated seven encounter counterattack motion profiles with anticipation, recoil, recovery, species-specific ranged/magical/organic/heavy effects and existing reduced-motion handling. Syntax and 308 isolated species/intent/viewport keyframe checks passed. 06.01–06.03 remain in development pending guardian artwork and visual/runtime acceptance. Combat timing and damage unchanged.
