@@ -2391,6 +2391,17 @@ const extraFloorMobs=[["Scrap beetle","beetle"],["Spillway eel","eel"],["Cage di
 const newSpecies=[
  ['Rust mite','rust-mite'],['Mire toad','mire-toad'],['Rail hound','rail-hound'],['Signal drone','signal-drone'],['Ink ooze','ink-ooze'],['Copper golem','copper-golem'],['Sluice crab','sluice-crab'],['Rope stalker','rope-stalker'],['Prism moth','prism-moth'],['Ember salamander','ember-salamander'],['Ticket automaton','ticket-automaton'],['Ash jackal','ash-jackal'],['Salt crawler','salt-crawler'],['Beacon drone','beacon-drone'],['Judgment golem','judgment-golem'],['Blackwater toad','blackwater-toad'],['Crypt moth','crypt-moth'],['Resonance automaton','resonance-automaton']
 ];
+// Whole defeated creatures are inert inventory collectibles, not active enemies.
+const creatureCollectibles=Object.freeze(Object.fromEntries(
+ [...floorMobs.flat(),...extraFloorMobs,...newSpecies].filter(([name,sprite])=>!['goblin','archer','shaman','mire-leprechaun','skeleton','wraith','bone-champion'].includes(sprite)).map(([name,sprite])=>[sprite,name])
+));
+for(const [sprite,name] of Object.entries(creatureCollectibles)){
+ supplies['creature-'+sprite]={name:'Preserved '+name.toLowerCase(),icon:'▣',desc:'Whole defeated creature, preserved by the dungeon inventory system. Inert collectible; sell at a city exchange.'};
+}
+function wholeCreatureItem(e){
+ if(!e||e.type!=='enemy'||e.alive!==false||e.boss||e.localBoss||e.chief||e.hostileCrawler||e.hatchling||e.passiveGrub||!Object.hasOwn(creatureCollectibles,e.sprite))return null;
+ return 'creature-'+e.sprite;
+}
 function speciesFamily(sprite){if(/mite|crab|crawler/.test(sprite))return 'shell';if(/hound|jackal|salamander|stalker|toad/.test(sprite))return 'beast';if(/drone|automaton|golem/.test(sprite))return 'machine';if(/moth/.test(sprite))return 'wing';return 'ooze'}
 function newSpeciesIntent(sprite,turn){
  if(!newSpecies.some(p=>p[1]===sprite))return null;
@@ -2831,6 +2842,8 @@ function hatchGrub(parent){
 function marketResale(item,floor){
  if(item.id==='meth-cargo')return floor*5;
  if(item.id==='tonic')return 7;
+ if(item.id.startsWith('creature-')&&Object.hasOwn(creatureCollectibles,item.id.slice(9)))return 18+Math.min(18,Math.max(1,floor))*2;
+ if(item.id.startsWith('specimen-')&&Object.hasOwn(supplies,item.id))return 12+Math.min(18,Math.max(1,floor));
  if(item.slot){const rank=Math.max(1,Math.min(5,item.rank||1));return 5+rank*rank*3;}
  return Math.max(1,3+(item.rank||1)*4);
 }
@@ -5299,6 +5312,7 @@ function startLoot(containers,owner){
     source.contents??=index<0?[{id:'box-Bronze',qty:1}]:[{id:'gold',qty:5+Math.floor(Math.random()*10)},{id:Math.random()<.5?'tonic':'torch',qty:1}];
     if(index>=0&&!source.rareMaterialRolled){source.rareMaterialRolled=true;const rare=rareCorpseMaterial(source,state.floor);if(rare)source.contents.push({id:rare,qty:1});}
     if(index>=0&&!source.specimenRolled){source.specimenRolled=true;const id=creatureSpecimen(source);if(id)source.contents.push({id,qty:1});}
+    if(index>=0&&!source.wholeCreatureRolled){source.wholeCreatureRolled=true;const id=wholeCreatureItem(source);if(id)source.contents.push({id,qty:1});}
     for(const item of source.contents)rows.push({...item,itemName:item.name,index,name,key:String(rows.length)});
   }
   if(!rows.length)return;
