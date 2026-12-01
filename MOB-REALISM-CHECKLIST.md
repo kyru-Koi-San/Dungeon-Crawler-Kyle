@@ -4,10 +4,10 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 
 | Requirement | Status |
 |---|---|
-| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun and skeleton |
-| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun and skeleton |
-| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading |
-| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk |
+| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton and spider |
+| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton and spider |
+| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton |
+| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait |
 | Species-specific attacks | Pending |
 | Wounds and damage reactions | Pending |
 | Death animations and corpses | Pending |
@@ -15,7 +15,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Shadows and dynamic lighting | Pending |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
-Next: spiders, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
+Next: armored champions and archers, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
 
 Goblin source commit: 209e0e82c2c97314b21d81af9db0eba0ef675a9e. Variant selection is based on name and floor, so same-name mobs may still look alike. Runtime visual acceptance remains pending.
 
@@ -26,3 +26,5 @@ Rat source commit: aa86c01358431f077e4ec3d21470a6aab66a0f8a. Twelve cached scurr
 Mire leprechaun source commit: 45b27e37e310d003ed273d8c0fdb975721ea43a9. Twelve cached shuffle poses, three visual variants and ragged clothing integrated. Same-name enemies may share variants. Disease mechanics unchanged; runtime and visual acceptance pending.
 
 Skeleton source commit: fc6246713434bd39d28829dc418600612f9f2321. Twelve cached poses, articulated limbs, rib cage and floor-specific cloth integrated for non-guardian skeleton sprites. Armored champion and archer variants remain separate. Runtime and visual acceptance pending.
+
+Spider source commit: 6954cfdd4104573415d6d7b042cef8f98b57c7c2. Eight articulated legs, twelve cached poses, separate body regions, moving fangs and floor-specific markings integrated for non-guardian spider sprites. Runtime and visual acceptance pending.
