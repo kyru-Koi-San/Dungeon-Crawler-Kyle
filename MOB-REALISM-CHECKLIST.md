@@ -4,18 +4,18 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 
 | Requirement | Status |
 |---|---|
-| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat and eel |
-| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat and eel |
-| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton champion armor and archer and shaman clothing, translucent wraith robes and bat wing membranes and eel skin |
-| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait; champion, archer and shaman twelve-phase walk; wraith twelve-phase drift; bat twelve-phase flight; eel twelve-phase swim |
-| Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose |
+| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel and scorpion |
+| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel and scorpion |
+| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton champion armor and archer and shaman clothing, translucent wraith robes and bat wing membranes eel skin and scorpion exoskeleton |
+| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait; champion, archer and shaman twelve-phase walk; wraith twelve-phase drift; bat twelve-phase flight; eel twelve-phase swim; scorpion twelve-phase gait |
+| Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose |
 | Wounds and damage reactions | Pending |
 | Death animations and corpses | Pending |
 | Species size differences | Pending |
 | Shadows and dynamic lighting | Pending |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
-Next: scorpions and beetles, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
+Next: beetles and mimics, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
 
 Goblin source commit: 209e0e82c2c97314b21d81af9db0eba0ef675a9e. Variant selection is based on name and floor, so same-name mobs may still look alike. Runtime visual acceptance remains pending.
 
@@ -40,3 +40,5 @@ Wraith source commit: e958d7a641b1db845c3f4daff6b35a372061b25e. Twelve cached sp
 Bat source commit: e165a37eeaea56fe802e879560071a09e0d1f556. Twelve cached flight poses, articulated membranes, floor-specific colors and overworld diving pose integrated. Bat and wraith frames advance by the render clock with reduced-motion support. Runtime and visual acceptance pending.
 
 Eel source commit: b8ce6c7343ed475dcfbda664d0b2e257190decaf. Twelve cached swimming poses, eighteen-point continuous body contour, fins, floor-specific palettes and overworld bite pose integrated. Runtime and visual acceptance pending.
+
+Scorpion source commit: 31c7b1ec3c406a3217167020817f8dcdb8ec0336. Twelve cached crawling poses, eight legs, animated pincers, five tail segments and overworld stinger pose integrated. Runtime and visual acceptance pending.
