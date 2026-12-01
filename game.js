@@ -874,6 +874,15 @@ function sanctuaryResidents(h=state.hall){
  return q.residents.filter(p=>p.wing===h.wing&&!p.recruited).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:state.collapseLeft<=300?'The recap is live. We should leave enough time to reach the stairs.':base.line}});
 }
 function residentTile(wing,x,y){return x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6)&&!sanctuaryWings[wing]?.furniture.some(([a,b])=>a===x&&b===y)}
+// Route residents around furniture instead of greedily walking into corners.
+function residentRoute(wing,x,y,goal,occupied){
+ const queue=[{x,y,first:null}],seen=new Set([x+','+y]);let best=null,score=Infinity;
+ for(let i=0;i<queue.length;i++){const p=queue[i],d=Math.abs(p.x-goal[0])+Math.abs(p.y-goal[1]);
+  if(residentTile(wing,p.x,p.y)&&!occupied(p.x,p.y,wing)&&d<score){best=p;score=d;if(d===0)break}
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=p.x+dx,ny=p.y+dy,key=nx+','+ny;if(seen.has(key)||!residentTile(wing,nx,ny)||occupied(nx,ny,wing))continue;seen.add(key);queue.push({x:nx,y:ny,first:p.first||[nx,ny]})}
+ }
+ return best?.first||null;
+}
 function advanceSanctuaryResidents(dt){
  const h=state.hall,q=h&&state.sanctuaries?.[h.index];if(!q||modalOpen()||state.dead)return;
  if(!q.residents){sanctuaryResidents({...h,wing:'dorm'});if(!q.residents)return}
@@ -885,9 +894,8 @@ function advanceSanctuaryResidents(dt){
  const occupied=(x,y,wing)=>q.residents.some(v=>v!==p&&!v.recruited&&v.wing===wing&&v.x===x&&v.y===y)||(h.wing===wing&&(h.x===x&&h.y===y||step?.nx===x&&step?.ny===y));
  if(target!==p.wing){const spot=[[5,7],[7,7],[4,7],[8,7]].find(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));if(spot){p.wing=target;delete p.walkVisual;p.facing='down';p.flip=false;[p.x,p.y]=spot}continue}
  const seat=residentSeats[i],goal=target==='lounge'&&state.collapseLeft<=300?seat:base.rooms[0]===target?seat:[5+i%3,3+i%2];
- const candidates=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>residentTile(target,x,y)&&!occupied(x,y,target));
- candidates.sort((a,b)=>Math.hypot(a[0]-goal[0],a[1]-goal[1])-Math.hypot(b[0]-goal[0],b[1]-goal[1]));
- if(candidates.length&&(!residentTile(target,p.x,p.y)||Math.hypot(candidates[0][0]-goal[0],candidates[0][1]-goal[1])<Math.hypot(p.x-goal[0],p.y-goal[1]))){const [nx,ny]=candidates[0];p.walkVisual={x:p.x,y:p.y,at:performance.now()};p.facing=nx!==p.x?'side':ny<p.y?'up':'down';p.flip=nx<p.x;[p.x,p.y]=[nx,ny]}
+ const next=residentRoute(target,p.x,p.y,goal,occupied);
+ if(next){const [nx,ny]=next;p.walkVisual={x:p.x,y:p.y,at:performance.now()};p.facing=nx!==p.x?'side':ny<p.y?'up':'down';p.flip=nx<p.x;[p.x,p.y]=[nx,ny]}
  }
 }
 function guildStation(){const h=state.hall;if(!h)return;const wing=sanctuaryWing();if(wing)return [...wing.stations,...sanctuaryResidents(h)].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0];const t=hallStyles[hallTheme(h)],rowan=rowanPosition();return [...guildStations.filter(s=>s.kind!=='master'),{...rowan,kind:'master',label:'Talk'},{x:t.x,y:t.y,kind:"discovery",label:t.object}].filter(s=>Math.hypot(s.x-h.x,s.y-h.y)<=1.6).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]}
@@ -1169,7 +1177,7 @@ function hallInteract(){
 }
 function sanctuaryResidentVisual(p,now,reduced){
  const m=p.walkVisual,age=m?now-m.at:9999,t=reduced||age<0?1:Math.min(1,age/240);
- return {x:m&&t<1?m.x+(p.x-m.x)*t:p.x,y:m&&t<1?m.y+(p.y-m.y)*t:p.y,dir:p.facing||'down',flip:!!p.flip,frame:t<1?Math.floor(t*8):0};
+ return {x:m&&t<1?m.x+(p.x-m.x)*t:p.x,y:m&&t<1?m.y+(p.y-m.y)*t:p.y,dir:p.facing||'down',flip:!!p.flip,frame:t<1?Math.floor(t*16)%16:0,idle:t>=1&&!reduced?Math.sin(now/480+(p.seed||0))*.65:0,activity:t<1?'walking':({dorm:'resting',lounge:'watching',kitchen:'eating',wash:'washing',storage:'sorting'})[p.wing]||'resting'};
 }
 function sanctuaryInteriorDetails(g,h){
  const R=(x,y,w,j,c)=>{g.fillStyle=c;g.fillRect(x,y,w,j)},phase=ambientMotion.matches?0:Math.floor(performance.now()/150);
@@ -1193,7 +1201,9 @@ function drawSanctuaryWing(g,wing,h,x,y){
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
- sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);g.drawImage(crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{}),-12,0,24,32);g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)}
+ sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
+ if(v.activity!=='walking'){const phase=ambientMotion.matches?0:Math.sin(performance.now()/340+p.seed);if(v.activity==='eating'){g.fillStyle='#c5a778';g.fillRect(6,16+phase,5,4);}else if(v.activity==='sorting'){g.fillStyle='#b49d76';g.fillRect(6,18+phase,5,4)}else if(v.activity==='washing'){g.fillStyle='#a5d2d5';g.fillRect(8,17+phase,2,2)}}
+ g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)}
  for(const st of wing.stations){g.font='bold 10px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(st.kind==='tv'&&recapAvailable()?'TV LIVE':st.label.toUpperCase(),st.x*32+16,st.y*32-4)}
  g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(wing.name.toUpperCase(),208,30);g.fillText('RETURN TO MAIN HALL',208,300);
  drawHero(x,y);for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
