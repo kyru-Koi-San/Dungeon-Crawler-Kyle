@@ -1612,6 +1612,12 @@ function drawGuildEntrance(q){
   ctx.restore();
 }
 const supplies={
+ 'specimen-fang':{name:'Creature fang',icon:'†',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
+ 'specimen-shell':{name:'Carapace fragment',icon:'▧',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
+ 'specimen-wing':{name:'Preserved wing',icon:'≈',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
+ 'specimen-core':{name:'Dormant machine core',icon:'◆',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
+ 'specimen-ooze':{name:'Sealed ooze sample',icon:'◉',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
+ 'specimen-grub':{name:'Preserved grub specimen',icon:'▣',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
  'silk-fiber':{name:'Silk fiber',icon:'≈',desc:'Rare spider silk for reinforced armor.'},
  'echo-dust':{name:'Echo dust',icon:'✧',desc:'Spectral residue for magical gear.'},
  'tempered-alloy':{name:'Tempered alloy',icon:'▧',desc:'Rare metal from armored creatures and caches.'},
@@ -2298,6 +2304,12 @@ const rareMaterialRules=[
  {id:'venom-crystal',floor:10,sprites:['scorpion','spider'],chance:.28},
  {id:'brine-pearl',floor:13,sprites:['eel','spider'],chance:.32}
 ];
+function creatureSpecimen(e,roll=Math.random){
+ if(!e||e.type!=='enemy'||e.alive!==false||e.boss||e.hostileCrawler||e.hatchling||e.passiveGrub)return null;
+ const sprite=e.sprite||'';
+ const id=/grub/.test(sprite)?'specimen-grub':/drone|automaton|golem/.test(sprite)?'specimen-core':/ooze|mimic/.test(sprite)?'specimen-ooze':/bat|moth/.test(sprite)?'specimen-wing':/beetle|scorpion|spider|mite|crab|salt-crawler/.test(sprite)?'specimen-shell':/rat|dingo|hound|jackal|eel|toad|salamander|stalker/.test(sprite)?'specimen-fang':null;
+ return id&&roll()<(e.dread?.35:.12)?id:null;
+}
 function rareCorpseMaterial(e,floor,roll=Math.random){
  if(!e||e.type!=='enemy'||e.boss||e.hatchling||e.passiveGrub||e.hostileCrawler)return null;
  for(const r of rareMaterialRules.filter(r=>floor>=r.floor&&r.sprites.includes(e.sprite)).reverse())if(roll()<r.chance)return r.id;
@@ -5286,6 +5298,7 @@ function startLoot(containers,owner){
   for(const {source,name,index} of containers){
     source.contents??=index<0?[{id:'box-Bronze',qty:1}]:[{id:'gold',qty:5+Math.floor(Math.random()*10)},{id:Math.random()<.5?'tonic':'torch',qty:1}];
     if(index>=0&&!source.rareMaterialRolled){source.rareMaterialRolled=true;const rare=rareCorpseMaterial(source,state.floor);if(rare)source.contents.push({id:rare,qty:1});}
+    if(index>=0&&!source.specimenRolled){source.specimenRolled=true;const id=creatureSpecimen(source);if(id)source.contents.push({id,qty:1});}
     for(const item of source.contents)rows.push({...item,itemName:item.name,index,name,key:String(rows.length)});
   }
   if(!rows.length)return;
