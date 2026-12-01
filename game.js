@@ -4826,9 +4826,39 @@ function realisticGoblinArt(e,frame=0){
  R(47,42-stride,3,10,'#65513d');P([[46,43-stride],[45,30-stride],[49,23-stride],[53,28-stride],[52,42-stride]],dark);P([[47,40-stride],[47,31-stride],[49,26-stride],[51,29-stride],[50,40-stride]],'#9da39b');R(48,31-stride,1,8,'#d1d2ba');R(45,42-stride,8,2,'#a38a5f');
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticGrubArt(e,frame=0){
+ // Twelve cached poses form a traveling peristaltic wave, not independent bouncing blocks.
+ const phase=((frame%12)+12)%12,passive=!!e.passiveGrub,key='grub-real/'+Number(passive)+'/'+phase;
+ const old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=80;c.height=64;const g=c.getContext('2d');
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const dark='#1b2525',shadow='#48594c',skin=passive?'#a8b18c':'#87946e',light=passive?'#d9d8b2':'#bbc59a',t=phase*Math.PI/6;
+ const seg=[];
+ for(let i=0;i<7;i++){const wave=Math.sin(t-i*.83),x=6+i*8+Math.round(Math.cos(t-i*.83)*2),y=40-Math.round(wave*3),h=11+Math.round(Math.sin(i*Math.PI/7)*5);seg.push({x,y,h,wave})}
+ // First paint the soft belly and overlapping prolegs; the cuticle occludes their roots.
+ for(const {x,y,wave} of seg){const foot=54-Math.round(Math.max(0,wave)*4);P([[x+2,y],[x+8,y],[x+8,foot-2],[x+10,foot],[x+3,foot],[x+1,foot-3]],dark);R(x+3,foot-3,5,2,'#8e7770')}
+ for(let i=0;i<seg.length;i++){const {x,y,h}=seg[i],top=y-h,bottom=y+8;
+  P([[x-3,y],[x-1,top+4],[x+4,top],[x+9,top+1],[x+13,top+7],[x+13,y+4],[x+9,bottom],[x+2,bottom],[x-2,y+4]],dark);
+  P([[x-1,y],[x+1,top+5],[x+5,top+2],[x+9,top+3],[x+11,top+8],[x+11,y+3],[x+8,bottom-2],[x+3,bottom-2]],skin);
+  P([[x+1,y+1],[x+5,y+3],[x+10,y],[x+8,bottom-2],[x+3,bottom-2]],shadow);
+  R(x+3,top+4,6,2,light);R(x+2,top+7,3,1,'#e4ddba');R(x+8,y-3,2,3,'#475e50');R(x+9,y-2,1,1,'#a6b18b');
+  if(i>0){R(x,top+6,1,8,'#60705b');R(x+1,top+8,1,5,'#9fae85')}
+ }
+ const y=seg[6].y,open=passive?0:Math.max(0,Math.round(Math.sin(t)*2));
+ P([[57,y-12],[66,y-16],[73,y-10],[75,y-1],[71,y+7],[62,y+9],[55,y+2]],dark);
+ P([[58,y-10],[66,y-13],[71,y-8],[72,y],[68,y+5],[62,y+6],[57,y]],'#766a50');
+ P([[59,y-9],[66,y-11],[70,y-7],[65,y-6],[60,y-3]],'#a69b71');
+ R(66,y-5,3,2,'#252626');R(67,y-5,1,1,passive?'#c6c3a0':'#e6af6a');
+ P([[70,y-4],[77,y-5-open],[79,y-2-open],[74,y+1],[71,y]],dark);
+ P([[70,y+1],[76,y+3+open],[78,y+6+open],[74,y+7],[69,y+4]],dark);
+ R(74,y-3-open,3,1,'#c7b491');R(73,y+4+open,3,1,'#c7b491');
+ return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
+ if(!e.boss&&e.sprite==='flood-grub')return realisticGrubArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
@@ -5000,7 +5030,7 @@ function drawEnemy(e){
   ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
-  if(rat||base==='pack-llama'||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
+  if(rat||base==='flood-grub'||base==='pack-llama'||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
   if(!ambientMotion.matches&&!e.hostileCrawler){
     const idle=progress>=1?Math.sin(now/380+e.x*1.7+e.y*.9):0;
     const spectral=/wraith|ghost|phantom|specter/.test(base), ooze=/grub|slime|ooze/.test(base), insect=/spider|beetle|scorpion|mite/.test(base);
