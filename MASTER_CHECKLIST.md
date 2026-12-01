@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.9)
+## Current counts (0.47.0)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.9
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.0
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -296,3 +296,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.46.8: 992e73db3f703c803008f9ab5539481c29b8e915 — differentiated seven encounter counterattack motion profiles with anticipation, recoil, recovery, species-specific ranged/magical/organic/heavy effects and existing reduced-motion handling. Syntax and 308 isolated species/intent/viewport keyframe checks passed. 06.01–06.03 remain in development pending guardian artwork and visual/runtime acceptance. Combat timing and damage unchanged.
 
 - 0.46.9: 9fb40a509ee3c729cfaf2c97d7df875a762aab35 — six main guardian sprite designs at 96×96 with four frames, signature silhouettes and equipment. Syntax and 24 mocked sprite configurations (844 drawing operations) passed. 07.03 remains in development pending boss environment and ability presentation, and visual/runtime acceptance. Boss statistics and rewards unchanged.
+
+- 0.47.0: eed625607165a313bad5df56d35e1ddbefe2c873 — six guardian combat backdrops expanded with signature architecture, scenery, floor markings and cached accent illumination. Syntax and 213 mock drawing operations across six arenas passed. 07.03 remains in development: overworld arena geometry, guardian-specific ability presentation and visual/runtime acceptance outstanding. Combat statistics and rewards unchanged.
