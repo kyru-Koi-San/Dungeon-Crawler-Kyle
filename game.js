@@ -1189,10 +1189,38 @@ function sanctuaryInteriorDetails(g,h){
  if(h.wing==='storage'){R(328,166,16,12,'#344950');R(330,168,12,6,'#83b2a1')}
  if(h.wing==='dorm'){for(const x of [96,288]){R(x+5,132,22,22,'#677f82');for(let i=0;i<3;i++)R(x+7,135+i*6,18,1,'#8caaa3');R(x+3,156,26,3,'#533d32')}}
 }
+// Furniture artwork stays inside the existing blocked tile footprints.
+function sanctuaryFurnitureDetail(g,kind,a,b){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(a*32+x,b*32+y,w,h)};
+ if(kind==='dorm'){
+  if(a===3||a===9){R(4,4,24,25,'#29272d');R(6,5,20,23,'#746d64');R(7,6,18,6,'#ded4be');R(8,7,16,3,'#bcb39e');R(6,13,20,13,'#52666c');for(let i=0;i<3;i++)R(7,15+i*4,18,1,'#7a9291');R(6,25,20,2,'#3c5058');R(4,28,24,1,'#b49a73')}
+  else{R(4,4,24,25,'#382f2d');R(6,6,20,7,'#8b7058');R(6,15,20,11,'#6a5747');R(13,9,6,1,'#cbb187');R(13,19,6,1,'#cbb187')}
+ }else if(kind==='lounge'){
+  if(a===6&&b===2){R(0,0,32,2,'#a7b2b2');R(2,18,28,2,'#161b23');R(12,20,8,3,'#5c5b58');R(25,18,2,1,'#8aca9d')}
+  else{R(2,4,28,25,'#39323e');R(4,5,24,8,'#9a7884');R(4,14,24,11,'#67505d');R(2,14,3,12,'#b08b90');R(27,14,3,12,'#b08b90');R(7,23,18,1,'#ad8992');R(15,14,1,9,'#483944')}
+ }else if(kind==='kitchen'){
+  if(b===2){R(2,3,28,25,'#4a3e36');R(3,4,26,12,'#a09279');R(4,17,24,9,'#735946');R(15,17,1,9,'#3f3631');R(10,19,3,1,'#c4b492');R(20,19,3,1,'#c4b492');if(a===3){R(6,5,20,10,'#30363b');for(const x of [8,19]){R(x,7,5,5,'#646b6a');R(x+1,8,3,3,'#272d33')}}else if(a===2){R(7,6,18,8,'#59696b');R(9,7,14,6,'#34464c');R(16,3,2,5,'#b9bdb4')}else{R(9,6,6,8,'#60504a');R(10,4,4,2,'#bca87f');R(18,7,7,6,'#cab78b')}}
+  else{R(3,4,26,23,'#5a4437');R(4,5,24,17,'#a3835e');R(5,6,22,1,'#ceb08a');R(7,10,9,8,'#ddd0ad');R(9,12,5,4,'#9b7449');R(21,10,3,7,'#5d6764')}
+ }else if(kind==='wash'){
+  if(b===2){R(2,2,28,28,'#708d91');R(4,4,24,23,'#384f57');R(5,5,22,2,'#bbc8c4');R(5,6,2,19,'#b0c6c4');R(23,6,3,19,'#789fa4');R(13,17,6,5,'#293e46');R(15,18,2,3,'#819394');R(16,7,2,6,'#c4d1c9')}
+  else{R(3,5,26,22,'#4b6268');R(4,5,24,9,'#d0d7cd');R(8,6,16,6,'#81999c');R(14,3,3,4,'#c2ceca');R(6,16,20,9,'#78918f');R(15,17,1,8,'#3d555c')}
+ }else if(kind==='storage'){
+  R(3,3,26,26,'#332c2a');R(5,5,22,22,'#777466');R(6,6,20,1,'#b6aa8c');R(6,15,20,1,'#353d3a');R(7,8,18,6,'#59635c');R(7,17,18,8,'#525b56');for(const y of [10,19]){R(13,y,6,2,'#c5b18d');R(23,y,1,3,'#a4a58c')}
+ }
+}
+function sanctuaryFloorDetails(g,kind){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ // Floor-only details are intentionally flat and do not add collision.
+ const rug=({dorm:'#514e4d',lounge:'#5e4c61',kitchen:'#64533e',wash:'#48636a',storage:'#43564e'})[kind]||'#514e4d';
+ R(177,105,62,145,'#201e2533');R(180,107,56,140,rug);R(183,109,50,136,'#a99b7840');R(186,112,44,130,rug);
+ for(let y=116;y<241;y+=12){R(187,y,42,1,'#b9aa8128');R(204,y,8,2,'#c2af8040')}
+ for(let x=20;x<396;x+=24){R(x,52,12,2,'#cab79322');R(x,260,12,2,'#15191e44')}
+}
 function drawSanctuaryWing(g,wing,h,x,y){
  const R=(a,b,w,j,c)=>{g.fillStyle=c;g.fillRect(a,b,w,j)};
  R(0,0,416,320,'#201e25');R(16,48,384,226,wing.color);
  for(let j=0;j<7;j++)for(let i=0;i<12;i++){R(16+i*32,48+j*32,31,1,'#27252b');R(16+i*32,48+j*32,1,31,'#27252b')}
+ sanctuaryFloorDetails(g,h.wing);
  R(16,12,384,43,'#343039');R(176,265,64,20,'#80745e');for(let i=0;i<12;i++){R(16+i*32,14,1,33,'#211f25');R(18+i*32,29,28,1,'#4a4247')}
  for(const [a,b] of wing.furniture){const px=a*32,py=b*32;
  if(h.wing==='dorm'&&(a===3||a===9)){R(px+3,py+2,26,28,'#322c30');R(px+5,py+4,22,22,'#8f9b9b');R(px+7,py+5,18,7,'#d2c9b4')}
@@ -1201,6 +1229,7 @@ function drawSanctuaryWing(g,wing,h,x,y){
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
+ for(const [a,b] of wing.furniture)sanctuaryFurnitureDetail(g,h.wing,a,b);
  sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
  if(v.activity!=='walking'){const phase=ambientMotion.matches?0:Math.sin(performance.now()/340+p.seed);if(v.activity==='eating'){g.fillStyle='#c5a778';g.fillRect(6,16+phase,5,4);}else if(v.activity==='sorting'){g.fillStyle='#b49d76';g.fillRect(6,18+phase,5,4)}else if(v.activity==='washing'){g.fillStyle='#a5d2d5';g.fillRect(8,17+phase,2,2)}}
  g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)}
