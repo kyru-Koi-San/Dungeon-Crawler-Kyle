@@ -4883,11 +4883,47 @@ function realisticRatArt(e,frame=0){
  g.restore();leg(27,0,false,true);leg(49,Math.PI,false,false);
  return retainArt(customEnemyArt,key,c,96);
 }
+function realisticMireArt(e,frame=0){
+ // A twelve-pose asymmetric shuffle, with a permanently stooped silhouette.
+ const phase=((frame%12)+12)%12,variant=(String(e.name||'mire').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+(e.dread?1:0))%3,key='mire-real/'+variant+'/'+phase;
+ const old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),t=phase*Math.PI/6;
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const d='#1c2422',skin=['#a0a17a','#969b76','#a5ab83'][variant],coat=['#455a45','#4a5140','#3e5750'][variant],hi='#79866a';
+ const step=Math.round(Math.sin(t)*3),bob=Math.round(Math.sin(t)*1.5);
+ // Uneven boots and bent knees: the trailing foot drags lower.
+ for(const [x,a,lift] of [[21,step,Math.max(0,Math.round(Math.cos(t)*2))],[36,-step,Math.max(0,Math.round(-Math.cos(t)))]]){P([[x,42],[x+8,42],[x+7+a,50],[x+5+a,56-lift],[x+10+a,59-lift],[x-2+a,59-lift],[x-3+a,55-lift],[x+a,49]],d);R(x+1+a,47,4,7,'#655b48');R(x-1+a,56-lift,9,2,'#8b755b')}
+ g.save();g.translate(0,bob);
+ P([[15,25],[23,22],[39,24],[47,34],[44,43],[47,49],[38,46],[35,50],[29,47],[23,50],[18,44],[13,36]],d);
+ P([[18,27],[25,25],[38,27],[44,34],[41,43],[43,46],[36,44],[34,47],[29,44],[24,47],[21,42],[16,35]],coat);
+ P([[22,27],[29,26],[27,36],[22,34]],hi);P([[35,27],[40,29],[36,39],[33,36]],'#293b33');
+ R(24,38,16,3,'#453a2d');R(29,38,5,3,'#b4a16a');R(30,39,3,1,d);
+ for(const [x,y] of [[19,32],[39,35],[24,43],[35,44]]){R(x,y,3,1,'#849077');R(x+1,y+1,1,2,'#26352d')}
+ // Long sleeves and knuckled hands; the staff moves with the right wrist.
+ P([[17,28],[11,31],[8,40+step],[10,46+step],[16,47+step],[19,42+step],[16,38],[22,32]],d);
+ P([[17,30],[13,33],[11,40+step],[13,43+step],[16,41+step],[16,36],[20,32]],coat);
+ R(11,42+step,5,4,skin);R(12,45+step,1,3,d);R(15,45+step,1,2,d);
+ P([[40,28],[47,29],[51,37-step],[48,44-step],[43,43-step],[43,37],[37,33]],d);R(44,37-step,5,5,skin);
+ R(49,19-step,3,39,'#493a2e');R(50,20-step,1,36,'#9d845f');
+ P([[45,18-step],[47,12-step],[54,11-step],[57,16-step],[54,22-step],[47,23-step]],d);P([[47,17-step],[49,14-step],[53,13-step],[55,16-step],[52,20-step],[48,20-step]],'#889a62');R(50,15-step,3,2,'#d4d9a1');
+ // Narrow face, sunken eyes, mottled skin and ragged beard beneath a collapsed hat.
+ P([[20,14],[25,9],[39,10],[45,16],[43,26],[36,31],[27,29],[19,22]],d);
+ P([[23,15],[27,12],[38,13],[42,17],[40,24],[35,28],[27,26],[22,21]],skin);
+ P([[22,21],[27,23],[29,29],[33,27],[36,31],[40,24],[37,22],[34,25],[29,24]],'#756247');
+ R(25,17,5,2,d);R(35,17,5,2,d);R(27,17,1,1,'#c7bc72');R(36,17,1,1,'#c7bc72');P([[31,17],[29,22],[34,23],[35,21]],'#b4b18a');
+ for(const [x,y] of [[23,20],[39,20],[26,24]]){R(x,y,2,1,'#6f705b');R(x+1,y-1,1,1,'#c0b996')}
+ P([[16,13],[20,11],[22,3],[36,2],[42,7],[43,12],[50,15],[44,18],[17,17],[12,15]],d);
+ P([[19,13],[23,11],[25,5],[35,4],[40,8],[40,13],[46,15],[18,15]],coat);R(23,10,17,3,'#82704b');R(30,10,5,3,'#b3a16a');R(31,11,3,1,d);
+ if(variant===1)R(22,23,2,3,'#a9905e');if(variant===2)R(37,6,2,5,'#a6a17b');
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
  if(!e.boss&&e.sprite==='flood-grub')return realisticGrubArt(e,frame);
  if(!e.boss&&e.sprite==='sewer-rat')return realisticRatArt(e,frame);
+ if(!e.boss&&e.sprite==='mire-leprechaun')return realisticMireArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
