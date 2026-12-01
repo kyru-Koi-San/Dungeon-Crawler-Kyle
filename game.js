@@ -4974,6 +4974,40 @@ function realisticSpiderArt(e,frame=0){
  for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[4,67],[12,65],[16,71+bite],[10,81+bite],[5,84+bite],[8,75+bite]],d);P([[7,68],[11,68],[13,72+bite],[8,80+bite],[10,73+bite]],'#d6c7a5');g.restore()}
  return retainArt(customEnemyArt,key,c,96);
 }
+function realisticChampionArt(e,frame=0){
+ const phase=((frame%12)+12)%12,floor=state.floor,key='champion-real/'+floor+'/'+Number(!!e.localBoss)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#181b21',metal='#626c70',hi='#b4b8ad',trim=floorArtColors[floor-1]||'#9c9274';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const plate=(x,y,w,h)=>{P([[x,y+3],[x+3,y],[x+w-3,y],[x+w,y+3],[x+w-1,y+h-3],[x+w-4,y+h],[x+3,y+h],[x,y+h-3]],d);P([[x+2,y+4],[x+4,y+2],[x+w-4,y+2],[x+w-2,y+4],[x+w-3,y+h-3],[x+3,y+h-2]],metal);R(x+4,y+3,w-8,2,hi);R(x+3,y+6,2,Math.max(1,h-9),'#838e8c');R(x+w-4,y+h-5,2,2,'#353c40')};
+ const step=Math.round(Math.sin(t)*4),bob=Math.round(Math.cos(t*2));
+ for(const sign of [-1,1]){const x=48+sign*10,k=x+sign*step,y=75-Math.max(0,Math.round(Math.cos(t)*sign*2));plate(x-6,51,13,15);plate(k-6,64,13,9);plate(k-5,72,11,Math.max(8,y-64));P([[k-7,y+6],[k+6,y+6],[k+10,y+12],[k-8,y+12]],d);R(k-6,y+7,13,3,metal)}
+ g.save();g.translate(0,bob);
+ P([[29,28],[68,28],[74,54],[62,62],[58,71],[48,66],[38,71],[32,62],[23,54]],d);
+ P([[33,32],[63,32],[68,52],[59,59],[55,66],[48,62],[40,66],[35,58],[28,52]],trim);
+ P([[32,29],[64,29],[69,38],[63,51],[48,57],[33,51],[27,38]],d);
+ P([[34,32],[62,32],[65,38],[60,48],[48,53],[36,48],[31,38]],metal);
+ P([[34,33],[48,36],[62,33],[60,39],[48,43],[36,39]],hi);R(46,39,3,12,'#414b50');
+ for(let i=0;i<3;i++){plate(35+i*2,49+i*4,26-i*4,6)}
+ R(35,59,26,4,'#49392d');R(45,59,6,4,trim);
+ for(const sign of [-1,1]){const x=48+sign*22,y=30;plate(x-9,y,18,13);plate(x+sign*3-6,y+10,12,13);plate(x+sign*3-6,y+21+sign*Math.round(step/2),12,12);R(x-3,y+31+sign*Math.round(step/2),7,5,'#383638')}
+ // Distinct helmets retain the silhouette of each floor's armored enemy.
+ P([[34,11],[40,6],[56,6],[63,13],[64,24],[58,32],[38,32],[32,24]],d);
+ P([[36,13],[41,9],[55,9],[60,14],[61,23],[56,29],[40,29],[35,23]],metal);
+ R(40,10,15,2,hi);R(37,18,22,4,d);R(40,19,5,1,'#e9b96b');R(51,19,5,1,'#e9b96b');R(46,15,3,13,trim);
+ for(let i=0;i<4;i++)R(41+i*4,25,1,3,d);
+ if(floor===6){for(const x of [34,59]){R(x,7,3,9,trim);R(x,5,3,3,'#e5bd77')}}
+ else if(floor===8){P([[34,15],[26,9],[29,21],[35,25]],trim);P([[62,15],[70,9],[67,21],[61,25]],trim)}
+ else if(floor===10){P([[39,10],[42,1],[48,8],[54,1],[57,10]],trim);R(46,8,4,6,'#e79c58')}
+ else if(floor===15){R(34,10,28,3,trim);R(44,5,8,5,trim)}
+ else if(floor===18){P([[34,12],[37,3],[43,9],[48,1],[53,9],[59,3],[62,12]],trim)}
+ // Shield and sword are attached to animated arms.
+ const sy=47+Math.round(step/2);P([[5,sy-10],[16,sy-15],[27,sy-10],[25,sy+13],[16,sy+23],[7,sy+13]],d);P([[8,sy-8],[16,sy-12],[24,sy-8],[22,sy+11],[16,sy+19],[10,sy+11]],metal);R(14,sy-7,4,19,trim);R(9,sy-1,14,3,trim);R(10,sy+5,3,1,hi);
+ const wy=51-Math.round(step/2);P([[77,wy-4],[75,wy-30],[81,wy-39],[86,wy-30],[84,wy-4]],d);P([[79,wy-6],[78,wy-29],[81,wy-35],[83,wy-29],[82,wy-6]],hi);R(80,wy-28,1,18,'#747c7b');R(73,wy-4,16,4,trim);R(79,wy,4,12,'#70543b');
+ // Scratches and dents remain fixed on armor rather than flickering.
+ R(36,40,6,1,'#30373b');R(39,41,4,1,hi);R(57,46,3,2,'#383f43');R(58,48,3,1,hi);
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
@@ -4982,6 +5016,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='mire-leprechaun')return realisticMireArt(e,frame);
  if(!e.boss&&e.sprite==='skeleton')return realisticSkeletonArt(e,frame);
  if(!e.boss&&e.sprite==='spider')return realisticSpiderArt(e,frame);
+ if(!e.boss&&e.sprite==='bone-champion')return realisticChampionArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
