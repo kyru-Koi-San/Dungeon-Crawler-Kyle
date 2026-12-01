@@ -4631,6 +4631,35 @@ function pitBattleBackdrop(floor){
  for(const x of [14,226]){R(x-3,19,6,30,'#332927');R(x-5,16,10,10,'#e87936');R(x-2,12,4,12,'#ffd080')}
  g.textAlign='center';g.font='bold 9px monospace';g.fillStyle='#ebc994';g.fillText('THE IRON PIT',120,15);arenaArt.set(key,c);return c;
 }
+function guardianArenaScenery(g,kind,accent){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const P=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const L=(x,y,a,b,c)=>{g.strokeStyle=c;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()};
+ if(kind===0){
+  for(const x of [25,174]){R(x,14,42,49,'#222025');R(x+2,16,38,45,'#493d31');for(let j=0;j<5;j++){R(x+4+j*7,17,2,43,'#927d55');R(x+5+j*7,17,1,43,accent)}R(x,33,42,3,'#c1a477');R(x+17,36,8,9,'#332923');R(x+19,38,4,5,accent)}
+  for(const x of [97,143]){R(x,70,3,44,'#241e20');R(x+1,70,1,44,accent)}for(let y=76;y<114;y+=8)R(97,y,49,2,'#5d4c39');
+ }else if(kind===1){
+  for(const x of [21,179]){for(let j=0;j<4;j++){const a=x+j*10;P([[a,55],[a+3,40-j%2*5],[a+9,40-j%2*5],[a+12,55],[a+8,66],[a+3,66]],'#34473b');R(a+4,46-j%2*5,3,11,'#8b9e73')}for(let j=0;j<3;j++)L(x,4,x+34,20+j*13,'#9fae8a')}
+  for(let i=0;i<7;i++){const x=78+i*13;L(x,0,120,45,'#768a73');L(x,0,x+3,17,accent)}
+  P([[76,80],[92,73],[143,73],[163,80],[150,92],[91,92]],'#293b34');for(let i=0;i<8;i++)R(87+i*9,80+i%2*4,4,2,'#74845d');
+ }else if(kind===2){
+  for(const x of [19,94,169]){P([[x,62],[x,22],[x+24,5],[x+48,22],[x+48,62]],'#182a3b');P([[x+4,59],[x+4,24],[x+24,10],[x+44,24],[x+44,59]],'#435e75');L(x+6,49,x+36,19,'#d1e9ed');L(x+17,31,x+31,44,'#1c2b3c');L(x+31,44,x+24,59,'#1c2b3c');R(x,61,48,3,accent)}
+  P([[100,73],[140,73],[168,108],[72,108]],'#33485b');L(100,73,72,108,accent);L(140,73,168,108,accent);L(120,74,120,107,'#7195b0');
+ }else if(kind===3){
+  for(const x of [19,181]){R(x,12,40,55,'#2d1b1d');R(x+4,16,32,43,'#703c2a');for(let i=0;i<5;i++){const a=x+5+i*6;P([[a,55],[a+2,31+i%2*9],[a+5,42],[a+7,23+i%3*7],[a+9,55]],'#c25a32');R(a+3,49,3,6,'#ffc16f')}R(x,59,40,6,'#20191a')}
+  for(const x of [85,151]){P([[x,71],[x+4,71],[x+10,114],[x+3,114]],'#bd5735');L(x+3,72,x+7,113,'#eb9a4f')}
+  R(102,11,36,38,'#342326');R(106,15,28,30,'#7a4636');P([[120,19],[130,36],[110,36]],accent);
+ }else if(kind===4){
+  for(const x of [20,180]){R(x,12,39,54,'#201e2a');R(x+3,16,33,46,'#51465b');R(x+5,18,29,3,accent);for(let y=24;y<57;y+=8){R(x+8,y,23,4,'#302b39');R(x+9,y,21,1,accent)}}
+  R(91,6,58,53,'#282534');R(96,10,48,45,'#5e5268');R(118,17,4,29,accent);R(104,24,32,3,accent);for(const x of [104,136]){L(x,27,x-9,42,accent);L(x,27,x+9,42,accent);R(x-10,42,20,3,accent)}
+  for(let i=0;i<4;i++){const y=78+i*8;R(103-i*5,y,34+i*10,2,accent)}
+ }else if(kind===5){
+  for(const x of [19,89,159]){R(x+25,0,3,18,'#a08e58');P([[x+13,18],[x+39,18],[x+45,43],[x+53,52],[x,52],[x+8,43]],'#3c372b');P([[x+16,21],[x+36,21],[x+42,43],[x+48,49],[x+5,49],[x+11,43]],'#9e8851');R(x+14,24,4,20,'#d9c37c');R(x+6,47,41,3,accent);R(x+24,52,6,7,accent)}
+  for(let i=0;i<4;i++){g.strokeStyle=accent;g.beginPath();g.ellipse(120,91,15+i*15,3+i*4,0,0,Math.PI*2);g.stroke()}
+ }
+ // Soft, cached accent lighting stays behind combatants.
+ for(const x of [36,204]){const glow=g.createRadialGradient(x,43,0,x,43,42);glow.addColorStop(0,accent+'28');glow.addColorStop(1,accent+'00');g.fillStyle=glow;g.fillRect(x-36,1,72,84)}
+}
 function battleBackdrop(floor,boss=false){
  const key=floor+'/'+boss,old=cachedArt(arenaArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=240;c.height=120;const g=c.getContext('2d'),pal=terrainPalettes[floor-1]||terrainPalettes[0],theme=boss?guardianThemes[floor]:null,accent=theme?.color||floorArchitecture[floor-1]?.[1]||'#b4a58c',r=rng(floor*491+17);
@@ -4651,6 +4680,7 @@ function battleBackdrop(floor,boss=false){
  }
  }
  if(theme){
+  guardianArenaScenery(g,theme.kind,accent);
   // Low-resolution, cached arena framing; keep the combatant silhouettes readable.
   for(const x of [3,222]){R(x,0,15,70,'#11151b');R(x+2,4,11,61,pal[0]);R(x+2,4,2,61,pal[1]);R(x-2,65,19,6,pal[2]);R(x,1,15,3,accent)}
   const sigil=(x,y)=>{R(x-9,y,18,2,pal[2]);R(x-6,y+2,12,2,accent);R(x-3,y+4,6,2,pal[2])};
