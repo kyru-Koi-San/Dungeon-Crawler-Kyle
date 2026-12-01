@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.46.2)
+## Current counts (0.46.3)
 - 🔵 Implemented — verification outstanding: 84
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 5
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.2
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.46.3
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -282,3 +282,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.46.1: db622aa930c3874e3b0675e9164c8a1e2a053276 — room-specific furniture and flooring art across five existing sanctuary wings, preserving collision and dimensions. Syntax and 2,648 mock drawing operations passed; actual visual and mobile acceptance outstanding. 10.03 moved to implemented for initial expanded interior pass. Cache release dbadab5c6cf406d3ba29d0560b80db7ed2391d34.
 
 - 0.46.2: d109ec3be940583082a4ff00e8d6d03be2d74700 — cosmetic Seattle rain and floor-specific dust, drips, sparks, mist and embers; respects explored tile boundaries and reduced-motion preferences. Syntax and 19,000 particle parameter checks passed. 03.03 moved to implemented for initial lighting, shadow and weather coverage; live rendering and performance acceptance outstanding. Cache release 04dadbe7544cf8d8320eac71394d33f432503b4b.
+
+- 0.46.3: 0ca01d9d0a59529cd5122399028a6dbaf02cf7b3 — refined crawler torso and limb contours, facial shading, clothing seams and footwear textures. Syntax and 768 mocked sprite configurations across eight races, three directions, sixteen frames and two genders passed, with 109,248 rectangle calls validated. 03.02 remains in development pending reference-art visual acceptance and real-device rendering.
