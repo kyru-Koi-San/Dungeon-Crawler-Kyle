@@ -2453,7 +2453,37 @@ function realisticBeastArt(sprite,frame=0,attack=false){
  }
  return retainArt(customEnemyArt,key,c,96);
 }
+function realisticDroneArt(sprite,frame=0,attack=false){
+ const phase=((frame%12)+12)%12,key='drone-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,beacon=sprite==='beacon-drone',d='#171f26',shell=beacon?'#8299a9':'#526b72',hi=beacon?'#c2d8df':'#91b4ae',shade='#35454f',energy=beacon?'#b5d9ff':'#80eee0';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const bob=attack?0:Math.round(Math.sin(t)*3);
+ g.save();g.translate(0,bob);
+ // Independent articulated thruster pods, rotating turbine vanes and exhaust.
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const offset=Math.round(Math.sin(t+side)*2);
+ P([[14,39],[24,32],[33,33+offset],[36,48+offset],[25,55],[15,51]],d);P([[16,40],[24,35],[30,36+offset],[32,47+offset],[24,51],[17,49]],shade);R(20,40,9,3,hi);
+ P([[25,29+offset],[37,27+offset],[44,35+offset],[44,58+offset],[37,63+offset],[25,59+offset]],d);
+ P([[28,32+offset],[36,30+offset],[41,36+offset],[41,56+offset],[36,59+offset],[28,56+offset]],shell);
+ R(30,33+offset,7,2,hi);R(30,42+offset,9,12,d);R(32,44+offset,5,8,shade);
+ for(let j=0;j<3;j++){const angle=t*2+j*Math.PI*2/3;R(Math.round(34+Math.cos(angle)*2),Math.round(48+offset+Math.sin(angle)*3),2,2,hi)}
+ R(29,57+offset,11,3,energy);g.globalAlpha=.3;P([[30,60+offset],[39,60+offset],[36,75+offset+phase%4],[33,75+offset+phase%4]],energy);g.globalAlpha=.9;R(33,60+offset,4,7+phase%3,energy);g.globalAlpha=1;g.restore()}
+ // Armored central chassis with service panels, rivets and layered sensor assembly.
+ P([[27,26],[37,18],[59,18],[69,26],[73,45],[66,60],[57,66],[39,66],[30,60],[23,45]],d);
+ P([[30,28],[39,21],[57,21],[66,28],[69,44],[63,57],[55,62],[41,62],[33,57],[27,44]],shell);
+ P([[30,29],[39,23],[57,23],[65,29],[59,33],[37,33]],hi);P([[28,45],[35,49],[39,59],[33,55]],shade);P([[68,45],[61,49],[57,59],[63,55]],shade);
+ R(34,35,28,14,d);R(37,38,22,8,shade);R(39,40,18,4,energy);R(42+phase%9,40,3,2,'#e9f8ee');
+ for(const x of [32,62]){R(x,30,2,2,d);R(x,53,2,2,hi)}
+ R(40,52,16,7,d);for(let j=0;j<4;j++)R(42+j*3,54,1,3,hi);
+ if(beacon){R(45,9,6,12,d);R(46,10,4,9,hi);P([[39,9],[43,4],[53,4],[57,9],[53,13],[43,13]],d);R(44,7,8,3,energy)}
+ else{for(const x of [36,58]){R(x,10,2,12,hi);R(x-1,8,4,3,energy)}}
+ // Attack pose extends the underside emitter, with a pulsing localized charge.
+ if(attack){R(40,62,16,8,d);R(43,65,10,5,shell);R(46,70,4,4,energy);g.globalAlpha=.25;P([[42,72],[54,72],[60,85],[36,85]],energy);g.globalAlpha=1;R(47,74,2,8,energy);for(let i=0;i<4;i++){const a=t+i*Math.PI/2;R(Math.round(48+Math.cos(a)*9),Math.round(77+Math.sin(a)*6),2,2,energy)}}
+ else{R(42,62,12,3,d);R(46,63,4,2,energy)}
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function newSpeciesArt(sprite,frame){
+ if(['signal-drone','beacon-drone'].includes(sprite))return realisticDroneArt(sprite,frame);
  if(['mire-toad','blackwater-toad','rail-hound'].includes(sprite))return realisticBeastArt(sprite,frame);
  const index=newSpecies.findIndex(p=>p[1]===sprite);if(index<0)return null;
  const phase=frame%4,key='new-species/'+sprite+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
@@ -5475,7 +5505,7 @@ function drawEnemy(e){
   }
   const hitFlash=now-m.hit<120;
   ctx.filter=enemyArtFilter(e);
-  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,base==='flood-grub'?27:30,base==='flood-grub'?23:32);
