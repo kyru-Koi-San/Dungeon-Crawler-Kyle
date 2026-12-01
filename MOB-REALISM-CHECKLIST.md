@@ -4,18 +4,18 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 
 | Requirement | Status |
 |---|---|
-| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel, scorpion and beetle |
-| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel, scorpion and beetle |
-| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton champion armor and archer and shaman clothing, translucent wraith robes and bat wing membranes eel skin and scorpion and beetle exoskeleton |
-| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait; champion, archer and shaman twelve-phase walk; wraith twelve-phase drift; bat twelve-phase flight; eel twelve-phase swim; scorpion and beetle twelve-phase gait |
-| Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose and beetle charge pose |
+| Realistic anatomy and proportions | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel, scorpion, beetle and mimic |
+| Higher-detail pixel art | In development: dingo, goblin, grub, rat, mire leprechaun, skeleton, spider, armored champion, archer, shaman, wraith, bat, eel, scorpion, beetle and mimic |
+| Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton champion armor and archer and shaman clothing, translucent wraith robes and bat wing membranes eel skin and scorpion and beetle exoskeleton, mimic wood and organic tissue |
+| Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait; champion, archer and shaman twelve-phase walk; wraith twelve-phase drift; bat twelve-phase flight; eel twelve-phase swim; scorpion and beetle twelve-phase gait; mimic twelve-phase jaw cycle |
+| Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose and beetle charge pose and mimic reveal |
 | Wounds and damage reactions | Pending |
 | Death animations and corpses | Pending |
 | Species size differences | Pending |
 | Shadows and dynamic lighting | Pending |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
-Next: mimics, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
+Next: remaining floor-specific species, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
 
 Goblin source commit: 209e0e82c2c97314b21d81af9db0eba0ef675a9e. Variant selection is based on name and floor, so same-name mobs may still look alike. Runtime visual acceptance remains pending.
 
@@ -44,3 +44,5 @@ Eel source commit: b8ce6c7343ed475dcfbda664d0b2e257190decaf. Twelve cached swimm
 Scorpion source commit: 31c7b1ec3c406a3217167020817f8dcdb8ec0336. Twelve cached crawling poses, eight legs, animated pincers, five tail segments and overworld stinger pose integrated. Runtime and visual acceptance pending.
 
 Beetle source commit: c4ba6e8f1eb3c9f548f92b572e9a3ad20e9be6a8. Twelve cached gait poses, six articulated legs, paired hardened wing covers, floor-specific markings and overworld charging pose integrated. Runtime and visual acceptance pending.
+
+Mimic source commit: 35215068636af02a9b5d7a96262105ccf4d2d2be. Closed and revealed chest sprites, articulated limbs, jaw poses and floor-specific materials integrated. Disguise is visual only; no changes to minimap visibility, targeting, AI or loot interactions. Runtime and visual acceptance pending.
