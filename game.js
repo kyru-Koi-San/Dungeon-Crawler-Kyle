@@ -4418,18 +4418,18 @@ const trousers=character?.pantsColor||'#414454', footwear=character?.shoeColor||
 for(let leg=0;leg<2;leg++){
   const swing=leg?stride:-stride,x=Math.round((side?9:7)+leg*(side?3:6)+(side?3.4*swing:0)),lift=Math.round(-2.4*Math.max(0,swing)),far=side&&leg===0;
   const tone=far?.76:1,cloth=shade(trousers,tone),boot=shoes==='Barefoot'?shade(skin,tone):shade(footwear,tone);
-  rect(x,19,4,9+lift,shade(skin,tone));const length=pants==='Trousers'?9:pants==='Shorts'?5:pants==='Underwear'?3:0;if(length){const h=Math.min(length,9+lift);rect(x,19,4,h,shade(cloth,.72));rect(x+1,19,3,h,cloth);if(h>4)rect(x+1,22,1,h-3,shade(cloth,1.24))}rect(x-1,27+lift,6,3,shade(boot,.7));rect(x,27+lift,4,2,boot);rect(x-1,30+lift,6,1,shoes==='Barefoot'?shade(skin,.8):'#8d8a81');
+  rect(x,19,4,9+lift,shade(skin,tone));const length=pants==='Trousers'?9:pants==='Shorts'?5:pants==='Underwear'?3:0;if(length){const h=Math.min(length,9+lift);rect(x,19,4,h,shade(cloth,.72));rect(x+1,19,3,h,cloth);if(h>4)rect(x+1,22,1,h-3,shade(cloth,1.24))}rect(x-1,27+lift,6,3,shade(boot,.7));rect(x,27+lift,4,2,boot);rect(x-1,30+lift,6,1,shoes==='Barefoot'?shade(skin,.8):'#8d8a81');if(shoes!=='Barefoot'){rect(x+.5,28+lift,3,.5,shade(boot,1.35));rect(x+1,29+lift,2,.5,shade(boot,.78));}if(length>5){rect(x+2,23+lift*.5,1.5,.5,shade(cloth,.76));rect(x+2.5,24+lift*.5,.5,2,shade(cloth,1.12));}
 }
 if(woman){
   poly([[8,11],[15,11],[17,14],[15,17],[17,22],[7,22],[9,17],[7,14]],shirt);
   rect(9,12,2,4,seam);rect(10,11,4,2,skin);rect(8,20,8,1,'#453e49');
-}else{rect(7,11,10,10,shirt);rect(8,12,2,8,seam);rect(7,20,10,2,'#495b50')}
+}else{poly([[8,11],[16,11],[17.5,13],[16.5,20],[15.5,22],[8.5,22],[7,20],[6.5,13]],shade(shirt,.72));poly([[8.5,11.5],[15.5,11.5],[16.5,13],[15.5,20],[8.5,20],[7.5,13]],shirt);if(!bare){rect(8.5,13,1,6,shade(shirt,1.14));rect(9,20,6,1,shade(shirt,.8));}}
 for(let arm=0;arm<2;arm++){
   const swing=(arm?stride:-stride),x=Math.round((arm?(woman?15:16):(woman?6:5))+(side?-3*swing:0)),y=12+Math.round(swing),tone=side&&!arm?.78:1;
-  rect(x,y,3,8,shade(skin,.72*tone));rect(x+1,y,2,7,shade(skin,tone));if(!bare&&character?.shirt!=='Tank top'){const h=character?.shirt==='Long sleeve'?7:4;rect(x,y,3,h,shade(shirt,.72*tone));rect(x+1,y,2,h,shade(shirt,tone))}
+  poly([[x+.5,y],[x+2.5,y],[x+3,y+2],[x+2.5,y+7.5],[x+1,y+8],[x,y+6]],shade(skin,.72*tone));rect(x+.5,y+1,2,5.5,shade(skin,tone));rect(x+1,y+6.5,1.5,1,shade(skin,1.12*tone));if(!bare&&character?.shirt!=='Tank top'){const h=character?.shirt==='Long sleeve'?7:4;rect(x,y,3,h,shade(shirt,.72*tone));rect(x+1,y,2,h,shade(shirt,tone))}
 }
 if(!bare){rect(7,12,1,7,shade(shirt,.65));rect(16,12,1,7,shade(shirt,.72));rect(9,12,5,1,shade(shirt,1.24));rect(9,17,2,1,shade(shirt,.77));rect(14,19,2,1,shade(shirt,.75));if(character?.shirt==='Jacket'){rect(11,13,2,7,shade(shirt,.58));rect(9,14,1,4,shade(shirt,1.25));rect(14,17,2,1,shade(shirt,.55))}}
-rect(9,3,7,7,shade(skin,.76));rect(10,4,5,5,skin);rect(10,4,3,1,shade(skin,1.14));if(!back)rect(side?15:12,8,1,1,shade(skin,.7));rect(woman?10:9,10,woman?5:7,1,shade(skin,.82));
+poly([[10,3],[15,3],[16,4.5],[16,8],[14.5,10],[10.5,10],[9,8],[9,4.5]],shade(skin,.76));poly([[10,4],[14.5,4],[15.5,5],[15,8],[13.5,9.5],[11,9.5],[10,8]],skin);rect(10.5,4.5,3,.5,shade(skin,1.14));if(!back){rect(10.5,7.5,1.5,.5,shade(skin,1.08));rect(13.5,7.5,1,.5,shade(skin,.85));}if(!back)rect(side?15:12,8,1,1,shade(skin,.7));rect(woman?10:9,10,woman?5:7,1,shade(skin,.82));
 if(!back){rect(side?15:14,6,1,1,'#312c2a');if(!side)rect(10,6,1,1,'#312c2a')}
 if(hair!=='Shaved'){
   rect(8,3,9,3,dark);rect(9,2,7,2,mid);rect(10,2,4,1,light);
@@ -4482,7 +4482,7 @@ if(character?.race==='Elf'&&!back){rect(side?13:7,8,2,2,skinTones[character.skin
 if(character?.race==='Cat'||character?.race==='Dog'){rect(7,1,3,5,skin);rect(15,1,3,5,skin);rect(17,21,3,7,skin)}if(character?.race==='Mutant Crab'){rect(3,15,5,5,'#b7654c');rect(17,15,5,5,'#b7654c');rect(4,13,2,3,'#e5a17b');rect(19,13,2,3,'#e5a17b')}if(character?.race==='Wizard'){rect(5,3,14,2,'#735a99');rect(10,0,5,4,'#735a99')}if(character?.race==='Zombie'){rect(9,5,7,5,'#859c78');rect(10,6,1,1,'#e3e6ac');rect(14,6,1,1,'#e3e6ac')}if(character?.race==='Dwarf'){rect(5,14,4,3,'#b18954');rect(15,14,4,3,'#b18954');rect(10,15,4,3,'#cea668')}
 // Half-unit detailing uses the native 48x64 pixel grid while preserving world scale.
 if(!bare&&!look.armor){rect(10,12.5,4,.5,shade(shirt,1.36));rect(10,16,.5,3,shade(shirt,.78));rect(14.5,17,.5,2.5,shade(shirt,.82));if(character?.shirt==='Jacket'){for(let i=0;i<5;i++)rect(11.5,14+i,.5,.5,'#b7ada0');rect(13,17,2,.5,shade(shirt,1.15))}}
-if(!back&&!['Zombie','Wizard'].includes(character?.race)){rect(side?15:14,6,.5,.5,'#d4c3aa');if(!side)rect(10,6,.5,.5,'#d4c3aa');rect(side?14:11.5,8.5,1.5,.5,shade(skin,.82))}
+if(!back&&!['Zombie','Wizard'].includes(character?.race)){rect(side?14.5:13.5,5.5,1.5,.5,shade(skin,.68));if(!side)rect(9.5,5.5,1.5,.5,shade(skin,.68));rect(side?15:14,6,.5,.5,'#d4c3aa');if(!side)rect(10,6,.5,.5,'#d4c3aa');rect(side?14:11.5,8.5,1.5,.5,shade(skin,.82))}
 if(hair!=='Shaved'&&!['Wizard','Cat','Dog','Zombie'].includes(character?.race)){rect(10,2.5,3,.5,light);rect(12.5,3,.5,1,mid)}
 
 
