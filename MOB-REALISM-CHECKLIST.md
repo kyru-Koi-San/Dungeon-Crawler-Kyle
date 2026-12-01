@@ -46,3 +46,5 @@ Scorpion source commit: 31c7b1ec3c406a3217167020817f8dcdb8ec0336. Twelve cached 
 Beetle source commit: c4ba6e8f1eb3c9f548f92b572e9a3ad20e9be6a8. Twelve cached gait poses, six articulated legs, paired hardened wing covers, floor-specific markings and overworld charging pose integrated. Runtime and visual acceptance pending.
 
 Mimic source commit: 35215068636af02a9b5d7a96262105ccf4d2d2be. Closed and revealed chest sprites, articulated limbs, jaw poses and floor-specific materials integrated. Disguise is visual only; no changes to minimap visibility, targeting, AI or loot interactions. Runtime and visual acceptance pending.
+
+Beast source commit: 34d3716e57742600a14f1cac0c32622aad98d5f3. Mire toad, blackwater toad and rail hound use distinct 96x96 sprites, twelve cached gait poses and overworld attack poses. Remaining floor-specific species still in development; runtime and visual acceptance pending.
