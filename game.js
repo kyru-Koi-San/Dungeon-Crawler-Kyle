@@ -4657,12 +4657,43 @@ function battleBackdrop(floor,boss=false){
 const mobHues=[0,0,42,190,270,36,155,75,215,15,245,350,170,205,285,110,320,55];
 // Cached original 32x40 pixel silhouettes for the six guardians and floor three wildlife.
 const customEnemyArt=new Map();
+function earlyCreatureArt(kind,frame){
+ if(!['sewer-rat','flood-grub','pack-llama','goblin','mire-leprechaun'].includes(kind))return null;
+ const phase=frame%4,key='early-v2/'+kind+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),step=[0,2,0,-2][phase],d='#171a22';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)},P=(p,v)=>{g.fillStyle=v;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ if(kind==='sewer-rat'){
+ P([[2,44],[8,32],[18,30],[12,35],[7,43],[9,48],[21,47],[18,51],[5,51]],'#92685f');
+ P([[10,36],[16,23],[31,19],[43,28],[47,24],[54,29],[62,37],[58,46],[39,50],[19,50]],d);
+ P([[13,36],[19,26],[31,23],[43,32],[52,32],[58,38],[54,44],[34,46],[19,45]],'#716a68');
+ P([[19,26],[31,23],[40,29],[32,30],[24,32]],'#9a8980');R(43,22,8,9,'#47393c');R(45,24,4,5,'#ad8176');
+ for(const [x,y] of [[20,45+step],[41,45-step]]){R(x,y,7,7,d);R(x+1,y+2,5,4,'#97776b')}
+ R(53,34,3,3,'#f4aa56');R(58,38,4,3,d);R(53,44,3,4,'#ded1aa');for(let i=0;i<4;i++)R(23+i*4,33+i%2*3,1,5,'#50484a');
+ }else if(kind==='flood-grub'){
+ for(let i=0;i<6;i++){const x=5+i*8,y=29+Math.round(Math.sin(i+phase*Math.PI/2)*3);P([[x,y+5],[x+3,y],[x+10,y],[x+14,y+8],[x+12,y+20],[x+3,y+21],[x,y+15]],d);R(x+2,y+5,9,13,'#82977a');R(x+3,y+5,7,3,'#bbce9a');R(x+4,y+14,6,3,'#536e60');R(x+2,y+20,3,3,'#625954')}
+ P([[45,22],[56,21],[62,31],[60,43],[51,47],[43,37]],d);R(48,26,10,12,'#a6af75');R(49,29,3,3,'#edbd60');R(56,29,2,3,'#edbd60');R(52,38,7,3,'#392b34');R(53,40,2,4,'#dfd3ac');R(58,40,2,3,'#dfd3ac');
+ }else if(kind==='pack-llama'){
+ for(let i=0;i<4;i++){const x=14+i*8,y=40+(i%2?step:-step);R(x,y,6,16,d);R(x+1,y,4,13,'#b39b80');R(x,y+13,7,3,'#4d4240')}
+ P([[5,29],[12,20],[38,21],[43,12],[44,5],[49,14],[54,4],[57,17],[62,24],[56,31],[48,31],[46,43],[14,44]],d);
+ P([[9,29],[15,23],[37,25],[45,15],[46,11],[50,19],[55,11],[55,21],[59,25],[54,28],[46,27],[43,39],[15,40]],'#c2ab8d');
+ for(let i=0;i<6;i++)R(14+i*5,27+i%2*3,4,3,'#e0cbb0');R(21,20,18,17,'#554339');R(23,22,14,12,'#977550');R(26,23,2,11,'#d2ac72');R(32,23,2,11,'#d2ac72');R(53,23,2,2,'#29262a');
+ }else{
+ const gob=kind==='goblin',skin=gob?'#7f945b':'#85966b',cloth=gob?'#675044':'#49684f',edge=gob?'#b09b73':'#8da774';
+ for(const [x,y] of [[20,44+step],[36,44-step]]){R(x,y,9,14,d);R(x+2,y,5,10,cloth);R(x-2,y+10,12,4,'#463d39')}
+ P([[18,24],[44,24],[51,40],[42,49],[22,49],[13,39]],d);P([[21,27],[41,27],[45,40],[39,45],[24,45],[19,39]],cloth);R(23,28,15,3,edge);R(29,39,6,3,'#c5a46e');
+ P([[16,16],[9,8],[22,11],[26,5],[39,5],[43,11],[55,8],[49,23],[40,28],[24,28]],d);
+ P([[17,15],[25,9],[38,9],[46,15],[42,23],[34,26],[25,24]],skin);R(24,15,5,3,'#eab866');R(36,15,5,3,'#eab866');R(31,20,5,3,'#4a5440');R(27,24,11,2,d);R(28,24,2,3,'#dacda7');R(35,24,2,3,'#dacda7');
+ if(gob){R(49,25,4,24,'#755438');P([[47,14],[54,12],[57,25],[52,33],[47,30]],'#afb3aa');R(49,16,2,13,'#e0d7bd')}
+ else{P([[16,12],[21,2],[42,2],[46,12],[50,15],[12,15]],'#2f493f');R(20,10,23,3,'#ad9b59');R(49,19,3,33,'#8b7451');R(46,17,9,6,'#acc36d');R(48,18,4,3,'#d3e5a0')}
+ }
+ return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
  const kind=e.boss?'guardian-'+floor:floor===3&&!e.chief?(e.sprite==='goblin'?'cage-runner':e.sprite==='sewer-rat'?'ironwhisker':null):null;
- if(!kind||(!['guardian-3','guardian-6','guardian-9','guardian-12','guardian-15','guardian-18','cage-runner','ironwhisker'].includes(kind)))return null;
+ if(!kind||(!['guardian-3','guardian-6','guardian-9','guardian-12','guardian-15','guardian-18','cage-runner','ironwhisker'].includes(kind)))return !e.boss&&floor<=2?earlyCreatureArt(e.sprite,frame):null;
  const phase=frame%4,key=kind+'/'+phase;const cached=cachedArt(customEnemyArt,key);if(cached)return cached;
  const c=document.createElement('canvas');c.width=40;c.height=48;const g=c.getContext('2d');
  const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
@@ -4800,7 +4831,7 @@ function drawEnemy(e){
   ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
-  if(rat||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
+  if(rat||base==='pack-llama'||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
   if(!ambientMotion.matches&&!e.hostileCrawler){
     const idle=progress>=1?Math.sin(now/380+e.x*1.7+e.y*.9):0;
     const spectral=/wraith|ghost|phantom|specter/.test(base), ooze=/grub|slime|ooze/.test(base), insect=/spider|beetle|scorpion|mite/.test(base);
