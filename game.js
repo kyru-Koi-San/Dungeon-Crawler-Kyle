@@ -4791,8 +4791,44 @@ function guardianSprite(floor,frame=0){
  }
  return retainArt(customEnemyArt,key,c,96);
 }
+function realisticGoblinArt(e,frame=0){
+ // Stable, bounded variants: no random changes between animation frames.
+ const variant=(String(e.name||'goblin').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+Math.max(0,state.floor))%3;
+ const phase=((frame%4)+4)%4,armored=state.floor===3||!!e.chief,key='goblin-real/'+variant+'/'+Number(armored)+'/'+phase;
+ const cached=cachedArt(customEnemyArt,key);if(cached)return cached;
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ const P=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const dark='#191c20',skin=['#788658','#87906a','#687b55'][variant],light=['#b2ae79','#b8b58c','#9ca579'][variant],cloth=['#675043','#4b5950','#645a48'][variant];
+ const stride=[-3,0,3,0][phase],bob=[0,-1,0,1][phase];
+ const leg=(x,k)=>{const a=k*stride;P([[x,41],[x+7,41],[x+6+a,49],[x+5+a,56],[x+9+a,59],[x-2+a,59],[x-3+a,54],[x+1+a,49]],dark);P([[x+1,42],[x+5,42],[x+4+a,49],[x+3+a,55],[x+a,55],[x+1+a,49]],cloth);R(x-1+a,56,8,2,'#78614b')};
+ leg(22,1);leg(35,-1);
+ g.save();g.translate(0,bob);
+ // Long forearms, bent elbows and contrasting leather or salvaged metal.
+ for(const side of [-1,1]){g.save();g.translate(32,0);g.scale(side,1);const swing=side*stride;
+ P([[10,24],[16,27],[19,35],[17,43+swing],[13,49+swing],[8,47+swing],[9,39+swing],[6,32]],dark);
+ P([[11,28],[15,29],[16,35],[14,42+swing],[12,46+swing],[10,45+swing],[11,38+swing],[8,32]],skin);
+ R(11,39+swing,5,3,'#574638');R(11,40+swing,3,1,'#a38b64');R(10,46+swing,2,2,light);g.restore()}
+ P([[21,23],[42,23],[46,31],[41,43],[37,48],[25,48],[20,43],[17,31]],dark);
+ P([[23,26],[40,26],[43,32],[39,41],[36,45],[26,45],[22,40],[20,32]],cloth);
+ P([[24,25],[28,25],[39,42],[36,44]],'#a48960');P([[24,29],[27,31],[26,40],[23,38]],'#907762');
+ R(23,40,17,4,'#3e3028');R(30,40,5,4,'#b59b61');R(31,41,3,2,dark);
+ if(armored){for(const x of [19,39]){P([[x,24],[x+7,25],[x+9,31],[x+1,33],[x-2,29]],'#424952');R(x+1,26,5,2,'#a8a99b')}for(let i=0;i<3;i++){R(31,29+i*3,7,2,'#71766f');R(31,29+i*3,6,1,'#b0afa1')}}
+ // Narrow cheekbones, brow ridge, crooked ears and small deep-set eyes.
+ P([[19,12],[8,7],[11,19],[20,23],[24,29],[38,29],[44,22],[53,17],[56,6],[44,12],[40,5],[26,4]],dark);
+ P([[19,14],[11,10],[14,17],[22,20],[26,26],[37,26],[42,19],[50,15],[53,9],[43,14],[38,8],[27,7]],skin);
+ P([[22,14],[28,9],[37,9],[42,14],[37,13],[34,15],[28,14]],light);
+ P([[22,19],[27,21],[29,26],[25,24]],'#526043');P([[39,19],[36,21],[35,26],[40,23]],'#526043');
+ R(23,14,7,3,dark);R(34,14,7,3,dark);R(26,15,2,1,'#e8b86e');R(36,15,2,1,'#e8b86e');
+ P([[31,15],[29,21],[34,22],[35,20]],light);R(27,24,11,2,dark);R(28,24,2,2,'#d8c9a2');R(35,24,2,2,'#d8c9a2');
+ if(variant===0){R(24,11,2,3,'#594738');R(25,13,1,4,'#594738')}else if(variant===1){R(12,17,3,2,'#b9a36d');R(12,19,2,2,'#b9a36d')}else{P([[25,6],[30,1],[35,4],[39,8]],'#40372d')}
+ // Worn short blade, follows the forearm rather than floating beside the mob.
+ R(47,42-stride,3,10,'#65513d');P([[46,43-stride],[45,30-stride],[49,23-stride],[53,28-stride],[52,42-stride]],dark);P([[47,40-stride],[47,31-stride],[49,26-stride],[51,29-stride],[50,40-stride]],'#9da39b');R(48,31-stride,1,8,'#d1d2ba');R(45,42-stride,8,2,'#a38a5f');
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
+ if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
