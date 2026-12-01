@@ -5039,6 +5039,38 @@ function realisticArcherArt(e,frame=0,aim=false){
  if(floor===4)R(35,34,3,5,'#9fc4dc');else if(floor===6)R(35,34,3,5,'#d6a26e');else if(floor===12)R(35,34,3,5,'#ea8b50');else if(floor===14)R(35,34,3,5,'#c0d4e2');
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticShamanArt(e,frame=0,cast=false){
+ const phase=((frame%12)+12)%12,floor=state.floor,key='shaman-real/'+floor+'/'+Number(cast)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#181c24',cloth=floorArtColors[floor-1]||'#687463',skin='#afa58b',light='#d8c9a6';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const step=cast?0:Math.round(Math.sin(t)*4),bob=cast?0:Math.round(Math.sin(t*2));
+ const magic=({4:'#9acbeb',9:'#c7d8f5',12:'#ef9c59',14:'#e4d7a8',16:'#91c7ac',18:'#e7cf83'})[floor]||'#a9d6c2';
+ for(const sign of [-1,1]){const x=43+sign*9,y=78+sign*step;P([[x-4,65],[x+5,65],[x+6,y],[x+9,y+5],[x-6,y+5]],d);R(x-3,y-1,10,3,'#74634e')}
+ g.save();g.translate(0,bob);
+ P([[27,29],[55,29],[66,48],[64,61],[73,82],[60,79],[53,88],[43,83],[34,88],[27,81],[15,84],[23,60],[18,46]],d);
+ P([[30,32],[53,32],[61,48],[60,61],[68,79],[58,76],[52,84],[43,79],[35,84],[29,77],[20,80],[27,60],[22,46]],cloth);
+ P([[32,33],[39,34],[35,54],[28,75],[27,60]],'#85877e');P([[51,34],[57,43],[53,56],[60,76],[52,81],[47,57]],'#354047');
+ P([[40,33],[46,33],[48,76],[43,81],[39,76]],'#514744');R(40,39,6,2,light);R(40,45,7,2,light);R(41,51,6,2,light);
+ for(const [x,y] of [[28,65],[34,74],[52,66],[57,73]]){R(x,y,3,1,light);R(x+1,y+1,1,3,d)}
+ R(29,54,28,4,'#4b3b30');R(40,54,7,4,'#b6a072');R(42,55,3,2,d);
+ // Deep hood with narrow, weathered face and hanging cloth.
+ P([[29,26],[27,17],[35,7],[43,3],[54,9],[61,20],[57,31],[52,36],[34,35]],d);
+ P([[32,25],[30,18],[37,10],[43,6],[52,11],[57,20],[54,30],[50,33],[36,32]],cloth);
+ P([[35,17],[49,16],[54,23],[50,30],[43,34],[36,29],[33,23]],'#303437');
+ P([[37,20],[48,19],[51,24],[48,29],[43,31],[38,28]],skin);
+ R(38,22,4,2,d);R(46,22,4,2,d);R(39,22,1,1,magic);R(47,22,1,1,magic);P([[43,22],[41,26],[45,27]],light);R(40,29,7,1,'#615749');
+ // Staff stays attached to the right hand; the left arm extends while casting.
+ const hand=cast?[65,38]:[64,49-step],left=cast?[12,34]:[23,52+step];
+ P([[53,34],[59,35],[hand[0]+3,hand[1]-3],[hand[0]+3,hand[1]+4],[hand[0]-4,hand[1]+3],[50,42]],d);
+ P([[54,36],[58,37],[hand[0]+1,hand[1]-2],[hand[0]+1,hand[1]+1],[hand[0]-3,hand[1]+1],[52,41]],cloth);R(hand[0]-2,hand[1]-2,5,5,skin);
+ P([[30,34],[24,33],[left[0]-3,left[1]-3],[left[0]-3,left[1]+4],[left[0]+5,left[1]+4],[33,42]],d);
+ P([[29,36],[25,35],[left[0]-1,left[1]-1],[left[0]+3,left[1]+2],[31,41]],cloth);R(left[0]-2,left[1]-2,5,5,skin);
+ const sy=hand[1]-36;R(66,sy+8,5,70,d);R(67,sy+9,3,68,'#8b7458');R(68,sy+10,1,65,'#c2a780');
+ P([[59,sy+4],[63,sy-3],[72,sy-3],[78,sy+4],[74,sy+14],[63,sy+14]],d);P([[62,sy+4],[65,sy],[71,sy],[75,sy+5],[71,sy+11],[65,sy+11]],magic);R(66,sy+2,4,3,'#eee5c8');
+ if(cast){g.save();g.globalAlpha=.25;g.fillStyle=magic;g.beginPath();g.arc(68,sy+5,13,0,Math.PI*2);g.fill();g.restore();for(let i=0;i<5;i++){const a=t+i*Math.PI*2/5;R(Math.round(68+Math.cos(a)*11),Math.round(sy+5+Math.sin(a)*11),2,2,magic)}R(left[0]-4,left[1]-5,3,3,magic)}
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
@@ -5049,6 +5081,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='spider')return realisticSpiderArt(e,frame);
  if(!e.boss&&e.sprite==='bone-champion')return realisticChampionArt(e,frame);
  if(!e.boss&&e.sprite==='archer')return realisticArcherArt(e,frame);
+ if(!e.boss&&e.sprite==='shaman')return realisticShamanArt(e,frame);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
  const floor=state.floor;
@@ -5231,7 +5264,7 @@ function drawEnemy(e){
   }
   const hitFlash=now-m.hit<120;
   ctx.filter=enemyArtFilter(e);
-  const row=mobWalkRows.indexOf(base),frame=Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&base==='archer'&&strike>0?realisticArcherArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,base==='flood-grub'?27:30,base==='flood-grub'?23:32);
