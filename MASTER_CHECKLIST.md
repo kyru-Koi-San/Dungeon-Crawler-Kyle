@@ -13,8 +13,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
-- 🟠 Testing required: 30
-- Verified on current build: 2
+- 🟠 Testing required: 28
+- Verified on current build: 4
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -230,20 +230,23 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 - [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.3 (browser offline reload; physical device remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
-- [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
+- [x] 25.03 🟢 Tested and verified — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
 - [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
 - [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
-- [ ] 25.07 🟠 Testing required — Latest Pages deployment and asset validation
+- [x] 25.07 🟢 Tested and verified — Latest Pages deployment and asset validation
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+- 0.48.3 verification (December 2, 2026): [main commit 3182502](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). **25.03** passed `npm test` on Node 24.22.3 (22/22), including JavaScript syntax, campaign engine regressions, the offline release shell and local WebSocket integration. **25.07** passed a live GitHub Pages check against the same commit. The 0.48.3 entry page, every service-worker precache URL and the worker script returned successfully and matched repository bytes (30/30). Physical iPhone, hosted relay and full campaign gameplay acceptance remain open.
+
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
 - 0.44.1: 581cabf4870d552b7f698cf5cd0000d3a016a4c9 — motion, enemy lunges, impact and health bars.
 - 0.44.2: 397625319c173a95f775d9f1f0db26dddaca9524 — crawler shading, clothing, stride and surface portrait gear suppression.
 - 0.44.3: af49f987701c2de65e0ff1055d29c4638029a49e — running, idle and indoor movement; cache release 19f7032ff1e1f990be128a8560477d6c5c5abb7d.
-- Current blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
+- 0.44.3 baseline blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
 
 - 0.44.4: 77e0b2ffa10719841e6fe3da95c5d6c0bdf5861c — creature-specific idle, attack motion and death effects; cache release 68a5ffd32aa6e75db387fc2901013143684a70be. 06.03 moved to in development; frightening artwork and runtime verification remain outstanding. 06.02 improved, remains in development.
 
