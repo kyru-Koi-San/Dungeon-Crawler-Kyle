@@ -222,3 +222,28 @@ test('toe ring eligibility reflects weapon changes and prospective wardrobe',()=
  s.equipment.armor='raincoat-1';
  assert.equal(e.oddEquipmentFlags(preview).shield,false);
 });
+
+test('guest field attacks require a nearby living host and a valid target range',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function partyCanStartEncounter('),end=source.indexOf('function partyIntent(',start);
+ assert.ok(start>=0&&end>start);
+ const can=vm.runInNewContext(source.slice(start,end)+';partyCanStartEncounter');
+ const host={chapter:'mine',floor:1,x:4,y:4},guest={floor:1,x:6,y:4,hp:100},enemy={x:5,y:4};
+ assert.equal(can(host,guest,enemy),true);
+ for(const change of [{dead:true},{hall:{}},{cityInterior:{}},{chapter:'descent'},{x:20},{floor:2}])assert.equal(can({...host,...change},guest,enemy),false);
+ for(const change of [{hall:{}},{hp:0},{floor:2},{x:20}])assert.equal(can(host,{...guest,...change},enemy),false);
+ assert.equal(can({...host,x:2},{...guest,x:7},enemy),true);
+ assert.equal(can({...host,x:1},guest,enemy),false);
+ assert.equal(can(host,{...guest,x:8},enemy),false);
+});
+test('guest physical strikes respect the target defensive stance',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function resolvedStrike('),end=source.indexOf('function bossTurn(',start);
+ const resolve=vm.runInNewContext(source.slice(start,end)+';resolvedStrike');
+ const enemy={sprite:'goblin',armor:2};
+ assert.equal(resolve(12,enemy,'Standard attack',false),10);
+ assert.equal(resolve(12,enemy,'DEFENSIVE STANCE',false),5);
+ assert.equal(resolve(12,enemy,'DEFENSIVE STANCE',true),12);
+ assert.equal(resolve(0,enemy,'DEFENSIVE STANCE',false),0);
+ assert.equal(resolve(1,enemy,'DEFENSIVE STANCE',false),1);
+});
