@@ -3906,8 +3906,7 @@ function presentBossEntrance(stage,battle,enemy,theme){
  if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
  setTimeout(()=>overlay.remove(),reduced?1100:1800);
 }
-function physicalAttackChoices(){
- const weapon=gearLook().weapon;
+function physicalAttackChoices(weapon=gearLook().weapon){
  if(!weapon)return [['punch','Punch',1],['kick','Kick',1.15],['stomp','Stomp',.85]];
  return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],contractblade:[['slash','Contract slash',1],['thrust','Piercing thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
 }
@@ -7056,16 +7055,18 @@ function endTrade(d){
  if(partyTrade?.id===d.id){partyTrade=null;tradeDraft=[];closeModal()}notify(d.ok?'Trade completed.':'Trade cancelled.');render();
 }
 function acceptPartyAction(d){
- const b=bossFight,p=d.player,m=/^round_([a-f0-9]{32})_([0-9]{1,5})_(strike|guard|focus|cast[0-2])(?:_([0-9]{1,5}))?$/.exec(d.action);
+ const b=bossFight,p=d.player,m=/^round_([a-f0-9]{32})_([0-9]{1,5})_(strike|punch|kick|stomp|stab|cut|slash|thrust|smash|overhead|quickshot|aimedshot|staffstrike|staffsweep|attack|guard|focus|cast[0-2])(?:_([0-9]{1,5}))?$/.exec(d.action);
  if(!b||!m||animatingTurn||m[1]!==b.roundId||Number(m[2])!==b.turn||p.hall||p.hp<=0||Math.hypot(p.x-b.e.x,p.y-b.e.y)>3)return;
  b.partyActions??={};if(b.partyActions[d.id])return;
  const index=m[4]===undefined?entities.indexOf(b.e):Number(m[4]),target=entities[index];if(!target?.alive||!(target===b.e||(b.group||[]).includes(index)))return;
+ const physical=physicalAttackChoices(p.gear?.weapon||null).find(([id])=>id===m[3]);if(!physical&&!['strike','guard','focus'].includes(m[3])&&!/^cast[0-2]$/.test(m[3]))return;
  b.partyTargets??={};b.partyDamage??={};b.partyTargets[d.id]=index;
  const slot=/^cast([0-2])$/.exec(m[3]),spell=slot&&p.spells?.[Number(slot[1])],ability=spell&&Object.hasOwn(techniques,spell)?techniques[spell]:null;
  if(slot&&(!ability||p.mp<abilityCost(spell,p)||state.floor<ability.floor))return;
  b.partyActions[d.id]=m[3];(b.partyParticipants??={})[d.id]={...p};b.partySpellCosts??={};b.partySpellDetails??={};
  if(ability){b.partySpellCosts[d.id]=abilityCost(spell,p);const damage=Math.min(1000,techniqueDamage(spell,p,target)),racial=spell==='racial'?racialEffect(p):{};b.partyDamage[d.id]=damage;b.partySpellDetails[d.id]={spell,magic:!!racial.magic,guard:!!ability.guard||!!racial.guard||['brace','bastion'].includes(spell),heal:spell==='mend'?30+(p.spellBonus||0):Math.floor(Math.min(target.hp,damage)*(racial.heal||ability.heal||0))};}
  if(m[3]==='strike')b.partyDamage[d.id]=Math.max(1,p.power||8)+2;
+ if(physical)b.partyDamage[d.id]=Math.max(1,Math.round(((p.power||8)+2)*physical[2]*(m[3]==='stomp'?(target.small?1.3:.8):1)));
  if(m[3]==='focus')b.partyDamage[d.id]=0;
  b.log='Ally action locked: '+Object.keys(b.partyActions).length+' ready.';
  persistCampaign();bossScreen();sendPartyWorld();
@@ -7112,7 +7113,7 @@ function partyActionControls(h){
  const choice=t.actions?.[window.DCKNet.playerId];
  const targets=(t.targets||[]).filter(v=>v.hp>0);const select=document.createElement('select');select.setAttribute('aria-label','Enemy target');for(const v of targets){const opt=document.createElement('option');opt.value=String(v.index);opt.textContent=v.name+' · '+v.hp+'/'+v.max+' HP';select.appendChild(opt)}if(targets.some(v=>v.index===partySelectedTarget))select.value=String(partySelectedTarget);select.onchange=()=>{partySelectedTarget=Number(select.value)};if(!choice&&targets.length>1)row.appendChild(select);
  if(choice)row.textContent='Action locked: '+(/^cast[0-2]$/.test(choice)?moveName(prepared()[Number(choice.slice(-1))]||'bell'):choice);
- else for(const a of ['strike','guard','focus',...prepared().map((_,i)=>'cast'+i)]){const b=document.createElement('button');b.className='smallbtn';const spell=/^cast[0-2]$/.test(a)?prepared()[Number(a.slice(-1))]:null;b.textContent=spell?moveName(spell)+' · '+abilityCost(spell)+' MP':a==='focus'?'Focus + MP':a;b.disabled=!!t.busy||!!(spell&&state.mp<abilityCost(spell));b.onclick=()=>{window.DCKNet.sendIntent('round_'+t.roundId+'_'+t.turn+'_'+a+(targets.length?'_'+select.value:''));for(const child of row.querySelectorAll('button'))child.disabled=true};row.appendChild(b)}
+ else for(const a of [...physicalAttackChoices().map(([id])=>id),'guard','focus',...prepared().map((_,i)=>'cast'+i)]){const b=document.createElement('button');b.className='smallbtn';const spell=/^cast[0-2]$/.test(a)?prepared()[Number(a.slice(-1))]:null;b.textContent=spell?moveName(spell)+' · '+abilityCost(spell)+' MP':a==='focus'?'Focus + MP':physicalAttackChoices().find(([id])=>id===a)?.[1]||a;b.disabled=!!t.busy||!!(spell&&state.mp<abilityCost(spell));b.onclick=()=>{window.DCKNet.sendIntent('round_'+t.roundId+'_'+t.turn+'_'+a+(targets.length?'_'+select.value:''));for(const child of row.querySelectorAll('button'))child.disabled=true};row.appendChild(b)}
  h.appendChild(row);
 }
 function updatePartyRoster(){const el=$('#netRoster');if(el){el.textContent='Party members connected: '+(window.DCKNet?.inRoom?Object.keys(netPlayers).length+1:0)+' / 4';if(window.DCKNet?.inRoom){const b=document.createElement('button');b.className='smallbtn';b.textContent='Player trade';b.onclick=tradeMenu;el.appendChild(b)}}}
