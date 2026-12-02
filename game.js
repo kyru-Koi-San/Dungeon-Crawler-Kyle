@@ -657,7 +657,7 @@ function startRivalFight(n){
  const p=n.profile,rank=Math.min(5,1+Math.floor(state.floor/4)),gear=p.gear.weapon==='hammer'?'relay-maul':'cage-cleaver',armor=p.gear.armor==='coat'?'raincoat':'warden-plate',hp=32+state.floor*9;
  const charm=p.gear.charm==='glass'?'storm-glass':p.gear.charm==='iron'?'cold-iron':'bell-ring',heavy=p.gear.weapon==='hammer',plated=p.gear.armor==='steel',mail=p.gear.armor==='mail';
  n.gone=true;const e={type:'enemy',name:p.name,sprite:'goblin',profile:p,hostileCrawler:true,ambushFaction:n.ambushFaction,x:n.x,y:n.y,hp,max:hp,atk:7+state.floor*3+(heavy?3:0),armor:2+Math.floor(state.floor*.8)+(plated?4:mail?2:0),xp:30+state.floor*6,alive:true,cool:0,rosterVersion:2,contents:[{id:gear+'-'+rank,qty:1},{id:armor+'-'+rank,qty:1},{id:charm+'-'+rank,qty:1},{id:'gold',qty:15+state.floor*3}]};
- entities.push(e);closeModal();beginBoss(e);persistCampaign();sendPartyWorld();
+ entities.push(e);if(exposedBackpack())interruptBackpack();else closeModal();beginBoss(e);persistCampaign();sendPartyWorld();
 }
 function factionAmbushCandidate(){
  return ['salvage','night'].filter(id=>factionRecord(id).standing<=-5).sort((a,b)=>factionRecord(a).standing-factionRecord(b).standing)[0];
@@ -3744,7 +3744,7 @@ function syncGuardianHud(){
  $('#bossHpText').textContent=`${Math.max(0,boss.hp)} / ${boss.max}`;
  bar.classList.remove('hidden');
 }
-function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())closeModal();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss){ai('BOSS BATTLE! Please make your inevitable suffering entertaining.');guardianWarning()}syncGuardianHud();bossScreen();persistCampaign();sendPartyWorld()}
+function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss){ai('BOSS BATTLE! Please make your inevitable suffering entertaining.');guardianWarning()}syncGuardianHud();bossScreen();persistCampaign();sendPartyWorld()}
 function guardianWarning(){
  const old=document.getElementById('guardianWarning');if(old)old.remove();
  const banner=document.createElement('div');banner.id='guardianWarning';banner.setAttribute('role','alert');
@@ -4315,6 +4315,12 @@ function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean
 let enemyOccupancy=null;
 let enemyAccumulator=0,enemySimulationFloor=0,enemyScanOffset=0;
 function exposedBackpack(){return modalOpen()&&state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)&&!!$('#modalBody .bag-layout');}
+function interruptBackpack(){
+ if(!exposedBackpack())return false;
+ const screen=$('#inspectScreen');
+ if(screen.open){screen.close();$('#inspectAction').onclick=null;document.getElementById('inventoryActions')?.remove();resumeInspectionClock();}
+ closeModal();return true;
+}
 function advanceEnemySimulation(dt){if(enemySimulationFloor!==state.floor){enemyAccumulator=0;enemySimulationFloor=state.floor}if(state.hall||state.dead||bossFight||(modalOpen()&&!exposedBackpack())){enemyAccumulator=0;return}enemyAccumulator+=dt;const interval=entities.length>=350?.125:.075;if(enemyAccumulator>=interval){const elapsed=Math.min(.2,enemyAccumulator);enemyAccumulator=0;enemyTick(elapsed)}}
 // Pack members prefer separate approach lanes, without bypassing collision or sanctuary rules.
 function packApproachOptions(e,target,opts){
@@ -4526,8 +4532,8 @@ function inspectItem(item,label,action){
   const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
-  confirm.onclick=()=>{dismiss();action?.()};
-  pauseInspectionClock();if(!screen.open)screen.showModal();
+  confirm.onclick=()=>{if(!screen.open)return;dismiss();action?.()};
+  if(!exposedBackpack())pauseInspectionClock();else clearMovement();if(!screen.open)screen.showModal();
 }
 function moveStack(from,to,item,qty){
   if(!from.includes(item)||qty<1||qty>item.qty)return false;
@@ -4545,7 +4551,7 @@ function inspectOwned(item,duplicate=false){
   const available=item.qty-(equipped?1:0);
   const controls=document.createElement('div');controls.id='inventoryActions';
   if(available>0&&state.inventory.includes(item)){
-    const add=(label,fn)=>{const b=document.createElement('button');b.className='widebtn';b.textContent=label;b.onclick=()=>{$('#inspectBack').click();fn()};controls.appendChild(b)};
+    const add=(label,fn)=>{const b=document.createElement('button');b.className='widebtn';b.textContent=label;b.onclick=()=>{if(!$('#inspectScreen').open)return;$('#inspectBack').click();fn()};controls.appendChild(b)};
     add('Move '+available+' to For sale',()=>{moveStack(state.inventory,state.tradeInventory??=[],item,available);persistCampaign();render();backpack()});
     if(!state.hall&&state.chapter==='mine')add('Drop '+available+' in a bag',()=>{if(partyGuest()){requestGuestDrop(item,available);return}const dropped=[];if(!moveStack(state.inventory,dropped,item,available))return;entities.push({type:'loot',name:'Dropped backpack',x:state.x,y:state.y,alive:true,droppedBag:true,contents:dropped});persistCampaign();sendPartyWorld();render();backpack()});
   }
@@ -5171,8 +5177,8 @@ function registerHit(enemy,hit,guard=false,venom=false){
   const w=state.wounds??={};
   if(state.hp<=state.maxHp*.55&&hit>=2)w.bleed=true;
   if(state.hp<=state.maxHp*.3&&hit>=Math.max(4,state.maxHp*.06))w.fracture=true;
-  if(venom)w.poison=true;
-  if(enemy.sprite==='sewer-rat'&&Math.random()<.12)w.sick=true;
+  if(venom&&hit>0)w.poison=true;
+  if(hit>0&&enemy.sprite==='sewer-rat'&&Math.random()<.12)w.sick=true;
 }
 function tonicHealing(){return Math.max(35,Math.ceil(state.maxHp*.30))}
 function restoreHealth(amount){
@@ -7023,7 +7029,7 @@ function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLoo
 function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}if(w.floor!==state.floor){bossFight=null;state.dead=false;state.hp=Math.max(1,state.hp);state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
  const old=state.npc,moved=old&&(old.x!==w.npc.x||old.y!==w.npc.y);
  state.npc={...w.npc,fromX:moved?old.x:old?.fromX,fromY:moved?old.y:old?.fromY,walkAt:moved?performance.now():old?.walkAt};
- }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse)}
+ }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
 function partyIntent(d){if(!window.DCKNet?.isHost||d.player?.floor!==state.floor)return;
 if(activeLoot){if(activeLoot.owner===d.id){
 if(d.action==='loot_close')finishLoot();else if(d.action.startsWith('take_')){const prefix='take_'+activeLoot.sessionId+'_';if(activeLoot.sessionId?d.action.startsWith(prefix):true)transferLoot(d.action.slice(activeLoot.sessionId?prefix.length:5))}
