@@ -5398,14 +5398,16 @@ function realisticGoblinArt(e,frame=0){
 }
 function realisticGrubArt(e,frame=0){
  // Twelve cached poses form a traveling peristaltic wave, not independent bouncing blocks.
- const phase=((frame%12)+12)%12,passive=!!e.passiveGrub,key='grub-real/'+Number(passive)+'/'+phase;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,passive=!!e.passiveGrub,key='grub-real/'+Number(passive)+'/'+variant+'/'+phase;
  const old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=80;c.height=64;const g=c.getContext('2d');
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  const dark='#1b2525',shadow='#48594c',skin=passive?'#a8b18c':'#87946e',light=passive?'#d9d8b2':'#bbc59a',t=phase*Math.PI/6;
  const seg=[];
- for(let i=0;i<7;i++){const wave=Math.sin(t-i*.83),x=6+i*8+Math.round(Math.cos(t-i*.83)*2),y=40-Math.round(wave*3),h=11+Math.round(Math.sin(i*Math.PI/7)*5);seg.push({x,y,h,wave})}
+ for(let i=0;i<7;i++){const wave=Math.sin(t-i*.83),x=6+i*8+Math.round(Math.cos(t-i*.83)*2),y=40-Math.round(wave*3),h=11+Math.round(Math.sin(i*Math.PI/7)*(3+variant*2));seg.push({x,y,h,wave})}
  // First paint the soft belly and overlapping prolegs; the cuticle occludes their roots.
  for(const {x,y,wave} of seg){const foot=54-Math.round(Math.max(0,wave)*4);P([[x+2,y],[x+8,y],[x+8,foot-2],[x+10,foot],[x+3,foot],[x+1,foot-3]],dark);R(x+3,foot-3,5,2,'#8e7770')}
  for(let i=0;i<seg.length;i++){const {x,y,h}=seg[i],top=y-h,bottom=y+8;
@@ -5423,6 +5425,7 @@ function realisticGrubArt(e,frame=0){
  P([[70,y-4],[77,y-5-open],[79,y-2-open],[74,y+1],[71,y]],dark);
  P([[70,y+1],[76,y+3+open],[78,y+6+open],[74,y+7],[69,y+4]],dark);
  R(74,y-3-open,3,1,'#c7b491');R(73,y+4+open,3,1,'#c7b491');
+ if(variant===1){P([[60,y-12],[58,y-19],[63,y-15],[65,y-12]],dark);R(60,y-16,2,2,'#a69b71')}else if(variant===2){P([[66,y-13],[70,y-19],[72,y-11]],dark);R(69,y-15,1,3,'#c7b491')}
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticRatArt(e,frame=0){
