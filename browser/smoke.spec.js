@@ -765,3 +765,42 @@ test('safe-room wardrobe preserves identity and persists conditional enchantment
  await expect(page.getByText(/Underwear shield: ACTIVE/)).toBeVisible();
  expect(errors).toEqual([]);
 });
+
+
+test('field backpack and nested inspection are interrupted by an enemy encounter without consuming items',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,retreatGrace:9,inventory:[{id:'tonic',name:'Health potion',qty:2}],equipment:{},achievements:['Management Has Been Terminated','Getting stronger','Scavenger']},
+  enemy:{name:'Backpack ambusher',x:6,y:5,hp:100,max:100,atk:4,cool:0}
+ });
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="general"]').click();
+ await expect(page.locator('.bag-layout')).toContainText('Enemies can attack');
+ await page.locator('.bag-slot[data-slot]').first().click();
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await expect(page.locator('.duel')).toBeVisible({timeout:25000});
+ await expect(page.locator('#inspectScreen')).toBeHidden();
+ await expect(page.locator('.bag-layout')).toHaveCount(0);
+ await expect(page.locator('.duel h2')).toHaveText('Backpack ambusher');
+ const save=await readRunEndingSave(page);
+ expect(save.state.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);
+ expect(save.encounter).not.toBeNull();
+ expect(errors).toEqual([]);
+});
+
+test('sanctuary backpack remains protected from nearby enemies',async({page})=>{
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,sanctuaries:[{x:5,y:5,room:{x:4,y:4,w:2,h:3},door:{x:4,y:5}}],inventory:[{id:'tonic',name:'Health potion',qty:2}],equipment:{}},
+  enemy:{name:'Outside sentry',x:6,y:5,hp:100,max:100,atk:4,cool:0}
+ });
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
+ await page.waitForTimeout(2200);
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.duel')).toHaveCount(0);
+ const save=await readRunEndingSave(page);
+ expect(save.state.hp).toBe(100);
+ expect(save.encounter).toBeNull();
+ expect(save.state.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);
+});
