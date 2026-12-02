@@ -370,3 +370,21 @@ test('three and four tile corridors connect every generated room center across a
   assert.ok(tiles[0].every(t=>t===0)&&tiles[H-1].every(t=>t===0));assert.ok(tiles.every(row=>row[0]===0&&row[limit-1]===0));
  }
 });
+
+test('single masonry corner occludes diagonal combat and ordinary vision in both directions',()=>{
+ const sec=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length));
+ const {enemyLineOfSight,crawlerSight}=vm.runInNewContext(sec('function enemyLineOfSight(','function enemyTracking(')+sec('function crawlerSight(','function sightOpaque(')+';({enemyLineOfSight,crawlerSight})');
+ const a={x:0,y:0},b={x:2,y:2},wall=(x,y)=>x===1&&y===0;
+ for(const [from,to] of [[a,b],[b,a]]){
+  assert.equal(enemyLineOfSight(from,to,wall),false);
+  assert.equal(crawlerSight(from,to,5,false,wall),false);
+  assert.equal(crawlerSight(from,to,5,true,wall),true);
+ }
+});
+test('wallglass sight rejects invalid coordinates before cache lookup',()=>{
+ const start=source.indexOf('let sightCache=new Map()'),end=source.indexOf('function reveal(',start);
+ const context={state:{chapter:'mine',x:0,y:0,wallglassSteps:24},tiles:[[1,1],[1,1]],W:2,H:2,performance:{now:()=>0},mapRevealRevision:0,crawlerSight:()=>true,sightOpaque:()=>false};
+ const sight=vm.runInNewContext(source.slice(start,end)+';fieldSight',context);
+ assert.equal(sight(1,0),true);
+ for(const [x,y] of [[-1,1],[2,0],[0,-1],[0,2],[.5,0]])assert.equal(sight(x,y),false);
+});
