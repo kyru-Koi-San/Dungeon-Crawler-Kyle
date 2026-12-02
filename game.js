@@ -4016,7 +4016,7 @@ async function animateTurn(action){
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
-    if(melee){const timing=crawlerStrikeTiming();const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
+    if(melee){const timing=crawlerStrikeTiming();const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle,action),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
     else if(target==='enemy'&&!ambientMotion.matches&&crawlerProjectileKind(theme)){
       const kind=crawlerProjectileKind(theme),valid=()=>bossFight===battle&&stage.isConnected;
       const arrived=await animateCounterProjectile(stage,battle,{color:theme[0]},kind,kind==='arrow'?240:320,valid,true);
@@ -5302,13 +5302,19 @@ function drawStrike(g,p,dir='side',aim=0){
 function crawlerStrikeTiming(weapon=gearLook().weapon){
  return weapon==='hammer'?{duration:640,contact:.52}:weapon==='contractblade'?{duration:580,contact:.46}:weapon?{duration:440,contact:.39}:{duration:360,contact:.32};
 }
-function playDuelStrike(stage,battle){
+function playDuelStrike(stage,battle,action='attack'){
   const canvas=stage.querySelector('.strike-pose'),g=canvas.getContext('2d');
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const duration=crawlerStrikeTiming().duration;
   return battleFrames(reduced?1:duration,p=>{
     g.clearRect(0,0,72,48);g.save();g.imageSmoothingEnabled=false;g.translate(36,47);
-    drawStrike(g,reduced?.45:p);g.restore();
+    if(action==='kick'||action==='stomp'){
+      const phase=reduced?.5:p,reach=Math.sin(Math.PI*phase),body=crawlerPose('side',0,state.character,{...gearLook(),weapon:null});
+      g.drawImage(body,0,0,48,42,-12,-32,24,21);
+      g.drawImage(body,0,42,48,22,-12,-11,24,11);
+      g.save();g.translate(3,-11);g.rotate(action==='kick'?-1.35*reach:-.55*reach);g.fillStyle='#59665b';g.fillRect(-2,0,5,10);g.fillStyle='#353438';g.fillRect(-2,8,8,4);g.restore();
+      if(action==='stomp'&&phase>.45){g.fillStyle='#e1b994';g.globalAlpha=reach*.6;g.fillRect(7,-2,Math.round(12*reach),2);}
+    }else drawStrike(g,reduced?.45:p);g.restore();
   },()=>bossFight===battle&&stage.isConnected);
 }
 let allyTrail=[],allyTrailFloor=0;
