@@ -337,3 +337,36 @@ test('injury and death animation phases remain bounded and respect reduced motio
   assert.equal(still.x+still.y+still.rotation,0);
  }
 });
+
+test('ordinary and torch vision stop at masonry, but wallglass can reveal beyond it',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const sec=(a,z)=>source.slice(source.indexOf(a),source.indexOf(z,source.indexOf(a)+a.length));
+ const sight=vm.runInNewContext(sec('function enemyLineOfSight(','function enemyTracking(')+sec('function crawlerSight(','function sightOpaque(')+';crawlerSight');
+ const from={x:0,y:0},wall=(x,y)=>x===2,corner=(x,y)=>(x===1&&y===0)||(x===0&&y===1);
+ assert.equal(sight(from,{x:2,y:0},5,false,wall),true);
+ assert.equal(sight(from,{x:3,y:0},5,false,wall),false);
+ assert.equal(sight(from,{x:3,y:0},8,true,wall),true);
+ assert.equal(sight(from,{x:9,y:0},8,true,wall),false);
+ assert.equal(sight(from,{x:2,y:2},5,false,corner),false);
+ assert.equal(sight(from,{x:6,y:0},7,false,wall),false);
+});
+test('three and four tile corridors connect every generated room center across all 18 floors',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const sec=(a,z)=>source.slice(source.indexOf(a),source.indexOf(z,source.indexOf(a)+a.length));
+ const bands=sec('function corridorWidth(','function generate(');
+ const {corridorWidth,carveCorridorBand}=vm.runInNewContext(bands+';({corridorWidth,carveCorridorBand})');
+ for(const wide of [0,1])for(const horizontal of [false,true])for(let x=2;x<10;x++){
+  const cells=[],width=corridorWidth(wide);
+  carveCorridorBand((a,b)=>cells.push([a,b]),x,5,width,horizontal);
+  assert.equal(cells.length,wide?4:3);assert.equal(new Set(cells.map(p=>p.join(','))).size,width);
+  assert.ok(cells.every(p=>horizontal?p[0]===x:p[1]===5));assert.ok(cells.some(p=>p[0]===x&&p[1]===5));
+ }
+ const generate=vm.runInNewContext('(function(floor,layoutVersion){'+source.split('\n').find(x=>x.startsWith('function rng('))+'\n'+sec('function variedRoomSpec(','function survivalEquipmentChance(')+bands+
+ 'const depth=floor-1,W=Math.ceil(2*(118-depth*4)*Math.SQRT2),H=Math.ceil(2*(80-depth*2)*Math.SQRT2),state={floor},tiles=Array.from({length:H},()=>Array(W).fill(0)),r=rng((floor*982451653+0xdecafbad)>>>0);'+sec('const layoutProfiles=[','state.regions=regionSelection')+';return {tiles,rooms,W,H,limit}})');
+ for(let floor=1;floor<=18;floor++){
+  const {tiles,rooms,W,H,limit}=generate(floor,4),start=rooms[0],queue=[[start.cx,start.cy]],visited=new Set([start.cy*W+start.cx]);
+  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy,k=b*W+a;if(tiles[b]?.[a]===1&&!visited.has(k)){visited.add(k);queue.push([a,b])}}}
+  assert.ok(rooms.every(q=>visited.has(q.cy*W+q.cx)));
+  assert.ok(tiles[0].every(t=>t===0)&&tiles[H-1].every(t=>t===0));assert.ok(tiles.every(row=>row[0]===0&&row[limit-1]===0));
+ }
+});
