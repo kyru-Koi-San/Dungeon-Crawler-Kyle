@@ -3824,6 +3824,55 @@ async function animateTurn(action){
   }finally{animatingTurn=false}
 }
 
+const guardianCounterStyles=Object.freeze({
+ 3:{motion:'lunge',kind:'chain',color:'#d7b785',duration:580},
+ 6:{motion:'surge',kind:'web',color:'#b4cf92',duration:640},
+ 9:{motion:'swoop',kind:'mirror',color:'#a0d3f5',duration:700},
+ 12:{motion:'cast',kind:'ember',color:'#f5a15d',duration:720},
+ 15:{motion:'slam',kind:'verdict',color:'#d2b7ea',duration:760},
+ 18:{motion:'cast',kind:'bellwave',color:'#f3da91',duration:820}
+});
+function guardianCounterStyle(e,floor,intent){
+ const theme=guardianThemes[floor],style=guardianCounterStyles[floor];
+ if(!e.boss||!theme||!style||e.name!==theme.name)return null;
+ return {...style,target:'hero',duration:style.duration+(intent==='DEVASTATING STRIKE'?120:0)};
+}
+function paintGuardianCounter(g,fx,p){
+ const k=fx.kind,x=52,y=72,alpha=Math.max(0,1-p*.85);
+ g.clearRect(0,0,240,120);g.save();g.strokeStyle=fx.color;g.fillStyle=fx.color;g.globalAlpha=alpha;g.lineWidth=2;
+ const line=(ax,ay,bx,by)=>{g.beginPath();g.moveTo(ax,ay);g.lineTo(bx,by);g.stroke()};
+ const ring=(cx,cy,rx,ry)=>{g.beginPath();g.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);g.stroke()};
+ if(k==='chain'){
+  const head=188-136*Math.min(1,p*2.2);
+  for(let i=0;i<12;i++){const u=i/11,cx=head+(188-head)*u,cy=68+Math.sin(u*Math.PI)*8;g.strokeRect(cx-4,cy-2,8,4);if(i<11)line(cx+4,cy,cx+8,cy)}
+  if(p>.45)ring(x,y,8+24*(p-.45),5+10*(p-.45));
+ }else if(k==='web'){
+  const head=188-136*Math.min(1,p*2);
+  for(let i=0;i<7;i++)line(188,64+i*2,head,y-18+i*6);
+  if(p>.5){for(let i=0;i<8;i++){const a=i*Math.PI/4;line(x,y,x+Math.cos(a)*27,y+Math.sin(a)*20)}for(const r of [9,18,27])ring(x,y,r,r*.74)}
+ }else if(k==='mirror'){
+  for(let i=0;i<9;i++){const u=Math.min(1,p*1.9+i*.035),cx=188-136*u,cy=60+Math.sin(i*2.4+p*5)*20;g.beginPath();g.moveTo(cx,cy-8);g.lineTo(cx+5,cy);g.lineTo(cx-2,cy+8);g.lineTo(cx-5,cy);g.closePath();g.stroke()}
+ }else if(k==='ember'){
+  for(let i=0;i<16;i++){const u=Math.min(1,p*1.7+i*.025),cx=188-136*u+Math.sin(i*2.4)*13,cy=75-38*Math.sin(u*Math.PI)+Math.cos(i*1.7)*12;g.fillRect(cx,cy,3+i%3,3+i%2)}
+  if(p>.5){for(let i=0;i<5;i++){const cx=x-18+i*9;line(cx,y+8,cx+Math.sin(i+p*8)*5,y-10-(i%3)*7)}}
+ }else if(k==='verdict'){
+  g.strokeRect(x-22,y-23,44,46);g.strokeRect(x-16,y-17,32,34);
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;line(x+Math.cos(a)*27,y+Math.sin(a)*27,x+Math.cos(a)*12,y+Math.sin(a)*12)}
+  const cy=12+60*Math.min(1,p*2);g.fillRect(x-3,cy-12,6,12);if(p>.5)ring(x,y+8,12+30*(p-.5),5+10*(p-.5));
+ }else if(k==='bellwave'){
+  for(let i=0;i<4;i++){const u=Math.max(0,Math.min(1,p*1.7-i*.16));if(u>0){const cx=188-136*u;ring(cx,70,9+u*17,15+u*10)}}
+  if(p>.5)ring(x,y,12+30*(p-.5),8+18*(p-.5));
+ }
+ g.restore();
+}
+function animateGuardianCounter(stage,fx,valid){
+ if(!valid())return;
+ const c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
+ const g=c.getContext('2d');if(!g){c.remove();return}
+ const start=performance.now(),reduced=ambientMotion.matches;
+ const tick=now=>{if(!valid()){c.remove();return}const p=Math.max(0,Math.min(1,(now-start)/(reduced?180:fx.duration)));paintGuardianCounter(g,fx,reduced?.65:p);if(p<1)requestAnimationFrame(tick);else c.remove()};
+ requestAnimationFrame(tick);
+}
 function creatureAttackFx(e,intent){
  const sp=e.sprite||'';
  if(intent==='DEFENSIVE STANCE')return {kind:'shield',color:'#a9c3d8',target:'enemy',motion:'brace'};
@@ -3893,11 +3942,12 @@ function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=f
 }
 function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(!stage||!battle||!enemy||damage<=0)return;
- const fx=creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
+ const signature=guardianCounterStyle(enemy,state.floor,intent),fx=signature||creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
  if(impact)impact.textContent=intent==='Standard attack'?enemy.name+' attacks':intent;
- const duration=fx.motion==='shot'?480:fx.motion==='cast'?560:fx.motion==='slam'?540:420;
+ const duration=signature?.duration||(fx.motion==='shot'?480:fx.motion==='cast'?560:fx.motion==='slam'?540:420);
  const token={};counterVisualRuns.set(stage,token);
  const valid=()=>stage.isConnected&&bossFight===battle&&battle.e===enemy&&counterVisualRuns.get(stage)===token;
+ if(signature){if(!ambientMotion.matches&&img?.animate)img.animate(creatureCounterPoses(fx.motion,Math.round(stage.clientWidth*.23)),{duration});animateGuardianCounter(stage,fx,valid);return}
  if(ambientMotion.matches){combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380);return}
  if(img?.animate){const travel=Math.round(stage.clientWidth*.23);img.animate(creatureCounterPoses(fx.motion,travel),{duration});}
  const renderer=!enemy.boss&&fx.motion!=='brace'&&counterSpriteRenderers[enemy.sprite];
