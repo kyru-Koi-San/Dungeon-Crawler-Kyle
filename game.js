@@ -5495,7 +5495,9 @@ function realisticMireArt(e,frame=0){
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
 function realisticSkeletonArt(e,frame=0){
- const phase=((frame%12)+12)%12,floor=state.floor,key='skeleton-real/'+floor+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='skeleton-real/'+floor+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=80;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#1b1e24',bone='#c7bda0',hi='#e4d8b8',shade='#817b6d',cloth=floorArtColors[floor-1]||'#596761';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -5505,7 +5507,7 @@ function realisticSkeletonArt(e,frame=0){
  g.save();g.translate(0,bob);
  // Articulated vertebrae, separate ribs, sternum and open pelvic cavity.
  for(let y=25;y<49;y+=4){R(37,y,6,4,d);R(38,y,4,2,bone);R(39,y,2,1,hi)}
- for(let i=0;i<5;i++){const y=27+i*3,w=12-Math.max(0,i-2)*2;for(const sign of [-1,1]){B(40+sign*2,y,40+sign*w,y+2,2);B(40+sign*w,y+2,40+sign*(w-3),y+5,2)}}
+ for(let i=0;i<5;i++){const y=27+i*3,w=12-Math.max(0,i-2)*2;for(const sign of [-1,1]){if(variant===1&&sign===-1&&i===2)continue;B(40+sign*2,y,40+sign*w,y+2,2);B(40+sign*w,y+2,40+sign*(w-3),y+5,2)}}
  B(40,28,40,42,3);B(39,26,27,25,3);B(41,26,53,25,3);
  P([[29,45],[34,43],[40,47],[46,43],[51,45],[49,53],[44,56],[40,53],[36,56],[31,53]],d);
  P([[31,46],[35,45],[40,49],[45,45],[49,46],[47,51],[44,53],[40,51],[36,53],[33,51]],bone);R(38,49,4,3,d);
@@ -5516,6 +5518,8 @@ function realisticSkeletonArt(e,frame=0){
  P([[31,9],[37,6],[44,6],[49,10],[50,17],[47,22],[44,24],[35,24],[32,21],[30,17]],bone);P([[32,10],[37,7],[44,7],[47,10],[43,11],[36,11]],hi);
  P([[32,15],[38,14],[39,18],[35,20],[32,18]],d);P([[42,14],[48,15],[48,18],[44,20],[41,18]],d);R(35,16,2,1,'#dca85b');R(44,16,2,1,'#dca85b');P([[40,18],[38,22],[42,22]],d);
  P([[34,23],[37,25],[43,25],[46,23],[45,29],[42,31],[37,31],[34,28]],shade);R(36,25,8,3,bone);for(let j=0;j<4;j++)R(37+j*2,25,1,3,d);
+ if(variant===1){P([[31,9],[36,11],[34,15],[38,18]],shade);R(34,12,1,4,d)}
+ if(variant===2){P([[28,14],[29,6],[37,2],[46,2],[53,8],[54,15],[48,12],[32,12]],d);P([[31,9],[37,4],[45,4],[50,9],[49,11],[32,11]],'#727c82');R(35,5,9,2,'#aeb4ad');R(29,12,24,2,'#535b61')}
  // Weathered floor-specific cloth and remnants of equipment.
  P([[26,24],[32,23],[30,34],[25,38],[26,31]],cloth);P([[31,49],[36,52],[34,61],[30,58]],cloth);R(30,27,2,5,shade);
  const sy=47+step;R(56,sy-2,3,12,'#725b43');P([[55,sy-3],[54,sy-23],[58,sy-28],[62,sy-23],[60,sy-3]],d);P([[56,sy-5],[56,sy-22],[58,sy-25],[60,sy-22],[58,sy-5]],'#a5a69a');R(56,sy-20,1,12,'#ded6ba');R(53,sy-3,11,3,'#8c7856');
