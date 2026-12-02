@@ -155,3 +155,17 @@ test('raised wall crowns distinguish stone, wet, metal, timber and inlaid archit
  }
  assert.equal(signatures.size,5);
 });
+
+test('carried weapons have six distinct silhouettes across crawler walk poses',()=>{
+ const start=source.indexOf('function carriedWeaponArt('),end=source.indexOf('function baseCrawlerPose(',start);
+ assert.ok(start>=0&&end>start);
+ const draw=vm.runInNewContext(source.slice(start,end)+';carriedWeaponArt'),signatures=new Set();
+ for(const kind of ['knife','sword','hammer','contractblade','bow','staff']){
+  for(const stride of [-1,0,1])for(const side of [false,true]){
+   const calls=[],g={save(){},restore(){},translate(...v){calls.push(v)},fillRect(...v){assert.ok(v[2]>0&&v[3]>0);calls.push([this.fillStyle,...v])},beginPath(){},moveTo(...v){calls.push(v)},lineTo(...v){calls.push(v)},closePath(){},fill(){calls.push(this.fillStyle)}};
+   draw(g,kind,18,stride,side);
+   if(stride===0&&side)signatures.add(JSON.stringify(calls));
+  }
+ }
+ assert.equal(signatures.size,6);
+});
