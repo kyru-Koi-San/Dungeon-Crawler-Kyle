@@ -4674,13 +4674,32 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
 if(t===1){paintDungeonPassageDetail(x,y,px,py);paintDungeonStory(x,y,px,py);paintRegionTile(x,y,px,py);}if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
 if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
+// Visual dimensions only. Collision, reach and simulation stay tile-based.
+const creatureDimensions=Object.freeze({
+ 'sewer-rat':[19,15],'rust-mite':[20,17],beetle:[23,20],bat:[30,19],'flood-grub':[26,19],
+ 'mire-leprechaun':[24,31],goblin:[29,36],'pack-llama':[43,45],dingo:[40,28],
+ eel:[40,23],spider:[42,30],scorpion:[40,32],skeleton:[30,43],archer:[32,43],shaman:[34,45],
+ wraith:[36,47],'bone-champion':[45,49],mimic:[36,35],'mire-toad':[34,28],'blackwater-toad':[40,33],
+ 'rail-hound':[44,32],'signal-drone':[30,28],'beacon-drone':[36,32],'ink-ooze':[35,27],
+ 'copper-golem':[49,54],'judgment-golem':[55,60],'sluice-crab':[41,30],'rope-stalker':[39,48],
+ 'prism-moth':[37,29],'crypt-moth':[43,34],'ember-salamander':[44,29],'ticket-automaton':[35,46],
+ 'resonance-automaton':[43,52],'ash-jackal':[42,31],'salt-crawler':[43,33]
+});
+function creatureRenderSize(e){
+ if(e.hostileCrawler)return {w:24,h:32};
+ if(e.boss)return e.small?{w:36,h:38}:{w:64,h:65};
+ const d=creatureDimensions[enemySprite(e)]||[39,43];
+ // Early floors are visually smaller, but preserve the species silhouette.
+ const scale=e.small?.84:1;
+ return {w:Math.max(15,Math.round(d[0]*scale)),h:Math.max(12,Math.round(d[1]*scale))};
+}
 function deathStyle(e){
  const s=enemySprite(e);
  return e.hostileCrawler?'crawler':/drone|golem|automaton/.test(s)?'machine':/skeleton|bone/.test(s)?'bones':/wraith|ghost|specter|phantom/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|beetle|scorpion|crab|mite/.test(s)?'shell':/bat|moth/.test(s)?'winged':/rat|llama|dingo|hound|jackal|toad|salamander|stalker|eel/.test(s)?'beast':'fallen';
 }
 function drawCorpseSprite(e,style,ease){
  const art=style==='crawler'&&e.profile?crawlerPose('side',0,e.profile,e.profile.gear||{}):customEnemy(e,0)||nativeFloorEnemy(e,0);
- const w=e.boss?43:e.small?23:34,h=e.boss?43:e.small?24:36;
+ const {w,h}=creatureRenderSize(e);
  const dir=e.x%2?1:-1;
  ctx.save();
  if(style==='winged'){ctx.translate(0,-(1-ease)*12);ctx.scale(1+ease*.16,1-ease*.65)}
@@ -4700,7 +4719,7 @@ function drawRemains(e){
  const color=({spirit:'#a1c9dd',ooze:'#8ba65a',bones:'#d5cdb7',machine:'#e7bd70',shell:'#bca17e',winged:'#9b8eaa'})[style]||'#a69780';
  ctx.save();ctx.translate(px+16,py+23);
  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
- ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,1,10+ease*3,3+ease*2,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,1,creatureRenderSize(e).w*(.26+ease*.07),3+ease*2,0,0,Math.PI*2);ctx.fill();
  if(t<1){
   ctx.save();ctx.globalAlpha=style==='spirit'||style==='bones'||style==='ooze'?1-ease:1;drawCorpseSprite(e,style,ease);ctx.restore();
   ctx.save();ctx.globalAlpha=(1-ease)*.85;
@@ -5783,8 +5802,8 @@ function drawEnemy(e){
   m.hp=e.hp;
   const x=pose.x*TILE+16,y=pose.y*TILE+27;
   const strike=Math.max(0,1-(now-(e.attackAt??-1000))/180);
-  const w=e.small?(rat?20:e.boss?28:23):e.boss?54:39,h=e.small?(rat?14:e.boss?31:26):e.boss?53:43;
-  ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,rat?2:4,0,0,Math.PI*2);ctx.fill();
+  const {w,h}=creatureRenderSize(e);
+  ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,Math.max(2,Math.min(6,h*.09)),0,0,Math.PI*2);ctx.fill();
   ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
@@ -5803,7 +5822,7 @@ function drawEnemy(e){
   const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
-    spriteDraw(base,0,-2-Math.abs(wave)*1.5,base==='flood-grub'?27:30,base==='flood-grub'?23:32);
+    spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
   }else if(row>=0&&mobWalkAtlas.complete&&mobWalkAtlas.naturalWidth){
     ctx.drawImage(mobWalkAtlas,frame*64,row*64,64,64,-w/2,-2-h+TILE*.18,w,h);
   }else spriteDraw(base,0,-2,w,h);
@@ -5813,7 +5832,7 @@ function drawEnemy(e){
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
-  if(e.hp<e.max||e.boss){const barY=y-h-3;ctx.fillStyle='#160e12';ctx.fillRect(x-12,barY-1,24,5);ctx.fillStyle='#552728';ctx.fillRect(x-11,barY,22,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-11,barY,22*Math.max(0,Math.min(1,e.hp/e.max)),3)}
+  if(e.hp<e.max||e.boss){const barY=y-h-3,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
 }
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
