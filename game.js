@@ -3768,12 +3768,12 @@ function encounterScreen(spellMenu=false){
   if(i===0)continue;
   const unit=document.createElement('button');unit.type='button';unit.className='duel-extra-enemy';unit.setAttribute('aria-label','Target '+foe.name);unit.style.setProperty('--enemy-x',String(52+((i-1)%2)*24)+'%');unit.style.setProperty('--enemy-y',String(i<=2?9:42)+'%');unit.style.zIndex=String(i<=2?5:2);
   const img=document.createElement('img');img.alt=foe.name;
-  if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?detailedCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
+  if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?duelCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
   sizeDuelCreature(img,foe,true,true);
   const hp=document.createElement('span');hp.className='extra-enemy-hp';hp.textContent=foe.hp+'/'+foe.max;unit.append(img,hp);unit.onclick=()=>select(foe);stage.appendChild(unit);
  }
  stage.after(roster);
-}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=detailedCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}sizeDuelCreature(opponent,enemy,allies.length>0);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
+}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=duelCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}sizeDuelCreature(opponent,enemy,allies.length>0);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   presentBossEntrance(stage,battle,enemy,theme);
@@ -4028,7 +4028,7 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
    const p=(now-started)/duration;
    if(p>=1){img.src=original;return}
    const active=p>=.18&&p<.72,frame=Math.min(11,Math.max(0,Math.floor(p*12))),key=frame+'/'+active;
-   if(!frames.has(key)){const art=renderer(enemy,frame,active);if(art)frames.set(key,detailedCreatureArt(enemy,art).toDataURL())}
+   if(!frames.has(key)){const art=renderer(enemy,frame,active);if(art)frames.set(key,duelCreatureArt(enemy,art).toDataURL())}
    const src=frames.get(key);if(src&&img.src!==src)img.src=src;
    requestAnimationFrame(tick);
   };
@@ -4853,6 +4853,20 @@ function detailedCreatureArt(e,art){
  const g=c.getContext('2d');if(!g)return art;
  g.drawImage(art,0,0);paintCreatureDetail(g,c.width,c.height,detail);
  return retainArt(creatureDetailCache,key,c,96);
+}
+function duelCreatureArt(enemy,source){
+ const art=detailedCreatureArt(enemy,source),level=creatureInjuryLevel(enemy);
+ if(!level)return art;
+ const canvas=document.createElement('canvas');
+ canvas.width=art.width;canvas.height=art.height;
+ const g=canvas.getContext('2d');
+ if(!g)return art;
+ g.drawImage(art,0,0);
+ g.globalCompositeOperation='source-atop';
+ g.translate(canvas.width/2,canvas.height);
+ g.scale(canvas.width/48,canvas.height/48);
+ paintCreatureWounds(g,level,creatureInjuryProfile(enemy),48,48);
+ return canvas;
 }
 function creatureAppearanceFilter(e,base='none'){
  const a=creatureAppearance(e);
@@ -5969,11 +5983,12 @@ function drawCreatureInjury(e,w,h,age){
   for(let i=0;i<5;i++){const a=i*2.399+e.x*.7;ctx.fillRect(Math.round(Math.cos(a)*(w*.18+p*9)),Math.round(-h*.45+Math.sin(a)*(h*.12+p*7)),2,2)}
   ctx.restore();
  }
- if(!level)return;
- // Low-opacity injury accents inside the body area; no additional entities or sprite cache entries.
- ctx.save();ctx.globalAlpha=.72;
- for(let i=0;i<level;i++){const sign=i%2?1:-1,x=Math.round(sign*w*(.09+i*.025)),y=Math.round(-h*(.40+i*.09));ctx.fillStyle=profile.dark;ctx.fillRect(x,y,3,2);ctx.fillRect(x+1,y+2,2,2);ctx.fillStyle=profile.color;ctx.fillRect(x+1,y,2,1)}
- ctx.restore();
+ if(level)paintCreatureWounds(ctx,level,profile,w,h);
+}
+function paintCreatureWounds(g,level,profile,w,h){
+ g.save();g.globalAlpha=.72;
+ for(let i=0;i<level;i++){const sign=i%2?1:-1,x=Math.round(sign*w*(.09+i*.025)),y=Math.round(-h*(.40+i*.09));g.fillStyle=profile.dark;g.fillRect(x,y,3,2);g.fillRect(x+1,y+2,2,2);g.fillStyle=profile.color;g.fillRect(x+1,y,2,1)}
+ g.restore();
 }
 function creatureLightSample(x,y,now){
  const cx=visualX??state.x,cy=visualY??state.y,reduced=ambientMotion.matches;
