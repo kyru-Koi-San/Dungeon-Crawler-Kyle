@@ -6,16 +6,16 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- Prioritize the five P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- Prioritize the six P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
 - 🔵 Implemented — verification outstanding: 69
 - 🟡 In development: 26
-- ⚪ Pending / not confirmed: 9
+- ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 22
 - Verified on current build: 24
-- Total tracked requirements: 150
+- Total tracked requirements: 151
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -61,6 +61,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects
 - [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
+- [ ] 05.08 ⚪ Pending / not confirmed — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
 
 ## 06. Enemy design and artificial intelligence
 
