@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.47.7)
+## Current counts (0.47.8)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.7
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.8
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -312,3 +312,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.47.6: 55862c724bbe20881522cf194458c94de28962a0 — persistent individual creature appearance seeds, bounded size and color variations in overworld, encounter and sprite-based corpse rendering; preserves guardian and hostile crawler designs, fixes hostile crawler encounter sprite override. Full source syntax and 1,000 isolated movement/JSON roundtrip appearance checks passed; 284 distinct profiles sampled. 06.03 remains in development: authored anatomical variations, scars and accessories, actual saved campaign and co-op persistence, visual/runtime and deployment testing outstanding. No combat or loot balance changes.
 
 - 0.47.7: 605b83160b48bccc1592038258235ecc51386b54 — six named guardian counterattack presentation profiles, unique chain/web/mirror/ember/verdict/bellwave visual effects, different motion and durations, reduced-motion fallback and encounter cancellation. Full source syntax and 756 mocked frames (30,696 drawing operations) passed; runtime animation timing, mobile rendering, full combat and deployment verification pending. Existing combat intent rules, damage and balance unchanged.
+
+- 0.47.8: c1aad1bc55f115a9011b81324399d5e27353b773 — seven family-specific creature marking palettes, four stable marking patterns with two placements, alpha-composited detail on animated source sprites, encounter sprites and recognizable corpses; bounded 96-entry detail cache. Source syntax, 224 isolated configurations and 1,120 mocked fill operations passed. 06.03 remains in development: authored anatomical changes, accessories, actual pixel alignment, browser compositing, performance and runtime acceptance outstanding. No balance changes.
