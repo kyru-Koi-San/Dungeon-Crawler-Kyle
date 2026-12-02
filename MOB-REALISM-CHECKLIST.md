@@ -86,3 +86,5 @@ Individual marking source commit: c1aad1bc55f115a9011b81324399d5e27353b773. Four
 Turn-based scale commit: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3. Syntax and 6,300 isolated size checks passed; actual responsive layout, attack alignment and iPhone runtime remain unverified. Next: guardian-specific attack sprite frames.
 
 Guardian attack sprite commit: d9301574344cc451e6673fac2a0fe2eae919d493. Six guardian pose sets and timed sprite switching integrated with existing attack effects. Syntax, 96 mocked sprite configurations and phase checks passed. Actual rendering, performance and gameplay testing pending. Next: physical boss arena expansion.
+
+Physical guardian arena expansion: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f. Six preferred arena sizes and connected placement with fallback layouts; syntax and 72 synthetic cases passed. Full campaign generation, fallback behavior and mobile visual acceptance pending. Next: physical room architecture.
