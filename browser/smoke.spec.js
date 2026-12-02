@@ -102,6 +102,57 @@ test('native touch joystick moves and resets after release',async({page})=>{
  await expect.poll(()=>knob.evaluate(el=>el.style.transform)).toBe('');
 });
 
+test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
+ const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+  const b=el.getBoundingClientRect();
+  const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
+  const event=new Event(type,{bubbles:true,cancelable:true});
+  const active=type==='touchend'?[]:[touch];
+  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+  el.dispatchEvent(event);
+ },{type,x,y});
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await expect(page.locator('#modal')).toBeHidden();
+ const start=await saved();
+
+ await moveStick('touchstart',.42,0);
+ await page.waitForTimeout(70);
+ await moveStick('touchmove',-.42,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toContain('translate(-');
+ await page.waitForTimeout(230);
+ await moveStick('touchend',0,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
+ await expect.poll(async()=>(await saved()).x).toBeLessThanOrEqual(start.x);
+
+ const beforeDown=await saved();
+ await moveStick('touchstart',0,.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).y).toBe(beforeDown.y+1);
+
+ await page.evaluate(()=>{
+  const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state,{
+   chapter:'mine',floor:1,rowanIntroduced:true,guildTrained:true,identityLocked:true,
+   hall:{index:0,x:6,y:7,returnX:5,returnY:6,wing:'lounge'},
+   sanctuaries:[{door:{x:5,y:5},room:{x:4,y:4,w:4,h:4},residents:[],visitedGuild:true}],
+   safe:null,scenery:[],rivals:[],dead:false
+  });
+  save.entities=[];save.encounter=null;
+  localStorage.setItem('dck-final-save-v1',JSON.stringify(save));
+ });
+ await page.reload();
+ await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
+ await moveStick('touchstart',0,-.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+});
+
 test('surface to guild induction and backpack',async({page})=>{
  test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
