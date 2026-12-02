@@ -946,7 +946,7 @@ function enterHall(q){
   }
   const dx=q.legacyExit?0:q.door.x<q.room.x?-1:q.door.x>=q.room.x+q.room.w?1:0;
   const dy=q.legacyExit?0:q.door.y<q.room.y?-1:q.door.y>=q.room.y+q.room.h?1:0;
-  for(const e of entities)if(e.pursuit>0){e.pursuit=0;e.avoid=6}
+  for(const e of entities){delete e.lastSeen;if(e.pursuit>0){e.pursuit=0;e.avoid=6}}
   state.hall={index,x:6,y:7,returnX:q.legacyExit?.x??q.door.x+dx,returnY:q.legacyExit?.y??q.door.y+dy};
   state.x=q.x;state.y=q.y;state.facing='up';step=null;clearMovement();cameraX=null;
   visualX=6;visualY=7;
@@ -3164,6 +3164,30 @@ function territoryChase(e,hero,baseRadius){
  const p=territoryProfile(e),home=e.den;
  return !(e.lured>0)&&!e.passiveGrub&&Math.hypot(e.x-hero.x,e.y-hero.y)<baseRadius*p.detect&&(!home||Math.hypot(hero.x-home.x,hero.y-home.y)<=p.radius);
 }
+// Supercover sight: a diagonal corner cannot expose a crawler through two walls.
+function enemyLineOfSight(from,to,blocked){
+ let x=from.x,y=from.y;const dx=to.x-x,dy=to.y-y,nx=Math.abs(dx),ny=Math.abs(dy),sx=Math.sign(dx),sy=Math.sign(dy);
+ let ix=0,iy=0;
+ while(ix<nx||iy<ny){
+  const a=(1+2*ix)*ny,b=(1+2*iy)*nx;
+  if(a===b){if(blocked(x+sx,y)&&blocked(x,y+sy))return false;x+=sx;y+=sy;ix++;iy++}
+  else if(a<b){x+=sx;ix++}else{y+=sy;iy++}
+  if(blocked(x,y))return false;
+ }
+ return true;
+}
+function enemyTracking(e,hero,dt,baseRadius,blocked){
+ const p=territoryProfile(e),home=e.den;
+ const inTerritory=point=>!home||Math.hypot(point.x-home.x,point.y-home.y)<=p.radius;
+ if(e.lured>0||e.passiveGrub||!inTerritory(hero)){delete e.lastSeen;return null}
+ if(territoryChase(e,hero,baseRadius)&&enemyLineOfSight(e,hero,blocked)){
+  e.lastSeen={x:hero.x,y:hero.y,left:p.kind==='hunter'?6:p.kind==='guard'?2:3};return e.lastSeen;
+ }
+ const trail=e.lastSeen;if(!trail)return null;
+ trail.left-=dt;
+ if(trail.left<=0||!inTerritory(trail)||(e.x===trail.x&&e.y===trail.y)){delete e.lastSeen;return null}
+ return trail;
+}
 function territoryRival(a,b){
  if(!b?.alive||a===b||a.sprite===b.sprite||b.boss||b.localBoss||b.hostileCrawler)return false;
  const x=territoryProfile(a),y=territoryProfile(b);
@@ -4345,15 +4369,16 @@ if(intent==='MANA DRAIN'&&!guard){state.mp=Math.max(0,state.mp-8);hit+=4}if(inte
 function attack(){if(state.cityInterior){notify('Leave the establishment to attack.');return}if(window.DCKNet?.recovering)return;if(state.chapter==='create'||state.chapter==='surface'||state.chapter==='descent')return;if(state.dead||bossFight||sanctuaryAt(state.x,state.y))return;if(partyGuest()){if(!state.dead&&attackCooldown<=0){attackCooldown=.48;attackStarted=performance.now();if(partyEncounter?.roundId){notify('Choose a weapon move in the party combat controls.');render()}else {window.DCKNet.sendIntent('attack');notify('Shared combat requires the host near your target.')}}return}let guardian=entities.find(e=>e.boss&&e.alive&&(!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15);if(guardian){beginBoss(guardian);return}if(state.dead||attackCooldown>0)return;attackCooldown=.48;attackStarted=performance.now();let targets=entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15);targets=targets.filter(e=>e.type==='enemy'&&!e.boss&&!e.passiveGrub);if(!targets.length){if(!strikeBreakable())beep(110,.06);return}targets.sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y));let e=targets[0];if(!partyGuest()){beginBoss(e);return}let dmg=state.power+(state.pet?.crawler&&!orphanedPet()?state.pet.level+1:0)+Math.floor(Math.random()*5);e.hp-=dmg;particles.push({x:e.x,y:e.y,t:0,kind:'hit',text:'-'+dmg});beep(230,.08,'sawtooth');feed('You strike '+e.name+' for <b>'+dmg+'</b> damage.');if(e.hp<=0){finalizeEnemyDeaths([e]);state.kills++;petVictory();if(state.kills===1)ridiculous('Local Pest Control');if(state.kills===10)ridiculous('Unlicensed Exterminator','Silver');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===30)ridiculous('The Neighborhood Is Quiet Now','Gold');if(Math.random()<.08)awardBox('Bronze');if(e.boss)ridiculous('Management Has Been Terminated','Gold');state.xp+=e.xp;state.gold+=Math.floor(5+Math.random()*12);feed('<b>'+e.name+'</b> falls. Remains left behind. +'+e.xp+' XP.');particles.push({x:e.x,y:e.y,t:0,kind:'death'});checkLevel();if(state.kills>=1)unlock('First blood');if(e.boss){state.gold+=100;state.xp+=100;unlock('Warden breaker');ai('The Warden is down. The audience is… cautiously impressed.');$('#bossbar').classList.add('hidden')}if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true})}render();}
 
 function takeDamage(n,e){if(state.dead)return;if(sanctuaryAt(state.x,state.y))return;hurtAt=performance.now();let d=Math.max(1,n-state.armor+wornPenalty('armor'));state.hp=Math.max(0,state.hp-d);wearEquipped('armor',2);registerHit(e,d);particles.push({x:state.x,y:state.y,t:0,kind:'hurt',text:'-'+d});feed('<b>'+e.name+'</b> hits you for '+d+' damage.');beep(90,.12,'sawtooth');if(state.hp<=0){state.dead=true;feed('<b>You have fallen.</b> The dungeon claims another crawler.');unlock('Down but not out');notify('CRAWLER DOWN — TAP REVIVE');save();setTimeout(()=>openDeath(),600)}}
-function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean)).find(q=>q.room?x>=q.room.x&&x<q.room.x+q.room.w&&y>=q.room.y&&y<q.room.y+q.room.h:Math.hypot(x-q.x,y-q.y)<=2)}function buildSanctuaries(){for(let q of state.sanctuaries){let candidates=[];for(let y=2;y<H-6;y++)for(let x=2;x<W-8;x++){let clear=true;for(let b=y-1;b<=y+4;b++)for(let a=x-1;a<=x+5;a++)if(tile(a,b)===1||tile(a,b)===3)clear=false;if(!clear)continue;for(let [dx,dy] of [[0,-2],[0,5],[-2,0],[6,0]]){let a=x+(dx===0?2:dx),b=y+(dy===0?1:dy);if(tile(a,b)===1)candidates.push({x,y,a,b,dx,dy})}}candidates.sort((a,b)=>Math.hypot(a.x-q.x,a.y-q.y)-Math.hypot(b.x-q.x,b.y-q.y));let c=candidates[0];if(!c)continue;let {x,y,a,b,dx,dy}=c;for(let j=y-1;j<=y+4;j++)for(let i=x-1;i<=x+5;i++)tiles[j][i]=(i>=x&&i<x+5&&j>=y&&j<y+4)?1:2;let door={x:dx<0?x-1:dx>0?x+5:x+2,y:dy<0?y-1:dy>0?y+4:y+1};tiles[door.y][door.x]=1;q.x=x+2;q.y=y+2;q.room={x,y,w:5,h:4};q.door=door;}state.sanctuaries=state.sanctuaries.filter(q=>q.room);if(state.sanctuaries.length)state.safe={x:state.sanctuaries[0].x,y:state.sanctuaries[0].y}}function pursueCrawler(enemy){
-  // Search a short, walkable route around props. Never cut across a guild threshold.
+function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean)).find(q=>q.room?x>=q.room.x&&x<q.room.x+q.room.w&&y>=q.room.y&&y<q.room.y+q.room.h:Math.hypot(x-q.x,y-q.y)<=2)}function buildSanctuaries(){for(let q of state.sanctuaries){let candidates=[];for(let y=2;y<H-6;y++)for(let x=2;x<W-8;x++){let clear=true;for(let b=y-1;b<=y+4;b++)for(let a=x-1;a<=x+5;a++)if(tile(a,b)===1||tile(a,b)===3)clear=false;if(!clear)continue;for(let [dx,dy] of [[0,-2],[0,5],[-2,0],[6,0]]){let a=x+(dx===0?2:dx),b=y+(dy===0?1:dy);if(tile(a,b)===1)candidates.push({x,y,a,b,dx,dy})}}candidates.sort((a,b)=>Math.hypot(a.x-q.x,a.y-q.y)-Math.hypot(b.x-q.x,b.y-q.y));let c=candidates[0];if(!c)continue;let {x,y,a,b,dx,dy}=c;for(let j=y-1;j<=y+4;j++)for(let i=x-1;i<=x+5;i++)tiles[j][i]=(i>=x&&i<x+5&&j>=y&&j<y+4)?1:2;let door={x:dx<0?x-1:dx>0?x+5:x+2,y:dy<0?y-1:dy>0?y+4:y+1};tiles[door.y][door.x]=1;q.x=x+2;q.y=y+2;q.room={x,y,w:5,h:4};q.door=door;}state.sanctuaries=state.sanctuaries.filter(q=>q.room);if(state.sanctuaries.length)state.safe={x:state.sanctuaries[0].x,y:state.sanctuaries[0].y}}function pursueCrawler(enemy,target=state){
+  // Search a bounded route around props and stop adjacent to a live crawler.
   const queue=[[enemy.x,enemy.y,null]],seen=new Set([enemy.y*W+enemy.x]);
   for(let i=0;i<queue.length&&i<260;i++){
     const [x,y,first]=queue[i];
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const a=x+dx,b=y+dy,key=b*W+a;
-      if(seen.has(key)||solid(a,b)||sanctuaryAt(a,b)||tile(a,b)===3)continue;
-      if(a===state.x&&b===state.y){if(first)[enemy.x,enemy.y]=first;return}
+      if(seen.has(key)||solid(a,b)||sanctuaryAt(a,b)||tile(a,b)===3||submerged(a,b)||state.sanctuaries?.some(q=>q.door?.x===a&&q.door?.y===b))continue;
+      if(a===target.x&&b===target.y){if(first)[enemy.x,enemy.y]=first;else if(!(a===state.x&&b===state.y)&&!enemyOccupancy?.has(key)&&!(step&&step.nx===a&&step.ny===b)){enemy.x=a;enemy.y=b}return}
+      if(a===state.x&&b===state.y)continue;
       if((step&&step.nx===a&&step.ny===b)||(enemyOccupancy?enemyOccupancy.has(b*W+a):entities.some(e=>e!==enemy&&e.alive&&e.x===a&&e.y===b)))continue;
       seen.add(key);queue.push([a,b,first||[a,b]]);
     }
@@ -4388,11 +4413,12 @@ if(e.passiveGrub){
  if(Math.random()<patrolChance*.45){const [dx,dy]=[[1,0],[-1,0],[0,1],[0,-1]][Math.floor(Math.random()*4)],x=e.x+dx,y=e.y+dy;if(!(x===state.x&&y===state.y)&&!(step&&x===step.nx&&y===step.ny)&&!solid(x,y)&&tile(x,y)===1&&!sanctuaryAt(x,y)&&!submerged(x,y)&&!enemyOccupancy.has(y*W+x)&&(!e.community||!e.den||Math.hypot(x-e.den.x,y-e.den.y)<=2)){release(e);e.x=x;e.y=y;occupy(e)}}
  continue;
 }
-if(e.skirmish>0){e.skirmish=Math.max(0,e.skirmish-dt);continue}if(e.avoid>0){e.avoid-=dt;continue}
+if(e.skirmish>0){e.skirmish=Math.max(0,e.skirmish-dt);continue}if(e.avoid>0){e.avoid-=dt;delete e.lastSeen;continue}
+const tracking=enemyTracking(e,state,dt,chaseRadius,(x,y)=>solid(x,y)||!!sanctuaryAt(x,y));
 if(e.pursuit>0&&!territoryChase(e,state,chaseRadius*1.5)&&e.den&&Math.hypot(state.x-e.den.x,state.y-e.den.y)>territoryProfile(e).radius){e.pursuit=0}
 if(e.pursuit>0){
   e.pursuit-=dt;e.pursuitDelay-=dt;
-  if(e.pursuitDelay<=0&&distanceSq>=1.96&&pursuitBudget>0){pursuitBudget--;release(e);pursueCrawler(e);occupy(e);distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;e.pursuitDelay=.48}
+  if(e.pursuitDelay<=0&&distanceSq>=1.96&&pursuitBudget>0){pursuitBudget--;release(e);if(tracking)pursueCrawler(e,tracking);occupy(e);distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;e.pursuitDelay=.48}
   if(state.retreatGrace||distanceSq>=1.96)continue;
 }
 if(state.retreatGrace&&distanceSq<1.96)continue;
@@ -4404,9 +4430,9 @@ if(state.floor>=3&&!e.localBoss&&!e.hostileCrawler&&!e.campRaid&&!e.courierGuard
 }
 if(distanceSq<1.96){if(!partyGuest()&&(!modalOpen()||exposedBackpack())){enemyOccupancy=null;beginBoss(e);return}if(e.cool<=0){e.attackAt=performance.now();
  {if(e.sprite==='mire-leprechaun'&&Math.random()<.4){mistCloud(e);(state.wounds??={}).sick=true}takeDamage(e.atk,e)}e.cool=1.2+Math.random()*.45;if(state.dead)break}}else if(Math.random()<patrolChance){
-const chasing=territoryChase(e,state,chaseRadius);
-const target=chasing?state:e.den;if(!target)continue;
-let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);for(let [ax,ay] of opts)if((ax||ay)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);break}}}enemyOccupancy=null}
+const chasing=!!tracking;
+const target=tracking||e.den;if(!target)continue;
+let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);let moved=false;for(let [ax,ay] of opts)if((ax||ay)&&!(e.x+ax===state.x&&e.y+ay===state.y)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!submerged(e.x+ax,e.y+ay)&&tile(e.x+ax,e.y+ay)!==3&&!state.sanctuaries?.some(q=>q.door?.x===e.x+ax&&q.door?.y===e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);moved=true;break}if(!moved&&pursuitBudget>0&&(dx||dy)){pursuitBudget--;release(e);pursueCrawler(e,target);occupy(e)}}}enemyOccupancy=null}
 function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level);unlock('Getting stronger');beep(660,.2,'sine')}}
 const achievementNotes={'A Debt Repaid':'Help a recruited companion defeat a personal rival and recover signature equipment.','Someone Has Your Back':'Survive a lethal blow thanks to a devoted guardian companion.','Found Family':'Win at least ten battles with two companions who have become trusted friends.','More Than a Contract':'Complete a recruited crawler’s personal quest.',
  'Underwear Is Not Armor':'Enter the broadcast wearing underwear. Congratulations on your outstanding commitment to ventilation.',
