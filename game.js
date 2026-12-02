@@ -4334,7 +4334,7 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(projectile){setTimeout(()=>{if(valid())animateCounterProjectile(stage,battle,fx,projectile,Math.round(duration*.38),valid).then(arrived=>{if(arrived&&valid())combatEffect(stage,[fx.color,projectile==='arrow'?'burst':fx.kind],fx.target,battle,380)})},Math.round(duration*.30))}
  else setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
 }
-function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss)show(enemyLoss,'enemy-hit');if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
+function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;const point=battleTargetPoint(stage,kind==='hero-hit'?'hero':'enemy');tag.style.left=(point.x/240*100)+'%';tag.style.top=(Math.max(2,point.y/120*100-19))+'%';tag.style.bottom='auto';stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss){show(enemyLoss,'enemy-hit');if(!ambientMotion.matches)stage.querySelector('.opponent img')?.animate?.([{opacity:1},{opacity:.65,filter:'brightness(1.7)'},{opacity:1}],{duration:220})}if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function bossScreen(){encounterScreen()}
 function activeRelic(slot,key){
  return !window.DCKNet?.inRoom&&equippedCondition(slot)>0&&state.inventory.some(i=>i.qty>0&&i.id===state.equipment?.[slot]&&i.relic===key);
@@ -5628,6 +5628,33 @@ function guardianArenaScenery(g,kind,accent){
  // Soft, cached accent lighting stays behind combatants.
  for(const x of [36,204]){const glow=g.createRadialGradient(x,43,0,x,43,42);glow.addColorStop(0,accent+'28');glow.addColorStop(1,accent+'00');g.fillStyle=glow;g.fillRect(x-36,1,72,84)}
 }
+function fieldBattleMotif(g,kind,accent,pal){
+ const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+ const L=(x,y,a,b,color)=>{g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()};
+ const dark=pal[2],mid=pal[0],light=pal[1];
+ // Floor identity is visible in the background without obscuring fighter silhouettes.
+ switch(kind){
+ case 'brick':for(const x of [42,154]){R(x,24,37,39,dark);R(x+5,20,27,5,light);R(x+5,26,27,35,'#131b22');for(let i=0;i<4;i++)R(x+5+i*8,27,2,33,mid)}break;
+ case 'water':R(0,57,240,11,dark);R(0,64,240,3,accent);for(const x of [31,119,207]){R(x,40,21,24,light);R(x+3,43,15,18,dark);for(let i=0;i<4;i++)R(x+4+i*4,44,1,16,accent)}break;
+ case 'rail':for(const x of [23,156]){R(x,40,62,4,accent);R(x,53,62,4,accent);for(let i=0;i<6;i++)R(x+i*11,36,3,25,dark)}L(100,70,24,119,light);L(124,70,115,119,light);break;
+ case 'circuit':for(const x of [39,150]){R(x,21,48,36,dark);R(x+3,24,42,30,mid);for(let i=0;i<5;i++){L(x+6+i*8,29,x+6+i*8,47,accent);R(x+4+i*8,35,4,3,i%2?light:accent)}}break;
+ case 'archive':for(const x of [28,160]){R(x,16,52,49,dark);for(let j=0;j<3;j++){R(x+3,30+j*15,46,2,accent);for(let i=0;i<9;i++)R(x+5+i*5,20+j*15,3,10,i%3?light:accent)}}break;
+ case 'copper':for(const x of [34,164]){R(x,0,8,55,accent);R(x+8,47,32,8,accent);R(x+38,47,8,20,light);R(x+2,0,2,47,light);R(x+10,49,27,2,dark)}break;
+ case 'lock':for(const x of [31,164]){R(x,14,48,53,dark);R(x+4,18,40,45,mid);for(let i=0;i<5;i++)R(x+7+i*8,22,3,37,light);R(x+20,36,10,10,accent);R(x+23,39,4,4,dark)}break;
+ case 'plank':for(const x of [29,152]){R(x,17,57,48,dark);for(let i=0;i<7;i++){R(x+3+i*7,20,6,42,light);R(x+4+i*7,23,1,34,mid)}L(x+3,59,x+53,21,accent)}break;
+ case 'mirror':for(const x of [36,159]){R(x,12,43,53,accent);R(x+3,15,37,47,'#293b4d');L(x+7,47,x+32,22,accent);L(x+12,51,x+33,30,light)}break;
+ case 'furnace':for(const x of [35,159]){R(x,30,44,38,dark);R(x+4,34,36,30,'#713c2e');for(let i=0;i<5;i++)R(x+7+i*6,36,3,26,accent);R(x+6,62,32,3,'#f6c189')}break;
+ case 'platform':R(0,54,240,4,accent);for(let x=26;x<218;x+=39){R(x,25,28,18,dark);R(x+3,29,22,3,light);R(x+3,36,11,2,accent)}break;
+ case 'ash':for(const x of [37,167]){R(x,12,35,54,dark);R(x+3,15,29,48,mid);for(let i=0;i<5;i++)R(x+6+i*5,26+i%2*4,2,20,accent)}break;
+ case 'salt':for(const x of [24,174])for(let i=0;i<6;i++){let y=66-(i%3+1)*8;R(x+i*6,y,4,66-y,accent);R(x+i*6+1,y+2,2,64-y,light)}break;
+ case 'watch':for(const x of [30,162]){R(x,14,47,50,dark);R(x+4,18,39,35,light);R(x+8,22,31,26,mid);for(let i=0;i<3;i++)R(x+12+i*8,23,2,22,accent)}break;
+ case 'tribunal':for(const x of [35,163]){R(x,13,40,53,dark);R(x+4,17,32,40,accent);R(x+8,21,24,32,mid);R(x+16,26,8,22,light)}break;
+ case 'channel':R(0,54,240,13,dark);R(0,59,240,3,accent);for(const x of [26,179]){R(x,19,35,37,light);R(x+3,22,29,31,dark);R(x+16,25,3,25,accent);R(x+7,36,21,3,accent)}break;
+ case 'crypt':for(const x of [34,158]){R(x,22,45,44,dark);R(x+5,26,35,35,light);R(x+10,30,25,26,mid);R(x+20,34,5,17,accent);R(x+15,39,15,4,accent)}break;
+ case 'bell':for(const x of [37,168]){R(x,5,28,6,accent);R(x+12,11,4,13,light);R(x+6,24,16,20,accent);R(x+2,44,24,4,light);R(x+11,48,6,6,accent)}break;
+ default:R(20,50,200,2,light);
+ }
+}
 function battleBackdrop(floor,boss=false){
  const key=floor+'/'+boss,old=cachedArt(arenaArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=240;c.height=120;const g=c.getContext('2d'),pal=terrainPalettes[floor-1]||terrainPalettes[0],theme=boss?guardianThemes[floor]:null,accent=theme?.color||floorArchitecture[floor-1]?.[1]||'#b4a58c',r=rng(floor*491+17);
@@ -5664,6 +5691,7 @@ function battleBackdrop(floor,boss=false){
   if(theme.kind===5){for(const x of [28,198]){R(x,17,14,2,accent);R(x+2,21,10,2,pal[1]);R(x+5,25,4,17,accent)}}
   const shade=g.createLinearGradient(0,0,0,70);shade.addColorStop(0,'#00000050');shade.addColorStop(1,'#00000000');g.fillStyle=shade;g.fillRect(0,0,240,70);
  }
+ if(!theme)fieldBattleMotif(g,floorArchitecture[floor-1]?.[0]||'brick',accent,pal);
  for(let x=30;x<240;x+=90){R(x,26,4,12,pal[2]);R(x+1,21,2,7,accent)}
  R(0,0,240,6,'#00000055');R(0,114,240,6,'#00000044');return retainArt(arenaArt,key,c,8)
 }
