@@ -124,3 +124,40 @@ test('physical moves use distinct bounded strike and contact timings',()=>{
  assert.ok(timing(null,'kick').duration<timing(null,'stomp').duration);
  assert.ok(timing('hammer','smash').contact<timing('hammer','overhead').contact);
 });
+
+test('floor one enemy species have distinct meaningful danger levels',()=>{
+ const e=engine(),mobs=Array.from({length:7},(_,i)=>e.floorEnemy(1,i,0,0));
+ const rat=mobs.find(m=>m.sprite==='sewer-rat'),goblin=mobs.find(m=>m.sprite==='goblin');
+ assert.equal(rat.hp,23);assert.equal(rat.atk,8);
+ assert.equal(goblin.hp,34);assert.equal(goblin.atk,11);
+ assert.ok(mobs.every(m=>m.hp>=20&&m.atk>=7));
+});
+test('first ordinary floor one kill earns exactly one recoverable weapon cache',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function seedFirstFloorRecovery('),end=source.indexOf('function finalizeEnemyDeaths(',start);
+ const seed=vm.runInNewContext(source.slice(start,end)+';seedFirstFloorRecovery');
+ const run={floor:1,chapter:'mine',kills:0,inventory:[]};
+ const mob={type:'enemy',hp:0,contents:[{id:'gold',qty:5}]};
+ assert.equal(seed(run,{...mob,chief:'bruiser'}),false);
+ assert.equal(seed(run,{...mob,hp:1}),false);
+ assert.equal(seed(run,mob),true);
+ assert.equal(run.inventory.length,0);
+ assert.equal(mob.contents.filter(v=>v.id==='dock-knife-1').length,1);
+ assert.equal(mob.contents.filter(v=>v.id==='tonic').length,1);
+ assert.equal(seed(JSON.parse(JSON.stringify(run)),{type:'enemy',hp:0}),false);
+ assert.equal(seed({floor:2,chapter:'mine'}, {type:'enemy',hp:0}),false);
+ const engineApi=engine();assert.equal(engineApi.canonicalDrop('dock-knife-1',1).slot,'weapon');
+});
+test('odd rewards favor new collectibles and preserve premium equipment tiers',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function oddRewardChance('),end=source.indexOf('function rollReward(',start);
+ const {oddRewardChance,chooseOddReward}=vm.runInNewContext(source.slice(start,end)+';({oddRewardChance,chooseOddReward})');
+ assert.equal(oddRewardChance('Bronze'),.4);assert.equal(oddRewardChance('Silver'),.35);
+ assert.equal(oddRewardChance('Gold'),.25);assert.equal(oddRewardChance('Legendary'),0);assert.equal(oddRewardChance('Celestial'),0);
+ const ids=['odd-underwear','odd-toe-ring','odd-button'];
+ for(let i=0;i<ids.length;i++){
+  assert.equal(chooseOddReward(ids.filter((_,j)=>j!==i),()=>0),ids[i]);
+  assert.equal(chooseOddReward(ids.filter((_,j)=>j!==i),()=>.999),ids[i]);
+ }
+ assert.ok(ids.includes(chooseOddReward(ids,()=>.5)));
+});
