@@ -2338,6 +2338,49 @@ function paintBreakable(p){
  else{R(7,9,18,17,'#3c2a21');R(9,10,14,13,color);R(9,12,14,2,'#c39b65');R(14,10,3,14,kind==='supply chest'?'#d2bc80':'#c39b65');if(kind==='supply chest')R(14,17,4,4,'#e5c880')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
+const guardianArenaSizes={3:[12,9],6:[14,12],9:[13,13],12:[15,10],15:[14,12],18:[15,15]};
+function chooseGuardianArena(grid,dist,floor){
+ const H=grid.length,W=grid[0].length,preferred=guardianArenaSizes[floor]||[8,6];
+ // Prefix sum makes each clear footprint test constant time.
+ const sums=Array.from({length:H+1},()=>new Int32Array(W+1));
+ for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=grid[y][x]===1||grid[y][x]===3?1:0;sums[y+1][x+1]=sums[y][x+1]+row}}
+ const clear=(x,y,w,h)=>sums[y+h+1][x+w+1]-sums[y-1][x+w+1]-sums[y+h+1][x-1]+sums[y-1][x-1]===0;
+ const walk=(x,y)=>grid[y]?.[x]===1&&(dist[y]?.[x]??-1)>12;
+ for(const [w,h] of [preferred,[Math.min(9,preferred[0]),preferred[1]],[8,6]]){
+  let best=null;
+  for(let y=2;y+h+1<H;y++)for(let x=2;x+w+1<W;x++){
+   if(!clear(x,y,w,h))continue;
+   const cx=x+Math.floor(w/2),cy=y+Math.floor(h/2);
+   for(const [gx,gy,dx,dy] of [[cx,y-1,0,-1],[cx,y+h,0,1],[x-1,cy,-1,0],[x+w,cy,1,0]]){
+    if(!walk(gx+dx,gy+dy))continue;
+    const score=dist[gy+dy][gx+dx];
+    if(!best||score>best.score)best={x,y,w,h,gx,gy,score,path:[]};
+   }
+  }
+  if(best)return best;
+ }
+ // The reserved eastern strip permits a tall room linked by a new straight corridor.
+ const w=8,h=preferred[1],x=W-w-2,gx=x-1;let best=null;
+ for(let y=2;y+h+1<H;y++){
+  if(!clear(x,y,w,h))continue;
+  const gy=y+Math.floor(h/2),path=[];
+  for(let i=gx-1;i>0;i--){
+   if(grid[gy][i]===3)break;
+   if(grid[gy][i]===1){
+    if(walk(i,gy)){const score=dist[gy][i]-path.length;if(!best||score>best.score)best={x,y,w,h,gx,gy,score,path:path.slice()}}
+    break;
+   }
+   path.push({x:i,y:gy});
+  }
+ }
+ return best;
+}
+function carveGuardianArena(grid,a){
+ for(let y=a.y-1;y<=a.y+a.h;y++)for(let x=a.x-1;x<=a.x+a.w;x++)grid[y][x]=x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h?1:2;
+ grid[a.gy][a.gx]=1;
+ for(const p of a.path||[]){grid[p.y][p.x]=1;for(const dy of [-1,1])if(grid[p.y+dy]?.[p.x]===0)grid[p.y+dy][p.x]=2}
+ return {x:a.x,y:a.y,w:a.w,h:a.h,gates:[{x:a.gx,y:a.gy}],layoutVersion:2};
+}
 function generate(){state.shortcuts=[];state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
@@ -2365,7 +2408,16 @@ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(tiles[y][x]===0){for(let dy=-1;dy
 state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[0];state.safe={x:safe.cx,y:safe.cy};state.sanctuaries=[{...state.safe,rested:false}];for(let room of rooms.slice(2,-1)){if(state.sanctuaries.length>=12)break;if(r()<.28&&state.sanctuaries.every(q=>Math.hypot(q.x-room.cx,q.y-room.cy)>8))state.sanctuaries.push({x:room.cx,y:room.cy,rested:false})}buildSanctuaries();chooseLanding();let npc=rooms[1];state.npc={x:npc.cx,y:npc.cy,met:false};state.rested=false;
 if(state.floor===1)for(let i=0;i<110;i++){let room=rooms[1+Math.floor(r()*(rooms.length-1))],ex=room.cx+Math.floor(r()*3)-1,ey=room.cy+Math.floor(r()*3)-1;if(!sanctuaryAt(ex,ey)&&!solid(ex,ey)&&!entities.some(e=>e.x===ex&&e.y===ey)&&Math.abs(ex-state.x)+Math.abs(ey-state.y)>5)spawnEnemy(ex,ey,r)}
 let dist=Array.from({length:H},()=>Array(W).fill(-1)),queue=[[state.x,state.y]];dist[state.y][state.x]=0;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(tile(a,b)===1&&!sanctuaryAt(a,b)&&!state.sanctuaries.some(q=>q.door?.x===a&&q.door?.y===b)&&dist[b][a]<0){dist[b][a]=dist[y][x]+1;queue.push([a,b])}}}let end=rooms.slice(1).sort((a,b)=>dist[b.cy][b.cx]-dist[a.cy][a.cx])[0];const far=queue[queue.length-1];if(dist[end.cy][end.cx]<1||sanctuaryAt(end.cx,end.cy))end={...end,cx:far[0],cy:far[1]};tiles[end.cy][end.cx]=3;state.stairs=true;
-if(state.floor%3===0){let candidates=[];for(let y=2;y<H-9;y++)for(let x=2;x<W-11;x++){let w=8,h=6,clear=true;for(let j=y-1;j<=y+h;j++)for(let i=x-1;i<=x+w;i++)if(tile(i,j)===1||tile(i,j)===3)clear=false;if(!clear)continue;for(let [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){let gx=dx<0?x-1:dx>0?x+w:x+4,gy=dy<0?y-1:dy>0?y+h:y+3;if(tile(gx+dx,gy+dy)===1&&dist[gy+dy][gx+dx]>12)candidates.push({x,y,w,h,gx,gy,score:dist[gy+dy][gx+dx]})}}candidates.sort((a,b)=>b.score-a.score);let a=candidates[0];if(!a){let x=W-10,y=H-10,w=8,h=6,gx=x-1,gy=y+3;let nearest=queue.filter(([i,j])=>i<gx).sort((p,q)=>Math.abs(p[0]-gx)+Math.abs(p[1]-gy)-Math.abs(q[0]-gx)-Math.abs(q[1]-gy))[0];if(nearest){let [i,j]=nearest;while(j!==gy){tiles[j][i]=1;j+=Math.sign(gy-j)}while(i<gx){tiles[j][i]=1;i++}a={x,y,w,h,gx,gy}}}if(a){for(let j=a.y-1;j<=a.y+a.h;j++)for(let i=a.x-1;i<=a.x+a.w;i++)tiles[j][i]=i>=a.x&&i<a.x+a.w&&j>=a.y&&j<a.y+a.h?1:2;tiles[a.gy][a.gx]=1;state.arena={x:a.x,y:a.y,w:a.w,h:a.h,gates:[{x:a.gx,y:a.gy}]};spawnBoss(a.x+4,a.y+3)}else{let room=rooms.filter(q=>q!==end&&dist[q.cy][q.cx]>12).sort((a,b)=>b.w*b.h-a.w*a.h)[0]||rooms[1];state.arena={x:room.x,y:room.y,w:room.w,h:room.h,gates:[]};entities=entities.filter(e=>!(e.x>=room.x&&e.x<room.x+room.w&&e.y>=room.y&&e.y<room.y+room.h));spawnBoss(room.cx,room.cy)}}else state.arena=null;
+if(state.floor%3===0){
+ const a=chooseGuardianArena(tiles,dist,state.floor);
+ if(a){state.arena=carveGuardianArena(tiles,a);spawnBoss(a.x+Math.floor(a.w/2),a.y+Math.floor(a.h/2))}
+ else{
+  // Preserve existing geometry if no isolated footprint can be connected.
+  const room=rooms.filter(q=>q!==end&&dist[q.cy][q.cx]>12&&!sanctuaryAt(q.cx,q.cy)).sort((a,b)=>b.w*b.h-a.w*a.h)[0]||rooms.find(q=>q!==end&&dist[q.cy][q.cx]>=0&&!sanctuaryAt(q.cx,q.cy))||rooms[1];
+  state.arena={x:room.x,y:room.y,w:room.w,h:room.h,gates:[],layoutVersion:1};
+  entities=entities.filter(e=>!inArena(e.x,e.y));spawnBoss(room.cx,room.cy);
+ }
+}else state.arena=null;
 buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
@@ -4743,7 +4795,7 @@ function drawTile(x,y,t){if(state.chapter==='descent')return entranceTile(x,y,t)
 }
 if(t===1){ctx.fillStyle=['#dec79516','#75bfc516','#b6aa8916','#66b9da16','#bc9dcd16','#d5aa6c16','#7fc0b416','#ad996916','#a0c7df16','#ee865016','#a6afbd16','#e2a27516','#c5d8cf16','#9cb7dd16','#c3a2d916','#71bca416','#aeb5d516','#e5cc8316'][(state.floor-1)%18];ctx.fillRect(px,py,32,32)}
 if(t===1){paintDungeonPassageDetail(x,y,px,py);paintDungeonStory(x,y,px,py);paintRegionTile(x,y,px,py);}if(t===1||t===2)paintRegionStructure(x,y,px,py);if(t===1){paintLandmarkTile(x,y,px,py);paintShortcutTile(x,y,px,py);paintHazard(x,y,px,py);}
-if(t===1&&inArena(x,y)&& (bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
+if(t===1&&inArena(x,y))paintArenaTile(x,y,px,py,seed);if(t===3){let g=ctx.createRadialGradient(px+16,py+16,2,px+16,py+16,25);g.addColorStop(0,'#ffe7a0');g.addColorStop(.35,'#d79c49');g.addColorStop(1,'#8b542500');ctx.fillStyle=g;ctx.fillRect(px-5,py-5,42,42);ctx.fillStyle='#8b6338';ctx.fillRect(px+6,py+6,20,21);ctx.fillStyle='#f0c66d';for(let i=0;i<4;i++)ctx.fillRect(px+8+i*4,py+8+i*3,14-i*4,2)}}
 // Visual dimensions only. Collision, reach and simulation stay tile-based.
 const creatureDimensions=Object.freeze({
  'sewer-rat':[19,15],'rust-mite':[20,17],beetle:[23,20],bat:[30,19],'flood-grub':[26,19],
