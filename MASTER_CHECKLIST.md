@@ -13,8 +13,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
-- 🟠 Testing required: 30
-- Verified on current build: 2
+- 🟠 Testing required: 29
+- Verified on current build: 3
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -58,7 +58,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 05.03 🔵 Implemented — verification outstanding — Damage screen effects and enemy health bars
 - [ ] 05.04 🟡 In development — Weapon-specific animations
 - [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects
-- [ ] 05.06 🟠 Testing required — Regular retreat allowed, guardian retreat prohibited
+- [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
 
 ## 06. Enemy design and artificial intelligence
@@ -238,6 +238,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+- 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
 - 0.44.1: 581cabf4870d552b7f698cf5cd0000d3a016a4c9 — motion, enemy lunges, impact and health bars.
@@ -344,3 +346,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - Floor 2 audit promotion: PR #4 candidate 777bd5ffcbf4bb829a3ea4a33cfec62686fd9574 passed all five CI jobs (Node 22/24 and browser runs 46837370929, 46837370917, 46837391579); merged at c869ac7325d200753429160d4b5349391fe92166. Current version remains 0.48.3 pending cache update. Full live co-op and all death-path gameplay acceptance outstanding, no checklist count change. PR #5 candidate ec57794cb246948b95291dd7fa239086efbd38f6 introduces seed-based goblin ear silhouettes/earrings/eye patches and mire leprechaun beard silhouettes/hat feathers/belt pouches, with variant-aware bounded art caching and synchronized 0.48.4 cache version. Syntax and 432 mocked renderer calls passed; browser rendering, actual art quality, cache performance and co-op persistence remain open. Next: more species-specific anatomical details and mob intelligence.
 
 - Cross-chat reconciliation (2026-12-02): recovered project conversations rechecked against the 145 master and 10 mob-realism entries. Preserve Seattle opening, clothing-only starting inventory, irreversible descent, no future-floor knowledge, five-minute recap/evacuation, physical safe rooms, floor-specific ecology, guardian room-only HUD, Floor 4 guild registration, sale inventory, loot-box rewards, and solo/private co-op. Explicit acceptance details to retain under existing IDs: 16.03 gemstone socketing, elemental engraving, weaknesses/resistances and status effects; 16.02 durability/repair; 18.03 advanced materials; 10.05 safe-room quests/exchanges; 20.03 companion storylines and abilities; 05.05 player-selected prepared spell menu. Prior reports of solo-only implementations do not establish co-op parity. This is a recovered-chat reconciliation, not exhaustive historical or source acceptance. No status promotion. Continue PR #5 review and broader anatomy, intelligence and ecology work.
+
+- 11.01 / 11.05 (December 2, 2026): PR #7 candidate `3f2ff72368a87cc54ef454b2879cb567a1276689` passed all six focused browser cases (three each on iPhone 13 WebKit and Pixel 7 Chromium). The floor timer reaches zero and the collapse screen survives reload with no revive action. Starting a new run from that screen reaches character creation. A lethal combat turn still allows revival after reload on the same floor and clears the saved encounter. Floor 18 stairs block completion while the guardian lives, then show the victory screen after the fight. The all-clear, stopped clock and defeated guardian survive reload. Node 24.22.3 passed all 22 automated tests against the same gameplay source. Keep the checklist boxes open for merge and live verification. Physical iPhone and hosted co-op acceptance remain tracked in 25.05 and 25.06.

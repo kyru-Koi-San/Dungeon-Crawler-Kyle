@@ -22,6 +22,62 @@ const {test,expect}=require('@playwright/test');
    expect(errors).toEqual([]);
   });
 
+test('stairs open at the recap and stale party updates cannot undo descent', async ({page}) => {
+ test.setTimeout(90000);
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
+   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
+   hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.tiles[5][5] = 3;
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [];
+  save.encounter = null;
+  sessionStorage.setItem('dck-evacuation-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-evacuation-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-evacuation-fixture');
+ });
+ await page.reload();
+
+ const readFloor = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor);
+ await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
+ await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
+ expect(await readFloor()).toBe(1);
+
+ const descend = page.getByRole('button', {name: 'Interact: Descend'});
+ await expect(descend).toBeVisible({timeout: 15000});
+ await descend.click();
+ await expect.poll(readFloor, {timeout: 30000}).toBe(2);
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ expect(await readFloor()).toBe(2);
+
+ await page.evaluate(() => {
+  window.DCKNet = {
+   ...window.DCKNet, inRoom: true, isHost: false,
+   sendState: position => { window.dckEvacuationGuestFloor = position.floor; }
+  };
+  window.dispatchEvent(new CustomEvent('dcknet', {
+   detail: {type: 'world', world: {floor: 1, collapse: 123}}
+  }));
+ });
+ await expect.poll(() => page.evaluate(() => window.dckEvacuationGuestFloor)).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+});
+
 test('native touch joystick moves and resets after release',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
@@ -86,6 +142,143 @@ test('surface to guild induction and backpack',async({page})=>{
  expect(errors).toEqual([]);
 });
 
+test('a safe-room recap opens on time and survives reload', async ({page}) => {
+ test.setTimeout(90000);
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-recap-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-recap-fixture');
+ });
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  const guild = {x: 11, y: 10, door: {x: 11, y: 8}, room: {x: 9, y: 9, w: 5, h: 4}};
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
+   x: guild.x, y: guild.y, collapseLeft: 307, arena: null, safe: null,
+   hall: {index: 0, x: 6, y: 3, wing: 'lounge', returnX: 11, returnY: 7},
+   sanctuaries: [guild], scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
+   hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [];
+  save.encounter = null;
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ const television = page.getByRole('button', {name: 'Interact: Watch TV'});
+ await television.click();
+ await expect(page.locator('#toast')).toContainText('TV standby');
+ await expect(page.locator('#rivalScene')).toHaveCount(0);
+
+ const liveLounge = 'TV RECAP LIVE · Use the television at the north wall.';
+ await expect(page.locator('#goals')).toHaveText(liveLounge, {timeout: 15000});
+ const broadcastNotices = state => state.feed.filter(line => line.s.includes('Five minutes until collapse.')).length;
+ const live = await readState();
+ expect(live.recapAlertFloor).toBe(1);
+ expect(broadcastNotices(live)).toBe(1);
+ await television.click();
+ await expect(page.locator('#rivalScene')).toBeVisible();
+ const firstEpisode = (await readState()).season.episodes['1'];
+ expect(firstEpisode.fans).toBeGreaterThan(0);
+ await page.getByRole('button', {name: 'Return to your crawl'}).click();
+
+ await page.reload();
+ await expect(page.locator('#goals')).toHaveText(liveLounge);
+ await television.click();
+ await expect(page.locator('#rivalScene')).toBeVisible();
+ const reopened = await readState();
+ expect(reopened.season.episodes['1']).toEqual(firstEpisode);
+ expect(broadcastNotices(reopened)).toBe(1);
+ await page.getByRole('button', {name: 'Return to your crawl'}).click();
+
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state.hall, {wing: 'dorm', x: 6, y: 7});
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ await expect(page.locator('#goals')).toContainText('Return south to the main hall');
+ await expect(television).toHaveCount(0);
+
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {hall: null, x: 5, y: 5});
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect(page.locator('#objective')).toContainText('TV RECAP LIVE');
+ await expect(television).toHaveCount(0);
+ await expect(page.locator('#rivalScene')).toHaveCount(0);
+});
+
+test('the generated Floor 4 guild registers an identity and returns to the path', async ({page}) => {
+ test.setTimeout(90000);
+ const game = require('../test/engine')();
+ game.setup(4);
+ game.generate();
+ const {state, tiles, seen, entities} = game.snapshot();
+ const {door, room} = state.sanctuaries[0];
+ const dx = door.x < room.x ? -1 : door.x >= room.x + room.w ? 1 : 0;
+ const dy = door.y < room.y ? -1 : door.y >= room.y + room.h ? 1 : 0;
+ const outside = {x: door.x + dx, y: door.y + dy};
+ Object.assign(state, outside, {rowanIntroduced: true, guildTrained: true});
+
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(save => {
+  const existing = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  save.state.character = existing.state.character;
+  sessionStorage.setItem('dck-floor-four-fixture', JSON.stringify(save));
+ }, {state, tiles, seen, entities, encounter: null});
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-floor-four-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-floor-four-fixture');
+ });
+ await page.reload();
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const enterKey = dx ? (dx > 0 ? 'ArrowLeft' : 'ArrowRight') : (dy > 0 ? 'ArrowUp' : 'ArrowDown');
+ await page.keyboard.press(enterKey);
+ await expect.poll(async () => (await readState()).hall?.index).toBe(0);
+ await page.getByRole('button', {name: /Skip announcement/}).click();
+ const begin = page.getByRole('button', {name: 'Begin identity registration'});
+ await page.keyboard.down('ArrowUp');
+ try {
+  await expect(begin).toBeVisible({timeout: 10000});
+ } finally {
+  await page.keyboard.up('ArrowUp');
+ }
+ await begin.click();
+ await expect(page.getByRole('heading', {name: 'Choose your new identity'})).toBeVisible();
+ await page.locator('#ascRace').selectOption('Elf');
+ await page.locator('#ascClass').selectOption('Ranger');
+ await page.getByRole('button', {name: 'Review selection'}).click();
+ await page.getByRole('button', {name: 'Confirm for this campaign'}).click();
+ await expect.poll(async () => (await readState()).identityLocked).toBe(true);
+
+ await page.keyboard.down('ArrowDown');
+ try {
+  await expect.poll(async () => (await readState()).hall, {timeout: 10000}).toBeNull();
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ expect(await readState()).toMatchObject({...outside, specialization: 'Ranger', character: {race: 'Elf'}});
+ await page.reload();
+ expect(await readState()).toMatchObject({identityLocked: true, specialization: 'Ranger', character: {race: 'Elf'}});
+});
+
 test('offline reload retains the created crawler',async({page,context})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.locator('[name=crawlerName]').fill('Offline Crawler');
@@ -100,6 +293,56 @@ test('offline reload retains the created crawler',async({page,context})=>{
   await expect(page.locator('#creator')).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.character.name)).toBe('Offline Crawler');
  }finally{await context.setOffline(false)}
+});
+
+test('regular combat offers Run away and saves the cleared encounter', async ({page}) => {
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const key = 'dck-final-save-v1';
+  const save = JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
+   collapseLeft: 900, arena: null, sanctuaries: [], safe: null, scenery: [],
+   rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [{
+   type: 'enemy', name: 'Retreat Test Rat', sprite: 'sewer-rat',
+   small: true, alive: true, x: 7, y: 5, hp: 12, max: 12, atk: 1, armor: 0,
+   xp: 2, rosterVersion: 2
+  }];
+  save.encounter = null;
+  sessionStorage.setItem('dck-smoke-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-smoke-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-smoke-fixture');
+ });
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await page.keyboard.press('j');
+ const retreat = page.getByRole('button', {name: 'Run away'});
+ await expect(retreat).toBeVisible();
+ const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ const inBattle = await readSave();
+ expect(inBattle.encounter).toBeTruthy();
+ await retreat.click();
+ await expect(page.locator('.duel')).toBeHidden();
+
+ const escaped = await readSave();
+ expect(escaped.encounter).toBeNull();
+ expect(escaped.state.hp).toBe(inBattle.state.hp);
+ expect(escaped.entities[0]).toMatchObject({alive: true, hp: 12});
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await expect(page.locator('.duel')).toBeHidden();
 });
 
 test('guardian battle controls, victory and corpse loot',async({page})=>{
@@ -123,6 +366,7 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#guardianWarning')).toBeVisible();
  await expect(page.locator('.duel')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  await page.locator('[data-boss="attack"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
@@ -197,4 +441,263 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
 
  expect(errors).toEqual([]);
+});
+
+const runEndingSaveKey = 'dck-final-save-v1';
+
+async function startRunEndingFixture(page, {floor, player, enemy, stairs = false}) {
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(({key, floor, player, enemy, stairs}) => {
+  const run = JSON.parse(localStorage.getItem(key));
+  Object.assign(run.state, {
+   chapter: 'mine', floor, guildTrained: true, hall: null, x: 5, y: 5,
+   hp: 100, maxHp: 100, safe: null, sanctuaries: [], scenery: [], rivals: [],
+   patrolFloor: floor, rivalFloor: floor, hazardFloor: floor, discoveryFloor: floor,
+   secretFloor: floor, ...player
+  });
+  run.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
+  if (stairs) run.tiles[5][5] = 3;
+  run.seen = run.tiles.map(row => row.map(() => true));
+  run.entities = enemy ? [{
+   type: 'enemy', sprite: 'goblin', x: 7, y: 5, alive: true, armor: 0,
+   xp: 1, balanceVersion: 1, rosterVersion: 2, ...enemy
+  }] : [];
+  run.encounter = null;
+  sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(run));
+ }, {key: runEndingSaveKey, floor, player, enemy, stairs});
+ await page.addInitScript(key => {
+  // Install after the previous page has completed its unload autosave.
+  const fixture = sessionStorage.getItem('dck-run-ending-fixture');
+  if (!fixture) return;
+  localStorage.setItem(key, fixture);
+  sessionStorage.removeItem('dck-run-ending-fixture');
+ }, runEndingSaveKey);
+ await page.reload({waitUntil: 'domcontentloaded'});
+}
+
+function readRunEndingSave(page) {
+ return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
+}
+
+test('floor collapse remains terminal after a reload', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await startRunEndingFixture(page, {floor: 1, player: {collapseLeft: 1.5}});
+ const title = page.getByRole('heading', {name: 'Floor collapsed'});
+ const terminalState = {floor: 1, collapseLeft: 0, collapsed: true, dead: true, hp: 0};
+ await expect(title).toBeVisible();
+ expect((await readRunEndingSave(page)).state).toMatchObject(terminalState);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(title).toBeVisible();
+ await expect(page.getByRole('button', {name: 'Revive at entrance'})).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state).toMatchObject(terminalState);
+ await page.getByRole('button', {name: /^new run$/i}).click();
+ await expect(page.locator('#campaignPanel')).toBeVisible();
+ await page.locator('#freshCampaign').click();
+ await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+ await expect(page.locator('#creator')).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+test('combat death can be revived after reload on the same floor', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2, player: {hp: 1, power: 1, armor: 0, collapseLeft: 600},
+  enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
+ });
+ await page.keyboard.press('Space');
+ await page.locator('[data-boss="attack"]').click();
+ const title = page.getByRole('heading', {name: 'The dungeon claims you'});
+ await expect(title).toBeVisible();
+ expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(title).toBeVisible();
+ await page.getByRole('button', {name: 'Revive at entrance'}).click();
+ await expect(title).toBeHidden();
+ const revived = await readRunEndingSave(page);
+ expect(revived.state).toMatchObject({floor: 2, dead: false, hp: 50, wounds: {}});
+ expect(revived.encounter).toBeNull();
+ expect(revived.state.collapseLeft).toBeGreaterThan(0);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await expect(title).toBeHidden();
+});
+
+test('final guardian unlocks campaign victory and the all-clear survives reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 18, stairs: true,
+  player: {
+   identityLocked: true, power: 100, collapseLeft: 240,
+   arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
+   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger']
+  },
+  enemy: {name: 'The final guardian', x: 9, hp: 1, max: 1, atk: 1, boss: true}
+ });
+ const stairs = page.locator('.pad-interact');
+ await stairs.click();
+ await expect(page.locator('#toast')).toContainText('Defeat the guardian');
+ expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
+
+ await page.keyboard.press('ArrowRight');
+ await page.locator('[data-boss="attack"]').click();
+ await page.locator('#bossDone').click();
+ await page.keyboard.press('ArrowLeft');
+ await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();
+ const won = await readRunEndingSave(page);
+ expect(won.state).toMatchObject({floor: 18, campaignWon: true});
+ expect(won.entities[0].alive).toBe(false);
+ await page.getByRole('button', {name: 'Return to the floor'}).click();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#objective')).toHaveText('CAMPAIGN COMPLETE');
+ await expect(page.locator('#collapseClock')).toHaveText('ALL CLEAR');
+ const restored = await readRunEndingSave(page);
+ expect(restored.state).toMatchObject({floor: 18, campaignWon: true, collapseLeft: won.state.collapseLeft});
+});
+
+test('party guardian bar follows the guest across the arena boundary', async ({page}) => {
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {
+   floor: 3, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
+   collapseLeft: 900, arena: {x: 6, y: 3, w: 6, h: 6, gates: []},
+   sanctuaries: [], safe: null, scenery: [], rivals: [],
+   patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [{
+   type: 'enemy', name: 'Pip, Keeper of the Cage', sprite: 'goblin',
+   boss: true, alive: true, x: 7, y: 5, hp: 45, max: 45, atk: 12, armor: 2,
+   xp: 100, balanceVersion: 1
+  }];
+  save.encounter = null;
+  sessionStorage.setItem('dck-guardian-guest-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-guardian-guest-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-guardian-guest-fixture');
+ });
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await page.evaluate(() => {
+  window.DCKNet = {
+   ...window.DCKNet, inRoom: true, isHost: false,
+   sendState: position => { window.dckGuardianGuestX = position.x; }
+  };
+  const world = {
+   floor: 3,
+   encounter: {index: 0, name: 'Pip, Keeper of the Cage', hp: 32, max: 45, turn: 2, assist: 0}
+  };
+  window.dispatchEvent(new CustomEvent('dcknet', {detail: {type: 'world', world}}));
+ });
+ const guestPosition = () => page.evaluate(() => window.dckGuardianGuestX);
+ await expect.poll(guestPosition).toBe(5);
+ await expect(page.getByText(/Party encounter · Pip/)).toBeVisible();
+ const bar = page.locator('#bossbar');
+ await expect(bar).toBeHidden();
+
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(guestPosition).toBe(6);
+ await expect(bar).toBeVisible();
+ await expect(page.locator('#bossHpText')).toHaveText('32 / 45');
+
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(guestPosition).toBe(5);
+ await expect(bar).toBeHidden();
+});
+
+test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
+ test.setTimeout(90000);
+ const {spawn} = require('node:child_process');
+ const {createServer} = require('node:net');
+ const reservation = createServer();
+ await new Promise((resolve, reject) => {
+  reservation.once('error', reject);
+  reservation.listen(0, '127.0.0.1', resolve);
+ });
+ const {port} = reservation.address();
+ await new Promise(resolve => reservation.close(resolve));
+
+ const relay = spawn(process.execPath, ['relay.js'], {
+  env: {...process.env, PORT: String(port), ALLOWED_ORIGIN: 'http://127.0.0.1:8000', DCK_STORAGE_FILE: ''},
+  stdio: ['ignore', 'ignore', 'inherit']
+ });
+ const contexts = [];
+ try {
+  await expect.poll(async () => {
+   if (relay.exitCode !== null) throw new Error('Local relay exited');
+   try {
+    const health = await request.get('http://127.0.0.1:' + port + '/health', {timeout: 1000});
+    return health.ok();
+   } catch {
+    return false;
+   }
+  }, {timeout: 8000}).toBe(true);
+  const {devices} = require('@playwright/test');
+  const device = devices[browserName === 'webkit' ? 'iPhone 13' : 'Pixel 7'];
+  for (let i = 0; i < 2; i++) contexts.push(await browser.newContext(device));
+  const [host, guest] = await Promise.all(contexts.map(context => context.newPage()));
+  for (const page of [host, guest]) {
+   await page.goto('http://127.0.0.1:8000/');
+   await page.getByRole('button', {name: 'Begin on the surface'}).click();
+   await page.locator('#filmSkip').click();
+  }
+
+  const endpoint = 'ws://127.0.0.1:' + port;
+  const room = await host.evaluate(async url => {
+   await window.DCKNet.connect(url, 'Host');
+   return window.DCKNet.createRoom();
+  }, endpoint);
+  const guestId = await guest.evaluate(async ({endpoint, room}) => {
+   await window.DCKNet.connect(endpoint, 'Guest');
+   await window.DCKNet.joinRoom(room);
+   return window.DCKNet.playerId;
+  }, {endpoint, room});
+  expect(guestId).toBeTruthy();
+
+  const readGuest = () => guest.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+  const before = await readGuest();
+  // Simulate a page unload after the local save, before acknowledgements reach the relay.
+  await guest.evaluate(() => {
+   window.DCKNet.ackLoot = () => {};
+   window.DCKNet.ackRound = () => {};
+  });
+  const lootId = 'a'.repeat(32), roundId = 'b'.repeat(32);
+  const deliver = () => host.evaluate(({guestId, lootId, roundId}) => {
+   window.DCKNet.sendLoot(guestId, {gold: 27}, lootId);
+   window.DCKNet.sendRoundResult(guestId, roundId, 1, 6, 0);
+  }, {guestId, lootId, roundId});
+  await deliver();
+  const expected = {gold: before.gold + 27, hp: before.hp - 6,
+   partyLootReceipts: {[room + '/' + lootId]: true}, partyRoundReceipts: [roundId + '/1']};
+  await expect.poll(readGuest).toMatchObject(expected);
+
+  await guest.reload();
+  const recovered = await guest.evaluate(async () => {
+   const events = [];
+   window.addEventListener('dcknet', ({detail}) => events.push(detail.type));
+   window.dckTestPartyEvents = events;
+   await window.DCKNet.resumeSavedParty();
+   return {code: window.DCKNet.roomCode, id: window.DCKNet.playerId};
+  });
+  expect(recovered).toEqual({code: room, id: guestId});
+  await expect.poll(() => guest.evaluate(() => window.dckTestPartyEvents)).toEqual(
+   expect.arrayContaining(['loot_bundle', 'round_result'])
+  );
+  expect(await readGuest()).toMatchObject(expected);
+ } finally {
+  await Promise.allSettled(contexts.map(context => context.close()));
+  relay.kill();
+ }
 });
