@@ -5555,7 +5555,9 @@ function realisticSpiderArt(e,frame=0){
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticChampionArt(e,frame=0){
- const phase=((frame%12)+12)%12,floor=state.floor,key='champion-real/'+floor+'/'+Number(!!e.localBoss)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='champion-real/'+floor+'/'+Number(!!e.localBoss)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#181b21',metal='#626c70',hi='#b4b8ad',trim=floorArtColors[floor-1]||'#9c9274';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -5581,11 +5583,16 @@ function realisticChampionArt(e,frame=0){
  else if(floor===10){P([[39,10],[42,1],[48,8],[54,1],[57,10]],trim);R(46,8,4,6,'#e79c58')}
  else if(floor===15){R(34,10,28,3,trim);R(44,5,8,5,trim)}
  else if(floor===18){P([[34,12],[37,3],[43,9],[48,1],[53,9],[59,3],[62,12]],trim)}
+ if(variant===1){P([[37,11],[39,4],[46,2],[49,7],[46,10]],trim);R(42,3,3,5,hi)}
+ if(variant===2){P([[53,10],[59,12],[56,16],[60,20],[56,23],[54,18]],d);R(55,13,1,3,hi)}
  // Shield and sword are attached to animated arms.
  const sy=47+Math.round(step/2);P([[5,sy-10],[16,sy-15],[27,sy-10],[25,sy+13],[16,sy+23],[7,sy+13]],d);P([[8,sy-8],[16,sy-12],[24,sy-8],[22,sy+11],[16,sy+19],[10,sy+11]],metal);R(14,sy-7,4,19,trim);R(9,sy-1,14,3,trim);R(10,sy+5,3,1,hi);
+ if(variant===1){P([[8,sy-5],[16,sy-9],[24,sy-5],[16,sy+1]],trim);R(15,sy-5,2,9,hi)}
+ if(variant===2){P([[21,sy-9],[27,sy-10],[24,sy-3],[27,sy+1],[23,sy+5]],d);R(12,sy+8,7,2,'#353c40')}
  const wy=51-Math.round(step/2);P([[77,wy-4],[75,wy-30],[81,wy-39],[86,wy-30],[84,wy-4]],d);P([[79,wy-6],[78,wy-29],[81,wy-35],[83,wy-29],[82,wy-6]],hi);R(80,wy-28,1,18,'#747c7b');R(73,wy-4,16,4,trim);R(79,wy,4,12,'#70543b');
  // Scratches and dents remain fixed on armor rather than flickering.
  R(36,40,6,1,'#30373b');R(39,41,4,1,hi);R(57,46,3,2,'#383f43');R(58,48,3,1,hi);
+ if(variant===2){P([[35,34],[41,37],[38,40],[43,45],[39,48],[36,43],[32,41]],d);R(39,44,3,1,hi)}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
 function realisticArcherArt(e,frame=0,aim=false){
