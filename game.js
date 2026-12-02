@@ -790,10 +790,17 @@ function onAir(){
  $('#fieldBook').onclick=()=>fieldManual();
 }
 // Register every corpse before counting living grubs.
+// A single earned recovery cache, never starting equipment or an automatic grant.
+function seedFirstFloorRecovery(run,enemy){
+ if(run.floor!==1||run.chapter!=='mine'||run.firstFloorRecoveryAwarded||run.kills>0||enemy.boss||enemy.localBoss||enemy.chief||enemy.hostileCrawler||enemy.type!=='enemy'||enemy.hp>0)return false;
+ const contents=enemy.contents??=[{id:'gold',qty:5}];
+ for(const id of ['dock-knife-1','tonic'])if(!contents.some(item=>item.id===id))contents.push({id,qty:1});
+ run.firstFloorRecoveryAwarded=true;return true;
+}
 function finalizeEnemyDeaths(victims,credited=true){
  const dead=[...new Set(victims)].filter(e=>e?.type==='enemy'&&e.alive&&e.hp<=0);
  for(const e of dead){e.hp=0;e.alive=false;e.deathAt=performance.now()}
- for(const e of dead){if(credited)broadcastKill(e);else if(state.floor===2)hatchGrub(e)}
+ for(const e of dead){if(credited){seedFirstFloorRecovery(state,e);broadcastKill(e)}else if(state.floor===2)hatchGrub(e)}
  return dead;
 }
 function broadcastKill(e){
@@ -3180,12 +3187,16 @@ function speciesBalance(sprite,floor){
  const p=territoryProfile({sprite});
  return p.kind==='guard'?{hp:1.15,atk:.9,armor:1,xp:1.08}:p.kind==='hunter'?{hp:.9,atk:1.1,armor:0,xp:1.08}:p.kind==='forager'?{hp:.85,atk:.9,armor:0,xp:.9}:{hp:1,atk:1,armor:0,xp:1};
 }
+function earlyMobStats(sprite){
+ const table={'sewer-rat':{hp:23,atk:8},goblin:{hp:34,atk:11},'pack-llama':{hp:30,atk:10},beetle:{hp:27,atk:9},'rust-mite':{hp:20,atk:7}};
+ return table[sprite]||{hp:24,atk:8};
+}
 function floorEnemy(floor,index,x,y){
  const roster=floorMobs[Math.min(floor,18)-1];
  const entry=roster[floor===1?[0,0,1,0,2,3,4][index%7]:index%roster.length];
  const [name,sprite]=entry,heavy=['bone-champion','pack-llama','goblin'].includes(sprite);
- const balance=speciesBalance(sprite,floor),hp=floor===1?(heavy?22:14)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*(1+Math.min(.16,.04+(floor-2)*.008))*balance.hp);
- return {type:'enemy',name,sprite,x,y,appearanceSeed:creatureAppearanceSeed(floor,index,x,y,sprite),hp,max:hp,atk:floor===1?(heavy?7:5):Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk*(1+Math.min(.12,.025+(floor-2)*.006))),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
+ const balance=speciesBalance(sprite,floor),early=floor===1?earlyMobStats(sprite):null,hp=early?early.hp:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*(1+Math.min(.16,.04+(floor-2)*.008))*balance.hp);
+ return {type:'enemy',name,sprite,x,y,appearanceSeed:creatureAppearanceSeed(floor,index,x,y,sprite),hp,max:hp,atk:early?early.atk:Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk*(1+Math.min(.12,.025+(floor-2)*.006))),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
  ...(sprite==='pack-llama'?{contents:[{id:'meth-cargo',qty:1},{id:'gold',qty:5}]}:newSpeciesLoot(sprite,floor).length?{contents:newSpeciesLoot(sprite,floor)}:{})};
 }
 function spawnEnemy(x,y,r=Math.random){
@@ -4626,9 +4637,17 @@ function survivalEquipmentChance(tier){return ({Bronze:.08,Silver:.20,Gold:.55,L
 function survivalLootRank(tier,floor){return Math.min(({Bronze:1,Silver:2,Gold:3,Legendary:4,Celestial:5})[tier]||1,1+Math.floor(Math.max(0,floor-1)/3))}
 function survivalSupplyReward(tier,random){const pool=['food','torch','scrap','wire','tonic'];return {id:pool[Math.min(4,Math.floor(random()*5))],qty: ['Gold','Legendary','Celestial'].includes(tier)?3:2}}
 function survivalThreat(floor,index){const interval=floor<6?31:floor<12?27:23;return floor>=2&&index%interval===17}
+function oddRewardChance(tier){return ({Bronze:.40,Silver:.35,Gold:.25})[tier]??0}
+function chooseOddReward(owned,random){
+ const ids=['odd-underwear','odd-toe-ring','odd-button'];
+ const missing=ids.filter(id=>!owned.includes(id)),pool=missing.length?missing:ids;
+ return pool[Math.min(pool.length-1,Math.max(0,Math.floor(random()*pool.length)))];
+}
 function rollReward(tier){
- if(['Bronze','Silver','Gold'].includes(tier)&&Math.random()<.28){
-  const ids=['odd-underwear','odd-toe-ring','odd-button'],id=ids[Math.floor(Math.random()*ids.length)];giveItem(id,1);return state.inventory.find(i=>i.id===id);
+ const odds=oddRewardChance(tier);
+ if(odds>0&&Math.random()<odds){
+  const owned=[...state.inventory,...(state.tradeInventory||[]),...(state.storage||[])].filter(i=>i.qty>0).map(i=>i.id);
+  const id=chooseOddReward(owned,Math.random);giveItem(id,1);return state.inventory.find(i=>i.id===id);
  }
  if(Math.random()>=survivalEquipmentChance(tier)){const supply=survivalSupplyReward(tier,Math.random);giveItem(supply.id,supply.qty);const item=state.inventory.find(i=>i.id===supply.id);return item}
   const pool=rewardCatalog.filter(i=>!i.factionExclusive).filter(i=>!['cage-cleaver','relay-maul','warden-plate','mirror-ward','cinder-seal'].includes(i.id)||state.floor>=6&&['Gold','Legendary','Celestial'].includes(tier));
