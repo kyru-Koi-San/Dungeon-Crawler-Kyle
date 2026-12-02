@@ -2568,7 +2568,45 @@ function realisticMothArt(sprite,frame=0,attack=false){
  if(attack){for(let j=0;j<8;j++){const a=t+j*Math.PI/4,x=Math.round(48+Math.cos(a)*40),y=Math.round(44+Math.sin(a)*34);g.globalAlpha=.45+.3*(j%2);R(x,y,3,3,accent);R(x+1,y,1,3,hi)}g.globalAlpha=1}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
+function realisticShellArt(sprite,frame=0,attack=false){
+ const phase=((frame%12)+12)%12,key='shell-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,crab=sprite==='sluice-crab',salt=sprite==='salt-crawler',d='#1c2328';
+ const shell=crab?'#627e77':salt?'#9d9c85':'#8d5e40',hi=crab?'#a5c6b4':salt?'#ded8b9':'#cb9565',shade=crab?'#354f50':salt?'#5b6259':'#543c33';
+ const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
+ const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const L=(a,b,w,v)=>{g.strokeStyle=v;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()};
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+ const q=t+Math.PI*((i+(side===1?1:0))%2),swing=Math.round(Math.sin(q)*5),lift=Math.round(Math.max(0,Math.cos(q))*3);
+ const a=[48+side*(crab?19:12),33+i*8],b=[48+side*(28+i%2*4),25+i*12+swing],z=[48+side*(39-i%2*3),33+i*13+swing-lift];
+ for(const [u,v,w] of [[a,b,5],[b,z,3]]){L(u,v,w+2,d);L(u,v,w,shell);L([u[0],u[1]-1],[v[0],v[1]-1],1,hi)}R(b[0]-1,b[1]-1,3,3,shade);
+ }
+ if(crab){
+ P([[15,36],[23,25],[37,20],[59,20],[73,25],[81,36],[78,56],[65,68],[31,68],[18,56]],d);
+ P([[19,37],[26,28],[38,24],[58,24],[70,28],[77,37],[74,54],[63,64],[33,64],[22,54]],shell);
+ P([[25,34],[38,27],[58,27],[71,34],[65,38],[31,38]],hi);
+ for(let i=0;i<7;i++){R(27+i*6,44+i%2*4,3,2,shade);R(28+i*6,43+i%2*4,2,1,hi)}
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const swing=Math.round(Math.sin(t+side)*3),open=attack?7:3+Math.round(Math.sin(t+side)*2),y=12+swing;
+ L([20,35],[29,25+swing],10,d);L([20,35],[29,25+swing],6,shell);
+ P([[21,y+4],[27,y],[35,y+3],[40,y+13],[35,y+21],[24,y+19],[19,y+12]],d);
+ P([[24,y+5],[28,y+3],[33,y+6],[36,y+13],[32,y+17],[25,y+16]],shell);R(26,y+5,6,2,hi);
+ P([[23,y+7],[17-open,y-3],[20-open,y-7],[27,y+1]],d);P([[33,y+5],[38+open,y-5],[41+open,y],[37,y+12]],d);
+ L([23,y+4],[20-open,y-3],2,hi);L([35,y+5],[38+open,y],2,hi);g.restore()}
+ for(const x of [35,61]){L([x,31],[x,17],4,d);R(x-2,15,5,5,d);R(x-1,16,3,2,'#eac17a')}
+ R(40,53,16,3,d);
+ }else{
+ // Mite: rounded corroded carapace; salt crawler: overlapping crystalline plates.
+ P([[35,24],[61,24],[71,38],[72,57],[64,74],[48,83],[32,74],[24,57],[25,38]],d);
+ P([[38,27],[58,27],[67,39],[68,55],[60,71],[48,79],[36,71],[28,55],[29,39]],shell);
+ if(salt){for(let i=0;i<5;i++){const y=30+i*9,w=26-Math.abs(i-2)*3;P([[48-w/2,y],[48,y-4],[48+w/2,y],[48+w/2-2,y+7],[48,y+10],[48-w/2+2,y+7]],shade);P([[48-w/2+2,y],[48,y-2],[48+w/2-2,y],[48,y+5]],hi);P([[48-6,y],[48,y-9],[48+6,y]],'#e5ddc5')}}
+ else{P([[35,37],[47,29],[60,33],[65,47],[56,65],[39,68],[31,56]],hi);for(let i=0;i<12;i++){const x=35+(i*7)%28,y=35+(i*11)%34;R(x,y,4,3,shade);R(x,y,2,1,'#b16e42')}}
+ P([[35,13],[61,13],[65,24],[58,34],[38,34],[31,24]],d);P([[38,16],[58,16],[61,24],[56,30],[40,30],[35,24]],shell);
+ for(const x of [39,45,51,57]){R(x,19,3,3,d);R(x+1,19,1,1,'#efb96b')}
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const open=attack?7:2;P([[3,16],[8,7],[14+open,5],[12+open,13],[7,20]],d);P([[5,16],[9,9],[12+open,8],[8,16]],hi);g.restore()}
+ }
+ return retainArt(customEnemyArt,key,c,96);
+}
 function newSpeciesArt(sprite,frame){
+ if(['rust-mite','sluice-crab','salt-crawler'].includes(sprite))return realisticShellArt(sprite,frame);
  if(['prism-moth','crypt-moth'].includes(sprite))return realisticMothArt(sprite,frame);
  if(['ticket-automaton','resonance-automaton'].includes(sprite))return realisticAutomatonArt(sprite,frame);
  if(['copper-golem','judgment-golem'].includes(sprite))return realisticGolemArt(sprite,frame);
@@ -5594,7 +5632,7 @@ function drawEnemy(e){
   }
   const hitFlash=now-m.hit<120;
   ctx.filter=enemyArtFilter(e);
-  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,base==='flood-grub'?27:30,base==='flood-grub'?23:32);
