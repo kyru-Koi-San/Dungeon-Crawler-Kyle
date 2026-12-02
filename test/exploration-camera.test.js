@@ -131,3 +131,27 @@ test('creature movement interpolation respects cardinal paths and visible walkab
  assert.equal(can(p,{x:2,y:1},x=>x!==2),false);
  assert.equal(can({x:1.5,y:1},{x:2,y:1},open),true);
 });
+
+test('wall fixtures cannot cast light around blocked corners or through intervening walls',()=>{
+ const start=source.indexOf('function wallFixtureReach('),end=source.indexOf('function torchReaches(',start);
+ assert.ok(start>=0&&end>start);
+ const reach=vm.runInNewContext(source.slice(start,end)+';wallFixtureReach');
+ const a={x:0,y:0},open=()=>true;
+ assert.equal(reach(a,{x:1,y:0},open),true);
+ assert.equal(reach(a,{x:2,y:0},open),true);
+ assert.equal(reach(a,{x:2,y:0},x=>x!==1),false);
+ assert.equal(reach(a,{x:1,y:1},(x,y)=>!(x===1&&y===0)),false);
+ assert.equal(reach(a,{x:1,y:1},open),true);
+ assert.equal(reach(a,{x:3,y:0},open),false);
+ assert.equal(reach(a,{x:1,y:0},()=>false),false);
+});
+test('raised wall crowns distinguish stone, wet, metal, timber and inlaid architecture',()=>{
+ const start=source.indexOf('function wallCapProfile('),end=source.indexOf('function paintForegroundWall(',start);
+ assert.ok(start>=0&&end>start);
+ const paint=vm.runInNewContext(source.slice(start,end)+';paintWallCrown'),signatures=new Set();
+ for(const kind of ['brick','water','rail','archive','mirror']){
+  const calls=[],g={fillRect(...v){assert.ok(v[2]>0&&v[3]>0);calls.push([this.fillStyle,...v])}};
+  paint(g,32,32,kind,1);signatures.add(JSON.stringify(calls));
+ }
+ assert.equal(signatures.size,5);
+});
