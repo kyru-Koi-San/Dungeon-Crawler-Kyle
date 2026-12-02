@@ -3854,6 +3854,34 @@ const counterSpriteRenderers={
  'rope-stalker':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ember-salamander':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ash-jackal':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ink-ooze':(e,f,a)=>realisticOozeArt(e.sprite,f,a),mimic:(e,f)=>realisticMimicArt(e,f,true)
 };
 const counterVisualRuns=new WeakMap();
+function counterProjectileKind(enemy,fx){
+ if(fx.motion==='shot')return 'arrow';
+ if(fx.motion!=='cast'&&fx.motion!=='swoop')return null;
+ if(fx.kind==='poison')return 'mist';
+ if(/drone|automaton|golem/.test(enemy.sprite||''))return 'bolt';
+ if(fx.kind==='lightning')return 'beam';
+ if(fx.kind==='vortex')return 'orb';
+ return null;
+}
+function animateCounterProjectile(stage,battle,fx,kind,duration,valid){
+ if(!valid())return Promise.resolve(false);
+ const c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
+ const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve(false)}
+ const start=performance.now(),from=188,to=52;
+ return new Promise(resolve=>{
+  const tick=now=>{
+   if(!valid()){c.remove();resolve(false);return}
+   const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=66-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
+   g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
+   if(kind==='arrow'){g.fillRect(Math.round(x),Math.round(y),21,2);g.beginPath();g.moveTo(x-5,y+1);g.lineTo(x+3,y-3);g.lineTo(x+3,y+5);g.fill();g.fillRect(x+17,y-2,4,6)}
+   else if(kind==='beam'){g.lineWidth=5;g.globalAlpha=.25;g.beginPath();g.moveTo(from,66);g.lineTo(x,y);g.stroke();g.globalAlpha=1;g.lineWidth=2;g.beginPath();g.moveTo(from,66);for(let i=1;i<=8;i++){const q=i/8;g.lineTo(from+(x-from)*q,66+(y-66)*q+(i===8?0:Math.sin(i*2+p*17)*4))}g.stroke()}
+   else if(kind==='mist'){for(let i=0;i<12;i++){g.globalAlpha=.25+.5*(1-i/12);g.fillRect(Math.round(x+i*3),Math.round(y+Math.sin(i*2+p*8)*9),5,4)}}
+   else{for(let i=0;i<7;i++){g.globalAlpha=(7-i)/10;g.fillRect(Math.round(x+i*4),Math.round(y+Math.sin(i+p*9)*3),kind==='bolt'?8:5,kind==='bolt'?3:5)}g.globalAlpha=1;g.fillStyle='#eff4df';g.fillRect(Math.round(x)-2,Math.round(y)-2,5,5)}
+   g.globalAlpha=1;
+   if(p>=1){c.remove();resolve(true)}else requestAnimationFrame(tick);
+  };requestAnimationFrame(tick)
+ })
+}
 function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(!stage||!battle||!enemy||damage<=0)return;
  const fx=creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
@@ -3878,7 +3906,9 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
   };
   requestAnimationFrame(tick);
  }
- setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
+ const projectile=counterProjectileKind(enemy,fx);
+ if(projectile){setTimeout(()=>{if(valid())animateCounterProjectile(stage,battle,fx,projectile,Math.round(duration*.38),valid).then(arrived=>{if(arrived&&valid())combatEffect(stage,[fx.color,projectile==='arrow'?'burst':fx.kind],fx.target,battle,380)})},Math.round(duration*.30))}
+ else setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
 }
 function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss)show(enemyLoss,'enemy-hit');if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function bossScreen(){encounterScreen()}
