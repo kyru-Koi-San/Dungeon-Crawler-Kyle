@@ -6,16 +6,16 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- Prioritize the six P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 69
+## Candidate counts (0.48.6)
+- 🔵 Implemented — verification outstanding: 77
 - 🟡 In development: 26
-- ⚪ Pending / not confirmed: 10
-- 🟠 Testing required: 22
-- Verified on current build: 24
-- Total tracked requirements: 151
+- ⚪ Pending / not confirmed: 4
+- 🟠 Testing required: 21
+- Verified with recorded evidence: 25
+- Total tracked requirements: 153
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -25,7 +25,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
-- [ ] 01.07 ⚪ Pending / not confirmed — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [ ] 01.07 🔵 Implemented — verification outstanding — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
 
 ## 02. Character creation and customization
 
@@ -50,7 +50,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
 - [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
-- [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
+- [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
+
+- [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
 
 ## 05. Combat mechanics
 
@@ -61,7 +63,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects
 - [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
-- [ ] 05.08 ⚪ Pending / not confirmed — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
+- [ ] 05.08 🔵 Implemented — verification outstanding — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
 
 ## 06. Enemy design and artificial intelligence
 
@@ -75,7 +77,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
-- [ ] 06.11 ⚪ Pending / not confirmed — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
+- [ ] 06.11 🔵 Implemented — verification outstanding — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 
 ## 07. Boss encounters and guardians
 
@@ -102,19 +104,21 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
 - [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
 - [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
-- [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration
+- [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+
+- [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
 
 ## 10. Safe rooms and sanctuaries
 
 - [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
 - [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
-- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom
+- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open.
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
-- [ ] 10.07 ⚪ Pending / not confirmed — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
+- [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -163,7 +167,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
-- [ ] 16.06 ⚪ Pending / not confirmed — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
+- [ ] 16.06 🔵 Implemented — verification outstanding — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 
 ## 17. Inventory, looting and equipment management
 
@@ -174,7 +178,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
-- [ ] 17.08 ⚪ Pending / not confirmed — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [ ] 17.08 🔵 Implemented — verification outstanding — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
@@ -399,3 +403,57 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 ### Work chat handoff — December 2, 2026
 
 Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enhancement/priority-survival-combat) before editing: commits c3e9296 and 64a7920 implement preliminary floor-one stats and weapon-specific menu/damage. Continue unique attack animations, action identity for kick-only bonuses, co-op validation, backpack combat interruption, safe-room wardrobe, conditional loot and playable staircase. Test before merging; do not treat preliminary commits as verified. Reconcile with latest main and other open PRs. Total scope: 151 master plus 10 mob-realism requirements.
+- Priority combat follow-up (December 2, 2026): commit c483c6954b3648c19d91421d034948afaceba45a shares physicalStrikeDamage between solo and guest action resolution; f5f967d0db775cad6624e8c58c08e2c0c11d319d adds permanent tests for kick-only toe bonuses, invalid weapon moves and small/large stomp damage. A local Node check of the isolated resolver passed 46 assertions. Full repository checkout was unavailable in this session, so integrated Node, browser, actual co-op and iPhone acceptance are not confirmed. Draft PR #18 remains unmerged; 05.08 and 16.06 remain open. No verified-count change.
+
+- P0 survival follow-up (December 2, 2026): dcae88ae1e5ca3bf44f64a7d31044cae9fd46198 removes the field item-inspection pause, closes nested inspection and cancels stale inventory callbacks when an encounter starts, applies interruption to nearby guest encounters, and prevents fully absorbed hits from triggering rat sickness or venom through registerHit. a9081a24aa4bc5ffca5fb65ca037a3c501df0e93 shares the once-per-encounter underwear shield resolver between solo and party guest damage. f697f2ef5022f8114c87c1761e005e9be7ce36dd adds actual campaign save/load and mocked interruption regression cases. Local Node execution of copied source helpers passed 60 isolated assertions (mocked UI and JSON serialization only); the committed full engine tests, browser behavior, full save/load, party synchronization and physical iPhone acceptance remain unverified. 17.08 and 16.06 remain open; draft PR #18 unmerged; no verified count or deployed version change. Next: run integrated CI and add real mobile ambush tests; check first-floor survival and stair animation.
+
+- P0 animation follow-up (December 2, 2026): 916c190532656b92eaf4a418a7598ad5db824c8b adds tread-synchronized crawler walking, numbered landings, controlled descent pace, disables jumping on the entrance stairs, separates kick and stomp poses and defines individual strike contact timing. 03fce9bb7f3bdfa720a00a9dba8b8754669cbb6e aligns weapon pose contacts with impact effects. 8a0b77f5f9d06cda7c964486081308abb3675394 adds permanent stair motion and timing regressions. Copied helper functions executed locally in Node: 474 isolated assertions passed. These are math/timing checks, not browser visual, joystick, collision, actual save/reload or complete campaign acceptance. 01.07, 04.02, 05.04 and 05.08 remain open; no release or verified-count change. Next: full mobile acceptance, first-floor survival route and combat art refinement. Draft PR #18 remains the integration branch.
+
+- P0 early survival and loot follow-up (December 2, 2026): 47380e635d30211f636e17954997be09adc69c72 gives ordinary Floor 1 rats 23 HP/8 attack, goblins 34/11, llamas 30/10, beetles 27/9 and rust mites 20/7; adds one earned rank-one dock knife and health tonic on the first eligible credited corpse; raises unusual loot probability to Bronze 40%, Silver 35%, Gold 25%, with unowned odd items favored and premium odds preserved. fcba2f10bef7e4d10e29c51bc41e5f5c7c843b47 allows recovery after a nonstandard first fight. a14dc9fb4ad3881b2ede9a5409fc1b60872561a8 adds three permanent regression cases. Local Node 22.16.0 executed copied source helpers with 34 isolated assertions passing; direct GitHub checkout failed DNS resolution. Full engine, generated-floor route, corpse transfer, party allocation, balance and mobile acceptance are unverified. Existing saved mobs retain their saved stats until regenerated; no migration added. Starter cache is shared world loot in co-op, not one grant per guest. 06.11 and 16.06 remain open, no verified count or release change. Draft PR #18 remains unmerged.
+
+- P0 enemy combat follow-up (December 2, 2026): ba55234d408695fb25e442f9d5ff1c7f68bc938a adds distinct repeating three-turn attack patterns for ordinary Floor 1 rats, goblins, llamas, beetles and mites, with named bite, scratch, swing, charge, spit and defensive moves linked to counter visuals. Defensive stance reduces enemy counterattack multiplier to 0.5 on all floors; other existing intent multipliers retained. db5179ec28f315568d2f9430aff423a159868992 resolves guest damage from the host's announced move, retaining existing co-op damage scaling. b88b14b08459866e07532766be6df662de6022ee adds permanent intent regression tests. A local Node 22.16.0 execution of the copied intent helpers passed 99 isolated assertions; full engine tests, actual sprite rendering, balance, guest synchronization and mobile acceptance are unverified. 06.02, 06.11, 05.08 remain open. Draft PR #18 unmerged; no release or verified-count change. Next: browser acceptance and additional mob art.
+
+- P0 wardrobe follow-up (December 2, 2026): f6bd506ca5f7a86ab702688139ca58f103cb55ea exposes clothing changes through the sanctuary locker and backpack, preserves identity fields, validates clothing selections and previews odd-item eligibility without changing the character. 7517a87370bebf9531f12d79d6b11aac9bd8f08a permits sanctuary guest wardrobe access even when the host fights elsewhere and keeps equipment selection vulnerable to field ambushes. 6f0f4b48fa1beeaf815b6cba51e196e5fc552776 adds two permanent regression cases. Local Node v22.16.0 executed copied wardrobe and equipment-flag helpers with 24 assertions passing. Full browser UI, save/reload, physical iPhone, and co-op acceptance remain unverified. 10.07, 16.06, 17.08 remain open; no release or verified count change. Draft PR #18 remains unmerged.
+
+- P0 co-op combat follow-up (December 2, 2026): 3c8c88ebebbc5ec522c8ae105c25851b6d71440b replaces free guest field damage with host-managed encounter initiation, displays the incoming enemy move in guest controls, normalizes legacy strike to the first valid weapon move, and uses the shared resolvedStrike defense calculation. 8428f5c8c0ef1becbe60ffd909b1fb2a7435e472 excludes sanctuary guests from round participation and damage; c958458bf1814b2d4f812b3601ecef2759206b34 rejects armed toe-ring activation at the relay. ba2ec586f0b99ccebec9b06095df6ac3caf38a4c adds two regression cases. Executed exact copied partyCanStartEncounter and resolvedStrike helpers using Node v22.16.0: 19 isolated assertions passed; direct git ls-remote failed DNS resolution. Full engine and hosted multiplayer verification remain outstanding. Design limitation: initiating shared combat currently requires the host within 3 tiles and the guest within 2.15 tiles of the enemy; independent guest battles are not implemented. 05.08, 10.07, 16.06 and 24 remain open; no verified count or deployed build change. Next: verify integration, guest-only encounters and mobile interaction. Draft PR #18 unmerged.
+
+- P0 creature art follow-up (December 2, 2026): 8fe93411e8c9af6da132c3508b81978ab1dea57c adds a detailed 96px llama sprite with twelve gait frames and raised-hoof attack, rat open-jaw counter pose and goblin raised-club pose matching Floor 1 combat; registers all three for counter animation. 3aef81785d0b06d3384cdcb29a332e9c7977c275 separates club and blade sprite cache entries; 5de0d485c37fb5e39c37928589b0d8a5e622e461 adds a permanent canvas-cache regression. Exact current source functions executed in JavaScript with a mock canvas: 147 assertions passed, 11,644 drawing calls, 57 cached canvases. Full game.js, relay.js and priority-survival.test.js parsed successfully using the JavaScript Function constructor; no full repository suite or visual browser test performed. 03, 05 and 06 remain open. Draft PR #18 unmerged; no verified-count or deployed-version change. Next: check actual pixel art in browser, pursuit behavior and mobile performance.
+
+- P0 tracking follow-up (December 2, 2026): de276c8820df47bbaa06397c76df9eb79151f4aa adds wall-aware sight, last-seen tracking with six seconds for hunters, two for guards and three for other ordinary creatures, safe-room memory reset, bounded pathfinding around blocked terrain, water and sanctuary doors. 2ae6e1f356d4e19482f20e53cb0104886cc2ae68 seeds a retreat trail and terminates pursuit when tracking expires. c58ef763dc5a7ed82beb043857a7ebcb8c23d822 adds tracking regressions; a subsequent test covers pursuit detours. Exact fetched source helpers executed in JavaScript: 31 sight/memory and five route assertions passed, full game.js syntax parsed. Integrated field simulation, generated dungeon connectivity, performance with hundreds of mobs and physical iPhone/co-op acceptance remain unverified. Timings are provisional balance choices, not user-specified. Sections 06 and 09 remain open; no verified count or deployment change. Draft PR #18 remains unmerged.
+
+- Creature injury/death follow-up (December 2, 2026): f6dc1334f80febf46b2ec4c059b35a06abce9b35 adds health-dependent visual limping, shell/ooze compression, machine jolts and spectral drift; uses local weakly held death animation clocks rather than persisted performance timestamps, triggers guest death animations on observed alive-to-dead transitions, and separates species death durations. Reduced-motion users retain static injury indicators and settled corpses. 553df2065f7424b4c75d882cd5d4783575e97bb0 adds permanent regression cases. Exact fetched helper source executed in JavaScript: 446 isolated assertions passed, full game.js syntax parsed. These are mathematical and serialization checks, not actual browser render, frame rate, network or integrated save/reload acceptance. Motion amplitudes and timing are provisional design choices. 03, 05 and 06 remain open; no verified count or deployed version change. Draft PR #18 remains unmerged. Next: dungeon and stair lighting, integrated testing.
+
+- NEW P0 user requirement (December 2, 2026) — 09.07 Wider hallways, tall masonry and wall-occluded player visibility, with special-item exception. **Implemented on branch; integrated acceptance pending.** 3bab054903d4592098f14879688a3aa6c56ed682 adds 3/4-tile generated corridor bands and nearest connected room routing, raised masonry faces, ordinary/torch line-of-sight, field fog and live minimap marker filtering, and consumable Cracked Wallglass Lens (6% chance in Silver/Gold/Legendary boxes; eight-tile sight for 24 steps, not wall attacks). bfd2d529a1114b98215ed7d780580062f4da4c15 adds item art. 64a2ca9dd40309485f33dfca0ff36c3c63736abb preserves layout v3 generation for legacy co-op floors, announces layout version, strengthens wall shadows, checks co-op attack sight. b98b82241f931923df0a2463ee2a8e6675bc50f5 adds HUD countdown and nearby interaction sight. Executed 188 assertions on exact fetched sight, band and room-generation source in JavaScript: every room center reachable on all 18 base floor maps and outer boundaries intact; game.js parsed. This is pre-feature-carving geometry, not complete campaign/guardian/sanctuary connectivity, actual wall art, browser fog behavior, existing-save migration or co-op verification. Existing floor geometry is retained in saves; new layouts apply to newly generated floors. All timings, widths and odds are provisional implementation choices. No deployment or verified-count change; draft PR #18 remains unmerged. Now tracked as 09.07; duplicate PR #19 must not be merged independently of this integration branch.
+
+- 09.07 reconciliation: `3f6c16a2a24a2e30e2dd4c7857cab6fde472f4b1` prevents diagonal sight around a single blocking wall, filters ordinary combat reinforcements behind walls, and validates field sight bounds before caching. Twelve isolated assertions on exact fetched source passed; permanent tests added. Prefer the existing integration branch layout v4 and consumable Wallglass over the competing generator in PR #19; retain PR #19 for review only. No integrated test or deployment confirmation.
+
+- 04.07 (December 2, 2026): `52c875cbb536e90db8c78e227c20635b85b669aa` adds a fixed north-up overhead field camera with 0.84 vertical projection, pixel-aligned interpolated player tracking, 54% vertical anchor, modest mobile zoom adjustment, north-to-south actor depth ordering and a raised foreground wall lip. Lighting, weather, fog and viewport bounds use the same projection. 28 isolated camera/depth assertions and whole-source JS syntax parsing passed; permanent tests added. Browser visual quality, collision alignment, directional input, actual iPhone performance and co-op remain unverified. Interior and combat views retain their existing rendering; companions are drawn with the hero. Projection and zoom are provisional design choices. No deployment or verified-count change.
+
+- 04.02 / 04.07 / 20.05 follow-up: `f7e41eb5849283df6989c7f80b20d0f1fa26ff7a` makes recruited followers use continuous cardinal path interpolation, independent foot-depth ordering for companions and pets, trail resets at sanctuary transitions, rejects invalid move vectors and gives an engaged joystick priority over keyboard input. Thirteen isolated exact-source assertions and game.js syntax parsing passed; permanent tests added. Visual browser acceptance, party motion, pet behavior at corners and full simulation remain unverified. No verified count or deployment change. The first companion trails one tile behind, or two when a pet occupies the first position.
+
+- 04.07 follow-up: `fc65261789d06eea3ede7f08f4528284ff1a7967` adds step-linked sanctuary door-leaf animation, a 240 ms fade-in across field/sanctuary/wing/city scene boundaries with reduced-motion bypass, and scenery sorted with character foot-depth. Sanctuary footprint rendering now respects live field sight. State transitions remain immediate; no gameplay timer is paused for visual effects. Twenty-four isolated exact-source assertions and game.js syntax parsing passed; permanent tests added. Full rendering, input, interaction, iPhone and co-op acceptance remain outstanding; no verified count or deployment change. Fade timing and door appearance are provisional design choices.
+
+- 04.07 / 05.04 follow-up: `21f229d4ba7eebdf54219ff44a03300783f81122` adds a once-per-encounter entrance and responsive fighter-relative effect/projectile targeting; `ec35e873cd39ca60c4818b38d08e10b63f3e52fe` adds diagonal ordinary-battle framing and a 380 ms reveal animation with reduced-motion bypass. Existing boss, miniboss, city-pit and group formations remain unchanged; weapon actions and damage mechanics are preserved. Thirteen isolated exact-source assertions and game.js syntax parsing passed; permanent tests added. Actual battle animations, CSS layout, mobile input and co-op remain unverified. No deployment or verified-count change.
+
+- 04.07 / 05.04 follow-up: `de278196398a4df9991ffc6938aba5b61e34b93f` adds original architectural motifs for all 18 ordinary field battle backdrops, fighter-relative resolved damage labels and enemy hit reaction; `2d3046b8a798c6f5a61418b964d9ec47c5a0ca81` adds nonblocking ordinary/miniboss/local boss victory feedback with base XP and remains prompt. Existing guardian arenas and reward processing retained. Exact-source mocked canvas produced 18 distinct nonempty drawing signatures with positive rectangle sizes; four victory checks and game.js syntax parsing passed. Permanent tests added; browser rendering, animation timing and integrated mobile/co-op verification outstanding. No verified count or deployed version change.
+
+- 04.07 / 06 creature presentation follow-up: `709ae36ea66155052977b757c68c2a41f94ba41e` sorts living enemies by interpolated foot position before painting, prevents diagonal interpolation or interpolation across blocked/hidden cells, clears motion cache when an enemy is out of sight, connects rat/goblin/llama attack poses to field lunges and removes duplicate facing flip in fallback grub/llama animation. Seven isolated exact-source path assertions and game.js syntax parsing passed; permanent regression added. Rapid corner changes snap to the authoritative tile rather than cutting through walls. Full visual/browser, mobile performance and co-op verification remain outstanding. No deployment or verified count change.
+
+- 04.07 / 09.07 visual follow-up: `7bad336a9c3dd729f234cb974bbb9c43657e42cf` adds five biome-specific raised wall crown families across all eighteen floors, filters fixtures and floor illumination by live visibility, blocks fixture light through corners, and separates physical torch illumination from Wallglass vision. Creature light sampling follows the same physical restrictions. Forty-one isolated exact-source assertions including mocked wall-crown drawing checks passed; game.js syntax parsed; permanent tests added. Art, mobile performance, fog/torch interactions and multiplayer remain unverified in a real browser. No deployment or verified count change.
+
+- 03 / 04.07 / equipment visual follow-up: `b2c7f4c7d75f5509f92f353013418b4b681e196d` distinguishes knife, sword, hammer, contract blade, bow and staff silhouettes in shared crawler art; adds directional fabric shading and safe skin fallback for elf ears. Existing clothing, armor and charm drawing preserved. Exact-source mocked canvas yielded six distinct weapon signatures and 42 positive rectangle checks; whole game.js syntax parsed. Permanent regression added for six types across three stride samples and two side orientations. Bow/staff rendering supports existing attack categories but does not add new obtainable loot. Browser visual quality, equipment swapping, sprite clipping and mobile/co-op verification remain outstanding. No deployment or verified-count change.
+
+- 04.07 / 10 sanctuary interiors follow-up: `7fce3bafee8878eaee6eb1be2c93174d7bb81b53` depth-sorts furniture, sanctuary residents, player and remote crawlers in the five sanctuary wings; depth-sorts city furniture, patrons and player; adds animated main-hall wing door art driven by existing movement. Existing collision tiles, interior layouts and safe-room rules are unchanged. Forty-nine isolated mock drawing/depth checks passed, including five decreasing door leaf widths; game.js syntax parsed. Permanent regression added. Main hall backdrop remains cached; actual browser occlusion, mobile and co-op acceptance remain unverified. No deployment or verified count change.
+
+- Sanctuary visual / resident follow-up: `915837fa789bd604c969ba19eafcd2691261d5c0` applies six deterministic guild themes to all five sanctuary wings with wall panels and flat rug motifs; initializes residents on free walkable tiles rather than furniture or occupied cells. Existing saved residents, interaction stations and collision layouts unchanged. 254 isolated exact-source assertions (mostly positive mocked drawing dimensions, six distinct signatures and five additional theme/spawn checks) passed; game.js syntax parsed; permanent regression added. Layout variety is decorative rather than new navigable geometry. Browser/mobile and co-op acceptance outstanding; no deployment or verified count change.
+
+- Sanctuary resident follow-up: `4395a8ae85f0e13bdcc195fafae99fbf85a59967` adds five distinct resident personalities, fifteen room-specific conversation lines, ten optional history/advice topics with saved visited markers, acknowledgments for previous conversation/ration/request completion, and staggered 90-second routine phases. Existing trust rewards, requests, barter, recruitment and five-minute recap/two-minute evacuation cutoffs retained. Sixty-eight isolated exact-source assertions passed; game.js syntax parsed; permanent regression added. Topic text and stagger interval are provisional; full dialogue UI, persistence, mobile and co-op verification outstanding. No deployment or verified-count change.
+- 04.06 (December 2, 2026): [PR #17](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/17) adds a native-touch regression for mid-step joystick reversal, release reset, continuous surface movement and movement inside a sanctuary lounge. The focused case passed on iPhone 13 WebKit and Pixel 7 Chromium in [browser run 46932157524](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46932157524); 29/30 browser cases passed in that attempt, with only the unrelated existing Android guardian-combat timing case failing. [Node CI run 46932157520](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46932157520) passed on Node 22 and 24, and the local Node 24 suite passed 26/26. The browser workflow rerun is queued, so this remains awaiting merge and is not yet live.
+
+
+### 0.48.6 cross-chat integration candidate
+
+- Reconciled the accessible project chat history with the permanent tracker and the open gameplay branches. Integrated PR #18 and PR #17 and retained the layout v4 and consumable Wallglass already in PR #18. PR #19 is an overlapping alternative.
+- All seven December 2 priority items now have candidate implementations. The camera and depth ordering, survivor routines, creature behavior and art, and battle presentation changes are included in the same candidate. The focused survival and exploration engine suite passed 46 checks locally.
+- Updated the browser scenarios to walk the staircase, assert that its start survives reload, and use the new physical moves. Added a scenario where an enemy interrupts the open field backpack and the crawler can retreat.
+- Reduced sanctuary placement work during floor generation using a summed-area table. Candidate order still uses nearest distance, row-major tie breaking and the same approach priority. The tile map and save key remain compatible with preexisting saves.

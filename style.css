@@ -275,3 +275,15 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 @keyframes tv-signal{0%{filter:brightness(2) contrast(2);opacity:.35}100%{filter:none;opacity:1}}@media(prefers-reduced-motion:reduce){.tv-recap canvas{animation:none}}
 
 .controller-pad .pad-jump{--key:#b9d5ff;left:48px;top:48px;width:48px;height:44px;border-color:#7287a5;background:radial-gradient(circle at 38% 24%,#39475d,#222c3c 64%,#192025)}
+
+/* Classic angled field encounters, separate from guardian and group formations. */
+.duel-stage.angled-field-duel{height:clamp(135px,30svh,220px)}
+.angled-field-duel .crawler{left:10%;bottom:7%;height:70%;z-index:3}
+.angled-field-duel .opponent{bottom:29%;z-index:2}
+.angled-field-duel .opponent::before{background:#090a0bb0}
+.angled-field-duel .crawler::before{background:#090a0bd0}
+.field-encounter-intro{animation:fieldEncounterReveal .38s ease-out both}
+@keyframes fieldEncounterReveal{0%{clip-path:inset(47% 0);opacity:.15}45%{opacity:1}100%{clip-path:inset(0);opacity:1}}
+.angled-field-duel[data-move=attack] .crawler{animation-name:angledMeleeAdvance}
+@keyframes angledMeleeAdvance{0%,100%{transform:none}20%{transform:translateX(-2cqw) rotate(-4deg)}48%,55%{transform:translate(37cqw,-18%) rotate(5deg)}76%{transform:translate(14cqw,-6%)}}
+@media(prefers-reduced-motion:reduce){.field-encounter-intro,.angled-field-duel[data-move=attack] .crawler{animation:none!important}}

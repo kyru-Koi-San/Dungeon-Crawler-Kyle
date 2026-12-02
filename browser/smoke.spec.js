@@ -102,6 +102,63 @@ test('native touch joystick moves and resets after release',async({page})=>{
  await expect.poll(()=>knob.evaluate(el=>el.style.transform)).toBe('');
 });
 
+test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
+ const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+  const b=el.getBoundingClientRect();
+  const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
+  const event=new Event(type,{bubbles:true,cancelable:true});
+  const active=type==='touchend'?[]:[touch];
+  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+  el.dispatchEvent(event);
+ },{type,x,y});
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await expect(page.locator('#modal')).toBeHidden();
+ const start=await saved();
+
+ await moveStick('touchstart',.42,0);
+ await page.waitForTimeout(70);
+ await moveStick('touchmove',-.42,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toContain('translate(-');
+ await page.waitForTimeout(230);
+ await moveStick('touchend',0,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
+ await expect.poll(async()=>(await saved()).x).toBeLessThanOrEqual(start.x);
+
+ const beforeDown=await saved();
+ await moveStick('touchstart',0,.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).y).toBeGreaterThan(beforeDown.y);
+
+ await page.evaluate(()=>{
+  const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state,{
+   chapter:'mine',floor:1,rowanIntroduced:true,guildTrained:true,identityLocked:true,
+   hall:{index:0,x:6,y:7,returnX:5,returnY:6,wing:'lounge'},
+   sanctuaries:[{door:{x:5,y:5},room:{x:4,y:4,w:4,h:4},residents:[],visitedGuild:true}],
+   safe:null,scenery:[],rivals:[],dead:false
+  });
+  save.entities=[];save.encounter=null;
+  sessionStorage.setItem('dck-joystick-hall-fixture',JSON.stringify(save));
+ });
+ await page.addInitScript(()=>{
+  const fixture=sessionStorage.getItem('dck-joystick-hall-fixture');
+  if(!fixture)return;
+  localStorage.setItem('dck-final-save-v1',fixture);
+  sessionStorage.removeItem('dck-joystick-hall-fixture');
+ });
+ await page.reload();
+ await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
+ await moveStick('touchstart',0,-.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+});
+
 test('surface to guild induction and backpack',async({page})=>{
  test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -109,12 +166,16 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
- // The surface threshold and entrance hallway are separate stages.
+ // The surface threshold leads directly onto the playable stairwell.
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
  await page.locator('#surfaceEnter').click();
- await page.locator('#descentContinue').click();
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
+ const stairStart = await saved();
+ expect(stairStart.y).toBe(2);
+ await page.reload();
+ await expect.poll(async()=> (await saved()).chapter).toBe('descent');
+ expect((await saved()).y).toBe(stairStart.y);
  await page.keyboard.down('ArrowDown');
  try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
  for(let i=0;i<6;i++){
@@ -295,7 +356,7 @@ test('offline reload retains the created crawler',async({page,context})=>{
  }finally{await context.setOffline(false)}
 });
 
-test('regular combat offers Run away and saves the cleared encounter', async ({page}) => {
+test('a field backpack ambush offers unarmed moves and preserves the retreat after reload', async ({page}) => {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
@@ -327,7 +388,11 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
  });
  await page.reload();
  await expect(page.locator('#game')).toBeVisible();
- await page.keyboard.press('j');
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.duel')).toBeVisible({timeout: 15000});
+ await expect(page.locator('.bag-layout')).toHaveCount(0);
+ for (const move of ['Punch', 'Kick', 'Stomp']) await expect(page.getByRole('button', {name: move, exact: true})).toBeVisible();
  const retreat = page.getByRole('button', {name: 'Run away'});
  await expect(retreat).toBeVisible();
  const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')));
@@ -368,7 +433,7 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('.resolved-hit.enemy-hit')).toBeVisible();
  const battleSave=()=>page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('dck-final-save-v1'));return {turn:o.encounter?.turn,enemyHp:o.entities[0].hp,hp:o.state.hp,gold:o.state.gold}});
@@ -379,12 +444,12 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  expect(await battleSave()).toEqual(beforeReload);
- await expect(page.locator('[data-boss="attack"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 
  for(let i=0;i<3;i++){
   if(await page.locator('#bossDone').isVisible())break;
-  await page.locator('[data-boss="attack"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="attack"]').isEnabled()).toBe(true);
+  await page.locator('[data-boss="punch"]').click();
+  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="punch"]').isEnabled()).toBe(true);
  }
  await expect(page.locator('#bossDone')).toBeVisible();
  await page.locator('#bossDone').click();
@@ -509,7 +574,7 @@ test('combat death can be revived after reload on the same floor', async ({page}
   enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
  });
  await page.keyboard.press('Space');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  const title = page.getByRole('heading', {name: 'The dungeon claims you'});
  await expect(title).toBeVisible();
  expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
@@ -543,7 +608,7 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
  expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
 
  await page.keyboard.press('ArrowRight');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await page.locator('#bossDone').click();
  await page.keyboard.press('ArrowLeft');
  await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();
