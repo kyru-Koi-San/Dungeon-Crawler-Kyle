@@ -4087,7 +4087,7 @@ async function animateTurn(action){
     if(battle.e.boss)return;
     const enemy=battle.e;
     const strong=enemy.atk>=state.level+2;
-    enemy.pursuit=strong?10:0;enemy.pursuitDelay=1.5;enemy.avoid=strong?0:8;
+    enemy.pursuit=strong?10:0;enemy.pursuitDelay=1.5;enemy.avoid=strong?0:8;if(strong)enemy.lastSeen={x:state.x,y:state.y,left:territoryProfile(enemy).kind==='hunter'?6:3};else delete enemy.lastSeen;
     state.retreatGrace=2;bossFight=null;allyReaction('retreat');clearMovement();closeModal();
     caption('Encounter',strong?'You broke away. The '+enemy.name.toLowerCase()+' is chasing you!':'You slipped away from the '+enemy.name.toLowerCase()+'.',true);
     persistCampaign();render();return;
@@ -4415,7 +4415,7 @@ if(e.passiveGrub){
 }
 if(e.skirmish>0){e.skirmish=Math.max(0,e.skirmish-dt);continue}if(e.avoid>0){e.avoid-=dt;delete e.lastSeen;continue}
 const tracking=enemyTracking(e,state,dt,chaseRadius,(x,y)=>solid(x,y)||!!sanctuaryAt(x,y));
-if(e.pursuit>0&&!territoryChase(e,state,chaseRadius*1.5)&&e.den&&Math.hypot(state.x-e.den.x,state.y-e.den.y)>territoryProfile(e).radius){e.pursuit=0}
+if(e.pursuit>0&&!tracking){e.pursuit=0}
 if(e.pursuit>0){
   e.pursuit-=dt;e.pursuitDelay-=dt;
   if(e.pursuitDelay<=0&&distanceSq>=1.96&&pursuitBudget>0){pursuitBudget--;release(e);if(tracking)pursueCrawler(e,tracking);occupy(e);distanceSq=(e.x-state.x)**2+(e.y-state.y)**2;e.pursuitDelay=.48}
