@@ -9,7 +9,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Fur, skin, scales and armor textures | In development: dingo and rat fur, goblin and leprechaun clothing, leprechaun skin, grub cuticle and skeleton bone shading and spider exoskeleton champion armor and archer and shaman clothing, translucent wraith robes and bat wing membranes eel skin and scorpion and beetle exoskeleton, mimic wood and organic tissue |
 | Natural walking, running and crawling | In development: dingo and goblin four-phase gait; grub twelve-phase crawl; rat twelve-phase scurry; leprechaun twelve-phase shuffle; skeleton twelve-phase walk; spider twelve-phase gait; champion, archer and shaman twelve-phase walk; wraith twelve-phase drift; bat twelve-phase flight; eel twelve-phase swim; scorpion and beetle twelve-phase gait; mimic twelve-phase jaw cycle |
 | Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose and beetle charge pose and mimic reveal |
-| Wounds and damage reactions | Pending |
+| Wounds and damage reactions | In development: six overworld injury palettes, impact particles, recoil and three HP-dependent damage levels |
 | Death animations and corpses | Pending |
 | Species size differences | Pending |
 | Shadows and dynamic lighting | Pending |
@@ -68,3 +68,5 @@ Projectile source commit: 4b4fd58057b38b0b6bcbaecf737e78697d9bb208. Enemy turn-b
 Crawler weapon animation source commit: 4192f536e294f11d2a9d7c91bd139946a924b169. Fist, knife/default blade, contract blade and hammer have distinct attack timing, reach and motion; turn-based impact effects are synchronized with contact. Full committed game.js syntax check passed. No new weapon types or damage balance changes. Runtime, visual acceptance and deployment remain unverified. Next: crawler ranged and spell projectile presentation.
 
 Crawler projectile source commit: 92362cfc286b481ccf12946292f1205c33347e7b. Player arrow, lightning, vortex and burst effects now use directional travel before impact. Syntax, runtime and visual acceptance outstanding. Next: creature wounds and damage reactions.
+
+Creature injury source commit: 7a70e9745c9dfe24efc3bcd909baf31efe376433. Overworld damage reactions and health-dependent visual accents implemented; turn-based integration, sprite-specific wound placement and runtime visual acceptance outstanding. Next: death animation and persistent corpse artwork.
