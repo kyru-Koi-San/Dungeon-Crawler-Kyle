@@ -113,7 +113,8 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
  await page.locator('#surfaceEnter').click();
- await page.locator('#descentContinue').click();
+ // The revised threshold enters the playable stairwell directly, without the retired cutscene button.
+ await expect(page.locator('#descentContinue')).toHaveCount(0);
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
  await page.keyboard.down('ArrowDown');
  try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
@@ -368,7 +369,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
- await page.locator('[data-boss="attack"]').click();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="kick"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="stomp"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="attack"]')).toHaveCount(0);
+ await page.locator('[data-boss="punch"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('.resolved-hit.enemy-hit')).toBeVisible();
  const battleSave=()=>page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('dck-final-save-v1'));return {turn:o.encounter?.turn,enemyHp:o.entities[0].hp,hp:o.state.hp,gold:o.state.gold}});
@@ -379,12 +384,12 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  expect(await battleSave()).toEqual(beforeReload);
- await expect(page.locator('[data-boss="attack"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 
  for(let i=0;i<3;i++){
   if(await page.locator('#bossDone').isVisible())break;
-  await page.locator('[data-boss="attack"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="attack"]').isEnabled()).toBe(true);
+  await page.locator('[data-boss="punch"]').click();
+  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="punch"]').isEnabled()).toBe(true);
  }
  await expect(page.locator('#bossDone')).toBeVisible();
  await page.locator('#bossDone').click();
@@ -509,7 +514,7 @@ test('combat death can be revived after reload on the same floor', async ({page}
   enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
  });
  await page.keyboard.press('Space');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  const title = page.getByRole('heading', {name: 'The dungeon claims you'});
  await expect(title).toBeVisible();
  expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
@@ -543,7 +548,7 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
  expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
 
  await page.keyboard.press('ArrowRight');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await page.locator('#bossDone').click();
  await page.keyboard.press('ArrowLeft');
  await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();
