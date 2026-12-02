@@ -11,7 +11,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose and beetle charge pose and mimic reveal |
 | Wounds and damage reactions | In development: six overworld injury palettes, impact particles, recoil and three HP-dependent damage levels |
 | Death animations and corpses | In development: nine death styles and recognizable sprite-based unlooted remains |
-| Species size differences | Pending |
+| Species size differences | In development: 33 sprite-specific dimensions, guardian scaling, proportional health bars and shared corpse dimensions |
 | Shadows and dynamic lighting | Pending |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
@@ -72,3 +72,5 @@ Crawler projectile source commit: 92362cfc286b481ccf12946292f1205c33347e7b. Play
 Creature injury source commit: 7a70e9745c9dfe24efc3bcd909baf31efe376433. Overworld damage reactions and health-dependent visual accents implemented; turn-based integration, sprite-specific wound placement and runtime visual acceptance outstanding. Next: death animation and persistent corpse artwork.
 
 Creature death source commit: 66f1881ccd37b6a95dc14aa3108832aeab464845. Nine death classifications, distinct collapse motion and recognizable persistent unlooted bodies for non-dissolving creatures. Existing looting unchanged. Runtime, sprite placement, syntax, performance and visual acceptance pending. Next: species size differences.
+
+Creature scale source commit: 7d0c6cabc8d5b28106f2f52dc26d945a220b317e. Species-specific overworld dimensions, matching corpse dimensions and proportional shadows/health bars. Turn-based scale, syntax, clipping, mobile rendering and deployment verification pending. Next: shadows and dynamic lighting.
