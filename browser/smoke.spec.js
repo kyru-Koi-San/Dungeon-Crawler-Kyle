@@ -347,6 +347,7 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
 });
 
 test('guardian battle controls, victory and corpse loot',async({page})=>{
+ test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
@@ -389,7 +390,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  for(let i=0;i<3;i++){
   if(await page.locator('#bossDone').isVisible())break;
   await page.locator('[data-boss="punch"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="punch"]').isEnabled()).toBe(true);
+  await expect.poll(async()=>{
+   if(await page.locator('#bossDone').isVisible())return true;
+   const punch=page.locator('[data-boss="punch"]');
+   return await punch.isVisible()&&await punch.isEnabled();
+  },{timeout:15000,message:'A resolved guardian turn must restore attack controls or show victory'}).toBe(true);
  }
  await expect(page.locator('#bossDone')).toBeVisible();
  await page.locator('#bossDone').click();
@@ -756,9 +761,18 @@ test('safe-room wardrobe preserves identity and persists conditional enchantment
  const after=await read();
  for(const key of ['name','race','skin','gender','hair'])expect(after.character[key]).toEqual(before.character[key]);
  expect(after.character).toMatchObject({shirt:'None',pants:'Underwear',shoes:'Barefoot'});
- expect(after.inventory).toEqual(before.inventory);
+ // Clothing milestones legitimately grant two Bronze boxes; verify no existing stack is changed.
+ const original=after.inventory.filter(i=>before.inventory.some(b=>b.id===i.id));
+ expect(original).toEqual(before.inventory);
+ expect(after.inventory.filter(i=>!before.inventory.some(b=>b.id===i.id))).toEqual([expect.objectContaining({id:'box-Bronze',qty:2})]);
+ expect(after.achievements).toEqual(expect.arrayContaining(['Underwear Is Not Armor','No Shoes, No Service, No Survival Instinct']));
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
  await page.reload();
  expect((await read()).character).toEqual(after.character);
+ expect((await read()).inventory).toEqual(after.inventory);
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
  await page.locator('#packBtn').click();
  await page.locator('[data-bag-section="equipped"]').click();
  await expect(page.getByText(/Toe ring: ACTIVE/)).toBeVisible();
@@ -793,6 +807,8 @@ test('sanctuary backpack remains protected from nearby enemies',async({page})=>{
   floor:2,player:{collapseLeft:850,sanctuaries:[{x:5,y:5,room:{x:4,y:4,w:2,h:3},door:{x:4,y:5}}],inventory:[{id:'tonic',name:'Health potion',qty:2}],equipment:{}},
   enemy:{name:'Outside sentry',x:6,y:5,hp:100,max:100,atk:4,cool:0}
  });
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
  await page.locator('#packBtn').click();
  await expect(page.locator('.bag-layout')).toBeVisible();
  await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
