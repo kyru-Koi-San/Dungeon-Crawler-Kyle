@@ -3717,10 +3717,11 @@ function encounterScreen(spellMenu=false){
   const unit=document.createElement('button');unit.type='button';unit.className='duel-extra-enemy';unit.setAttribute('aria-label','Target '+foe.name);unit.style.setProperty('--enemy-x',String(52+((i-1)%2)*24)+'%');unit.style.setProperty('--enemy-y',String(i<=2?9:42)+'%');unit.style.zIndex=String(i<=2?5:2);
   const img=document.createElement('img');img.alt=foe.name;
   if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?detailedCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
+  sizeDuelCreature(img,foe,true,true);
   const hp=document.createElement('span');hp.className='extra-enemy-hp';hp.textContent=foe.hp+'/'+foe.max;unit.append(img,hp);unit.onclick=()=>select(foe);stage.appendChild(unit);
  }
  stage.after(roster);
-}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=detailedCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
+}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=detailedCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}sizeDuelCreature(opponent,enemy,allies.length>0);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   presentBossEntrance(stage,battle,enemy,theme);
@@ -4789,8 +4790,26 @@ function creatureAppearanceFilter(e,base='none'){
  const a=creatureAppearance(e);
  return [base==='none'?'':base,a.hue?'hue-rotate('+a.hue+'deg)':'',a.saturation!==1?'saturate('+a.saturation+')':'',a.tone!==1?'brightness('+a.tone+')':''].filter(Boolean).join(' ')||'none';
 }
+function duelCreatureBounds(e,group=false,extra=false){
+ const {w,h}=creatureRenderSize(e),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ if(extra)return {width:clamp(w/43*88,35,98),height:clamp(h/43*76,25,80)};
+ const width=clamp(w*(group?.52:.57),10,group?27:34),height=clamp(h*(group?1.05:1.42),18,group?52:80);
+ const center=group?80.5:77;
+ return {width,height,right:100-center-width/2};
+}
 function styleDuelCreature(img,e,base='none'){
- const a=creatureAppearance(e);img.style.filter=creatureAppearanceFilter(e,base);img.style.scale=String(a.size);img.style.transformOrigin='50% 95%';
+ img.style.filter=creatureAppearanceFilter(e,base);img.style.transformOrigin='50% 95%';img.style.scale='1';
+}
+function sizeDuelCreature(img,e,group=false,extra=false){
+ const b=duelCreatureBounds(e,group,extra);
+ if(extra){
+  img.style.width=b.width+'%';img.style.height=b.height+'%';img.style.flexShrink='0';img.style.objectPosition='bottom';
+ }else{
+  const unit=img.parentElement;
+  if(!unit)return;
+  unit.style.width=b.width+'%';unit.style.height=b.height+'%';unit.style.right=b.right+'%';
+  img.style.objectPosition='bottom';
+ }
 }
 function creatureRenderSize(e){
  if(e.hostileCrawler)return {w:24,h:32};
