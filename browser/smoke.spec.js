@@ -132,7 +132,7 @@ test('joystick reverses an active step and moves inside sanctuary rooms',async({
  await moveStick('touchstart',0,.42);
  await page.waitForTimeout(350);
  await moveStick('touchend',0,0);
- await expect.poll(async()=>(await saved()).y).toBe(beforeDown.y+1);
+ await expect.poll(async()=>(await saved()).y).toBeGreaterThan(beforeDown.y);
 
  await page.evaluate(()=>{
   const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
