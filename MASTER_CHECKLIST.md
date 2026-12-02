@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 77
+- 🔵 Implemented — verification outstanding: 75
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 22
-- Verified on current build: 24
+- Verified on current build: 26
 - Total tracked requirements: 153
 
 ## 01. Seattle introduction and opening cinematic
@@ -118,7 +118,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
-- [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
+- [x] 10.07 🟢 Tested and verified — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -178,7 +178,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
-- [ ] 17.08 🔵 Implemented — verification outstanding — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
@@ -454,3 +454,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - Integration note: the master scope is now 153; the earlier 151 count above is historical. The main-only commit changed documentation, not game code. No item is promoted to verified without current-branch evidence.
 
 - Integration candidate `e358d0ec08306254514a53bb4aa46f837aedaa6c`: Node 22 and 24 each passed 72/72 with zero failures/skips ([CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46979110068)). Mobile browser run [46979099065](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46979099065) passed 20/28, failed 8/28 (four scenarios in each browser). Logs show timeouts waiting for removed `#descentContinue` and generic `[data-boss=attack]` controls. `c050262419d170487978cfb25ba79c85f534da61` updates smoke tests to assert direct playable descent and select punch, with explicit punch/kick/stomp availability checks. Existing victory, death, loot, save/reload and guild assertions retained; no game source changes. Browser rerun required before acceptance. Six stale pending P0 rows reclassified as implemented/verification outstanding based on code and Node evidence, not verified. Counts: 77 implemented, 26 development, 4 pending, 22 testing required, 24 previously verified, total 153. No production merge or deployment.
+
+- P0 acceptance evidence, December 2, 2026: `1dde85f42b6fa792de9aad6fa6d134b254a339ea` passed [Node 22 and 24 regression](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46993225065), 72/72 each, and [expanded WebKit/Chromium mobile browser acceptance](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46993217105), 34/34 combined. 10.07 verified: both browser profiles exercised safe-room wardrobe, locked identity, prospective activation of both clothing-dependent enchantments, clothing persistence, original stack preservation, exactly two legitimate achievement reward boxes and active effects after reload; Node validates wardrobe restriction and eligibility. 17.08 verified: both profiles exercised enemy simulation interrupting a nested field item inspection and backpack, item preservation, and sanctuary protection with an adjacent enemy; Node verifies stale-action cancellation. These are scoped automated acceptance results, not physical-device or complete co-op acceptance. 16.06 remains implemented pending broader loot/attack UI acceptance; 04.07, 05.08, 06.11, 09.07 and 01.07 retain their outstanding scope. 25.04 remains testing required for broader visual regression, 25.05 physical iPhone and 25.06 full campaign/co-op outstanding. Guardian timing issue did not recur in this run; no claim of eliminating intermittent behavior. No game code changed or production deployment. Counts: 26 verified, 75 implemented awaiting verification, 26 in development, 22 testing required, 4 pending = 153.
