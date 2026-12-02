@@ -247,3 +247,24 @@ test('guest physical strikes respect the target defensive stance',()=>{
  assert.equal(resolve(0,enemy,'DEFENSIVE STANCE',false),0);
  assert.equal(resolve(1,enemy,'DEFENSIVE STANCE',false),1);
 });
+
+test('rat, llama and goblin have separate reusable attack sprite canvases',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function realisticLlamaArt('),end=source.indexOf('function realisticMireArt(',start);
+ assert.ok(start>=0&&end>start);
+ const cache=new Map(),state={floor:1};
+ let draws=0;
+ const g=new Proxy({}, {get:(o,k)=>k in o?o[k]:()=>{draws++},set:(o,k,v)=>(o[k]=v,true)});
+ const context={state,document:{createElement:()=>({getContext:()=>g})},customEnemyArt:cache,
+  cachedArt:(m,k)=>m.get(k),retainArt:(m,k,c)=>(m.set(k,c),c),
+  creatureAppearance:e=>{e.appearanceSeed??=12345},humanoidAnatomy:()=>({shape:0,accessory:0,side:0})};
+ const api=vm.runInNewContext(source.slice(start,end)+';({realisticRatArt,realisticGoblinArt,realisticLlamaArt})',context);
+ for(const fn of Object.values(api))for(let frame=0;frame<12;frame++){
+  const e={name:'Mob',appearanceSeed:12345},idle=fn(e,frame,false),attack=fn(e,frame,true);
+  assert.notEqual(idle,attack);assert.equal(fn(e,frame,true),attack);
+  assert.equal(idle.width,attack.width);assert.equal(idle.height,attack.height);
+ }
+ assert.ok(draws>0);
+ const e={name:'Mob',appearanceSeed:12345},club=api.realisticGoblinArt(e,0);
+ state.floor=4;assert.notEqual(api.realisticGoblinArt(e,0),club);
+});
