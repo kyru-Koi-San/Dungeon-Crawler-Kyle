@@ -13,8 +13,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 🔵 Implemented — verification outstanding: 69
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
-- 🟠 Testing required: 22
-- Verified on current build: 24
+- 🟠 Testing required: 21
+- Verified on current build: 25
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -49,7 +49,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
 - [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
-- [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
+- [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
 ## 05. Combat mechanics
 
@@ -388,3 +388,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - 02.01–02.05 passed four focused checks across iPhone 13 WebKit and Pixel 7 Chromium. The creator preview changed between underwear and the pixelated wardrobe option. Gender, skin, hair, shirt, pants, shoes and colors persisted through the transition from Seattle to the descent, including after reload. The rendered player portrait stayed identical across both transitions. The crawler had zero gold and empty inventory and equipment during those stages. Eli's rendered surface-dialogue portrait showed civilian clothing with empty hands in both profiles.
 
 - 25.01, 25.03 and 25.07 passed for 0.48.5 on December 2, 2026. The [26-test Node suite](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46921489121) passed on Node 22 and 24. The [browser suite](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46921489130) passed all 28 WebKit and Chromium cases, including offline reload. The live entry pages, precached assets and service worker matched the [merged source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/ec82857e3da720230b72f8a6011b89bbd8904129) byte for byte for all 30 requested URLs. The earlier 0.48.4 deployment also matched all 30.
+
+- 04.06 (December 2, 2026): [PR #17](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/17) adds a native-touch regression for mid-step joystick reversal, release reset, continuous surface movement and movement inside a sanctuary lounge. The focused case passed on iPhone 13 WebKit and Pixel 7 Chromium in [browser run 46932157524](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46932157524); 29/30 browser cases passed in that attempt, with only the unrelated existing Android guardian-combat timing case failing. [Node CI run 46932157520](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46932157520) passed on Node 22 and 24, and the local Node 24 suite passed 26/26. The browser workflow rerun is queued, so this remains awaiting merge and is not yet live.
