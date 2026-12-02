@@ -1310,17 +1310,25 @@ function buildEntranceHallway(){
  seen=tiles.map(row=>row.map(()=>true));state.sanctuaries=[{x:5,y:39,door:{x:5,y:39},room:{x:5,y:39,w:1,h:1},legacyExit:{x:5,y:38},rested:false}];
  step=null;clearMovement();visualX=state.x;visualY=state.y;cameraX=null;caption('The Underfloor AI','Walk down the three stair flights. Rowan is waiting beyond the bottom landing. Your broadcast is not live yet.',true);persistCampaign();render();
 }
+function entranceFlight(y){return y>=3&&y<=12?1:y>=15&&y<=24?2:y>=27&&y<=36?3:0}
+function stairMotion(fromY,toY,progress){
+ const p=Math.max(0,Math.min(1,progress));
+ if(fromY===toY||!entranceFlight(Math.round(fromY+(toY-fromY)*p)))return {active:false,lift:0,frame:0};
+ // Four visible treads per tile; feet land on each tread without moving the camera.
+ const tread=p*4,phase=tread-Math.floor(tread);
+ return {active:true,lift:Math.sin(phase*Math.PI)*1.8,frame:Math.round(p*64)%16};
+}
 function entranceTile(x,y,t){
  const px=x*TILE,py=y*TILE,fill=(a,b,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(px+a,py+b,w,h)};
  fill(0,0,32,32,t===2?'#080c12':'#20252b');
  if(t===2){fill(0,15,32,1,'#151b23');fill((y%2)*16,0,1,15,'#171d25');return}
  fill(0,31,32,1,'#11171e');fill(31,0,1,32,'#171d23');
  // Three stair flights separated by flat landings; continuous walkable geometry.
- const stairs=(y>=3&&y<=12)||(y>=15&&y<=24)||(y>=27&&y<=36);
+ const stairs=entranceFlight(y)>0;
  if(stairs&&t===1){
   for(let k=0;k<4;k++){const top=k*8;fill(0,top,32,5,'#45464a');fill(0,top,32,1,'#73716a');fill(0,top+5,32,3,'#171a20');fill((x*13+y*7+k*5)%27,top+2,4,1,'#35383d')}
   if(x===3||x===7){const rail=x===3?3:26;fill(rail,0,3,32,'#302b25');fill(rail,0,1,32,'#a08a64');}
- }else if(t===1){fill(0,0,32,2,'#696259');fill(0,29,32,2,'#36312b');}
+ }else if(t===1){fill(0,0,32,2,'#696259');fill(0,29,32,2,'#36312b');if(x===5&&[2,13,25,37].includes(y)){fill(3,9,26,14,'#2d3336');fill(4,10,24,12,'#575047');const n=[2,13,25,37].indexOf(y)+1;for(let i=0;i<n;i++)fill(9+i*4,14,2,4,'#dfb773');}}
 
  if((x===3||x===7)&&y%6===3){fill(9,5,14,19,'#3d352c');fill(11,7,10,13,'#584737');fill(14,9,4,7,'#d9ad65')}
  if(t===3){fill(0,0,32,32,'#392e2d');fill(2,1,28,29,'#786348');fill(5,4,22,23,'#211f24');fill(15,4,2,23,'#aa8e57');fill(10,15,3,3,'#e6c47d')}
@@ -4043,7 +4051,7 @@ async function animateTurn(action){
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
-    if(melee){const timing=crawlerStrikeTiming();const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle,action),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
+    if(melee){const timing=crawlerStrikeTiming(gearLook().weapon,action);const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle,action),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
     else if(target==='enemy'&&!ambientMotion.matches&&crawlerProjectileKind(theme)){
       const kind=crawlerProjectileKind(theme),valid=()=>bossFight===battle&&stage.isConnected;
       const arrived=await animateCounterProjectile(stage,battle,{color:theme[0]},kind,kind==='arrow'?240:320,valid,true);
@@ -5336,21 +5344,24 @@ function drawStrike(g,p,dir='side',aim=0){
   }
   g.fillStyle=skin;g.fillRect(handX-1.5,handY-1.5,3,3);g.restore();
 }
-function crawlerStrikeTiming(weapon=gearLook().weapon){
+function crawlerStrikeTiming(weapon=gearLook().weapon,action='attack'){
+ const moves={punch:[360,.32],kick:[520,.48],stomp:[600,.60],stab:[340,.30],cut:[480,.43],slash:[480,.42],thrust:[380,.34],smash:[640,.52],overhead:[760,.62],staffstrike:[460,.40],staffsweep:[550,.48]};
+ const timing=moves[action];if(timing)return {duration:timing[0],contact:timing[1]};
  return weapon==='hammer'?{duration:640,contact:.52}:weapon==='contractblade'?{duration:580,contact:.46}:weapon?{duration:440,contact:.39}:{duration:360,contact:.32};
 }
 function playDuelStrike(stage,battle,action='attack'){
   const canvas=stage.querySelector('.strike-pose'),g=canvas.getContext('2d');
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const duration=crawlerStrikeTiming().duration;
+  const timing=crawlerStrikeTiming(gearLook().weapon,action),duration=timing.duration;
   return battleFrames(reduced?1:duration,p=>{
     g.clearRect(0,0,72,48);g.save();g.imageSmoothingEnabled=false;g.translate(36,47);
     if(action==='kick'||action==='stomp'){
-      const phase=reduced?.5:p,reach=Math.sin(Math.PI*phase),body=crawlerPose('side',0,state.character,{...gearLook(),weapon:null});
-      g.drawImage(body,0,0,48,42,-12,-32,24,21);
-      g.drawImage(body,0,42,48,22,-12,-11,24,11);
-      g.save();g.translate(3,-11);g.rotate(action==='kick'?-1.35*reach:-.55*reach);g.fillStyle='#59665b';g.fillRect(-2,0,5,10);g.fillStyle='#353438';g.fillRect(-2,8,8,4);g.restore();
-      if(action==='stomp'&&phase>.45){g.fillStyle='#e1b994';g.globalAlpha=reach*.6;g.fillRect(7,-2,Math.round(12*reach),2);}
+      const phase=reduced?timing.contact:p,wind=smoothPhase(phase,0,timing.contact-.15),drive=smoothPhase(phase,timing.contact-.15,timing.contact),recover=smoothPhase(phase,timing.contact+.04,1),reach=drive*(1-recover),coil=wind*(1-drive),body=crawlerPose('side',0,state.character,{...gearLook(),weapon:null});
+      const stomp=action==='stomp',lift=stomp?5*coil:2*coil;
+      g.drawImage(body,0,0,48,42,-12,-32-lift,24,21);
+      g.drawImage(body,0,42,24,22,-12,-11,12,11);
+      g.save();g.translate(3,-11-lift);g.rotate(stomp?(-.85*coil-.18*reach):(-.65*coil-1.48*reach));g.drawImage(body,24,42,24,22,-3,0,12,11);g.restore();
+      if(stomp&&phase>=timing.contact&&phase<timing.contact+.2){g.save();g.fillStyle='#e1b994';g.globalAlpha=(1-(phase-timing.contact)/.2)*.6;g.fillRect(1,-2,Math.round(16*reach),2);g.restore();}
     }else {const aim=({stab:0,cut:.35,slash:.5,thrust:0,smash:.65,overhead:1.05,staffstrike:.1,staffsweep:.55})[action]||0;drawStrike(g,reduced?.45:p,'side',aim);}g.restore();
   },()=>bossFight===battle&&stage.isConnected);
 }
@@ -5362,7 +5373,7 @@ let jumpStarted=-Infinity;
 function jumpHeight(elapsed){const p=elapsed/JUMP_MS;return p>0&&p<1?Math.sin(Math.PI*p)*12:0}
 function jump(){
  const now=performance.now();
- if(now-jumpStarted<JUMP_COOLDOWN_MS||state.dead||bossFight||modalOpen()||pauseStarted!==null||window.DCKNet?.recovering||state.chapter==='create'||state.hall||state.cityInterior||state.bike?.mounted||$('#audioPanel').open||document.body.classList.contains('status-open'))return false;
+ if(now-jumpStarted<JUMP_COOLDOWN_MS||state.dead||bossFight||modalOpen()||pauseStarted!==null||window.DCKNet?.recovering||(state.chapter==='create'||state.chapter==='descent')||state.hall||state.cityInterior||state.bike?.mounted||$('#audioPanel').open||document.body.classList.contains('status-open'))return false;
  jumpStarted=now;beep(140,.08,'triangle');return true;
 }
 function drawHero(x,y){drawCrawlerFollowers(x,y);
@@ -5373,8 +5384,9 @@ function drawHero(x,y){drawCrawlerFollowers(x,y);
   const running=!!step&&step.duration<=RUN_MS, mounted=state.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0;
   const idleBreath=!step&&!ambientMotion.matches?Math.round(Math.sin(now/480)*.65):0;
   const airborne=mounted?0:jumpHeight(now-jumpStarted),jumpLift=ambientMotion.matches?0:airborne;
-  const bob=step&&!ambientMotion.matches&&!mounted&&!airborne?Math.sin(p*Math.PI)*(running?2.5:1.15):0;
-  const frame=step?Math.round(phase*16)%16:0;
+  const stair=state.chapter==='descent'&&!state.hall&&step?stairMotion(step.y,step.ny,p):null;
+  const bob=step&&!ambientMotion.matches&&!mounted&&!airborne?(stair?.active?stair.lift:Math.sin(p*Math.PI)*(running?2.5:1.15)):0;
+  const frame=step?(stair?.active&&!ambientMotion.matches?stair.frame:Math.round(phase*16)%16):0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
   ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0)-jumpLift*.22,3-jumpLift*.1,0,0,Math.PI*2);ctx.fill();
@@ -6579,7 +6591,7 @@ state.skillPoints+=Object.values(ranks).reduce((sum,n)=>sum+n,0);state.branches=
 function chooseClass(n){if(state.identityLocked){notify('Your class is permanent for this campaign.');return}if(personalMenusLocked()){lockHint();return}if(state.floor<4||state.specialization===n||!Object.hasOwn(skillPaths,n))return;
 const missingHp=state.maxHp-state.hp,missingMp=state.maxMp-state.mp;if(state.specialization)removeClass();state.specialization=n;applyClassBonus(n,1);state.hp=Math.max(1,state.maxHp-missingHp);state.mp=Math.max(0,state.maxMp-missingMp);save();render();openTab('skills')}function openTab(t){if(personalMenusLocked()){lockHint();return}if(t==='companions'){companionMenu();return}if(t==='skills'){bagSection='skills';backpack();return}if(t==='inventory'){backpack();return}tab=t;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));let c=$('#tabContent');if(t==='journal'){c.innerHTML='<div class="panel-title">DUNGEON FEED <span class="muted">LIVE</span></div><div id="feed" class="feed"></div>'+(state.surfaceEvidence?.length||Object.keys(state.surfaceDecisions||{}).length?'<button class="smallbtn" id="pastSurfaceJournal">Seattle field journal</button>':'');if($('#pastSurfaceJournal'))$('#pastSurfaceJournal').onclick=surfaceJournal;c.insertAdjacentHTML('beforeend','<button class="smallbtn" id="journalReputation">Crawler reputation</button>');$('#journalReputation').onclick=reputationJournal;renderFeed()}else if(t==='map'){c.innerHTML='<div class="panel-title">CARTOGRAPHER’S MAP</div><p class="feed-line">The map reveals itself as you explore. Red marks living threats; white marks fallen enemies; gold marks your position and the exit.</p><div class="feed-line">Explored tiles: '+seen.flat().filter(Boolean).length+' / '+(W*H)+'</div>'+button('mapNotes','Open field manual');$('#mapNotes').onclick=fieldManual}else if(t==='inventory'){c.innerHTML='<div class="panel-title">CRAWLER INVENTORY</div><div class="equipment-strip">⚔ Weapon • ⬟ Armor</div><div class="item-list inventory-grid">'+state.inventory.map(i=>`<div class="item-row"><span class="ico">${i.icon}</span><div><b>${i.name} ×${i.qty}</b><small>${i.desc}</small></div>${(['tonic','torch','shard'].includes(i.id)||i.id.startsWith('box-')||i.slot)?`<button class="smallbtn" data-use="${i.id}">${i.slot?(state.equipment?.[i.slot]===i.id?'EQUIPPED':'EQUIP'):i.id.startsWith('box-')?'OPEN':'USE'}</button>`:''}</div>`).join('')+'</div>'}else if(t==='party'){c.innerHTML='<div class="panel-title">PRIVATE CRAWLER PARTY</div><p>Connect to a hosted Dungeon Crawler relay to create an invite-only room. Shared exploration, combat and loot are host-managed. Reconnect using your saved private party.</p><div class="item-list"><label>SERVER WSS URL<input id="netEndpoint" class="modal-input" placeholder="wss://your-relay-host.example" value="'+safeAttr(localStorage.getItem('dck-net-url')||'')+'"></label><label>CRAWLER NAME<input id="netName" class="modal-input" maxlength="16" value="'+safeAttr(localStorage.getItem('dck-net-name')||'Crawler')+'"></label><div class="item-row"><button class="smallbtn" id="netCreate">CREATE PRIVATE ROOM</button><button class="smallbtn" id="netJoin">JOIN WITH CODE</button><button class="smallbtn" id="netLeave">LEAVE</button></div>'+(window.DCKNet?.savedParty&&!window.DCKNet.inRoom?'<div class="item-row"><button class="smallbtn" id="netResume">RESUME PRIVATE PARTY '+safeAttr(window.DCKNet.savedParty.code)+'</button>':'<div>')+'</div><div class="item-row"><span class="ico">♙</span><div><b id="netStatus">'+(window.DCKNet?.connected?'CONNECTED':'SOLO MODE')+'</b><small id="netRoom">'+(window.DCKNet?.roomCode?'ROOM '+window.DCKNet.roomCode:'No active room')+'</small></div><span class="achievement">ALPHA</span></div><div id="netRoster" class="feed-line">Remote crawlers: '+Object.keys(netPlayers).length+'</div></div><p>Use a secure WSS address for public hosting. Room codes are private invite codes, not user accounts or strong authentication.</p>'}}
 function modalOpen(){return !$('#modal').classList.contains('hidden')}
-function strideDuration(){return state?.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0?Math.max(45,RUN_MS*.55):runPointer!==null||keys.shift?RUN_MS:WALK_MS}
+function strideDuration(){if(state?.chapter==='descent'&&!state.hall)return Math.max(WALK_MS,340);return state?.chapter==='mine'&&!state.hall&&state.bike?.mounted&&state.bike.durability>0?Math.max(45,RUN_MS*.55):runPointer!==null||keys.shift?RUN_MS:WALK_MS}
 function updatePace(){
   const duration=strideDuration();
   if(step&&duration!==step.duration&&pauseStarted===null){
