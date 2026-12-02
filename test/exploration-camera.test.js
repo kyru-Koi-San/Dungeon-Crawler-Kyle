@@ -78,3 +78,21 @@ test('door leaf opens only during a committed approach to that door',()=>{
  assert.equal(doorwayOpening(null,door,50),0);
  assert.equal(doorwayOpening(m,door,50,true),1);
 });
+
+const encounterStart=source.indexOf('function encounterPerspective('),encounterEnd=source.indexOf('function battleTargetPoint(',encounterStart);
+assert.ok(encounterStart>=0&&encounterEnd>encounterStart);
+const {encounterPerspective,battleEffectPoint}=vm.runInNewContext(source.slice(encounterStart,encounterEnd)+';({encounterPerspective,battleEffectPoint})');
+test('ordinary single encounters use angled framing without overriding boss and group formations',()=>{
+ assert.equal(encounterPerspective({},false),true);
+ for(const key of ['boss','chief','localBoss','cityPit'])assert.equal(encounterPerspective({[key]:true},false),false);
+ assert.equal(encounterPerspective({},true),false);
+});
+test('combat effect targets use responsive fighter bounds and safe fallback',()=>{
+ for(const [w,h] of [[320,160],[640,320],[840,180]]){
+  const p=battleEffectPoint({left:w*.12,top:h*.2,width:w*.22,height:h*.6},w,h,{x:0,y:0});
+  assert.ok(Math.abs(p.x-55.2)<1e-8);assert.ok(Math.abs(p.y-70.8)<1e-8);
+ }
+ const fallback={x:52,y:72};
+ assert.equal(battleEffectPoint(null,0,0,fallback),fallback);
+ assert.equal(battleEffectPoint({left:0,top:0,width:0,height:0},320,160,fallback),fallback);
+});
