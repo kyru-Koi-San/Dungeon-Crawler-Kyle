@@ -3178,7 +3178,7 @@ function enemyLineOfSight(from,to,blocked){
  let ix=0,iy=0;
  while(ix<nx||iy<ny){
   const a=(1+2*ix)*ny,b=(1+2*iy)*nx;
-  if(a===b){if(blocked(x+sx,y)&&blocked(x,y+sy))return false;x+=sx;y+=sy;ix++;iy++}
+  if(a===b){if(blocked(x+sx,y)||blocked(x,y+sy))return false;x+=sx;y+=sy;ix++;iy++}
   else if(a<b){x+=sx;ix++}else{y+=sy;iy++}
   if(blocked(x,y))return false;
  }
@@ -3767,6 +3767,7 @@ function crawlerLineClear(x,y){return state.chapter!=='mine'||enemyLineOfSight(s
 let sightCache=new Map(),sightKey='',sightAt=-Infinity,sightTiles=null;
 function fieldSight(x,y){
  if(state.chapter!=='mine'||state.hall)return true;
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=W||y>=H)return false;
  const wallglass=state.wallglassSteps>0,rad=wallglass?8:state.torchTurns>0?7:5,now=performance.now(),key=state.x+'/'+state.y+'/'+rad+'/'+Number(wallglass)+'/'+mapRevealRevision;
  if(sightTiles!==tiles||key!==sightKey||now-sightAt>120){sightCache.clear();sightKey=key;sightAt=now;sightTiles=tiles}
  const k=y*W+x;if(!sightCache.has(k))sightCache.set(k,crawlerSight(state,{x,y},rad,wallglass,sightOpaque));
@@ -3836,7 +3837,7 @@ function encounterAllies(b){
  b.group??=[];
  if(b.recruitTurn!==b.turn&&(b.turn===1||b.turn%3===0)){
  b.recruitTurn=b.turn;
- const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&!e.cityPit&&!e.courierGuard&&!e.courierAmbush&&!e.allyNemesis&&!e.allyCaptor&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6));
+ const nearby=entities.map((e,i)=>({e,i})).filter(({e,i})=>e.alive&&e.type==='enemy'&&!e.boss&&!e.passiveGrub&&!e.campRaid&&!e.cityPit&&!e.courierGuard&&!e.courierAmbush&&!e.allyNemesis&&!e.allyCaptor&&e!==b.e&&!b.group.includes(i)&&!sanctuaryAt(e.x,e.y)&&Math.hypot(e.x-state.x,e.y-state.y)<=3.5+Math.min(2,state.floor/6)&&crawlerLineClear(e.x,e.y));
  const cap=floorDifficulty(state.floor).reinforcements;
  for(const {i} of nearby.slice(0,Math.max(0,cap-b.group.filter(i=>entities[i]?.alive).length)))b.group.push(i);
  }
