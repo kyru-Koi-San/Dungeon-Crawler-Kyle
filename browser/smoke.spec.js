@@ -199,50 +199,117 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  expect(errors).toEqual([]);
 });
 
-test('floor collapse remains terminal after a reload', async ({page}) => {
- const errors = [];
- page.on('pageerror', error => errors.push(error.message));
+const runEndingSaveKey = 'dck-final-save-v1';
+
+async function startRunEndingFixture(page, {floor, player, enemy, stairs = false}) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
- const saveKey = 'dck-final-save-v1';
- await page.evaluate(key => {
+ await page.evaluate(({key, floor, player, enemy, stairs}) => {
   const run = JSON.parse(localStorage.getItem(key));
   Object.assign(run.state, {
-   chapter: 'mine', floor: 1, guildTrained: true, hall: null, x: 5, y: 5,
-   hp: 100, maxHp: 100, collapseLeft: 1.5, safe: null, sanctuaries: [],
-   scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1,
-   discoveryFloor: 1, secretFloor: 1
+   chapter: 'mine', floor, guildTrained: true, hall: null, x: 5, y: 5,
+   hp: 100, maxHp: 100, safe: null, sanctuaries: [], scenery: [], rivals: [],
+   patrolFloor: floor, rivalFloor: floor, hazardFloor: floor, discoveryFloor: floor,
+   secretFloor: floor, ...player
   });
   run.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
+  if (stairs) run.tiles[5][5] = 3;
   run.seen = run.tiles.map(row => row.map(() => true));
-  run.entities = [];
+  run.entities = enemy ? [{
+   type: 'enemy', sprite: 'goblin', x: 7, y: 5, alive: true, armor: 0,
+   xp: 1, balanceVersion: 1, rosterVersion: 2, ...enemy
+  }] : [];
   run.encounter = null;
-  sessionStorage.setItem('dck-collapse-fixture', JSON.stringify(run));
- }, saveKey);
+  sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(run));
+ }, {key: runEndingSaveKey, floor, player, enemy, stairs});
  await page.addInitScript(key => {
   // Install after the previous page has completed its unload autosave.
-  const fixture = sessionStorage.getItem('dck-collapse-fixture');
+  const fixture = sessionStorage.getItem('dck-run-ending-fixture');
   if (!fixture) return;
   localStorage.setItem(key, fixture);
-  sessionStorage.removeItem('dck-collapse-fixture');
- }, saveKey);
- const title = page.getByRole('heading', {name: 'Floor collapsed'});
- const readCollapse = () => page.evaluate(key => {
-  const {floor, collapseLeft, collapsed, dead, hp} = JSON.parse(localStorage.getItem(key)).state;
-  return {floor, collapseLeft, collapsed, dead, hp};
- }, saveKey);
- await page.reload();
- await expect(title).toBeVisible();
- const terminalState = {floor: 1, collapseLeft: 0, collapsed: true, dead: true, hp: 0};
- expect(await readCollapse()).toEqual(terminalState);
+  sessionStorage.removeItem('dck-run-ending-fixture');
+ }, runEndingSaveKey);
+ await page.reload({waitUntil: 'domcontentloaded'});
+}
 
- await page.reload();
+function readRunEndingSave(page) {
+ return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
+}
+
+test('floor collapse remains terminal after a reload', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await startRunEndingFixture(page, {floor: 1, player: {collapseLeft: 1.5}});
+ const title = page.getByRole('heading', {name: 'Floor collapsed'});
+ const terminalState = {floor: 1, collapseLeft: 0, collapsed: true, dead: true, hp: 0};
+ await expect(title).toBeVisible();
+ expect((await readRunEndingSave(page)).state).toMatchObject(terminalState);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
  await expect(title).toBeVisible();
  await expect(page.getByRole('button', {name: 'Revive at entrance'})).toHaveCount(0);
- expect(await readCollapse()).toEqual(terminalState);
- await page.getByRole('button', {name: 'New run', exact: true}).click();
+ expect((await readRunEndingSave(page)).state).toMatchObject(terminalState);
+ await page.getByRole('button', {name: /^new run$/i}).click();
  await expect(page.locator('#campaignPanel')).toBeVisible();
+ await page.locator('#freshCampaign').click();
+ await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+ await expect(page.locator('#creator')).toBeVisible();
  expect(errors).toEqual([]);
+});
+
+test('combat death can be revived after reload on the same floor', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2, player: {hp: 1, power: 1, armor: 0, collapseLeft: 600},
+  enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
+ });
+ await page.keyboard.press('Space');
+ await page.locator('[data-boss="attack"]').click();
+ const title = page.getByRole('heading', {name: 'The dungeon claims you'});
+ await expect(title).toBeVisible();
+ expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(title).toBeVisible();
+ await page.getByRole('button', {name: 'Revive at entrance'}).click();
+ await expect(title).toBeHidden();
+ const revived = await readRunEndingSave(page);
+ expect(revived.state).toMatchObject({floor: 2, dead: false, hp: 50, wounds: {}});
+ expect(revived.encounter).toBeNull();
+ expect(revived.state.collapseLeft).toBeGreaterThan(0);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await expect(title).toBeHidden();
+});
+
+test('final guardian unlocks campaign victory and the all-clear survives reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 18, stairs: true,
+  player: {
+   identityLocked: true, power: 100, collapseLeft: 240,
+   arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
+   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger']
+  },
+  enemy: {name: 'The final guardian', x: 9, hp: 1, max: 1, atk: 1, boss: true}
+ });
+ const stairs = page.locator('.pad-interact');
+ await stairs.click();
+ await expect(page.locator('#toast')).toContainText('Defeat the guardian');
+ expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
+
+ await page.keyboard.press('ArrowRight');
+ await page.locator('[data-boss="attack"]').click();
+ await page.locator('#bossDone').click();
+ await page.keyboard.press('ArrowLeft');
+ await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();
+ const won = await readRunEndingSave(page);
+ expect(won.state).toMatchObject({floor: 18, campaignWon: true});
+ expect(won.entities[0].alive).toBe(false);
+ await page.getByRole('button', {name: 'Return to the floor'}).click();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#objective')).toHaveText('CAMPAIGN COMPLETE');
+ await expect(page.locator('#collapseClock')).toHaveText('ALL CLEAR');
+ const restored = await readRunEndingSave(page);
+ expect(restored.state).toMatchObject({floor: 18, campaignWon: true, collapseLeft: won.state.collapseLeft});
 });
