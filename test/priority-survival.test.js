@@ -295,3 +295,17 @@ test('creature sight respects walls and tracking memory expires by species',()=>
  enemyTracking(guard,{x:3,y:1},.1,10,clear);
  assert.equal(enemyTracking(guard,{x:10,y:1},.1,10,clear),null);
 });
+
+test('bounded pursuit detours around walls, water and sanctuary doors',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function pursueCrawler('),end=source.indexOf('let enemyOccupancy=',start);
+ const state={x:5,y:2,sanctuaries:[{door:{x:3,y:2}}]},enemy={x:1,y:2};
+ const move=vm.runInNewContext(source.slice(start,end)+';pursueCrawler',{
+  state,W:8,solid:(x,y)=>x<0||x>=8||y<0||y>=6||(x===2&&y===2),
+  sanctuaryAt:()=>false,tile:()=>1,submerged:(x,y)=>x===2&&y===1,step:null,enemyOccupancy:new Map(),entities:[enemy]
+ });
+ move(enemy);assert.equal(enemy.x,1);assert.equal(enemy.y,3);
+ for(let i=0;i<10;i++)move(enemy);
+ assert.equal(Math.abs(enemy.x-state.x)+Math.abs(enemy.y-state.y),1);
+ const lost={x:1,y:4};move(lost,{x:2,y:4});assert.equal(lost.x,2);assert.equal(lost.y,4);
+});
