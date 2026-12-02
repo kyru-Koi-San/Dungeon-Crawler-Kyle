@@ -4560,6 +4560,7 @@ function terrainArt(biome,variant,wall){
  paintFloorDetail(g,biome,variant,wall);return retainArt(terrainCache,key,c,72);
 }
 const fieldLightCache=new Map();
+let creatureFrameLights=[];
 function fieldLightProfile(floor){
  const kinds=['flame','crystal','lamp','lamp','crystal','lamp','lamp','flame','crystal','flame','lamp','flame','crystal','lamp','crystal','crystal','crystal','flame'];
  return {kind:kinds[floor-1]||'flame',color:ambientColors[floor-1]||ambientColors[0]};
@@ -4586,6 +4587,7 @@ function lightShade(distance,radius,local){
  return Math.max(0,Math.min(.36,(distance-radius*.45)*.055)-local*.24);
 }
 function paintFieldLighting(camX,camY,zoom,now){
+ creatureFrameLights=[];
  if(state.chapter!=='mine')return;
  const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
  const torch=state.torchTurns>0,radius=torch?7:5,centerX=visualX??state.x,centerY=visualY??state.y;
@@ -4596,6 +4598,7 @@ function paintFieldLighting(camX,camY,zoom,now){
   lights.push({x,y,pulse:fieldLightPulse(now,x,y,reduced)});
  }
  lights.sort((a,b)=>Math.hypot(a.x-centerX,a.y-centerY)-Math.hypot(b.x-centerX,b.y-centerY));lights.length=Math.min(lights.length,12);
+ creatureFrameLights=lights;
  ctx.save();
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
   if(!seen[y]?.[x]||tile(x,y)!==1)continue;
@@ -4710,7 +4713,8 @@ function drawCorpseSprite(e,style,ease){
  else if(style==='bones'){ctx.translate(0,8*ease);ctx.scale(1+ease*.12,1-ease*.65)}
  else {ctx.translate(dir*ease*6,-Math.sin(ease*Math.PI)*4);ctx.rotate(dir*ease*Math.PI*.45);ctx.scale(1,1-ease*.22)}
  ctx.translate(0,ease*h*.18);
- if(ease>.65&&style!=='spirit')ctx.filter='brightness(.63) saturate(.65)';
+ const light=creatureLightSample(e.x,e.y,performance.now());
+ ctx.filter=creatureSpriteFilter('none',light,ease>.65&&style!=='spirit'?'brightness(.63) saturate(.65)':'');
  if(art)ctx.drawImage(art,-w/2,-h,w,h);else spriteDraw(enemySprite(e),0,0,w,h);
  ctx.restore();
 }
@@ -5780,6 +5784,39 @@ function drawCreatureInjury(e,w,h,age){
  for(let i=0;i<level;i++){const sign=i%2?1:-1,x=Math.round(sign*w*(.09+i*.025)),y=Math.round(-h*(.40+i*.09));ctx.fillStyle=profile.dark;ctx.fillRect(x,y,3,2);ctx.fillRect(x+1,y+2,2,2);ctx.fillStyle=profile.color;ctx.fillRect(x+1,y,2,1)}
  ctx.restore();
 }
+function creatureLightSample(x,y,now){
+ const cx=visualX??state.x,cy=visualY??state.y,reduced=ambientMotion.matches;
+ if(state.chapter!=='mine')return {brightness:1,dx:0,dy:0,strength:0};
+ let strongest=0,sx=x,sy=y;
+ for(const l of creatureFrameLights){
+  const dx=x-l.x,dy=y-l.y,d=Math.abs(dx)+Math.abs(dy);
+  if(d>2)continue;
+  if(d===2&&!(dx&&dy?(tile(l.x+dx,l.y)===1||tile(l.x,l.y+dy)===1):tile(l.x+Math.sign(dx),l.y+Math.sign(dy))===1))continue;
+  const v=(1-d/3)*l.pulse;if(v>strongest){strongest=v;sx=l.x;sy=l.y}
+ }
+ const distance=Math.hypot(x-cx,y-cy),radius=state.torchTurns>0?7:5;
+ if(state.torchTurns>0&&distance<radius){
+  const v=(1-distance/radius)*fieldLightPulse(now,0,0,reduced);
+  if(v>strongest){strongest=v;sx=cx;sy=cy}
+ }
+ const dx=x-sx,dy=y-sy,mag=Math.hypot(dx,dy)||1;
+ return {brightness:Math.max(.68,Math.min(1.24,1-lightShade(distance,radius,strongest)+strongest*.24)),dx:dx/mag,dy:dy/mag,strength:strongest};
+}
+function creatureSpriteFilter(base,light,extra=''){
+ return [base==='none'?'':base,'brightness('+light.brightness.toFixed(2)+')',extra].filter(Boolean).join(' ')||'none';
+}
+function paintCreatureShadow(x,y,w,h,light){
+ ctx.save();
+ // Constrain projected shadows to the creature's revealed tile.
+ const px=Math.floor(x/TILE)*TILE,py=Math.floor(y/TILE)*TILE;
+ ctx.beginPath();ctx.rect(px,py,TILE,TILE);ctx.clip();
+ if(light.strength>.05){
+  const reach=Math.min(10,h*.2)*light.strength;
+  ctx.fillStyle='rgba(0,0,0,'+(.18+light.strength*.18).toFixed(2)+')';
+  ctx.beginPath();ctx.ellipse(x+light.dx*reach,y+light.dy*reach,w*.32,Math.max(2,Math.min(7,h*.11)),Math.atan2(light.dy,light.dx),0,Math.PI*2);ctx.fill();
+ }
+ ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,Math.max(2,Math.min(6,h*.09)),0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function drawEnemy(e){
   const now=performance.now(),base=enemySprite(e),rat=base==='sewer-rat',spider=base.includes('spider');
   let m=enemyMotion.get(e);
@@ -5803,7 +5840,8 @@ function drawEnemy(e){
   const x=pose.x*TILE+16,y=pose.y*TILE+27;
   const strike=Math.max(0,1-(now-(e.attackAt??-1000))/180);
   const {w,h}=creatureRenderSize(e);
-  ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,Math.max(2,Math.min(6,h*.09)),0,0,Math.PI*2);ctx.fill();
+  const light=creatureLightSample(e.x,e.y,now);
+  paintCreatureShadow(x,y,w,h,light);
   ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
@@ -5818,9 +5856,9 @@ function drawEnemy(e){
   }
   const hitAge=now-m.hit,hitFlash=hitAge<120;
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
-  ctx.filter=enemyArtFilter(e);
+  ctx.filter=creatureSpriteFilter(enemyArtFilter(e),light);
   const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
-  if(e.hostileCrawler&&e.profile){ctx.filter='none';const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter='none';ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
+  if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter('none',light);ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
   }else if(row>=0&&mobWalkAtlas.complete&&mobWalkAtlas.naturalWidth){
