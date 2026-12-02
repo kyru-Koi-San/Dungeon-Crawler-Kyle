@@ -198,3 +198,51 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
  expect(errors).toEqual([]);
 });
+
+test('floor collapse remains terminal after a reload', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ const saveKey = 'dck-final-save-v1';
+ await page.evaluate(key => {
+  const run = JSON.parse(localStorage.getItem(key));
+  Object.assign(run.state, {
+   chapter: 'mine', floor: 1, guildTrained: true, hall: null, x: 5, y: 5,
+   hp: 100, maxHp: 100, collapseLeft: 1.5, safe: null, sanctuaries: [],
+   scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1,
+   discoveryFloor: 1, secretFloor: 1
+  });
+  run.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
+  run.seen = run.tiles.map(row => row.map(() => true));
+  run.entities = [];
+  run.encounter = null;
+  sessionStorage.setItem('dck-collapse-fixture', JSON.stringify(run));
+ }, saveKey);
+ await page.addInitScript(key => {
+  // Install after the previous page has completed its unload autosave.
+  const fixture = sessionStorage.getItem('dck-collapse-fixture');
+  if (!fixture) return;
+  localStorage.setItem(key, fixture);
+  sessionStorage.removeItem('dck-collapse-fixture');
+ }, saveKey);
+ const title = page.getByRole('heading', {name: 'Floor collapsed'});
+ const readCollapse = () => page.evaluate(key => {
+  const {floor, collapseLeft, collapsed, dead, hp} = JSON.parse(localStorage.getItem(key)).state;
+  return {floor, collapseLeft, collapsed, dead, hp};
+ }, saveKey);
+ await page.reload();
+ await expect(title).toBeVisible();
+ const terminalState = {floor: 1, collapseLeft: 0, collapsed: true, dead: true, hp: 0};
+ expect(await readCollapse()).toEqual(terminalState);
+
+ await page.reload();
+ await expect(title).toBeVisible();
+ await expect(page.getByRole('button', {name: 'Revive at entrance'})).toHaveCount(0);
+ expect(await readCollapse()).toEqual(terminalState);
+ await page.getByRole('button', {name: 'New run', exact: true}).click();
+ await expect(page.locator('#campaignPanel')).toBeVisible();
+ expect(errors).toEqual([]);
+});
