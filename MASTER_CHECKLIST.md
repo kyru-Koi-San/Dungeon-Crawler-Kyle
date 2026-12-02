@@ -9,12 +9,12 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.2)
-- 🔵 Implemented — verification outstanding: 85
+## Current counts (0.48.3)
+- 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 30
-- Verified on current build: 0
+- Verified on current build: 2
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -76,7 +76,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 07. Boss encounters and guardians
 
-- [ ] 07.01 🔵 Implemented — verification outstanding — Six guardians on floors 3, 6, 9, 12, 15, 18
+- [x] 07.01 🟢 Tested and verified — Six guardians on floors 3, 6, 9, 12, 15, 18
 - [ ] 07.02 🔵 Implemented — verification outstanding — Multiple boss types, hidden bosses and dedicated chambers
 - [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
 - [ ] 07.04 🟡 In development — Flashing red Get Ready To Battle warning
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.2
+- [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.3 (browser offline reload; physical device remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -336,3 +336,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - Integration follow-up, build 0.48.2: combined branch 2d2abc4a89522a6fbcc5e31e4adcef0d889a5235 passed Node 22/24 CI (run 46835262927), browser run 46835263727 passed 8/10; both guardian cases passed initial HUD visibility but remained on turn 1 after attack. Source inspection identified single-element selector iteration rather than collection iteration in combat and six faction/city menus. PR #3 commit 56e38cd144ee0903109b1d0f275e5712cc5249a4 corrects seven bindings and adds permanent selector regression and arena entrance assertions. Re-fetched source syntax and selector regression passed using an isolated harness. Actual full engine generation and BFS using previous combined head verified all six guardian floors' gates, boss centers and exits reachable (3:12x9, 6:14x12, 9:13x13, 12:15x10, 15:14x12, 18:9x15 fallback; all layoutVersion 2). New CI/browser acceptance and physical iPhone testing pending; no main merge or status-count changes. 07.05, 07.08, 22, 25 remain open.
 
 - Integration acceptance milestone, main build 0.48.2: combined review commit 56e38cd144ee0903109b1d0f275e5712cc5249a4 passed all 10 mobile browser smoke tests (run 46835807642, WebKit and Chromium), with successful Node 22 and Node 24 jobs (runs 46835816644 and 46835807640). This verifies the tested guardian combat/victory/corpse-loot flow as well as creator, movement, guild and offline-reload smoke scenarios; it does not establish full campaign, all merchant/faction UI, co-op, graphical or physical-device acceptance. Prepared candidate 0.48.3 on PR #3 in commit 07b1a0faabf8588a419a573b5035dc9395663300: synchronized HTML asset query versions, service-worker cache key and version filter; syntax and four asset-reference consistency checks passed. Candidate-specific CI and merge to main remain pending; keep counts unchanged until promotion and requirement-level audit. PR #3 includes PR #2's fixes; avoid duplicate merging.
+
+- 0.48.3 promotion: all five CI jobs for candidate 07b1a0faabf8588a419a573b5035dc9395663300 passed (Node 22/24 run 46836274448; 21 tests, no failures in Node 22 log; browser run 46836274353, 10/10). GitHub merged PR #3 at f659646857de5e8d207c41b18a835493acf6f834; PR #2 is also closed/merged. Main source and cache version were re-fetched and syntax checked. 07.01 checked against the 18-floor guardian-placement regression; 25.01 checked against synchronized asset versions and browser offline reload on the candidate. Other checks remain open where evidence is partial: 06.06 direct corpse hatch/cap tests pass but all death paths still need audit; 07.05/07.08 browser evidence covers the floor 3 fixture only; 08.05 exit/arena reachability passes but required objectives still need a broader audit. Next priority: audit all floor 2 death paths, then anatomical creature variations and accessories. Main post-merge CI, Pages deployment, physical iPhone, full campaign gameplay and co-op acceptance are not yet confirmed.
