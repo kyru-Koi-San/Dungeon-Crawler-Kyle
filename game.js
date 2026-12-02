@@ -3164,8 +3164,8 @@ function floorEnemy(floor,index,x,y){
  const roster=floorMobs[Math.min(floor,18)-1];
  const entry=roster[floor===1?[0,0,1,0,2,3,4][index%7]:index%roster.length];
  const [name,sprite]=entry,heavy=['bone-champion','pack-llama','goblin'].includes(sprite);
- const balance=speciesBalance(sprite,floor),hp=floor===1?(heavy?13:7)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*(1+Math.min(.16,.04+(floor-2)*.008))*balance.hp);
- return {type:'enemy',name,sprite,x,y,appearanceSeed:creatureAppearanceSeed(floor,index,x,y,sprite),hp,max:hp,atk:floor===1?(heavy?3:2):Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk*(1+Math.min(.12,.025+(floor-2)*.006))),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
+ const balance=speciesBalance(sprite,floor),hp=floor===1?(heavy?22:14)+2:Math.round((18+floor*5+(heavy?12:0))*(1+Math.max(0,floor-4)*.065)*(1+Math.min(.16,.04+(floor-2)*.008))*balance.hp);
+ return {type:'enemy',name,sprite,x,y,appearanceSeed:creatureAppearanceSeed(floor,index,x,y,sprite),hp,max:hp,atk:floor===1?(heavy?7:5):Math.ceil((4+floor*2.4+(heavy?3:0))*balance.atk*(1+Math.min(.12,.025+(floor-2)*.006))),armor:floor===1?0:Math.floor(floor*.65)+(heavy?2:0)+balance.armor,xp:Math.round((5+floor*4+Math.floor(floor*floor*.18)+(heavy?4:0))*balance.xp),small:floor<=3,cool:0,alive:true,boss:false,rosterVersion:2,
  ...(sprite==='pack-llama'?{contents:[{id:'meth-cargo',qty:1},{id:'gold',qty:5}]}:newSpeciesLoot(sprite,floor).length?{contents:newSpeciesLoot(sprite,floor)}:{})};
 }
 function spawnEnemy(x,y,r=Math.random){
