@@ -143,7 +143,13 @@ test('joystick reverses an active step and moves inside sanctuary rooms',async({
    safe:null,scenery:[],rivals:[],dead:false
   });
   save.entities=[];save.encounter=null;
-  localStorage.setItem('dck-final-save-v1',JSON.stringify(save));
+  sessionStorage.setItem('dck-joystick-hall-fixture',JSON.stringify(save));
+ });
+ await page.addInitScript(()=>{
+  const fixture=sessionStorage.getItem('dck-joystick-hall-fixture');
+  if(!fixture)return;
+  localStorage.setItem('dck-final-save-v1',fixture);
+  sessionStorage.removeItem('dck-joystick-hall-fixture');
  });
  await page.reload();
  await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
