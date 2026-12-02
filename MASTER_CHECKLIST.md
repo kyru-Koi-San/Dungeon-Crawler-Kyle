@@ -248,6 +248,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 ## Evidence and change log
 
 - 09.07 (December 2, 2026): source commit `2bdc5acd622ba70c1c436dabc369cadc7569774a`. Seven isolated line-of-sight cases passed during implementation; integration, corridor generation, guardian access, mobile rendering and co-op remain unverified. Masonry Eye is an optional premium loot charm from Floor 4. Existing saved floor layouts are not regenerated.
+- 09.07 follow-up: `fa55139f939cca2b068869dfe56121047f13286c` blocks physical melee, enemy contact and field loot across masonry even with magical sight; caches tile sight per render frame and restores charm description when transferred. `4596304c368814d2da8cff89a07d4b1d6b0ae002` adds regression cases for equipment changes and physical reach. Full CI pending; mixed-version co-op geometry and existing saves require explicit acceptance.
 
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
