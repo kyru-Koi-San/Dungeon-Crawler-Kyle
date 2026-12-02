@@ -169,3 +169,18 @@ test('carried weapons have six distinct silhouettes across crawler walk poses',(
  }
  assert.equal(signatures.size,6);
 });
+
+test('interior furniture and actors paint in stable foot-depth order',()=>{
+ const start=source.indexOf('function interiorDepthQueue('),end=source.indexOf('function drawSanctuaryWing(',start);
+ assert.ok(start>=0&&end>start);
+ const api=vm.runInNewContext(source.slice(start,end)+';({interiorDepthQueue,paintInteriorThreshold})',{paintDepthQueue:q=>{q.sort((a,b)=>a.y-b.y||a.order-b.order);for(const entry of q)entry.paint()}});
+ const order=[],depth=api.interiorDepthQueue();
+ depth.add(4.84,()=>order.push('cabinet'));depth.add(3.84,()=>order.push('crawler'));depth.add(4.84,()=>order.push('resident'));depth.flush();
+ assert.deepEqual(order,['crawler','cabinet','resident']);
+ const widths=[];
+ for(const p of [0,.25,.5,.75,1]){
+  const g={fillRect(x,y,w,h){assert.ok(w>0&&h>0);if(this.fillStyle==='#73513b')widths.push(w)}};
+  api.paintInteriorThreshold(g,0,0,p);
+ }
+ assert.deepEqual(widths,[22,17,11,6,2]);
+});
