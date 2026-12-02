@@ -12,7 +12,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Wounds and damage reactions | In development: six overworld injury palettes, impact particles, recoil and three HP-dependent damage levels |
 | Death animations and corpses | In development: nine death styles and recognizable sprite-based unlooted remains |
 | Species size differences | In development: 33 sprite-specific dimensions, guardian scaling, proportional health bars and shared corpse dimensions |
-| Shadows and dynamic lighting | Pending |
+| Shadows and dynamic lighting | In development: local creature brightness, directional contact shadows, corpse lighting and capped fixture reuse |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
 Next: remaining floor-specific species, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
@@ -74,3 +74,5 @@ Creature injury source commit: 7a70e9745c9dfe24efc3bcd909baf31efe376433. Overwor
 Creature death source commit: 66f1881ccd37b6a95dc14aa3108832aeab464845. Nine death classifications, distinct collapse motion and recognizable persistent unlooted bodies for non-dissolving creatures. Existing looting unchanged. Runtime, sprite placement, syntax, performance and visual acceptance pending. Next: species size differences.
 
 Creature scale source commit: 7d0c6cabc8d5b28106f2f52dc26d945a220b317e. Species-specific overworld dimensions, matching corpse dimensions and proportional shadows/health bars. Turn-based scale, syntax, clipping, mobile rendering and deployment verification pending. Next: shadows and dynamic lighting.
+
+Creature lighting source commit: fda78e1fc98dfa94eedab01f0b5682ac7b3d6f1d. Full committed source syntax and 2,312 isolated lighting samples plus fixture obstruction and direction checks passed. Browser canvas filter compatibility, mobile visual acceptance and full runtime remain pending. Next: individual creature physical variations.
