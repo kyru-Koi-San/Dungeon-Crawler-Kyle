@@ -446,12 +446,15 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  expect(await battleSave()).toEqual(beforeReload);
  await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 
- for(let i=0;i<3;i++){
-  if(await page.locator('#bossDone').isVisible())break;
-  await page.locator('[data-boss="punch"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="punch"]').isEnabled()).toBe(true);
+ const readyAttack = page.locator('[data-boss="punch"]:enabled');
+ const victory = page.locator('#bossDone');
+ for (let i = 0; i < 3; i++) {
+  if (await victory.isVisible()) break;
+  await readyAttack.click();
+  // Victory replaces the attack buttons. Observe both possibilities in one query.
+  await expect(readyAttack.or(victory)).toBeVisible({timeout: 10000});
  }
- await expect(page.locator('#bossDone')).toBeVisible();
+ await expect(victory).toBeVisible();
  await page.locator('#bossDone').click();
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
  await page.locator('[data-action="loot"]').click();
@@ -546,6 +549,41 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
+ const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
+  gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {
+   character, collapseLeft: 900,
+   hall: {index: 0, x: 6, y: 7, returnX: 5, returnY: 6, wing: 'lounge'},
+   sanctuaries: [{door: {x: 5, y: 5}, room: {x: 4, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
+   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
+   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct']
+  }
+ });
+ const pack = page.locator('#packBtn');
+ const wardrobe = page.locator('#bagWardrobe');
+ await pack.click();
+ await wardrobe.click();
+ await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
+ await expect(page.locator('[name="crawlerName"]')).toBeDisabled();
+ await expect(page.locator('#wardrobeEffects')).toContainText('Inactive');
+ await page.locator('[name="shirt"]').selectOption({label: 'None'});
+ await page.locator('[name="pants"]').selectOption({label: 'Underwear'});
+ await page.locator('[name="shoes"]').selectOption({label: 'Barefoot'});
+ await expect(page.locator('#wardrobeEffects')).toContainText('unarmed kicks +3 damage');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: ACTIVE');
+ await page.getByRole('button', {name: 'Save clothing'}).click();
+ const expected = {...character, shirt: 'None', pants: 'Underwear', shoes: 'Barefoot'};
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(wardrobe).toBeVisible();
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
 
 test('floor collapse remains terminal after a reload', async ({page}) => {
  const errors = [];

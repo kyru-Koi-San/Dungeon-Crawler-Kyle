@@ -457,3 +457,8 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - All seven December 2 priority items now have candidate implementations. The camera and depth ordering, survivor routines, creature behavior and art, and battle presentation changes are included in the same candidate. The focused survival and exploration engine suite passed 46 checks locally.
 - Updated the browser scenarios to walk the staircase, assert that its start survives reload, and use the new physical moves. Added a scenario where an enemy interrupts the open field backpack and the crawler can retreat.
 - Reduced sanctuary placement work during floor generation using a summed-area table. Candidate order still uses nearest distance, row-major tie breaking and the same approach priority. The tile map and save key remain compatible with preexisting saves.
+
+### Guardian and safe-room browser verification
+
+- 07.08 / 05.07: The Android smoke test now waits for the enabled attack button or the victory screen in one locator. Checking the two states separately could start waiting on a removed attack button after victory. The updated guardian battle, reload, victory, and corpse-loot scenario passed in local Android Chromium.
+- 10.07 / 16.06 / 17.08: Local Android Chromium passed the safe-room wardrobe scenario, including appearance and identity after reload and the active shield and kick bonus readouts. The field backpack ambush and retreat scenario also passed. All 46 focused survival, art, and exploration engine checks passed. Full mobile CI and physical-device verification remain outstanding for this follow-up.
