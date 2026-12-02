@@ -3843,15 +3843,42 @@ function creatureCounterPoses(motion,travel){
  if(motion==='surge')return [rest,{transform:'translateX('+pull+'px) scale(.76,1.24)',offset:.2},{transform:'translateX(-'+half+'px) scale(1.38,.74)',offset:.48},{transform:'scale(.93,1.06)',offset:.72},rest];
  return [rest,{transform:'translate('+pull+'px,-7px) scale(.96,1.12)',offset:.23},{transform:'translate(-'+half+'px,5px) scale(1.16,.86)',offset:.5},{transform:'scale(.98,1.03)',offset:.72},rest];
 }
+const counterSpriteRenderers={
+ archer:realisticArcherArt,shaman:realisticShamanArt,bat:realisticBatArt,eel:realisticEelArt,scorpion:realisticScorpionArt,beetle:realisticBeetleArt,
+ 'mire-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'blackwater-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'rail-hound':(e,f,a)=>realisticBeastArt(e.sprite,f,a),
+ 'signal-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a),'beacon-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a),
+ 'copper-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a),'judgment-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a),
+ 'ticket-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a),'resonance-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a),
+ 'prism-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),'crypt-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),
+ 'rust-mite':(e,f,a)=>realisticShellArt(e.sprite,f,a),'sluice-crab':(e,f,a)=>realisticShellArt(e.sprite,f,a),'salt-crawler':(e,f,a)=>realisticShellArt(e.sprite,f,a),
+ 'rope-stalker':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ember-salamander':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ash-jackal':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ink-ooze':(e,f,a)=>realisticOozeArt(e.sprite,f,a),mimic:(e,f)=>realisticMimicArt(e,f,true)
+};
+const counterVisualRuns=new WeakMap();
 function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(!stage||!battle||!enemy||damage<=0)return;
  const fx=creatureAttackFx(enemy,intent),img=stage.querySelector('.opponent img'),impact=stage.querySelector('.impact');
  if(impact)impact.textContent=intent==='Standard attack'?enemy.name+' attacks':intent;
- if(img?.animate&&!ambientMotion.matches){
-  const travel=Math.round(stage.clientWidth*.23);
-  img.animate(creatureCounterPoses(fx.motion,travel),{duration:360});
+ const duration=fx.motion==='shot'?480:fx.motion==='cast'?560:fx.motion==='slam'?540:420;
+ const token={};counterVisualRuns.set(stage,token);
+ const valid=()=>stage.isConnected&&bossFight===battle&&battle.e===enemy&&counterVisualRuns.get(stage)===token;
+ if(ambientMotion.matches){combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380);return}
+ if(img?.animate){const travel=Math.round(stage.clientWidth*.23);img.animate(creatureCounterPoses(fx.motion,travel),{duration});}
+ const renderer=!enemy.boss&&fx.motion!=='brace'&&counterSpriteRenderers[enemy.sprite];
+ const original=img?.src;
+ if(img&&renderer){
+  const started=performance.now(),frames=new Map();
+  const tick=now=>{
+   if(!valid()||!img.isConnected)return;
+   const p=(now-started)/duration;
+   if(p>=1){img.src=original;return}
+   const active=p>=.18&&p<.72,frame=Math.min(11,Math.max(0,Math.floor(p*12))),key=frame+'/'+active;
+   if(!frames.has(key)){const art=renderer(enemy,frame,active);if(art)frames.set(key,art.toDataURL())}
+   const src=frames.get(key);if(src&&img.src!==src)img.src=src;
+   requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
  }
- combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380);
+ setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
 }
 function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss)show(enemyLoss,'enemy-hit');if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function bossScreen(){encounterScreen()}
