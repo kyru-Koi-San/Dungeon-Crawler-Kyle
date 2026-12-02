@@ -52,3 +52,35 @@ test('advanced magic subclasses can defeat the final guardian with trained build
   assert.equal(e.alive,false,job+' '+spell+' failed after '+turns+' turns');assert.ok(!p.dead);assert.ok(turns<100);
  }
 });
+
+test('individual creature appearance survives campaign reload and legacy seed migration', () => {
+ const game = engine();
+ game.setup(4);
+ game.generate();
+ const entities = game.snapshot().entities;
+ const indexes = entities.flatMap((mob, index) =>
+  mob.type === 'enemy' && Number.isInteger(mob.appearanceSeed) && !mob.boss && !mob.hostileCrawler ? [index] : []
+ );
+ assert.ok(indexes.length >= 2);
+ const [current, legacy] = indexes;
+ const describe = mob => ({
+  appearance: game.creatureAppearance(mob),
+  markings: game.creatureDetailProfile(mob),
+  seed: mob.appearanceSeed
+ });
+ const original = describe(entities[current]);
+ delete entities[legacy].appearanceSeed;
+ game.writeCampaign();
+ game.setup(1);
+ assert.equal(game.load(), true);
+ const restored = game.snapshot().entities;
+ assert.deepEqual(describe(restored[current]), original);
+ const migrated = describe(restored[legacy]);
+ assert.ok(Number.isInteger(migrated.seed));
+ restored[legacy].x += 1;
+ assert.deepEqual(describe(restored[legacy]), migrated);
+ game.writeCampaign();
+ game.setup(1);
+ assert.equal(game.load(), true);
+ assert.deepEqual(describe(game.snapshot().entities[legacy]), migrated);
+});
