@@ -5834,7 +5834,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='beetle')return realisticBeetleArt(e,frame);
  if(!e.boss&&e.sprite==='mimic')return realisticMimicArt(e,frame,true);
  const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
- if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame);
+ if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame,e);
  const floor=state.floor;
  const kind=e.boss?'guardian-'+floor:floor===3&&!e.chief?(e.sprite==='goblin'?'cage-runner':e.sprite==='sewer-rat'?'ironwhisker':null):null;
  if(!kind||(!['guardian-3','guardian-6','guardian-9','guardian-12','guardian-15','guardian-18','cage-runner','ironwhisker'].includes(kind)))return !e.boss&&floor<=2?earlyCreatureArt(e.sprite,frame):null;
@@ -5966,15 +5966,17 @@ function paintArenaTile(x,y,px,py,seed){
  ctx.globalAlpha=1;
  const zone=guardianTileZone(state.arena,x,y);if(zone)paintGuardianArchitecture(ctx,k,zone,px,py,theme.color,seed);
 }
-function ecologySprite(kind,frame=0){
- const key='ecology/'+kind+'/'+frame%4,old=cachedArt(customEnemyArt,key);if(old)return old;
+function ecologySprite(kind,frame=0,e=null){
+ if(kind==='dingo'&&e)creatureAppearance(e);
+ const variant=kind==='dingo'&&e?(e.appearanceSeed>>>23)%3:0;
+ const key='ecology/'+kind+'/'+variant+'/'+frame%4,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
  const r=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},p=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  const d='#171820',bone='#dfcfab',eye='#ffb45a',s=[0,2,0,-2][frame%4],col=({dingo:'#b18453',beetle:'#718b65',eel:'#719da1',bat:'#807198',mimic:'#9b7047',scorpion:'#b17d58'})[kind]||'#777';
  if(kind==='dingo'){
  // Four-phase quadruped gait, with articulated hocks and opposite diagonal pairs.
  const phase=((frame%4)+4)%4,steps=[-5,0,5,0],lift=[0,3,0,0];
- const bob=[0,-1,0,1][phase];
+ const bob=[0,-1,0,1][phase],ear=[0,-3,3][variant],tail=[0,-3,4][variant];
  const leg=(x,y,offset,far,hind)=>{
   const q=(phase+offset)%4,dx=steps[q],foot=57-lift[q],shade=far?'#493b32':'#997044';
   const knee=x+(hind?-4:2)+Math.round(dx*.45);
@@ -5985,15 +5987,15 @@ function ecologySprite(kind,frame=0){
  // Far-side legs are occluded by the torso, not four parallel sticks.
  leg(20,38+bob,2,true,true);leg(43,38+bob,0,true,false);
  g.save();g.translate(0,bob);
- p([[18,28],[11,26],[5,19],[2,18],[3,26],[9,35],[17,39]],d);
- p([[17,29],[10,28],[5,22],[6,27],[11,33],[17,35]],'#88613d');
+ p([[18,28],[11,26],[5,19+tail],[2,18+tail],[3,26+tail],[9,35],[17,39]],d);
+ p([[17,29],[10,28],[5,22+tail],[6,27+tail],[11,33],[17,35]],'#88613d');
  p([[13,31],[20,24],[30,25],[39,22],[46,24],[48,36],[42,43],[34,43],[29,37],[22,43],[15,41],[11,36]],d);
  p([[15,31],[21,26],[31,27],[39,24],[45,27],[45,36],[40,41],[34,40],[29,35],[22,40],[16,39],[14,35]],'#a67848');
  p([[18,30],[24,27],[33,29],[40,26],[43,28],[36,31],[27,30],[21,34]],'#d4ad73');
  p([[17,37],[24,35],[30,34],[34,38],[40,38],[43,34],[40,41],[34,40],[29,37],[22,41]],'#d9bd8d');
- p([[38,27],[43,18],[47,13],[48,5],[53,12],[56,8],[59,20],[58,25],[63,28],[63,34],[57,37],[49,34],[45,39],[39,37]],d);
- p([[41,27],[46,19],[49,16],[49,9],[52,15],[56,12],[57,21],[56,25],[61,29],[60,33],[54,34],[49,31],[45,35],[41,35]],'#bd905b');
- p([[49,12],[50,18],[52,16]],'#664b3a');p([[55,15],[55,21],[57,20]],'#76503c');
+ p([[38,27],[43,18],[47,13],[48,5+ear],[53,12],[56,8+ear],[59,20],[58,25],[63,28],[63,34],[57,37],[49,34],[45,39],[39,37]],d);
+ p([[41,27],[46,19],[49,16],[49,9+ear],[52,15],[56,12+ear],[57,21],[56,25],[61,29],[60,33],[54,34],[49,31],[45,35],[41,35]],'#bd905b');
+ p([[49,12+ear],[50,18],[52,16]],'#664b3a');p([[55,15+ear],[55,21],[57,20]],'#76503c');
  p([[48,27],[53,28],[60,30],[60,33],[54,34],[49,31]],'#e0c69a');
  r(53,23,3,2,'#342620');r(54,23,1,1,eye);r(60,28,3,3,d);
  r(55,33,6,1,'#392d27');r(57,34,1,2,bone);
