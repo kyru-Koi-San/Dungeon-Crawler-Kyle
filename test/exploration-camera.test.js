@@ -96,3 +96,24 @@ test('combat effect targets use responsive fighter bounds and safe fallback',()=
  assert.equal(battleEffectPoint(null,0,0,fallback),fallback);
  assert.equal(battleEffectPoint({left:0,top:0,width:0,height:0},320,160,fallback),fallback);
 });
+
+test('all eighteen dungeon floors have distinct field battle architectural motifs',()=>{
+ const start=source.indexOf('function fieldBattleMotif('),end=source.indexOf('function battleBackdrop(',start);
+ const draw=vm.runInNewContext(source.slice(start,end)+';fieldBattleMotif');
+ const signatures=new Set();
+ for(const kind of ['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell']){
+  const calls=[],g={fillRect(x,y,w,h){assert.ok(w>0&&h>0);calls.push(['rect',x,y,w,h])},beginPath(){},moveTo(...v){calls.push(['move',...v])},lineTo(...v){calls.push(['line',...v])},stroke(){}};
+  draw(g,kind,'accent',['mid','light','dark']);
+  assert.ok(calls.length>=4);signatures.add(JSON.stringify(calls));
+ }
+ assert.equal(signatures.size,18);
+});
+test('victory feedback reports earned experience without opening a modal',()=>{
+ const start=source.indexOf('function presentFieldVictory('),end=source.indexOf('function bossScreen(',start);
+ const messages=[],state={chapter:'mine',dead:false};
+ const show=vm.runInNewContext(source.slice(start,end)+';presentFieldVictory',{state,bossFight:null,notify:v=>messages.push(v)});
+ show({xp:8});show({xp:20,localBoss:true});show({xp:12,chief:true});
+ state.dead=true;show({xp:4});state.dead=false;state.hall={index:0};show({xp:4});
+ assert.equal(messages.length,3);assert.match(messages[0],/ENCOUNTER WON · \+8 XP · Loot remains/);
+ assert.match(messages[1],/^LOCAL BOSS DEFEATED/);assert.match(messages[2],/^MINIBOSS DEFEATED/);
+});
