@@ -6,16 +6,16 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- Prioritize the six P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 69
+- 🔵 Implemented — verification outstanding: 70
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 22
 - Verified on current build: 24
-- Total tracked requirements: 151
+- Total tracked requirements: 152
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -105,6 +105,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+
+- [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -415,4 +417,6 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 
 - Creature injury/death follow-up (December 2, 2026): f6dc1334f80febf46b2ec4c059b35a06abce9b35 adds health-dependent visual limping, shell/ooze compression, machine jolts and spectral drift; uses local weakly held death animation clocks rather than persisted performance timestamps, triggers guest death animations on observed alive-to-dead transitions, and separates species death durations. Reduced-motion users retain static injury indicators and settled corpses. 553df2065f7424b4c75d882cd5d4783575e97bb0 adds permanent regression cases. Exact fetched helper source executed in JavaScript: 446 isolated assertions passed, full game.js syntax parsed. These are mathematical and serialization checks, not actual browser render, frame rate, network or integrated save/reload acceptance. Motion amplitudes and timing are provisional design choices. 03, 05 and 06 remain open; no verified count or deployed version change. Draft PR #18 remains unmerged. Next: dungeon and stair lighting, integrated testing.
 
-- NEW P0 user requirement (December 2, 2026) — 09.08 Wider hallways, tall masonry and wall-occluded player visibility, with special-item exception. **Implemented on branch; integrated acceptance pending.** 3bab054903d4592098f14879688a3aa6c56ed682 adds 3/4-tile generated corridor bands and nearest connected room routing, raised masonry faces, ordinary/torch line-of-sight, field fog and live minimap marker filtering, and consumable Cracked Wallglass Lens (6% chance in Silver/Gold/Legendary boxes; eight-tile sight for 24 steps, not wall attacks). bfd2d529a1114b98215ed7d780580062f4da4c15 adds item art. 64a2ca9dd40309485f33dfca0ff36c3c63736abb preserves layout v3 generation for legacy co-op floors, announces layout version, strengthens wall shadows, checks co-op attack sight. b98b82241f931923df0a2463ee2a8e6675bc50f5 adds HUD countdown and nearby interaction sight. Executed 188 assertions on exact fetched sight, band and room-generation source in JavaScript: every room center reachable on all 18 base floor maps and outer boundaries intact; game.js parsed. This is pre-feature-carving geometry, not complete campaign/guardian/sanctuary connectivity, actual wall art, browser fog behavior, existing-save migration or co-op verification. Existing floor geometry is retained in saves; new layouts apply to newly generated floors. All timings, widths and odds are provisional implementation choices. No deployment or verified-count change; draft PR #18 remains unmerged. Add this requirement to next master-list reconciliation (main 151 + this new requirement).
+- NEW P0 user requirement (December 2, 2026) — 09.07 Wider hallways, tall masonry and wall-occluded player visibility, with special-item exception. **Implemented on branch; integrated acceptance pending.** 3bab054903d4592098f14879688a3aa6c56ed682 adds 3/4-tile generated corridor bands and nearest connected room routing, raised masonry faces, ordinary/torch line-of-sight, field fog and live minimap marker filtering, and consumable Cracked Wallglass Lens (6% chance in Silver/Gold/Legendary boxes; eight-tile sight for 24 steps, not wall attacks). bfd2d529a1114b98215ed7d780580062f4da4c15 adds item art. 64a2ca9dd40309485f33dfca0ff36c3c63736abb preserves layout v3 generation for legacy co-op floors, announces layout version, strengthens wall shadows, checks co-op attack sight. b98b82241f931923df0a2463ee2a8e6675bc50f5 adds HUD countdown and nearby interaction sight. Executed 188 assertions on exact fetched sight, band and room-generation source in JavaScript: every room center reachable on all 18 base floor maps and outer boundaries intact; game.js parsed. This is pre-feature-carving geometry, not complete campaign/guardian/sanctuary connectivity, actual wall art, browser fog behavior, existing-save migration or co-op verification. Existing floor geometry is retained in saves; new layouts apply to newly generated floors. All timings, widths and odds are provisional implementation choices. No deployment or verified-count change; draft PR #18 remains unmerged. Now tracked as 09.07; duplicate PR #19 must not be merged independently of this integration branch.
+
+- 09.07 reconciliation: `3f6c16a2a24a2e30e2dd4c7857cab6fde472f4b1` prevents diagonal sight around a single blocking wall, filters ordinary combat reinforcements behind walls, and validates field sight bounds before caching. Twelve isolated assertions on exact fetched source passed; permanent tests added. Prefer the existing integration branch layout v4 and consumable Wallglass over the competing generator in PR #19; retain PR #19 for review only. No integrated test or deployment confirmation.
