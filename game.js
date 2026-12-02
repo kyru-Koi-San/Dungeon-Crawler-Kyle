@@ -3789,6 +3789,14 @@ function encounterAllies(b){
 function isPackPredator(e){
  return /^(dingo|rail-hound|ash-jackal|sewer-rat)$/.test(e.sprite||'');
 }
+function earlyEnemyIntent(e,turn){
+ const cycle=(Math.max(1,turn)-1)%3;
+ const moves={'sewer-rat':['QUICK BITE','SCRATCH','LUNGING BITE'],goblin:['CLUB SWING','DEFENSIVE STANCE','HEAVY SWING'],'pack-llama':['SPIT','HOOF KICK','BODY CHARGE'],beetle:['MANDIBLE SNAP','DEFENSIVE STANCE','SHELL RAM'],'rust-mite':['QUICK BITE','SCUTTLE STRIKE','LUNGING BITE']};
+ return moves[e.sprite]?.[cycle]||null;
+}
+function enemyIntentMultiplier(intent){
+ return ({'AIMED SHOT':1.5,'DEVASTATING STRIKE':1.7,'ENRAGED ATTACK':1.25,'DEFENSIVE STANCE':.5,'QUICK BITE':.85,'SCRATCH':.75,'LUNGING BITE':1.45,'CLUB SWING':1,'HEAVY SWING':1.55,'SPIT':.65,'HOOF KICK':1.2,'BODY CHARGE':1.45,'MANDIBLE SNAP':1,'SHELL RAM':1.4,'SCUTTLE STRIKE':.85})[intent]??1;
+}
 function bossIntent(b){
  if(b.e.hostileCrawler&&b.e.profile){
    const job=b.e.profile.job;
@@ -3797,6 +3805,7 @@ function bossIntent(b){
    if(job==='Survivor'&&b.turn%4===2)return b.e.profile.gear?.weapon==='hammer'?'ARMOR SHATTER':'AIMED SHOT';
  }
  if(!b.e.boss){
+   if(state.floor===1&&!b.e.localBoss&&!b.e.hostileCrawler&&!b.e.chief){const early=earlyEnemyIntent(b.e,b.turn);if(early)return early;}
    if(!b.e.localBoss&&!b.e.hostileCrawler&&state.floor>=4&&b.e.hp<=b.e.max*.35&&b.turn%3===1&&['bone-champion','skeleton','beetle','copper-golem','judgment-golem'].includes(b.e.sprite))return 'DEFENSIVE STANCE';
    if(state.floor>=3&&b.turn%3===0&&isPackPredator(b.e)&&(b.group||[]).some(i=>entities[i]?.alive&&entities[i].sprite===b.e.sprite))return 'PACK STRIKE';
    if(b.e.dread&&b.e.hp<=b.e.max*.45&&b.turn%2===0)return 'DEVASTATING STRIKE';
@@ -4130,6 +4139,9 @@ function animateGuardianCounter(stage,fx,valid){
 }
 function creatureAttackFx(e,intent){
  const sp=e.sprite||'';
+ if(intent==='SPIT')return {kind:'poison',color:'#b2c6a1',target:'hero',motion:'cast'};
+ if(['HEAVY SWING','CLUB SWING','HOOF KICK','SHELL RAM','BODY CHARGE'].includes(intent))return {kind:'impact',color:'#dcb68c',target:'hero',motion:intent==='BODY CHARGE'||intent==='SHELL RAM'?'lunge':'slam'};
+ if(['QUICK BITE','SCRATCH','LUNGING BITE','MANDIBLE SNAP','SCUTTLE STRIKE'].includes(intent))return {kind:'slash',color:'#e8a18a',target:'hero',motion:'lunge'};
  if(intent==='DEFENSIVE STANCE')return {kind:'shield',color:'#a9c3d8',target:'enemy',motion:'brace'};
  if(intent==='VENOM BITE'||intent==='SICKENING MIST')return {kind:'poison',color:'#9aca68',target:'hero',motion:intent==='VENOM BITE'?'lunge':'cast'};
  if(intent==='MANA DRAIN'||intent==='SOUL SIPHON')return {kind:/drone|golem|automaton/.test(sp)?'lightning':'vortex',color:'#a9a1ef',target:'hero',motion:'cast'};
@@ -4314,7 +4326,7 @@ if(milestones[state.kills])ridiculous(...milestones[state.kills]);
 if(!e.hatchling&&Math.random()<.025+state.floor*.0015)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
 if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true});
 closeModal();if(state.kills===1){unlock('First blood');ridiculous('Local Pest Control')}checkLevel();feed(e.name+' falls. Search its belongings with Loot.');persistCampaign();render();return
-}recordGuardian(state.floor,e.name,b.turn,b.guards||0);const relicReward=awardGuardianRelic(state.floor);state.xp+=e.xp+100;state.gold+=250+state.floor*50;if(window.DCKNet?.isHost)for(let [id,p] of Object.entries(netPlayers))if(p.floor===state.floor&&Math.hypot(p.x-e.x,p.y-e.y)<=8)window.DCKNet.sendReward(id,50,e.xp||100,'tonic',{floor:state.floor,name:e.name});giveItem('tonic',2+Math.floor(state.floor/6));if(state.floor>=6)giveItem('shard',2);if(state.floor>=3&&!window.DCKNet?.inRoom){const gem=guardianGem(state.floor);giveItem(gem,1);feed('Guardian gemstone recovered: '+supplies[gem].name)}if(state.achievements.includes('Management Has Been Terminated'))awardBox('Gold');else ridiculous('Management Has Been Terminated','Gold');awardBox(guardianRewardTier(state.floor));checkLevel();$('#bossbar').classList.add('hidden');bossFight=null;showModal('<h2>GUARDIAN DEFEATED</h2><p>Two premium loot boxes and bonus gold awarded. Loot the remains in the dungeon.</p>'+(relicReward?'<p>Legendary relic: '+safeAttr(relicReward.name)+' · '+safeAttr(relicReward.ability)+'</p>':'')+'<button class="widebtn" id="bossDone">CONTINUE</button>');if(state.floor===3&&state.foundKeeper){state.minersFree=true;caption('Iven','Hear that? Three bells. The cage is moving. My crew is going home.',true)}$('#bossDone').onclick=closeModal;save();render();return}let hit=Math.max(1,Math.floor((e.atk*(intent==='AIMED SHOT'?1.5:intent==='DEVASTATING STRIKE'?1.7:intent==='ENRAGED ATTACK'?1.25:1)-state.armor)*(guard?.25:1)));partyRoundDamage(b,e);
+}recordGuardian(state.floor,e.name,b.turn,b.guards||0);const relicReward=awardGuardianRelic(state.floor);state.xp+=e.xp+100;state.gold+=250+state.floor*50;if(window.DCKNet?.isHost)for(let [id,p] of Object.entries(netPlayers))if(p.floor===state.floor&&Math.hypot(p.x-e.x,p.y-e.y)<=8)window.DCKNet.sendReward(id,50,e.xp||100,'tonic',{floor:state.floor,name:e.name});giveItem('tonic',2+Math.floor(state.floor/6));if(state.floor>=6)giveItem('shard',2);if(state.floor>=3&&!window.DCKNet?.inRoom){const gem=guardianGem(state.floor);giveItem(gem,1);feed('Guardian gemstone recovered: '+supplies[gem].name)}if(state.achievements.includes('Management Has Been Terminated'))awardBox('Gold');else ridiculous('Management Has Been Terminated','Gold');awardBox(guardianRewardTier(state.floor));checkLevel();$('#bossbar').classList.add('hidden');bossFight=null;showModal('<h2>GUARDIAN DEFEATED</h2><p>Two premium loot boxes and bonus gold awarded. Loot the remains in the dungeon.</p>'+(relicReward?'<p>Legendary relic: '+safeAttr(relicReward.name)+' · '+safeAttr(relicReward.ability)+'</p>':'')+'<button class="widebtn" id="bossDone">CONTINUE</button>');if(state.floor===3&&state.foundKeeper){state.minersFree=true;caption('Iven','Hear that? Three bells. The cage is moving. My crew is going home.',true)}$('#bossDone').onclick=closeModal;save();render();return}let hit=Math.max(1,Math.floor((e.atk*enemyIntentMultiplier(intent)-state.armor)*(guard?.25:1)));partyRoundDamage(b,e);
 if(intent==='SOUL SIPHON'&&!guard){const drain=Math.min(state.mp,5+Math.floor(state.floor/2));state.mp-=drain;e.hp=Math.min(e.max,e.hp+Math.max(3,drain*2));hit+=Math.floor(state.floor/2)}
 if(intent==='SICKENING MIST')mistCloud(e);
 if(intent==='SICKENING MIST'&&!guard)(state.wounds??={}).sick=true;
@@ -7143,7 +7155,7 @@ function partyRoundDamage(b,e,won=false){
  for(const [id,choice] of Object.entries(b.partyActions||{})){
  const p=netPlayers[id]||b.partyParticipants?.[id];if(!p||p.hp<=0||p.floor!==state.floor||p.hall||Math.hypot(p.x-e.x,p.y-e.y)>3)continue;
  const spell=b.partySpellDetails?.[id],cost=b.partySpellCosts?.[id]||0;
- const survivors=(b.group||[]).map(i=>entities[i]).filter(v=>v?.alive&&v!==e);const threat=won?survivors[0]:e;let damage=threat?Math.max(1,Math.floor(threat.atk*((choice==='guard'||choice==='focus'||spell?.guard)?0.2:0.65))-Math.floor((p.armor||0)*.3)):0;
+ const survivors=(b.group||[]).map(i=>entities[i]).filter(v=>v?.alive&&v!==e);const threat=won?survivors[0]:e;let damage=threat?Math.max(1,Math.floor(threat.atk*enemyIntentMultiplier(bossIntent({...b,e:threat}))*((choice==='guard'||choice==='focus'||spell?.guard)?0.2:0.65))-Math.floor((p.armor||0)*.3)):0;
  const used=b.partyUnderwearUsed??={};const underwear=underwearProtection(damage,p.oddEquipment?.shield===true&&p.character?.shirt==='None'&&p.character?.pants==='Underwear'&&p.character?.shoes==='Barefoot'&&!p.gear?.armor,used[id]);damage=underwear.hit;used[id]=underwear.spent;
  const key=id+'/'+b.roundId+'/'+b.turn;(state.pendingPartyRounds??={})[key]={room:window.DCKNet.roomCode,target:id,roundId:b.roundId,turn:b.turn,damage,mana:choice==='focus'?Math.max(5,Math.floor((p.maxMp||35)*.12)):-cost,heal:spell?.heal||0};
  }
