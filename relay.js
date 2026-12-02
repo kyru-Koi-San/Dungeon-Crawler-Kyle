@@ -112,7 +112,7 @@ wss.on('connection',(ws,req)=>{
    const choice=(value,allowed,fallback)=>allowed.includes(value)?value:fallback;
    Object.assign(character,{shirt:choice(s.character?.shirt,['T-shirt','Long sleeve','Tank top','None'],'T-shirt'),pants:choice(s.character?.pants,['Trousers','Shorts','Underwear','Pixelated nude'],'Trousers'),shoes:choice(s.character?.shoes,['Boots','Sneakers','Barefoot'],'Boots'),shirtColor:choice(s.character?.shirtColor,colors,colors[0]),pantsColor:choice(s.character?.pantsColor,colors,colors[1]),shoeColor:choice(s.character?.shoeColor,colors,colors[6])});
    const hall=s.hall?{index:clampInt(s.hall.index,0,5),x:clampInt(s.hall.x,1,11),y:clampInt(s.hall.y,2,8)}:null;
-   const oddEquipment={toe:s.oddEquipment?.toe===true&&character.shoes==='Barefoot',shield:s.oddEquipment?.shield===true&&character.shoes==='Barefoot'&&character.shirt==='None'&&character.pants==='Underwear'&&!gear.armor};
+   const oddEquipment={toe:s.oddEquipment?.toe===true&&character.shoes==='Barefoot'&&!gear.weapon,shield:s.oddEquipment?.shield===true&&character.shoes==='Barefoot'&&character.shirt==='None'&&character.pants==='Underwear'&&!gear.armor};
    p.state={hall,gear,character,oddEquipment,name:client.name,floor,x,y,level:clampInt(s.level,1,100),hp:clampInt(s.hp,0,9999),maxHp:clampInt(s.maxHp,1,9999),mp:clampInt(s.mp,0,clampInt(s.maxMp??s.mp,0,9999)),maxMp:clampInt(s.maxMp??s.mp,0,9999),power:clampInt(s.power,1,200),armor:clampInt(s.armor,0,100),spellBonus:clampInt(s.spellBonus,0,100),spells:Array.isArray(s.spells)?s.spells.filter(v=>typeof v==='string'&&/^[a-z]{1,24}$/.test(v)).slice(0,3):[]};
    dirty=true;broadcast(room,{type:'player_state',id,player:p.state},id);return;
   }
