@@ -38,6 +38,24 @@ function reachableOutdoorTiles(game, floor, blocked = new Set()) {
  return {has: (x, y) => visited.has(key(x, y)), tiles: queue};
 }
 
+test('the generated Floor 1 landing can reach a sanctuary and a first fight', () => {
+ const game = engine();
+ game.setup(1);
+ game.generate();
+ const floor = game.snapshot();
+ const {state, entities, W} = floor;
+ const enemies = entities.filter(enemy => enemy.type === 'enemy' && enemy.alive);
+ const route = reachableOutdoorTiles(game, floor, new Set(enemies.map(({x, y}) => y * W + x)));
+ assert.deepEqual(Array.from(state.inventory), []);
+ assert.equal(state.power, 8);
+ assert.ok(state.sanctuaries.some(({door}) =>
+  door && adjacentTiles.some(([dx, dy]) => route.has(door.x + dx, door.y + dy))),
+ 'a sanctuary door can be approached before fighting');
+ assert.ok(enemies.some(enemy => !enemy.chief && !enemy.boss && !enemy.localBoss &&
+  adjacentTiles.some(([dx, dy]) => route.has(enemy.x + dx, enemy.y + dy))),
+ 'an ordinary enemy can be approached to earn the recovery cache');
+});
+
 test('18 floor exits, guardian fight positions and the Floor 4 guild are reachable', () => {
  const game = engine();
  for (let number = 1; number <= 18; number++) {

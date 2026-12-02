@@ -172,12 +172,41 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.locator('#surfaceEnter').click();
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
  const stairStart = await saved();
- expect(stairStart.y).toBe(2);
- await page.reload();
- await expect.poll(async()=> (await saved()).chapter).toBe('descent');
- expect((await saved()).y).toBe(stairStart.y);
+ expect(stairStart).toMatchObject({x: 5, y: 2});
+ // The sidewall blocks further travel. Returning to the center opens all three flights.
+ await page.keyboard.down('ArrowLeft');
+ try {
+  await expect.poll(async () => (await saved()).x).toBe(3);
+  await page.waitForTimeout(400);
+  expect((await saved()).x).toBe(3);
+ } finally {
+  await page.keyboard.up('ArrowLeft');
+ }
+ for (const x of [4, 5]) {
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await saved()).x).toBe(x);
+ }
  await page.keyboard.down('ArrowDown');
- try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
+ try {
+  await expect.poll(async () => (await saved()).y).toBeGreaterThanOrEqual(11);
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ // Settle the released direction before checking that the in-flight landing save reloads.
+ await expect.poll(async () => (await saved()).y).toBeLessThan(15);
+ await page.waitForTimeout(400);
+ const midway = await saved();
+ expect(midway.y).toBeGreaterThan(stairStart.y);
+ await page.reload();
+ await expect.poll(async () => (await saved()).chapter).toBe('descent');
+ expect((await saved()).y).toBe(midway.y);
+ await page.keyboard.down('ArrowDown');
+ try {
+  await expect.poll(async () => !!(await saved()).hall, {timeout: 30000}).toBe(true);
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ expect((await saved()).y).toBe(39);
  for(let i=0;i<6;i++){
   if(await page.locator('[data-conversation="0"]').isVisible())break;
   await page.keyboard.press('ArrowUp');
@@ -356,7 +385,7 @@ test('offline reload retains the created crawler',async({page,context})=>{
  }finally{await context.setOffline(false)}
 });
 
-test('a field backpack ambush offers unarmed moves and preserves the retreat after reload', async ({page}) => {
+test('a field backpack ambush closes item inspection, offers unarmed moves and preserves the retreat after reload', async ({page}) => {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
@@ -366,7 +395,7 @@ test('a field backpack ambush offers unarmed moves and preserves the retreat aft
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
    collapseLeft: 900, arena: null, sanctuaries: [], safe: null, scenery: [],
-   rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+   rivals: [], inventory: [{id: 'tonic', name: 'Health tonic', qty: 1}], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
   });
   save.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
@@ -375,7 +404,7 @@ test('a field backpack ambush offers unarmed moves and preserves the retreat aft
   save.entities = [{
    type: 'enemy', name: 'Retreat Test Rat', sprite: 'sewer-rat',
    small: true, alive: true, x: 7, y: 5, hp: 12, max: 12, atk: 1, armor: 0,
-   xp: 2, rosterVersion: 2
+   xp: 2, rosterVersion: 2, pursuit: 8, pursuitDelay: 3.5
   }];
   save.encounter = null;
   sessionStorage.setItem('dck-smoke-fixture', JSON.stringify(save));
@@ -390,8 +419,13 @@ test('a field backpack ambush offers unarmed moves and preserves the retreat aft
  await expect(page.locator('#game')).toBeVisible();
  await page.locator('#packBtn').click();
  await expect(page.locator('.bag-layout')).toBeVisible();
+ await page.locator('[data-bag-section="general"]').click();
+ await page.locator('.bag-slot[data-slot]').filter({hasText: 'Health tonic'}).click();
+ const inspect = page.locator('#inspectScreen');
+ await expect(inspect).toBeVisible();
  await expect(page.locator('.duel')).toBeVisible({timeout: 15000});
  await expect(page.locator('.bag-layout')).toHaveCount(0);
+ await expect(inspect).toBeHidden();
  for (const move of ['Punch', 'Kick', 'Stomp']) await expect(page.getByRole('button', {name: move, exact: true})).toBeVisible();
  const retreat = page.getByRole('button', {name: 'Run away'});
  await expect(retreat).toBeVisible();
@@ -404,6 +438,7 @@ test('a field backpack ambush offers unarmed moves and preserves the retreat aft
  const escaped = await readSave();
  expect(escaped.encounter).toBeNull();
  expect(escaped.state.hp).toBe(inBattle.state.hp);
+ expect(escaped.state.inventory.find(item => item.id === 'tonic')?.qty).toBe(1);
  expect(escaped.entities[0]).toMatchObject({alive: true, hp: 12});
  await page.reload();
  await expect(page.locator('#game')).toBeVisible();
@@ -427,9 +462,13 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.addInitScript(()=>{const fixture=sessionStorage.getItem('dck-smoke-fixture');if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-smoke-fixture')}});
  await page.reload();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor)).toBe(3);
+ const warning = page.locator('#guardianWarning');
+ await expect(warning).toHaveCount(0);
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
  await page.keyboard.press('ArrowRight');
- await expect(page.locator('#guardianWarning')).toBeVisible();
+ await expect(warning).toBeVisible();
+ await expect(warning).toHaveText('⚠ GET READY TO BATTLE ⚠');
+ await expect(warning).toHaveAttribute('role', 'alert');
  await expect(page.locator('.duel')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
@@ -550,6 +589,92 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('an unequipped Floor 1 crawler earns recovery gear through combat and looting', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, achievements: ['First blood', 'Local Pest Control', 'Scavenger']},
+  enemy: {name: 'Drain rat', sprite: 'sewer-rat', small: true, hp: 23, max: 23, atk: 8}
+ });
+ const initial = await readRunEndingSave(page);
+ expect(initial.state.inventory).toEqual([]);
+ expect(Object.values(initial.state.equipment ?? {}).filter(Boolean)).toEqual([]);
+ await page.keyboard.press('j');
+ const kick = page.locator('[data-boss="kick"]:enabled');
+ await kick.click();
+ await expect.poll(async () => (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ const afterFirstTurn = await readRunEndingSave(page);
+ expect(afterFirstTurn.state.hp).toBeLessThan(initial.state.hp);
+ expect(afterFirstTurn.entities[0].hp).toBeGreaterThan(0);
+
+ const duel = page.locator('.duel');
+ for (let i = 0; i < 3; i++) {
+  const save = await readRunEndingSave(page);
+  if (!save.encounter) break;
+  await kick.click();
+  await expect.poll(async () => (await readRunEndingSave(page)).encounter?.turn ?? 0).not.toBe(save.encounter.turn);
+ }
+ await expect(duel).toBeHidden();
+ const corpse = await readRunEndingSave(page);
+ expect(corpse.state.dead).toBeFalsy();
+ expect(corpse.state.firstFloorRecoveryAwarded).toBe(true);
+ expect(corpse.state.inventory.some(item => item.id === 'dock-knife-1')).toBe(false);
+ expect(corpse.entities[0]).toMatchObject({alive: false, contents: expect.arrayContaining([
+  {id: 'dock-knife-1', qty: 1}, {id: 'tonic', qty: 1}
+ ])});
+ await page.locator('[data-action="loot"]').click();
+ await page.locator('#takeAll').click();
+ const inventory = (await readRunEndingSave(page)).state.inventory;
+ expect(inventory).toEqual(expect.arrayContaining([
+  expect.objectContaining({id: 'dock-knife-1', qty: 1, slot: 'weapon'}),
+  expect.objectContaining({id: 'tonic', qty: 1})
+ ]));
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const restored = await readRunEndingSave(page);
+ expect(restored.state.inventory).toEqual(inventory);
+ expect(restored.entities[0].looted).toBe(true);
+});
+
+test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, inventory: [{id: 'box-Bronze', name: 'Bronze loot box', qty: 3}]}
+ });
+ const pack = page.locator('#packBtn');
+ await pack.click();
+ await page.locator('[data-bag-section="boxes"]').click();
+ const bronze = page.locator('.bag-slot[data-slot]').filter({hasText: 'Bronze loot box'});
+ const open = page.getByRole('button', {name: 'Open', exact: true});
+ const rewards = [
+  ['Underwear of Questionable Protection', 'odd-underwear'],
+  ['Toe Ring of Brutality', 'odd-toe-ring'],
+  ['Unremarkable Button', 'odd-button']
+ ];
+ for (const [name, id] of rewards) {
+  await bronze.click();
+  await expect(open).toBeVisible();
+  await open.evaluate(button => {
+   // Limit the deterministic roll to this click handler.
+   const random = Math.random;
+   Math.random = () => 0.1;
+   try {
+    button.click();
+   } finally {
+    Math.random = random;
+   }
+  });
+  const reveal = page.locator('.box-reveal');
+  await expect(reveal.getByRole('heading', {name, exact: true})).toBeVisible();
+  await expect(reveal.locator('img')).toHaveAttribute('src', 'item-art.svg#'+id);
+  await reveal.getByRole('button', {name: 'Back to backpack'}).click();
+ }
+ await expect(bronze).toHaveCount(0);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const {state} = await readRunEndingSave(page);
+ expect(state.inventory.filter(item => item.id.startsWith('odd-')).map(item => [item.id, item.qty]))
+  .toEqual(rewards.map(([, id]) => [id, 1]));
+ expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
+});
+
 test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
@@ -583,6 +708,37 @@ test('safe-room clothing persists and activates the odd-item effects', async ({p
  await expect(wardrobe).toBeVisible();
  await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
+
+test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {
+   collapseLeft: 900, rowanIntroduced: true,
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true}]
+  },
+  enemy: {name: 'Pursuing rat', sprite: 'sewer-rat', x: 3, y: 5, hp: 23, max: 23,
+   atk: 8, small: true, pursuit: 8, pursuitDelay: 2}
+ });
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall?.index).toBe(0);
+ const sheltered = await readRunEndingSave(page);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
+ await page.locator('#modalClose').click();
+ const restored = await readRunEndingSave(page);
+ expect(restored.state.hall).toEqual(sheltered.state.hall);
+ expect(restored.state.hp).toBe(sheltered.state.hp);
+ expect(restored.entities[0]).toMatchObject({x: 3, y: 5, pursuit: 0});
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await page.keyboard.press('j');
+ await expect(page.locator('.duel')).toBeVisible();
 });
 
 test('floor collapse remains terminal after a reload', async ({page}) => {

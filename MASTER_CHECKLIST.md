@@ -462,3 +462,11 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 - 07.08 / 05.07: The Android smoke test now waits for the enabled attack button or the victory screen in one locator. Checking the two states separately could start waiting on a removed attack button after victory. The updated guardian battle, reload, victory, and corpse-loot scenario passed in local Android Chromium.
 - 10.07 / 16.06 / 17.08: Local Android Chromium passed the safe-room wardrobe scenario, including appearance and identity after reload and the active shield and kick bonus readouts. The field backpack ambush and retreat scenario also passed. All 46 focused survival, art, and exploration engine checks passed. Full mobile CI and physical-device verification remain outstanding for this follow-up.
+
+### Priority survival acceptance follow-up
+
+- 06.11: The Floor 1 generation check found both a sanctuary entrance and an ordinary fight reachable from a fresh landing without crossing occupied enemy tiles. Local Android Chromium started an unequipped crawler against a standard-stat Drain rat, verified actual incoming damage, and confirmed the recovery knife and tonic appeared on the corpse only after victory. Looting and reload preserved the earned items.
+- 01.07: Local Android Chromium verified the physical sidewall, continued stair travel after a mid-flight reload, and entry into Rowan's guild at the bottom landing. Test coverage for tread timing and camera anchoring remains in the focused engine suite.
+- 17.08 / 10.06: Local Android Chromium verified a pursuing rat interrupted nested field item inspection without consuming the inspected tonic. A separate physical-sanctuary case verified the pursuer stopped outside, the sanctuary and HP survived reload, and the crawler could fight again after leaving.
+- 16.06 / 17.07: Local Android Chromium opened three Bronze boxes with controlled reward rolls, checked all three distinct odd-reward reveals and artwork, and verified the spent boxes and rewards after reload. A controlled draw establishes the reward flow. Tier odds and duplicate prevention are covered by the focused engine suite.
+- 07.04: The local Android guardian smoke case verified the warning appeared on arena entry with the battle text and accessible alert role. Flashing and reduced-motion presentation still need visual verification.
