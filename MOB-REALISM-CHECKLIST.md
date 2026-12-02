@@ -84,3 +84,5 @@ Guardian attack presentation commit: 605b83160b48bccc1592038258235ecc51386b54. S
 Individual marking source commit: c1aad1bc55f115a9011b81324399d5e27353b773. Four stable marking patterns and two placements across seven creature families; source syntax and 224 mocked configurations passed. Actual sprite alignment, compositing, cache performance, anatomical variants and runtime acceptance pending. Next: turn-based creature scaling.
 
 Turn-based scale commit: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3. Syntax and 6,300 isolated size checks passed; actual responsive layout, attack alignment and iPhone runtime remain unverified. Next: guardian-specific attack sprite frames.
+
+Guardian attack sprite commit: d9301574344cc451e6673fac2a0fe2eae919d493. Six guardian pose sets and timed sprite switching integrated with existing attack effects. Syntax, 96 mocked sprite configurations and phase checks passed. Actual rendering, performance and gameplay testing pending. Next: physical boss arena expansion.
