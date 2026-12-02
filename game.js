@@ -1738,7 +1738,7 @@ function drawGuildEntrance(q){
   if(q.room){
     // The sanctuary is an interior instance. Outside, its footprint reads as masonry.
     for(let y=q.room.y;y<q.room.y+q.room.h;y++)for(let x=q.room.x;x<q.room.x+q.room.w;x++){
-      if(!seen[y]?.[x])continue;
+      if(!seen[y]?.[x]||!fieldSight(x,y))continue;
       ctx.drawImage(terrainArt((state.floor-1)%18,(x*7+y)%12,true),x*TILE,y*TILE,TILE,TILE);
     }
   }
@@ -1749,10 +1749,14 @@ function drawGuildEntrance(q){
   ctx.save();ctx.translate(px,py);
   const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
   rect(1,2,30,30,'#272a2a');rect(3,4,26,26,'#9a8d75');
-  rect(5,6,22,23,'#161719');rect(7,6,18,22,'#765035');
+  rect(5,6,22,23,'#161719');
+  const opening=doorwayOpening(step,door,performance.now(),ambientMotion.matches),leaf=Math.max(2,Math.round(18*(1-opening)));
+  if(opening>0){rect(7,6,18,22,'#101216');rect(7+leaf,24,18-leaf,4,'#b9965b');rect(7+leaf,25,18-leaf,1,'#e8c987')}
+  ctx.save();ctx.beginPath();ctx.rect(7,6,leaf,22);ctx.clip();rect(7,6,18,22,'#765035');
   for(let x=8;x<25;x+=4){rect(x,7,1,20,'#4c3328');rect(x+1,8,1,18,'#906848')}
-  for(const y of [10,23]){rect(6,y,17,2,'#34393b');rect(8,y,1,1,'#aaa594')}
-  rect(20,16,3,5,'#3e3027');rect(21,17,2,2,'#e7bf70');
+  for(const y of [10,23]){rect(7,y,17,2,'#34393b');rect(8,y,1,1,'#aaa594')}
+  rect(20,16,3,5,'#3e3027');rect(21,17,2,2,'#e7bf70');ctx.restore();
+  if(opening>0)rect(7+leaf-1,6,1,22,'#b28c60');
   rect(2,27,28,3,'#beb39c');rect(1,30,30,2,'#706a60');
   for(const x of [2,27]){rect(x,9,3,5,'#b48e53');rect(x,10,2,3,near?'#ffdb7c':'#dcac59')}
   rect(12,1,8,5,'#37494a');rect(15,1,2,5,'#d8ba73');rect(13,3,6,1,'#d8ba73');
@@ -6663,7 +6667,31 @@ function drawFieldLoot(e){
  }
  ctx.restore();
 }
-function draw(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now();
+let lastExplorationScene=null,roomFadeStarted=-Infinity;
+function explorationSceneKey(s){
+ if(s.hall)return [s.floor,s.chapter,'hall',s.hall.index,s.hall.wing||'main'].join('/');
+ if(s.cityInterior)return [s.floor,s.chapter,'city',s.cityInterior.id].join('/');
+ return [s.floor,s.chapter,'field'].join('/');
+}
+function roomFadeAlpha(elapsed,reduced=false){
+ if(reduced||elapsed<0||elapsed>=240)return 0;
+ return Math.pow(1-elapsed/240,1.6)*.96;
+}
+function doorwayOpening(motion,door,now,reduced=false){
+ if(!motion||motion.returning||motion.nx!==door.x||motion.ny!==door.y)return 0;
+ if(reduced)return 1;
+ const p=Math.max(0,Math.min(1,(now-motion.start)/motion.duration));
+ return Math.max(0,Math.min(1,(p-.15)/.7));
+}
+function draw(){
+ const now=performance.now(),scene=explorationSceneKey(state);
+ if(lastExplorationScene!==null&&scene!==lastExplorationScene)roomFadeStarted=now;
+ lastExplorationScene=scene;
+ drawExplorationScene();
+ const alpha=roomFadeAlpha(now-roomFadeStarted,ambientMotion.matches);
+ if(alpha>0){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;ctx.fillStyle='#07090e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()}
+}
+function drawExplorationScene(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now();
 cameraX=visualX;cameraY=visualY;cameraTime=now;
 const {camX,camY,scaleY:zoomY}=explorationCamera(cameraX,cameraY,canvas.width,canvas.height,zoom,TILE,state.chapter);ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoomY);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine')paintTileDepth(x,y)}}
 paintFieldLighting(camX,camY,zoom,now,zoomY);
@@ -6671,14 +6699,14 @@ drawRelay();
 drawAmbient(camX,camY,zoom,now,zoomY);
 drawEnvironmentWeather(camX,camY,zoom,now,zoomY);
 const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoomY)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom&&fieldSight(x,y);
+const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
- ctx.drawImage(sceneryArt,p.art*32,0,32,32,p.x*TILE,p.y*TILE,TILE,TILE);
- if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}
+ enqueue(p.y+.84,()=>{ctx.drawImage(sceneryArt,p.art*32,0,32,32,p.x*TILE,p.y*TILE,TILE,TILE);
+ if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}})
 }
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
-const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
 for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;enqueue(e.y+.84,()=>{if(e.type==='loot'&&e.alive)drawFieldLoot(e);else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)})}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
  enqueue(py+.84,()=>{const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)})}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;enqueue(n.y+.84,()=>{ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)})}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])enqueue(state.wildAnimal.y+.84,()=>drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false));drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoomY)%(canvas.height/zoomY));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawCrawlerFollowers(visualX,visualY,enqueue);if(state.pet&&!orphanedPet()){const pet=petPosition(visualX,visualY);if(pet&&fieldSight(Math.round(pet.x),Math.round(pet.y)))enqueue(pet.y+.75,()=>drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing))}enqueue(visualY+.84,()=>drawHero(visualX,visualY,false));for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;enqueue(p.y+.84,()=>{const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();})}
 if(state.chapter==='mine')for(let y=Math.max(1,viewTop);y<Math.min(H,viewBottom+1);y++)for(let x=Math.max(0,viewLeft);x<Math.min(W,viewRight+1);x++)if(tile(x,y)===2&&[1,3].includes(tile(x,y-1))&&visible(x,y)&&seen[y]?.[x])enqueue(y+.08,()=>paintForegroundWall(x,y));
