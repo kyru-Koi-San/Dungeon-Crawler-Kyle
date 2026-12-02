@@ -102,6 +102,56 @@ test('offline reload retains the created crawler',async({page,context})=>{
  }finally{await context.setOffline(false)}
 });
 
+test('regular combat offers Run away and saves the cleared encounter', async ({page}) => {
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const key = 'dck-final-save-v1';
+  const save = JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
+   collapseLeft: 900, arena: null, sanctuaries: [], safe: null, scenery: [],
+   rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [{
+   type: 'enemy', name: 'Retreat Test Rat', sprite: 'sewer-rat',
+   small: true, alive: true, x: 7, y: 5, hp: 12, max: 12, atk: 1, armor: 0,
+   xp: 2, rosterVersion: 2
+  }];
+  save.encounter = null;
+  sessionStorage.setItem('dck-smoke-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-smoke-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-smoke-fixture');
+ });
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await page.keyboard.press('j');
+ const retreat = page.getByRole('button', {name: 'Run away'});
+ await expect(retreat).toBeVisible();
+ const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ const inBattle = await readSave();
+ expect(inBattle.encounter).toBeTruthy();
+ await retreat.click();
+ await expect(page.locator('.duel')).toBeHidden();
+
+ const escaped = await readSave();
+ expect(escaped.encounter).toBeNull();
+ expect(escaped.state.hp).toBe(inBattle.state.hp);
+ expect(escaped.entities[0]).toMatchObject({alive: true, hp: 12});
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await expect(page.locator('.duel')).toBeHidden();
+});
+
 test('guardian battle controls, victory and corpse loot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
@@ -123,6 +173,7 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#guardianWarning')).toBeVisible();
  await expect(page.locator('.duel')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  await page.locator('[data-boss="attack"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
