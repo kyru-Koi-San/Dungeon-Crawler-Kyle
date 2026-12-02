@@ -715,3 +715,53 @@ test('private party reload preserves identity, loot and combat receipts through 
   relay.kill();
  }
 });
+
+
+test('safe-room wardrobe preserves identity and persists conditional enchantments',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8000/');
+ await page.locator('[name=crawlerName]').fill('Wardrobe Tester');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.addInitScript(()=>{
+  const fixture=sessionStorage.getItem('dck-wardrobe-fixture');
+  if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-wardrobe-fixture')}
+ });
+ await page.evaluate(()=>{
+  const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  const guild={x:11,y:10,door:{x:11,y:8},room:{x:9,y:9,w:5,h:4}};
+  Object.assign(save.state,{floor:1,chapter:'mine',guildTrained:true,rowanIntroduced:true,x:11,y:10,collapseLeft:850,arena:null,safe:null,hall:{index:0,x:6,y:7,wing:'storage',returnX:11,returnY:7},sanctuaries:[guild],scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1,equipment:{},inventory:[{id:'odd-underwear',qty:1},{id:'odd-toe-ring',qty:1}]});
+  Object.assign(save.state.character,{shirt:'Jacket',pants:'Trousers',shoes:'Boots'});
+  save.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
+  save.seen=save.tiles.map(row=>row.map(()=>true));save.entities=[];save.encounter=null;
+  sessionStorage.setItem('dck-wardrobe-fixture',JSON.stringify(save));
+ });
+ await page.reload();
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const before=await read();
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="equipped"]').click();
+ await page.locator('#bagWardrobe').click();
+ await expect(page.getByRole('heading',{name:'Safe-room wardrobe'})).toBeVisible();
+ for(const key of ['crawlerName','race','skin','gender','hair'])await expect(page.locator('#creator [name='+key+']')).toBeDisabled();
+ await expect(page.locator('#wardrobeEffects')).toContainText('Toe ring: Inactive');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: Inactive');
+ await page.locator('#creator [name=shirt]').selectOption({label:'None'});
+ await page.locator('#creator [name=pants]').selectOption({label:'Underwear'});
+ await page.locator('#creator [name=shoes]').selectOption({label:'Barefoot'});
+ await expect(page.locator('#wardrobeEffects')).toContainText('Toe ring: ACTIVE');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: ACTIVE');
+ await page.getByRole('button',{name:'Save clothing'}).click();
+ await expect.poll(async()=>(await read()).character.pants).toBe('Underwear');
+ const after=await read();
+ for(const key of ['name','race','skin','gender','hair'])expect(after.character[key]).toEqual(before.character[key]);
+ expect(after.character).toMatchObject({shirt:'None',pants:'Underwear',shoes:'Barefoot'});
+ expect(after.inventory).toEqual(before.inventory);
+ await page.reload();
+ expect((await read()).character).toEqual(after.character);
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="equipped"]').click();
+ await expect(page.getByText(/Toe ring: ACTIVE/)).toBeVisible();
+ await expect(page.getByText(/Underwear shield: ACTIVE/)).toBeVisible();
+ expect(errors).toEqual([]);
+});
