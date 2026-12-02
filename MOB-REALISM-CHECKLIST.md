@@ -78,3 +78,5 @@ Creature scale source commit: 7d0c6cabc8d5b28106f2f52dc26d945a220b317e. Species-
 Creature lighting source commit: fda78e1fc98dfa94eedab01f0b5682ac7b3d6f1d. Full committed source syntax and 2,312 isolated lighting samples plus fixture obstruction and direction checks passed. Browser canvas filter compatibility, mobile visual acceptance and full runtime remain pending. Next: individual creature physical variations.
 
 Individual appearance source commit: 55862c724bbe20881522cf194458c94de28962a0. Syntax and 1,000 isolated appearance stability checks passed, 284 distinct profiles sampled. Actual save/load, co-op synchronization, Safari filters and visual acceptance pending. Next: guardian-specific attack presentation and authored creature details.
+
+Guardian attack presentation commit: 605b83160b48bccc1592038258235ecc51386b54. Six named guardian visual counterattack profiles, 756 mocked animation frames and syntax validation passed. Actual browser rendering, mobile performance and combat integration remain unverified. Next: authored creature details and turn-based scaling.
