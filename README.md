@@ -1,4 +1,4 @@
-# Dungeon Crawler Kyle — 0.48.4 candidate
+# Dungeon Crawler Kyle — 0.48.5 candidate
 
 Mobile-first pixel-art dungeon RPG, installable as a browser app. Single-player release candidate; private co-op remains experimental and its deployment is deferred.
 
