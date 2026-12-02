@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.0)
+## Current counts (0.48.1)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.0
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.1
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -318,3 +318,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.47.9: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3 — shared species-based dimensions for primary and additional turn-based opponents, stable center alignment, bounded group sizing and no double application of individual scale. Source syntax and 6,300 isolated dimension cases across 35 species passed, along with guardian/crawler checks. Existing combat mechanics unchanged. Actual CSS layout, attack alignment, mobile clipping, performance, runtime and deployment acceptance outstanding. Next: guardian-specific attack sprite frames.
 
 - 0.48.0: d9301574344cc451e6673fac2a0fe2eae919d493 — six guardian-specific attack sprite pose sets, articulated limbs and weapon motion, staged idle/wind-up/strike/recovery animation integrated with existing counterattack presentation and cancellation guards. Full source syntax, 96 mocked sprite configurations, 12,240 drawing calls and phase sequence checks passed. Combat mechanics unchanged; browser visual alignment, actual rendering, deployment and iPhone gameplay acceptance outstanding. Next: physical boss arenas.
+
+- 0.48.1: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f — six floor-specific preferred guardian footprints, constant-time clear footprint checks, connected placement and smaller fallback layouts; arena floor art visible prior to combat. Source syntax and 72 synthetic layout cases passed, including original walkable tile preservation and entrance/center connectivity. Full seeded campaign generation, fallback edge cases, region interactions, existing save compatibility, mobile runtime and deployment acceptance outstanding. Next: physical guardian-specific architecture.
