@@ -198,3 +198,62 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
  expect(errors).toEqual([]);
 });
+
+test('party guardian bar follows the guest across the arena boundary', async ({page}) => {
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {
+   floor: 3, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
+   collapseLeft: 900, arena: {x: 6, y: 3, w: 6, h: 6, gates: []},
+   sanctuaries: [], safe: null, scenery: [], rivals: [],
+   patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [{
+   type: 'enemy', name: 'Pip, Keeper of the Cage', sprite: 'goblin',
+   boss: true, alive: true, x: 7, y: 5, hp: 45, max: 45, atk: 12, armor: 2,
+   xp: 100, balanceVersion: 1
+  }];
+  save.encounter = null;
+  sessionStorage.setItem('dck-guardian-guest-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-guardian-guest-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-guardian-guest-fixture');
+ });
+ await page.reload();
+ await expect(page.locator('#game')).toBeVisible();
+ await page.evaluate(() => {
+  window.DCKNet = {
+   ...window.DCKNet, inRoom: true, isHost: false,
+   sendState: position => { window.dckGuardianGuestX = position.x; }
+  };
+  const world = {
+   floor: 3,
+   encounter: {index: 0, name: 'Pip, Keeper of the Cage', hp: 32, max: 45, turn: 2, assist: 0}
+  };
+  window.dispatchEvent(new CustomEvent('dcknet', {detail: {type: 'world', world}}));
+ });
+ const guestPosition = () => page.evaluate(() => window.dckGuardianGuestX);
+ await expect.poll(guestPosition).toBe(5);
+ await expect(page.getByText(/Party encounter · Pip/)).toBeVisible();
+ const bar = page.locator('#bossbar');
+ await expect(bar).toBeHidden();
+
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(guestPosition).toBe(6);
+ await expect(bar).toBeVisible();
+ await expect(page.locator('#bossHpText')).toHaveText('32 / 45');
+
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(guestPosition).toBe(5);
+ await expect(bar).toBeHidden();
+});

@@ -3595,7 +3595,28 @@ const shelter=state.sanctuaries?.find(q=>(q.door?.x===nx&&q.door.y===ny)||q.room
 function nearby(){return entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=1.65).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0]}
 let bossFight=null;
 const guardianDialogue={3:['You hear the chains? Every one holds a debt.','The cage will not open for you.'],6:['Little intruder. My brood has been hungry.','Every thread leads back to me.'],9:['I have worn a thousand faces. Yours will be next.','Even your reflection fears me.'],12:['The court finds you guilty of breathing.','Let the fire deliver its verdict.'],15:['You stand before the last tribunal.','Your armor is no defense against judgment.'],18:['One bell remains. Will it ring for you?','No one leaves the final echo.']};
-function syncGuardianHud(){let b=bossFight?.e;if(partyGuest()&&partyEncounter&&entities[partyEncounter.index]?.boss){b={...partyEncounter,boss:true,alive:partyEncounter.hp>0}}if(b?.boss&&b.alive){$('#bossName').textContent=b.name;$('#bossbar').classList.remove('hidden');$('#bossHp').style.width=100*b.hp/b.max+'%';$('#bossHpText').textContent=`${Math.max(0,b.hp)} / ${b.max}`}else $('#bossbar').classList.add('hidden');}
+function syncGuardianHud(){
+ const bar=$('#bossbar');
+ if(state.dead||state.hall||(state.arena&&!inArena(state.x,state.y))){
+  bar.classList.add('hidden');
+  return;
+ }
+ let boss=bossFight?.e;
+ if(partyGuest()){
+  const target=entities[partyEncounter?.index];
+  // Older saves may lack arena geometry. Use the party combat range in that case.
+  const inRoom=target?.boss&&(state.arena||Math.hypot(state.x-target.x,state.y-target.y)<=3);
+  boss=inRoom?{...partyEncounter,boss:true,alive:partyEncounter.hp>0}:null;
+ }
+ if(!boss?.boss||!boss.alive){
+  bar.classList.add('hidden');
+  return;
+ }
+ $('#bossName').textContent=boss.name;
+ $('#bossHp').style.width=100*boss.hp/boss.max+'%';
+ $('#bossHpText').textContent=`${Math.max(0,boss.hp)} / ${boss.max}`;
+ bar.classList.remove('hidden');
+}
 function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||modalOpen()||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss){ai('BOSS BATTLE! Please make your inevitable suffering entertaining.');guardianWarning()}syncGuardianHud();bossScreen();persistCampaign();sendPartyWorld()}
 function guardianWarning(){
  const old=document.getElementById('guardianWarning');if(old)old.remove();
