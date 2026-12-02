@@ -3636,6 +3636,7 @@ function bossIntent(b){
    if(job==='Survivor'&&b.turn%4===2)return b.e.profile.gear?.weapon==='hammer'?'ARMOR SHATTER':'AIMED SHOT';
  }
  if(!b.e.boss){
+   if(!b.e.localBoss&&!b.e.hostileCrawler&&state.floor>=4&&b.e.hp<=b.e.max*.35&&b.turn%3===1&&['bone-champion','skeleton','beetle','copper-golem','judgment-golem'].includes(b.e.sprite))return 'DEFENSIVE STANCE';
    if(state.floor>=3&&b.turn%3===0&&/^(dingo|rail-hound|ash-jackal|sewer-rat)$/.test(b.e.sprite||'')&&(b.group||[]).some(i=>entities[i]?.alive&&entities[i].sprite===b.e.sprite))return 'DEVASTATING STRIKE';
    if(b.e.dread&&b.e.hp<=b.e.max*.45&&b.turn%2===0)return 'DEVASTATING STRIKE';
    const signature=newSpeciesIntent(b.e.sprite,b.turn);if(signature)return signature;
@@ -4184,6 +4185,12 @@ if(e.pursuit>0){
   if(state.retreatGrace||distanceSq>=1.96)continue;
 }
 if(state.retreatGrace&&distanceSq<1.96)continue;
+// Wounded skittish mobs may disengage before contact, never entering a sanctuary.
+if(state.floor>=3&&!e.localBoss&&!e.hostileCrawler&&!e.campRaid&&!e.courierGuard&&!e.courierAmbush&&!e.allyNemesis&&!e.allyCaptor&&e.hp<=e.max*.25&&distanceSq>=1.96&&distanceSq<=16&&/^(sewer-rat|bat)$/.test(e.sprite||'')&&e.cool<=0){
+ const choices=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[e.x+dx,e.y+dy]).filter(([x,y])=>!solid(x,y)&&tile(x,y)===1&&!sanctuaryAt(x,y)&&!submerged(x,y)&&!enemyOccupancy.has(y*W+x)&&!(step&&x===step.nx&&y===step.ny)&&(x-state.x)**2+(y-state.y)**2>distanceSq);
+ choices.sort((a,b)=>((b[0]-state.x)**2+(b[1]-state.y)**2)-((a[0]-state.x)**2+(a[1]-state.y)**2));
+ if(choices.length){release(e);[e.x,e.y]=choices[0];occupy(e);e.cool=1.2;continue}
+}
 if(distanceSq<1.96){if(!partyGuest()&&!modalOpen()){enemyOccupancy=null;beginBoss(e);return}if(e.cool<=0){e.attackAt=performance.now();
  {if(e.sprite==='mire-leprechaun'&&Math.random()<.4){mistCloud(e);(state.wounds??={}).sick=true}takeDamage(e.atk,e)}e.cool=1.2+Math.random()*.45;if(state.dead)break}}else if(Math.random()<patrolChance){
 const chasing=territoryChase(e,state,chaseRadius);
