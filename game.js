@@ -90,15 +90,23 @@ function crawlerIntro(page=state.introPage??0){
  if(page<3){surfaceCutscene(page,tag,line,()=>crawlerIntro(page+1),finish);return}
   dialogueFrame('The Underfloor AI',line,{aiHost:true,job:'Broadcast controller'},[{label:page===lines.length-1?'Enter the crawl':'Continue transmission',run:()=>page===lines.length-1?finish():crawlerIntro(page+1)},{label:'Skip introduction',run:finish}],tag+' · '+(page+1)+' / '+lines.length);
 }
+function wardrobeAllowed(run,safe){
+ return run.chapter==='mine'&&run.guildTrained===true&&!run.dead&&!run.cityInterior&&!!(run.hall||safe);
+}
+function wardrobeSelection(current,chosen){
+ const next={...current};
+ for(const [key,allowed] of Object.entries({shirt:shirtStyles,pants:pantsStyles,shoes:shoeStyles,shirtColor:clothingColors,pantsColor:clothingColors,shoeColor:clothingColors}))if(allowed.includes(chosen[key]))next[key]=chosen[key];
+ return next;
+}
 function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockHint();return}
-  const wardrobe=state.chapter==='mine';if(wardrobe&&!state.hall&&!sanctuaryAt(state.x,state.y)){notify('Change clothing inside a safe room.');return}
+  const wardrobe=state.chapter==='mine';if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight||partyEncounter)){notify('Change clothing inside a safe room.');return}
   const current=state.character||{race:'Human',skin:2,gender:'Nonbinary'};
   const choices=(list,value)=>list.map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('');
   const outfitChoices=(name,list,value)=>'<label>'+name+'<select name="'+name.toLowerCase().replace(' ','')+'">'+choices(list,value)+'</select></label>';
   const colorChoices=(name,value)=>outfitChoices(name,['Olive','Slate','Blue','Red','Tan','White','Black','Purple','Teal'],Math.max(0,clothingColors.indexOf(value)));
   showModal('<h2>Your crawler</h2><form id="creator"><label>Crawler name<input name="crawlerName" maxlength="24" placeholder="Crawler" autocomplete="off"></label><canvas id="look" width="192" height="84" aria-label="Front, side, and back hairstyle preview"></canvas><label>Race<select name="race" '+('disabled')+'>'+choices(ancestries,Math.max(0,ancestries.indexOf(current.race)))+'</select></label><label>Skin tone<select name="skin">'+choices(['Porcelain','Sand','Amber','Copper','Umber','Deep brown'],current.skin)+'</select></label><label>Gender<select name="gender" aria-label="Gender">'+choices(genders,genders.indexOf(current.gender))+'</select></label><label>Hairstyle<select name="hair" aria-label="Hairstyle">'+choices(hairStyles,Math.max(0,hairStyles.indexOf(current.hair)))+'</select></label>'+outfitChoices('Shirt',shirtStyles,Math.max(0,shirtStyles.indexOf(current.shirt)))+colorChoices('Shirt color',current.shirtColor)+outfitChoices('Pants',pantsStyles,Math.max(0,pantsStyles.indexOf(current.pants)))+colorChoices('Pants color',current.pantsColor||clothingColors[1])+outfitChoices('Shoes',shoeStyles,Math.max(0,shoeStyles.indexOf(current.shoes)))+colorChoices('Shoe color',current.shoeColor||clothingColors[6])+(state.chapter==='create'?'<p>Starting location: Pioneer Square, Seattle. Begin with clothing only. No gold, weapons or supplies.</p>':'')+'<button class="widebtn">'+(state.chapter==='create'?'Begin on the surface':'Save character')+'</button></form><button class="widebtn" data-campaign-menu>Campaign saves</button>');
   const form=$('#creator');
-  if(wardrobe){for(const key of ['crawlerName','skin','gender','hair'])form.elements[key].disabled=true;$('#modalBody h2').textContent='Safe-room wardrobe';}
+  if(wardrobe){for(const key of ['crawlerName','skin','gender','hair'])form.elements[key].disabled=true;$('#modalBody h2').textContent='Safe-room wardrobe';form.querySelector('button').textContent='Save clothing';form.insertAdjacentHTML('beforeend','<p id="wardrobeEffects" aria-live="polite"></p><button type="button" class="widebtn" id="wardrobeBack">Back to backpack</button>');$('#wardrobeBack').onclick=backpack;}
   form.elements.crawlerName.value=current.name||'';
   const selection=()=>({name:form.elements.crawlerName.value.trim().slice(0,24)||'Crawler',race:state.identityLocked?state.character.race:state.floor<4?'Human':current.race,skin:Number(form.elements.skin.value),gender:genders[form.elements.gender.value],hair:hairStyles[form.elements.hair.value],shirt:shirtStyles[form.elements.shirt.value],shirtColor:clothingColors[form.elements.shirtcolor.value],pants:pantsStyles[form.elements.pants.value],pantsColor:clothingColors[form.elements.pantscolor.value],shoes:shoeStyles[form.elements.shoes.value],shoeColor:clothingColors[form.elements.shoecolor.value]});
   function preview(){
@@ -106,10 +114,11 @@ function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockH
     g.clearRect(0,0,192,84);g.imageSmoothingEnabled=false;
     const chosen=selection();
     ['down','side','up'].forEach((dir,i)=>g.drawImage(crawlerPose(dir,0,chosen),i*64+2,2,60,80));
+    if(wardrobe)$('#wardrobeEffects').textContent=oddEquipmentReadout(wardrobeSelection(current,chosen));
   }
   form.onchange=preview;preview();
   form.onsubmit=e=>{
-    e.preventDefault();if(wardrobe&&(!state.hall&&!sanctuaryAt(state.x,state.y)))return;const chosen=selection();state.character=wardrobe?{...current,shirt:chosen.shirt,shirtColor:chosen.shirtColor,pants:chosen.pants,pantsColor:chosen.pantsColor,shoes:chosen.shoes,shoeColor:chosen.shoeColor}:chosen;
+    e.preventDefault();if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight||partyEncounter))return;const chosen=selection();state.character=wardrobe?wardrobeSelection(state.character,chosen):chosen;
     if(state.chapter==='create'){
       state.origin='Seattle, USA';state.gold=0;state.inventory=[];state.equipment={};state.chapter='surface';state.introPage=0;state.introComplete=false;persistCampaign();render();crawlerIntro(0);return;
     }
@@ -1188,7 +1197,7 @@ function hallInteract(){
     }
     showModal('<small>'+t.name+'</small><h2>'+t.object+'</h2><p>'+t.lore+'</p><p>'+detail+'</p>');return
   }
-  if(station.kind==='locker'){storageMenu(q);return}
+  if(station.kind==='locker'){showModal('<h2>Safe-room locker</h2>'+button('lockerStorage','Store or retrieve items')+button('lockerWardrobe','Change clothing')+button('lockerBack','Leave'));$('#lockerStorage').onclick=()=>storageMenu(q);$('#lockerWardrobe').onclick=showCreator;$('#lockerBack').onclick=closeModal;return}
   sanctuaryMenu(q);
 }
 function sanctuaryResidentVisual(p,now,reduced){
@@ -3934,7 +3943,8 @@ function presentBossEntrance(stage,battle,enemy,theme){
  if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
  setTimeout(()=>overlay.remove(),reduced?1100:1800);
 }
-function oddEquipmentFlags(){return {toe:quantity('odd-toe-ring')>0&&state.character?.shoes==='Barefoot',shield:quantity('odd-underwear')>0&&state.character?.shirt==='None'&&state.character?.pants==='Underwear'&&state.character?.shoes==='Barefoot'&&!state.equipment?.armor};}
+function oddEquipmentFlags(character=state.character){return {toe:quantity('odd-toe-ring')>0&&character?.shoes==='Barefoot'&&!state.equipment?.weapon,shield:quantity('odd-underwear')>0&&character?.shirt==='None'&&character?.pants==='Underwear'&&character?.shoes==='Barefoot'&&!state.equipment?.armor};}
+function oddEquipmentReadout(character=state.character){const flags=oddEquipmentFlags(character),lines=[];if(quantity('odd-toe-ring')>0)lines.push('Toe ring: '+(flags.toe?'ACTIVE · unarmed kicks +3 damage':'Inactive · bare feet and no weapon required'));if(quantity('odd-underwear')>0)lines.push('Underwear shield: '+(flags.shield?'ACTIVE · up to 8 damage once per encounter':'Inactive · underwear only, bare feet, no armor'));return lines.join(' | ')||'No clothing-dependent enchantments owned.';}
 // Persist the spent bit with the encounter; zero damage must not spend the shield.
 function underwearProtection(hit,eligible,spent){
  const absorbed=eligible===true&&!spent&&hit>0?Math.min(8,hit):0;
@@ -6767,7 +6777,7 @@ function outfitPanel(){
     const item=state.inventory.find(i=>i.id===state.equipment?.[slot]);
     return '<dt>'+label+'</dt><dd>'+safeAttr(item?.name||empty)+'</dd>';
   }).join('');
-  return '<section class="bag-outfit" aria-label="Equipped outfit"><button id="turnOutfit" aria-label="Rotate your crawler"><canvas id="bagCrawler" width="96" height="128"></canvas><small>↻ Rotate</small></button><dl><dt>Crawler</dt><dd>'+safeAttr(crawlerTitle())+'</dd>'+rows+'</dl></section>';
+  return '<section class="bag-outfit" aria-label="Equipped outfit"><button id="turnOutfit" aria-label="Rotate your crawler"><canvas id="bagCrawler" width="96" height="128"></canvas><small>↻ Rotate</small></button><dl><dt>Crawler</dt><dd>'+safeAttr(crawlerTitle())+'</dd>'+rows+'</dl></section><p class="muted">'+safeAttr(oddEquipmentReadout())+'</p>'+(wardrobeAllowed(state,sanctuaryAt(state.x,state.y))?button('bagWardrobe','Change clothing'):'');
 }
 function drawOutfit(){
   const canvas=$('#bagCrawler'),g=canvas.getContext('2d');
@@ -6876,7 +6886,7 @@ function backpack(){
     body='<div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
-  drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};
+  drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=showCreator;
   $$('[data-bag-section]').forEach(button=>button.onclick=()=>{bagSection=button.dataset.bagSection;bagPage=0;backpack()});
   $$('[data-gear]').forEach(button=>button.onclick=()=>{
     const slot=button.dataset.gear,current=state.inventory.find(i=>i.id===state.equipment?.[slot]);
