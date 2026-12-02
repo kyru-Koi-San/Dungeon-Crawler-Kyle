@@ -10,9 +10,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 71
+- 🔵 Implemented — verification outstanding: 77
 - 🟡 In development: 26
-- ⚪ Pending / not confirmed: 10
+- ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 22
 - Verified on current build: 24
 - Total tracked requirements: 153
@@ -25,7 +25,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
-- [ ] 01.07 ⚪ Pending / not confirmed — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [ ] 01.07 🔵 Implemented — verification outstanding — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
 
 ## 02. Character creation and customization
 
@@ -63,7 +63,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects
 - [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
-- [ ] 05.08 ⚪ Pending / not confirmed — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
+- [ ] 05.08 🔵 Implemented — verification outstanding — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
 
 ## 06. Enemy design and artificial intelligence
 
@@ -77,7 +77,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
-- [ ] 06.11 ⚪ Pending / not confirmed — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
+- [ ] 06.11 🔵 Implemented — verification outstanding — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 
 ## 07. Boss encounters and guardians
 
@@ -118,7 +118,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
-- [ ] 10.07 ⚪ Pending / not confirmed — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
+- [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -167,7 +167,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
-- [ ] 16.06 ⚪ Pending / not confirmed — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
+- [ ] 16.06 🔵 Implemented — verification outstanding — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 
 ## 17. Inventory, looting and equipment management
 
@@ -178,7 +178,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
-- [ ] 17.08 ⚪ Pending / not confirmed — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [ ] 17.08 🔵 Implemented — verification outstanding — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
@@ -452,3 +452,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enhancement/priority-survival-combat) before editing: commits c3e9296 and 64a7920 implement preliminary floor-one stats and weapon-specific menu/damage. Continue unique attack animations, action identity for kick-only bonuses, co-op validation, backpack combat interruption, safe-room wardrobe, conditional loot and playable staircase. Test before merging; do not treat preliminary commits as verified. Reconcile with latest main and other open PRs. Total scope: 151 master plus 10 mob-realism requirements.
 
 - Integration note: the master scope is now 153; the earlier 151 count above is historical. The main-only commit changed documentation, not game code. No item is promoted to verified without current-branch evidence.
+
+- Integration candidate `e358d0ec08306254514a53bb4aa46f837aedaa6c`: Node 22 and 24 each passed 72/72 with zero failures/skips ([CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46979110068)). Mobile browser run [46979099065](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46979099065) passed 20/28, failed 8/28 (four scenarios in each browser). Logs show timeouts waiting for removed `#descentContinue` and generic `[data-boss=attack]` controls. `c050262419d170487978cfb25ba79c85f534da61` updates smoke tests to assert direct playable descent and select punch, with explicit punch/kick/stomp availability checks. Existing victory, death, loot, save/reload and guild assertions retained; no game source changes. Browser rerun required before acceptance. Six stale pending P0 rows reclassified as implemented/verification outstanding based on code and Node evidence, not verified. Counts: 77 implemented, 26 development, 4 pending, 22 testing required, 24 previously verified, total 153. No production merge or deployment.
