@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.1)
+## Current counts (0.48.2)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.1
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.2
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -320,3 +320,13 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.48.0: d9301574344cc451e6673fac2a0fe2eae919d493 — six guardian-specific attack sprite pose sets, articulated limbs and weapon motion, staged idle/wind-up/strike/recovery animation integrated with existing counterattack presentation and cancellation guards. Full source syntax, 96 mocked sprite configurations, 12,240 drawing calls and phase sequence checks passed. Combat mechanics unchanged; browser visual alignment, actual rendering, deployment and iPhone gameplay acceptance outstanding. Next: physical boss arenas.
 
 - 0.48.1: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f — six floor-specific preferred guardian footprints, constant-time clear footprint checks, connected placement and smaller fallback layouts; arena floor art visible prior to combat. Source syntax and 72 synthetic layout cases passed, including original walkable tile preservation and entrance/center connectivity. Full seeded campaign generation, fallback edge cases, region interactions, existing save compatibility, mobile runtime and deployment acceptance outstanding. Next: physical guardian-specific architecture.
+
+- 0.48.2: 529d3f2463ed4f7fcace6def6a389f525b04b913 — six guardian-themed architecture palettes, central dais, entrance-aligned aisle, decorated perimeter walls and fixtures, oriented gate art with open/closed indicators. Syntax and 20,832 mocked architecture configurations (64,398 drawing calls) passed. Decorative only; no collision or map migration changes. Actual rendering, gate-state integration, save compatibility and full mobile acceptance pending. Next: anatomical creature variations and accessories.
+
+## Cross-chat coordination
+
+Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 stable IDs; the [mob realism supplement](MOB-REALISM-CHECKLIST.md) tracks 10 additional overlapping acceptance requirements. Report both counts (155 tracker entries, not 155 distinct features); do not combine progress percentages without a fresh audit. Check the current default branch and open pull requests before starting changes to avoid duplicate implementation. As of reconciliation, PR #2 (campaign regression coverage) and PR #3 (turn-based accumulated creature injuries) remain open and are not counted as merged. Next priorities: reconcile and verify those branches against main; inspect any separately reported arena obstacle work before duplicating it; finish anatomical variations, environment diversity, mob interaction, performance and full mobile/co-op acceptance. Do not mark a requirement verified solely on mocked drawing or isolated logic tests.
+
+- Cross-chat integration follow-up, build 0.48.2: PR #2 Node 22/24 CI passed; browser run 46828715156 failed 8 of 10 smoke cases on WebKit/Chromium. PR #3 Node failure log identifies missing supplies initialization in isolated balance harness and descent timing mismatch; no merge performed. Browser test maintenance committed to PR #2 branch at dd8f7999774e1d979d81a753f03e764ab2999af9: exercises mandatory prologue skip, entrance confirmation and hallway, Rowan introduction and induction, and installs guardian fixture after unload autosave. Test source syntax passed; rerun outcomes and browser runtime remain unverified. 25.03–25.06 remain open. Main game version unchanged; do not merge failing PRs blindly.
+
+- Cross-chat integration follow-up, build 0.48.2: regression PR #2 browser run 46834304105 improved to 8/10 passed (creation/save, joystick, surface/guild, offline reload in iPhone WebKit and Android Chromium). Both remaining tests fail at initial guardian HUD visibility; later combat/loot assertions were not reached. PR #2 commit e598ff9b96a991a6a777832070d36413ca1b66b0 factors HUD sync and calls it immediately on encounter start; syntax and six mocked HUD cases passed, new browser results pending. PR #3 commit 3a5b97e542b31eda1ba56e6e5f477d6527493289 extends accumulated injury rendering to guardian attack frames and hostile crawler sprites; syntax and 432 isolated rendering configurations (1,944 mocked fill operations) passed. Both branches remain unmerged; 06.03, 07.05 and 25.03–25.06 remain open. No main game version or counts changed.

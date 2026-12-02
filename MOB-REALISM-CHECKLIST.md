@@ -88,3 +88,5 @@ Turn-based scale commit: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3. Syntax and 6,
 Guardian attack sprite commit: d9301574344cc451e6673fac2a0fe2eae919d493. Six guardian pose sets and timed sprite switching integrated with existing attack effects. Syntax, 96 mocked sprite configurations and phase checks passed. Actual rendering, performance and gameplay testing pending. Next: physical boss arena expansion.
 
 Physical guardian arena expansion: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f. Six preferred arena sizes and connected placement with fallback layouts; syntax and 72 synthetic cases passed. Full campaign generation, fallback behavior and mobile visual acceptance pending. Next: physical room architecture.
+
+Guardian architecture commit: 529d3f2463ed4f7fcace6def6a389f525b04b913. Six themed room decorations and entrance orientation, with syntax and 20,832 mocked configurations passed. Actual browser rendering and full runtime acceptance pending. Next: anatomical creature variations and accessories.

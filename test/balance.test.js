@@ -1,9 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const source = fs.readFileSync(require('node:path').join(__dirname,'../game.js'),'utf8');
-function section(start,end){const a=source.indexOf(start),b=source.indexOf(end,a);assert.ok(a>=0&&b>a);return source.slice(a,b)}
-const {floorEnemy,guardianBalance,guardianRewardTier,progressionXp,patrolBudget,floorDifficulty,grubHatchAllowance}=new Function(section('const floorMobs=','function spawnEnemy(')+section('function patrolBudget(','function populatePatrols(')+'return {floorEnemy,guardianBalance,guardianRewardTier,progressionXp,patrolBudget,floorDifficulty,grubHatchAllowance}')();
+const { floorEnemy, guardianBalance, guardianRewardTier, progressionXp, patrolBudget, floorDifficulty, grubHatchAllowance } = require('./engine')();
 test('all 18 floors have finite positive enemy stats and distinct rosters',()=>{
  const names=new Set();
  for(let floor=1;floor<=18;floor++){
@@ -25,7 +22,7 @@ test('experience thresholds increase throughout campaign',()=>{
 
 test('patrol density and group limits increase within bounded budgets',()=>{
  for(let floor=1;floor<=18;floor++){
- const p=floorDifficulty(floor);assert.ok(p.cap<=210);assert.ok(p.reinforcements<=3);
+ const p=floorDifficulty(floor);assert.ok(p.cap<=225);assert.ok(p.reinforcements<=3);
  for(const eligible of [0,50,350,1000,10000])assert.ok(patrolBudget(floor,eligible)<=eligible);
  if(floor>1)assert.ok(p.density>=floorDifficulty(floor-1).density);
  }

@@ -6,6 +6,7 @@ const {test,expect}=require('@playwright/test');
    await page.locator('[name=crawlerName]').fill('Test Crawler');
    await page.locator('[name=hair]').selectOption({index:2});
    await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
    await expect(page.locator('#modal')).toBeHidden();
    await expect(page.locator('#game')).toBeVisible();
    const before=await page.locator('#coords').innerText();
@@ -24,6 +25,7 @@ const {test,expect}=require('@playwright/test');
 test('native touch joystick moves and resets after release',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
  await expect(page.locator('#modal')).toBeHidden();
  const joy=page.locator('#joystick'),knob=page.locator('#joyKnob');
  await expect(joy).toBeVisible();
@@ -45,24 +47,33 @@ test('native touch joystick moves and resets after release',async({page})=>{
 });
 
 test('surface to guild induction and backpack',async({page})=>{
- test.setTimeout(60000);
+ test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ // The surface threshold and entrance hallway are separate stages.
  await page.keyboard.down('ArrowDown');
- try{await expect.poll(async()=> (await saved()).chapter,{timeout:20000}).toBe('mine')}finally{await page.keyboard.up('ArrowDown')}
- await expect.poll(async()=>!!(await saved()).hall).toBe(true);
- if(await page.locator('#awardScreen').isVisible())await page.locator('#awardSkip').click();
+ try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
+ await page.locator('#surfaceEnter').click();
+ await page.locator('#descentContinue').click();
+ await expect.poll(async()=> (await saved()).chapter).toBe('descent');
+ await page.keyboard.down('ArrowDown');
+ try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
  for(let i=0;i<6;i++){
-  const h=(await saved()).hall;if(h.y<=4)break;
+  if(await page.locator('[data-conversation="0"]').isVisible())break;
   await page.keyboard.press('ArrowUp');
-  await expect.poll(async()=> (await saved()).hall.y).toBe(h.y-1);
+  await page.waitForTimeout(350);
  }
- await page.keyboard.press('e');
- for(let i=0;i<4;i++)await page.locator('#guildNext').click();
+ if(!await page.locator('[data-conversation="0"]').isVisible())await page.keyboard.press('e');
+ await expect(page.getByRole('button',{name:'Continue listening'})).toBeVisible();
+ for(let i=0;i<2;i++)await page.getByRole('button',{name:'Continue listening'}).click();
+ await page.getByRole('button',{name:'Thank you, Rowan'}).click();
+ for(let i=0;i<3;i++)await page.locator('[data-conversation="0"]').click();
+ await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
- if(await page.locator('#awardScreen').isVisible())await page.locator('#awardSkip').click();
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
  await page.locator('#packBtn').click();
  await expect(page.locator('[data-bag-section="general"]')).toBeVisible();
  await page.locator('[data-bag-section="boxes"]').click();
@@ -79,6 +90,7 @@ test('offline reload retains the created crawler',async({page,context})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.locator('[name=crawlerName]').fill('Offline Crawler');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:15000}).toBe(true);
  await context.setOffline(true);
@@ -94,15 +106,19 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
  await page.evaluate(()=>{
   const key='dck-final-save-v1',o=JSON.parse(localStorage.getItem(key));
   Object.assign(o.state,{floor:3,chapter:'mine',guildTrained:true,hall:null,x:5,y:5,hp:100,maxHp:100,power:22,armor:12,collapseLeft:900,arena:{x:6,y:3,w:6,h:6,gates:[]},sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:3,rivalFloor:3,hazardFloor:3,discoveryFloor:3,secretFloor:3,achievements:['Management Has Been Terminated','Getting stronger','Scavenger'],inventory:[]});
   o.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
   o.seen=o.tiles.map(row=>row.map(()=>true));
   o.entities=[{type:'enemy',name:'Pip, Keeper of the Cage',sprite:'goblin',small:true,boss:true,alive:true,x:7,y:5,hp:45,max:45,atk:12,armor:2,xp:100,balanceVersion:1,contents:[{id:'gold',qty:9}]}];
-  o.encounter=null;localStorage.setItem(key,JSON.stringify(o));
+  o.encounter=null;sessionStorage.setItem('dck-smoke-fixture',JSON.stringify(o));
  });
+ // Install the fixture at document start, after any previous page's unload autosave.
+ await page.addInitScript(()=>{const fixture=sessionStorage.getItem('dck-smoke-fixture');if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-smoke-fixture')}});
  await page.reload();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor)).toBe(3);
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#guardianWarning')).toBeVisible();
