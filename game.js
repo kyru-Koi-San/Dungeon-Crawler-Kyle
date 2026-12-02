@@ -1406,6 +1406,103 @@ function surfaceRuinedBlock(x,y){
  for(let i=0;i<8;i++){const ax=(x*11+y*7+i*13)%27,ay=18+(x*3+y*9+i*7)%11,w=3+i%5;R(ax,ay,w,3,i%2?'#77645a':'#565157');R(ax,ay+3,w,1,'#343238');}
  if(k===10)surfaceWreck(px,py,x+y);
 }
+const seattleDamageArt = new Map();
+const seattleDamageSites = [
+ {kind:'storefront', x:9, y:2, w:7, h:2},
+ {kind:'overturned', x:7, y:6, w:2, h:2},
+ {kind:'street-fault', x:9, y:11, w:7, h:2},
+ {kind:'overturned', x:30, y:21, w:2, h:2},
+ {kind:'street-fault', x:18, y:30, w:7, h:2}
+];
+
+function seattleDamageSprite(kind, width, height){
+ if(seattleDamageArt.has(kind))return seattleDamageArt.get(kind);
+ const art=document.createElement('canvas');
+ art.width=width;art.height=height;
+ const brush=art.getContext('2d');
+ const rect=(x,y,w,h,color)=>{
+  brush.fillStyle=color;
+  brush.fillRect(x,y,w,h);
+ };
+ const polygon=(points,color)=>{
+  brush.fillStyle=color;
+  brush.beginPath();
+  brush.moveTo(...points[0]);
+  for(const point of points.slice(1))brush.lineTo(...point);
+  brush.closePath();
+  brush.fill();
+ };
+ if(kind==='storefront'){
+  const facade=[[0,18],[22,18],[22,7],[75,7],[75,24],[106,29],[129,16],[163,12],[163,6],[207,6],[224,16],[224,54],[155,57],[120,54],[70,60],[0,55]];
+  polygon(facade,'#171b22');
+  brush.save();
+  brush.clip();
+  rect(0,22,224,34,'#594640');
+  for(let row=0;row<6;row++){
+   const y=20+row*6;
+   rect(0,y,224,1,'#342d31');
+   for(let x=row%2*6;x<224;x+=12)rect(x,y,1,6,'#473835');
+  }
+  for(const [x,w] of [[9,20],[41,25],[129,19],[158,22],[193,19]]){
+   rect(x-2,26,w+4,20,'#8a6c55');
+   rect(x,28,w,16,'#222a32');
+   rect(x+4,28,1,13,'#596166');
+   rect(x,35,w,1,'#4b4950');
+  }
+  polygon([[62,8],[100,3],[121,16],[118,34],[131,54],[99,59],[81,39]],'#1e2229');
+  polygon([[70,25],[90,29],[99,45],[88,48],[72,39]],'#766459');
+  polygon([[111,36],[135,49],[129,57],[106,50]],'#6f5a47');
+  brush.restore();
+  polygon([[0,46],[55,44],[70,52],[0,56]],'#3b2d2e');
+  polygon([[133,44],[213,38],[217,49],[136,53]],'#6a3935');
+  rect(146,44,55,1,'#c08b63');
+  for(let i=0;i<22;i++){
+   const x=(i*41)%220,y=48+(i*7)%13;
+   rect(x,y,3+i%5,2+i%3,i%2?'#76604e':'#3c373a');
+  }
+ }else if(kind==='overturned'){
+  polygon([[2,24],[23,13],[55,20],[63,40],[49,55],[5,46]],'#1b1f25');
+  brush.save();
+  brush.translate(32,31);
+  brush.rotate(-.36);
+  rect(-26,-11,51,25,'#402c2c');
+  rect(-23,-9,45,20,'#845851');
+  rect(-19,-7,32,15,'#36363e');
+  rect(-15,-4,24,3,'#9f8270');
+  rect(-4,-2,4,15,'#6e6460');
+  for(const x of [-20,13]){
+   rect(x,-15,8,8,'#14191e');
+   rect(x+2,-14,4,4,'#737776');
+   rect(x,9,8,7,'#171b22');
+  }
+  rect(19,2,4,4,'#c76a52');
+  rect(-25,1,4,3,'#b8a77c');
+  brush.restore();
+  for(let i=0;i<12;i++)rect((i*13)%60,42+(i*7)%18,2+i%3,1,i%2?'#8d9291':'#73604d');
+ }else{
+  const fault=[[0,18],[29,22],[52,35],[80,31],[111,45],[151,30],[181,33],[224,17],[224,23],[184,40],[152,38],[109,52],[77,39],[50,43],[27,28],[0,24]];
+  polygon(fault,'#1b1e26');
+  polygon([[27,28],[50,43],[77,39],[109,52],[152,38],[184,40],[211,29],[183,43],[152,42],[108,55],[78,43],[46,47]],'#68584e');
+  polygon([[51,35],[62,21],[79,14],[61,23],[55,36]],'#1b1e26');
+  polygon([[108,49],[94,61],[95,54],[105,45]],'#1b1e26');
+  polygon([[153,36],[168,56],[174,58],[160,34]],'#221e25');
+  for(let i=0;i<24;i++){
+   const x=(i*31)%220,y=24+(i*7)%30;
+   rect(x,y,2+i%4,1+i%2,i%3?'#69615a':'#3d3b40');
+  }
+ }
+ seattleDamageArt.set(kind,art);
+ return art;
+}
+
+function paintSeattleDamage(visible){
+ if(W<44)return;
+ for(const {kind,x,y,w,h} of seattleDamageSites){
+  if(!visible(x,y)&&!visible(x+w-1,y+h-1))continue;
+  ctx.drawImage(seattleDamageSprite(kind,w*TILE,h*TILE),x*TILE,y*TILE);
+ }
+}
+
 function surfaceTile(x,y,t){
   const px=x*TILE,py=y*TILE;
   const fill=(dx,dy,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(px+dx,py+dy,w,h)};
@@ -1850,6 +1947,7 @@ function surfaceAtmosphere(now,visible){
 }
 function drawSurfaceEncounters(visible){
  if(state.chapter!=='surface')return;
+ paintSeattleDamage(visible);
  paintSeattleLandmarks(visible,performance.now());
  for(const raw of surfaceEncounters()){const p=surfacePatrolPose(raw);if(!visible(p.x,p.y))continue;const x=Math.round(p.x*TILE),y=Math.round(p.y*TILE);
  if(p.id==='radio'){ctx.fillStyle='#151a20';ctx.fillRect(x+7,y+13,18,12);ctx.fillStyle='#687781';ctx.fillRect(x+9,y+15,14,7);ctx.fillStyle='#b8d7a3';ctx.fillRect(x+11,y+17,5,3);ctx.fillRect(x+21,y+3,1,12)}

@@ -380,3 +380,7 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - 0.48.3 verification (December 2, 2026): [main commit 3182502](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). **25.03** passed `npm test` on Node 24.22.3 (22/22), including JavaScript syntax, campaign engine regressions, the offline release shell and local WebSocket integration. **25.07** passed a live GitHub Pages check against the same commit. The 0.48.3 entry page, every service-worker precache URL and the worker script returned successfully and matched repository bytes (30/30). Physical iPhone, hosted relay and full campaign gameplay acceptance remain open.
 
 - 0.44.3 baseline blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
+
+### 0.48.5 Seattle street-art candidate
+
+- 01.04 and 03.02 gained an authored wall collapse spanning several tiles, overturned wrecks set back from the first path, and continuous fault lines in two streets. The three static artwork canvases are reused across frames. A reduced-motion iPhone 13 WebKit spot check showed the storefront at spawn, the overturned vehicle to the west and an uninterrupted fault line after walking south. No page exceptions occurred. Physical iPhone art acceptance remains open.
