@@ -5019,10 +5019,10 @@ function paintWallLight(px,py,x,y){
 function lightShade(distance,radius,local){
  return Math.max(0,Math.min(.36,(distance-radius*.45)*.055)-local*.24);
 }
-function paintFieldLighting(camX,camY,zoom,now){
+function paintFieldLighting(camX,camY,zoom,now,zoomY=zoom){
  creatureFrameLights=[];
  if(state.chapter!=='mine')return;
- const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
+ const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE));
  const torch=state.torchTurns>0,radius=torch?7:5,centerX=visualX??state.x,centerY=visualY??state.y;
  const profile=fieldLightProfile(state.floor),reduced=ambientMotion.matches,lights=[];
  // Match the deterministic fixture placement in drawTile; cap nearby sources.
@@ -6562,9 +6562,9 @@ function weatherParticle(kind,seed,time,reduced){
  if(kind==='mist')return {x:Math.floor(p*10),y:seed%19,w:12,h:3,alpha:.09*Math.sin(p*Math.PI)};
  return {x:Math.floor(p*20),y:Math.max(0,Math.floor(seed%19+3*Math.sin(p*6))),w:1,h:1,alpha:.22*Math.sin(p*Math.PI)};
 }
-function drawEnvironmentWeather(camX,camY,zoom,now){
+function drawEnvironmentWeather(camX,camY,zoom,now,zoomY=zoom){
  const kind=environmentWeather(state.chapter,state.floor);if(!kind||state.chapter==='surface'&&!state.introComplete)return;
- const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE));
+ const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE)),x1=Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)),y1=Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE));
  const color=({rain:'#9ab4c5',drip:'#92c2ca',embers:'#f1a35c',sparks:'#d5d6b1',mist:'#adc8d0',dust:'#b6a48a'})[kind],reduced=ambientMotion.matches;
  ctx.save();ctx.fillStyle=color;
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
@@ -6576,9 +6576,9 @@ function drawEnvironmentWeather(camX,camY,zoom,now){
  }
  ctx.restore();
 }
-function drawAmbient(camX,camY,zoom,now){
+function drawAmbient(camX,camY,zoom,now,zoomY=zoom){
  if(state.chapter!=='mine')return;
- const width=canvas.width/zoom,height=canvas.height/zoom,color=ambientColors[state.floor-1]||ambientColors[0];
+ const width=canvas.width/zoom,height=canvas.height/zoomY,color=ambientColors[state.floor-1]||ambientColors[0];
  const x0=Math.max(0,Math.floor(camX/TILE)),y0=Math.max(0,Math.floor(camY/TILE));
  const x1=Math.min(W,Math.ceil((camX+width)/TILE)),y1=Math.min(H,Math.ceil((camY+height)/TILE));
  const time=ambientMotion.matches?0:now*.001;
@@ -6598,6 +6598,25 @@ function drawAmbient(camX,camY,zoom,now){
  ctx.restore();
 }
 let cameraX=null,cameraY=null,cameraTime=0;
+// Fixed north-up, three-quarter overhead field projection. Simulation remains on square tiles.
+function explorationCamera(x,y,width,height,zoom,tileSize,chapter){
+ const tilt=chapter==='mine'||chapter==='surface'||chapter==='descent'?.84:1;
+ const scaleX=zoom,scaleY=zoom*tilt;
+ // Pixel-align the projected origin; the hero follows the interpolated walk position directly.
+ const camX=Math.round((x*tileSize+tileSize/2-width/(2*scaleX))*scaleX)/scaleX;
+ const camY=Math.round((y*tileSize+tileSize*.55-height*.54/scaleY)*scaleY)/scaleY;
+ return {camX,camY,scaleX,scaleY,width:width/scaleX,height:height/scaleY};
+}
+function paintDepthQueue(queue){queue.sort((a,b)=>a.y-b.y||a.order-b.order);for(const entry of queue)entry.paint()}
+function paintForegroundWall(x,y){
+ const px=x*TILE,py=y*TILE;
+ // A raised lip on south-side walls hides only the small area physically behind the wall.
+ ctx.fillStyle='#171b23';ctx.fillRect(px,py-8,TILE,8);
+ ctx.fillStyle='#64636a';ctx.fillRect(px,py-8,TILE,3);
+ ctx.fillStyle='#a49b86';ctx.fillRect(px,py-8,TILE,1);
+ ctx.fillStyle='#272c35';ctx.fillRect(px,py-4,TILE,3);
+}
+
 function drawFieldLoot(e){
  const x=e.x*TILE,y=e.y*TILE;
  ctx.save();ctx.translate(x,y);
@@ -6616,16 +6635,14 @@ function drawFieldLoot(e){
  }
  ctx.restore();
 }
-function draw(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now(),blend=1-Math.exp(-Math.max(0,now-cameraTime)/48);
-if(cameraX===null||Math.hypot(visualX-cameraX,visualY-cameraY)>2.5){cameraX=visualX;cameraY=visualY}
-else{cameraX+=(visualX-cameraX)*blend;cameraY+=(visualY-cameraY)*blend}
-cameraTime=now;
-let camX=cameraX*TILE-canvas.width/(2*zoom)+TILE/2,camY=cameraY*TILE-canvas.height/(2*zoom)+TILE/2;ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoom);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoom)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine')paintTileDepth(x,y)}}
-paintFieldLighting(camX,camY,zoom,now);
+function draw(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now();
+cameraX=visualX;cameraY=visualY;cameraTime=now;
+const {camX,camY,scaleY:zoomY}=explorationCamera(cameraX,cameraY,canvas.width,canvas.height,zoom,TILE,state.chapter);ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoomY);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine')paintTileDepth(x,y)}}
+paintFieldLighting(camX,camY,zoom,now,zoomY);
 drawRelay();
-drawAmbient(camX,camY,zoom,now);
-drawEnvironmentWeather(camX,camY,zoom,now);
-const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoom)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom&&fieldSight(x,y);
+drawAmbient(camX,camY,zoom,now,zoomY);
+drawEnvironmentWeather(camX,camY,zoom,now,zoomY);
+const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoomY)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom&&fieldSight(x,y);
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
  ctx.drawImage(sceneryArt,p.art*32,0,32,32,p.x*TILE,p.y*TILE,TILE,TILE);
@@ -6633,8 +6650,11 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
 }
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
-for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;if(e.type==='loot'&&e.alive){drawFieldLoot(e)}else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
- const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false);drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoom)%(canvas.height/zoom));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawHero(visualX,visualY);for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();}
+const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
+for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;enqueue(e.y+.84,()=>{if(e.type==='loot'&&e.alive)drawFieldLoot(e);else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)})}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
+ enqueue(py+.84,()=>{const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)})}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;enqueue(n.y+.84,()=>{ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)})}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])enqueue(state.wildAnimal.y+.84,()=>drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false));drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoomY)%(canvas.height/zoomY));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}enqueue(visualY+.84,()=>drawHero(visualX,visualY));for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;enqueue(p.y+.84,()=>{const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();})}
+if(state.chapter==='mine')for(let y=Math.max(1,viewTop);y<Math.min(H,viewBottom+1);y++)for(let x=Math.max(0,viewLeft);x<Math.min(W,viewRight+1);x++)if(tile(x,y)===2&&[1,3].includes(tile(x,y-1))&&visible(x,y)&&seen[y]?.[x])enqueue(y+.08,()=>paintForegroundWall(x,y));
+paintDepthQueue(depthQueue);
 for(const p of particles){
  if(!visible(p.x,p.y))continue;
  const x=p.x*TILE+16,y=p.y*TILE+16,t=Math.max(0,p.t),still=ambientMotion.matches;
@@ -6661,7 +6681,7 @@ for(const p of particles){
 if(state.chapter==='mine')for(let y=Math.max(0,viewTop);y<Math.min(H,viewBottom+1);y++)for(let x=Math.max(0,viewLeft);x<Math.min(W,viewRight+1);x++)if(!fieldSight(x,y)){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}
 ctx.restore();
 if(state.chapter==='mine'){
- const sx=(visualX*TILE+16-camX)*zoom,sy=(visualY*TILE+16-camY)*zoom;
+ const sx=(visualX*TILE+16-camX)*zoom,sy=(visualY*TILE+16-camY)*zoomY;
  const torch=state.torchTurns>0, flicker=ambientMotion.matches?1:1+.025*Math.sin(now/103)+.012*Math.sin(now/47);
  const radius=Math.max(65,Math.min(canvas.width,canvas.height)*(torch?.83:.58)*flicker);
  const shade=ctx.createRadialGradient(sx,sy,Math.min(32,radius*.2),sx,sy,radius);
@@ -6828,7 +6848,7 @@ function sizePlayfield(){
     const density=Math.min(1.5,window.devicePixelRatio||1);
     const width=Math.round(w*density),height=Math.round(h*density);
     if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
-    fieldZoom=density*(h<330?1.05:1.25);
+    fieldZoom=density*(h<330?1.12:1.32);
   }else{
     if(canvas.width!==960)canvas.width=960;if(canvas.height!==600)canvas.height=600;fieldZoom=2;
   }
