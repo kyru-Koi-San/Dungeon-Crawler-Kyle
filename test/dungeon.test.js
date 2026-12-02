@@ -14,8 +14,68 @@ test('inventory stack transfer and campaign save round trip',()=>{
  const a=engine();a.setup(4);a.generate();const q=a.snapshot(),item=a.canonicalDrop('cage-cleaver-3',3),sale=[];assert.equal(item.rank,3);q.state.inventory.push(item);assert.equal(a.moveStack(q.state.inventory,sale,item,2),true);assert.equal(item.qty,1);assert.equal(sale[0].qty,2);assert.equal(a.moveStack(q.state.inventory,sale,item,2),false);q.state.tradeInventory=sale;a.writeCampaign();a.setup(1);assert.equal(a.load(),true);const restored=a.snapshot();assert.equal(restored.state.floor,4);assert.equal(restored.state.inventory[0].qty,1);assert.equal(restored.state.tradeInventory[0].rank,3);assert.equal(restored.state.tradeInventory[0].qty,2);
 });
 
-test('all floor exits and guardian arenas are reachable through walkable terrain',()=>{
- const a=engine();for(let f=1;f<=18;f++){a.setup(f);a.generate();const q=a.snapshot(),queue=[[q.state.x,q.state.y]],visited=new Set([q.state.y*q.W+q.state.x]);for(let j=0;j<queue.length;j++){const [x,y]=queue[j];for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=x+dx,ny=y+dy,k=ny*q.W+nx;if(nx<0||nx>=q.W||ny<0||ny>=q.H||visited.has(k)||a.solid(nx,ny)||a.sanctuaryAt(nx,ny))continue;visited.add(k);queue.push([nx,ny])}}assert.ok(queue.some(([x,y])=>q.tiles[y][x]===3),'Floor '+f+' exit');const boss=q.entities.find(e=>e.boss);if(boss){assert.ok(visited.has(boss.y*q.W+boss.x),'Floor '+f+' guardian');const a=q.state.arena;assert.ok(a&&a.layoutVersion===2,'Floor '+f+' dedicated arena');assert.ok(a.w>=8&&a.h>=6,'Floor '+f+' minimum arena dimensions');assert.ok(boss.x>=a.x&&boss.x<a.x+a.w&&boss.y>=a.y&&boss.y<a.y+a.h,'Floor '+f+' guardian within arena');assert.equal(a.gates.length,1,'Floor '+f+' single gate');for(const g of a.gates){assert.equal(q.tiles[g.y][g.x],1);assert.ok(visited.has(g.y*q.W+g.x),'Floor '+f+' entrance reachable');}}}
+const adjacentTiles = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+
+function reachableOutdoorTiles(game, floor, blocked = new Set()) {
+ const {state, W, H} = floor;
+ const key = (x, y) => y * W + x;
+ const doors = new Set(state.sanctuaries.filter(shelter => shelter.door)
+  .map(({door}) => key(door.x, door.y)));
+ const visited = new Set([key(state.x, state.y)]);
+ const queue = [[state.x, state.y]];
+
+ for (let i = 0; i < queue.length; i++) {
+  const [x, y] = queue[i];
+  for (const [dx, dy] of adjacentTiles) {
+   const nx = x + dx, ny = y + dy, id = key(nx, ny);
+   if (nx < 0 || nx >= W || ny < 0 || ny >= H || visited.has(id) ||
+       doors.has(id) || blocked.has(id) || game.solid(nx, ny) || game.sanctuaryAt(nx, ny)) continue;
+   visited.add(id);
+   queue.push([nx, ny]);
+  }
+ }
+
+ return {has: (x, y) => visited.has(key(x, y)), tiles: queue};
+}
+
+test('18 floor exits, guardian fight positions and the Floor 4 guild are reachable', () => {
+ const game = engine();
+ for (let number = 1; number <= 18; number++) {
+  game.setup(number);
+  game.generate();
+  const floor = game.snapshot();
+  const {state, tiles, entities, W} = floor;
+  const guardian = entities.find(enemy => enemy.boss);
+  const blocked = new Set(guardian ? [guardian.y * W + guardian.x] : []);
+  const route = reachableOutdoorTiles(game, floor, blocked);
+  assert.ok(route.tiles.some(([x, y]) => tiles[y][x] === 3), 'Floor ' + number + ' exit');
+
+  if (number === 4) {
+   const guild = state.sanctuaries[0];
+   assert.ok(guild?.door && guild.room, 'Floor 4 identity guild');
+   const {door, room} = guild;
+   const dx = door.x < room.x ? -1 : door.x >= room.x + room.w ? 1 : 0;
+   const dy = door.y < room.y ? -1 : door.y >= room.y + room.h ? 1 : 0;
+   assert.ok(!game.solid(door.x, door.y), 'Floor 4 guild entrance is walkable');
+   assert.ok(route.has(door.x + dx, door.y + dy), 'Floor 4 guild entrance and return connect to the exit');
+  }
+
+  if (guardian) {
+   const arena = state.arena;
+   assert.equal(arena?.layoutVersion, 2, 'Floor ' + number + ' dedicated arena');
+   assert.ok(arena.w >= 8 && arena.h >= 6, 'Floor ' + number + ' minimum arena size');
+   const inside = (x, y) => x >= arena.x && x < arena.x + arena.w &&
+    y >= arena.y && y < arena.y + arena.h;
+   assert.ok(inside(guardian.x, guardian.y), 'Floor ' + number + ' guardian within arena');
+   assert.ok(route.tiles.some(([x, y]) => inside(x, y) &&
+    Math.hypot(x - guardian.x, y - guardian.y) <= 3), 'Floor ' + number + ' guardian encounter trigger');
+   assert.equal(arena.gates.length, 1, 'Floor ' + number + ' single gate');
+   for (const gate of arena.gates) {
+    assert.equal(tiles[gate.y][gate.x], 1);
+    assert.ok(route.has(gate.x, gate.y), 'Floor ' + number + ' arena entrance');
+   }
+  }
+ }
 });
 
 

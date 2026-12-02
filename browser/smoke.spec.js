@@ -86,6 +86,64 @@ test('surface to guild induction and backpack',async({page})=>{
  expect(errors).toEqual([]);
 });
 
+test('the generated Floor 4 guild registers an identity and returns to the path', async ({page}) => {
+ test.setTimeout(90000);
+ const game = require('../test/engine')();
+ game.setup(4);
+ game.generate();
+ const {state, tiles, seen, entities} = game.snapshot();
+ const {door, room} = state.sanctuaries[0];
+ const dx = door.x < room.x ? -1 : door.x >= room.x + room.w ? 1 : 0;
+ const dy = door.y < room.y ? -1 : door.y >= room.y + room.h ? 1 : 0;
+ const outside = {x: door.x + dx, y: door.y + dy};
+ Object.assign(state, outside, {rowanIntroduced: true, guildTrained: true});
+
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(save => {
+  const existing = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  save.state.character = existing.state.character;
+  sessionStorage.setItem('dck-floor-four-fixture', JSON.stringify(save));
+ }, {state, tiles, seen, entities, encounter: null});
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-floor-four-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-floor-four-fixture');
+ });
+ await page.reload();
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const enterKey = dx ? (dx > 0 ? 'ArrowLeft' : 'ArrowRight') : (dy > 0 ? 'ArrowUp' : 'ArrowDown');
+ await page.keyboard.press(enterKey);
+ await expect.poll(async () => (await readState()).hall?.index).toBe(0);
+ await page.getByRole('button', {name: /Skip announcement/}).click();
+ const begin = page.getByRole('button', {name: 'Begin identity registration'});
+ await page.keyboard.down('ArrowUp');
+ try {
+  await expect(begin).toBeVisible({timeout: 10000});
+ } finally {
+  await page.keyboard.up('ArrowUp');
+ }
+ await begin.click();
+ await expect(page.getByRole('heading', {name: 'Choose your new identity'})).toBeVisible();
+ await page.locator('#ascRace').selectOption('Elf');
+ await page.locator('#ascClass').selectOption('Ranger');
+ await page.getByRole('button', {name: 'Review selection'}).click();
+ await page.getByRole('button', {name: 'Confirm for this campaign'}).click();
+ await expect.poll(async () => (await readState()).identityLocked).toBe(true);
+
+ await page.keyboard.down('ArrowDown');
+ try {
+  await expect.poll(async () => (await readState()).hall, {timeout: 10000}).toBeNull();
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ expect(await readState()).toMatchObject({...outside, specialization: 'Ranger', character: {race: 'Elf'}});
+ await page.reload();
+ expect(await readState()).toMatchObject({identityLocked: true, specialization: 'Ranger', character: {race: 'Elf'}});
+});
+
 test('offline reload retains the created crawler',async({page,context})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.locator('[name=crawlerName]').fill('Offline Crawler');
