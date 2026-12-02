@@ -1528,10 +1528,18 @@ function chapterHUD(){
   const surface=state.chapter==='create'||state.chapter==='surface';
   $('#heroName').textContent=crawlerTitle();
   if(state.hall){
-    $('#roomName').textContent=sanctuaryWing()?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
-    $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(sanctuaryWing()?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
+    const wing=sanctuaryWing();
+    $('#roomName').textContent=wing?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
+    $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(wing?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
-    $('#goals').textContent=personalMenusLocked()?'Walk to the guild master and tap Interact.':(recapAvailable()?'TV RECAP LIVE · Approach the television at the upper right.':'West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.');
+    let goal='West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.';
+    if(personalMenusLocked())goal='Walk to the guild master and tap Interact.';
+    else if(recapAvailable()){
+      const direction=state.hall.wing==='lounge'?'Use the television at the north wall.':
+        wing?'Return south to the main hall to watch the recap.':'Use the television at the upper right or enter the north lounge.';
+      goal='TV RECAP LIVE · '+direction;
+    }
+    $('#goals').textContent=goal;
     return;
   }
   if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#collapseClock').textContent='OFF AIR';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}

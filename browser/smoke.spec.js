@@ -86,6 +86,85 @@ test('surface to guild induction and backpack',async({page})=>{
  expect(errors).toEqual([]);
 });
 
+test('a safe-room recap opens on time and survives reload', async ({page}) => {
+ test.setTimeout(90000);
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-recap-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-recap-fixture');
+ });
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  const guild = {x: 11, y: 10, door: {x: 11, y: 8}, room: {x: 9, y: 9, w: 5, h: 4}};
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
+   x: guild.x, y: guild.y, collapseLeft: 307, arena: null, safe: null,
+   hall: {index: 0, x: 6, y: 3, wing: 'lounge', returnX: 11, returnY: 7},
+   sanctuaries: [guild], scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
+   hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [];
+  save.encounter = null;
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ const television = page.getByRole('button', {name: 'Interact: Watch TV'});
+ await television.click();
+ await expect(page.locator('#toast')).toContainText('TV standby');
+ await expect(page.locator('#rivalScene')).toHaveCount(0);
+
+ const liveLounge = 'TV RECAP LIVE · Use the television at the north wall.';
+ await expect(page.locator('#goals')).toHaveText(liveLounge, {timeout: 15000});
+ const broadcastNotices = state => state.feed.filter(line => line.s.includes('Five minutes until collapse.')).length;
+ const live = await readState();
+ expect(live.recapAlertFloor).toBe(1);
+ expect(broadcastNotices(live)).toBe(1);
+ await television.click();
+ await expect(page.locator('#rivalScene')).toBeVisible();
+ const firstEpisode = (await readState()).season.episodes['1'];
+ expect(firstEpisode.fans).toBeGreaterThan(0);
+ await page.getByRole('button', {name: 'Return to your crawl'}).click();
+
+ await page.reload();
+ await expect(page.locator('#goals')).toHaveText(liveLounge);
+ await television.click();
+ await expect(page.locator('#rivalScene')).toBeVisible();
+ const reopened = await readState();
+ expect(reopened.season.episodes['1']).toEqual(firstEpisode);
+ expect(broadcastNotices(reopened)).toBe(1);
+ await page.getByRole('button', {name: 'Return to your crawl'}).click();
+
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state.hall, {wing: 'dorm', x: 6, y: 7});
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ await expect(page.locator('#goals')).toContainText('Return south to the main hall');
+ await expect(television).toHaveCount(0);
+
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {hall: null, x: 5, y: 5});
+  sessionStorage.setItem('dck-recap-fixture', JSON.stringify(save));
+ });
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect(page.locator('#objective')).toContainText('TV RECAP LIVE');
+ await expect(television).toHaveCount(0);
+ await expect(page.locator('#rivalScene')).toHaveCount(0);
+});
+
 test('offline reload retains the created crawler',async({page,context})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.locator('[name=crawlerName]').fill('Offline Crawler');
