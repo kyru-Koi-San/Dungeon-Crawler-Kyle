@@ -5046,6 +5046,16 @@ function paintWallLight(px,py,x,y){
  else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
  ctx.restore();
 }
+function wallFixtureReach(from,to,open){
+ const dx=to.x-from.x,dy=to.y-from.y,d=Math.abs(dx)+Math.abs(dy);
+ if(d<1||d>2||!open(to.x,to.y))return false;
+ if(d===1)return true;
+ if(dx&&dy)return open(from.x+dx,from.y)&&open(from.x,from.y+dy);
+ return open(from.x+Math.sign(dx),from.y+Math.sign(dy));
+}
+function torchReaches(x,y){
+ return Math.hypot(x-state.x,y-state.y)<=7&&crawlerSight(state,{x,y},7,false,sightOpaque);
+}
 function lightShade(distance,radius,local){
  return Math.max(0,Math.min(.36,(distance-radius*.45)*.055)-local*.24);
 }
@@ -5057,16 +5067,16 @@ function paintFieldLighting(camX,camY,zoom,now,zoomY=zoom){
  const profile=fieldLightProfile(state.floor),reduced=ambientMotion.matches,lights=[];
  // Match the deterministic fixture placement in drawTile; cap nearby sources.
  for(let y=Math.max(0,y0-2);y<Math.min(H,y1+2);y++)for(let x=Math.max(0,x0-2);x<Math.min(W,x1+2);x++){
-  if(!seen[y]?.[x]||tile(x,y)!==2||Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1<=.91)continue;
+  if(!seen[y]?.[x]||!fieldSight(x,y)||tile(x,y)!==2||Math.abs(Math.sin(x*12.9898+y*78.233)*43758.5453)%1<=.91)continue;
   lights.push({x,y,pulse:fieldLightPulse(now,x,y,reduced)});
  }
  lights.sort((a,b)=>Math.hypot(a.x-centerX,a.y-centerY)-Math.hypot(b.x-centerX,b.y-centerY));lights.length=Math.min(lights.length,12);
  creatureFrameLights=lights;
  ctx.save();
  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-  if(!seen[y]?.[x]||tile(x,y)!==1)continue;
+  if(!seen[y]?.[x]||!fieldSight(x,y)||tile(x,y)!==1)continue;
   let local=0;for(const l of lights){const dx=x-l.x,dy=y-l.y,d=Math.abs(dx)+Math.abs(dy);if(d>2)continue;
-   if(d===2&&!(dx&&dy?(tile(l.x+dx,l.y)===1||tile(l.x,l.y+dy)===1):tile(l.x+Math.sign(dx),l.y+Math.sign(dy))===1))continue;
+   if(!wallFixtureReach(l,{x,y},(a,b)=>!sightOpaque(a,b)))continue;
    local=Math.max(local,(1-d/3)*l.pulse);
   }
   const distance=Math.hypot(x-centerX,y-centerY),shade=lightShade(distance,radius,local);
@@ -5075,7 +5085,7 @@ function paintFieldLighting(camX,camY,zoom,now,zoomY=zoom){
  }
  if(torch){
   const size=radius*TILE*2,px=centerX*TILE+16,py=centerY*TILE+16;
-  ctx.beginPath();for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(seen[y]?.[x]&&tile(x,y)===1&&Math.hypot(x-centerX,y-centerY)<=radius)ctx.rect(x*TILE,y*TILE,TILE,TILE);
+  ctx.beginPath();for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(seen[y]?.[x]&&tile(x,y)===1&&torchReaches(x,y))ctx.rect(x*TILE,y*TILE,TILE,TILE);
   ctx.clip();ctx.globalAlpha=fieldLightPulse(now,0,0,reduced);ctx.drawImage(fieldLightArt('#eeb56e'),px-size/2,py-size/2,size,size);
  }
  ctx.restore();
@@ -6527,11 +6537,11 @@ function creatureLightSample(x,y,now){
  for(const l of creatureFrameLights){
   const dx=x-l.x,dy=y-l.y,d=Math.abs(dx)+Math.abs(dy);
   if(d>2)continue;
-  if(d===2&&!(dx&&dy?(tile(l.x+dx,l.y)===1||tile(l.x,l.y+dy)===1):tile(l.x+Math.sign(dx),l.y+Math.sign(dy))===1))continue;
+  if(!wallFixtureReach(l,{x,y},(a,b)=>!sightOpaque(a,b)))continue;
   const v=(1-d/3)*l.pulse;if(v>strongest){strongest=v;sx=l.x;sy=l.y}
  }
  const distance=Math.hypot(x-cx,y-cy),radius=state.torchTurns>0?7:5;
- if(state.torchTurns>0&&distance<radius){
+ if(state.torchTurns>0&&distance<radius&&torchReaches(x,y)){
   const v=(1-distance/radius)*fieldLightPulse(now,0,0,reduced);
   if(v>strongest){strongest=v;sx=cx;sy=cy}
  }
@@ -6629,7 +6639,7 @@ const ambientColors=['#c6b08a','#80c5b9','#c1a477','#8fbce1','#a69ac9','#e2a86b'
 function paintRaisedWall(x,y,seed){
  const px=x*TILE,py=y*TILE,R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(px+a,py+b,w,h)};
  const exposed=tile(x,y+1)===1||tile(x,y+1)===3;
- if(tile(x,y-1)===0){R(0,-8,32,8,'#30343b');R(0,-8,32,2,'#8b8575');R(0,-3,32,3,'#1c2027')}R(0,0,32,3,'#d2c6a83b');R(0,3,32,2,'#161a21aa');
+ if(tile(x,y-1)===0){paintWallCrown(ctx,px,py,floorArchitecture[(state.floor-1)%18][0],Math.floor(seed*12))}R(0,0,32,3,'#d2c6a83b');R(0,3,32,2,'#161a21aa');
  if(exposed){R(0,8,32,24,'#14192360');for(let row=0;row<3;row++){const y0=9+row*7;R(0,y0,32,1,'#10141bdd');R(0,y0+1,32,1,'#b5aa8c28');for(let k=0;k<3;k++)R((k*12+(row%2)*6)%32,y0+1,1,6,'#10141ba8')}R(0,30,32,2,'#10141be6');}
  if(tile(x-1,y)!==2){R(0,3,2,29,'#c4b69b42');R(2,5,2,27,'#11151b7a')}
  if(tile(x+1,y)!==2)R(29,4,3,28,'#10141b95');
@@ -6708,13 +6718,25 @@ function explorationCamera(x,y,width,height,zoom,tileSize,chapter){
  return {camX,camY,scaleX,scaleY,width:width/scaleX,height:height/scaleY};
 }
 function paintDepthQueue(queue){queue.sort((a,b)=>a.y-b.y||a.order-b.order);for(const entry of queue)entry.paint()}
+function wallCapProfile(kind){
+ if(['water','lock','channel'].includes(kind))return ['#172c33','#3c6266','#86aaa5','rib'];
+ if(['rail','circuit','copper','furnace','platform'].includes(kind))return ['#20252a','#55575c','#a99c7d','bolt'];
+ if(['archive','plank'].includes(kind))return ['#262321','#6a5540','#a4906b','plank'];
+ if(['mirror','watch','tribunal','bell'].includes(kind))return ['#262a38','#555b70','#a6aab9','inlay'];
+ return ['#171b23','#64636a','#a49b86','stone'];
+}
+function paintWallCrown(g,px,py,kind,variant){
+ const [dark,mid,light,detail]=wallCapProfile(kind);
+ const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(px+x,py+y,w,h)};
+ R(0,-8,32,8,dark);R(0,-8,32,3,mid);R(0,-8,32,1,light);R(0,-4,32,2,mid);
+ if(detail==='bolt'){for(const x of [4,27]){R(x,-7,2,2,dark);R(x,-7,1,1,light)}}
+ else if(detail==='rib'){for(let x=4;x<32;x+=8)R(x,-7,1,5,light)}
+ else if(detail==='plank'){R(10,-7,1,5,dark);R(22,-7,1,5,dark)}
+ else if(detail==='inlay'){R(4,-5,24,1,light)}
+ else{R(variant%2?12:19,-7,1,5,dark);R(3+variant%5,-6,4,1,light)}
+}
 function paintForegroundWall(x,y){
- const px=x*TILE,py=y*TILE;
- // A raised lip on south-side walls hides only the small area physically behind the wall.
- ctx.fillStyle='#171b23';ctx.fillRect(px,py-8,TILE,8);
- ctx.fillStyle='#64636a';ctx.fillRect(px,py-8,TILE,3);
- ctx.fillStyle='#a49b86';ctx.fillRect(px,py-8,TILE,1);
- ctx.fillStyle='#272c35';ctx.fillRect(px,py-4,TILE,3);
+ paintWallCrown(ctx,x*TILE,y*TILE,floorArchitecture[(state.floor-1)%18][0],(x+y)%12);
 }
 
 function drawFieldLoot(e){
