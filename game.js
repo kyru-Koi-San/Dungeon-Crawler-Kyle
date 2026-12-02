@@ -6553,8 +6553,16 @@ function paintCreatureShadow(x,y,w,h,light){
  }
  ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(x,y,w*.26,Math.max(2,Math.min(6,h*.09)),0,0,Math.PI*2);ctx.fill();ctx.restore();
 }
-function drawEnemy(e){
-  const now=performance.now(),base=enemySprite(e),rat=base==='sewer-rat',spider=base.includes('spider');
+function safeCreatureInterpolation(from,to,walkable){
+ const dx=to.x-from.x,dy=to.y-from.y,distance=Math.hypot(dx,dy);
+ if(distance>1.65)return false;
+ // Do not cut a corner after rapid consecutive turns or reveal a hidden origin.
+ if(Math.abs(dx)>.04&&Math.abs(dy)>.04)return false;
+ for(let i=0;i<=4;i++){const p=i/4;if(!walkable(Math.round(from.x+dx*p),Math.round(from.y+dy*p)))return false}
+ return true;
+}
+function prepareEnemyPose(e,now=performance.now()){
+  const base=enemySprite(e),rat=base==='sewer-rat',spider=base.includes('spider');
   let m=enemyMotion.get(e);
   if(!m){
     m={x:e.x,y:e.y,fromX:e.x,fromY:e.y,start:now,duration:1,cycles:0,phase:0,facing:1,hp:e.hp,hit:-Infinity};
@@ -6565,14 +6573,20 @@ function drawEnemy(e){
     const dx=e.x-pose.x,dy=e.y-pose.y,distance=Math.hypot(dx,dy);
     if(e.x!==m.x)m.facing=e.x>m.x?1:-1;
     m.x=e.x;m.y=e.y;m.start=now;
-    m.fromX=distance>3?e.x:pose.x;m.fromY=distance>3?e.y:pose.y;
+    const smooth=safeCreatureInterpolation(pose,e,(x,y)=>!solid(x,y)&&fieldSight(x,y));
+    m.fromX=smooth?pose.x:e.x;m.fromY=smooth?pose.y:e.y;
     m.phase=pose.phase%1;
-    m.duration=distance>3?1:Math.max(90,Math.min(380,distance*(rat?210:spider?255:290)));
-    m.cycles=distance>3?0:distance*(rat?1.5:spider?1:.5);
+    m.duration=!smooth?1:Math.max(90,Math.min(380,distance*(rat?210:spider?255:290)));
+    m.cycles=!smooth?0:distance*(rat?1.5:spider?1:.5);
     pose=sampleEnemyStep(m,now);
   }
+  if(!fieldSight(Math.round(pose.x),Math.round(pose.y))){m.fromX=m.x=e.x;m.fromY=m.y=e.y;m.start=now;m.duration=1;m.cycles=0;pose=sampleEnemyStep(m,now)}
   if(e.hp<m.hp)m.hit=now;
   m.hp=e.hp;
+  return {now,base,rat,spider,m,pose};
+}
+function drawEnemy(e,prepared=prepareEnemyPose(e)){
+ const {now,base,rat,spider,m,pose}=prepared;
   const x=pose.x*TILE+16,y=pose.y*TILE+27;
   const strike=Math.max(0,1-(now-(e.attackAt??-1000))/180);
   const {w,h}=creatureRenderSize(e);
@@ -6594,9 +6608,9 @@ function drawEnemy(e){
   const hitAge=now-m.hit,hitFlash=hitAge<120;
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
   ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,enemyArtFilter(e)),light);
-  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true,e):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true,e):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true,e):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='sewer-rat'?realisticRatArt(e,frame,true):!e.boss&&strike>0&&base==='goblin'?realisticGoblinArt(e,frame,true):!e.boss&&strike>0&&base==='pack-llama'?realisticLlamaArt(e,frame,true):!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true,e):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true,e):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true,e):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e),light);ctx.drawImage(detailedCreatureArt(e,original),-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
-    const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
+    const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale((base==='mire-leprechaun'?m.facing:1)*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
   }else if(row>=0&&mobWalkAtlas.complete&&mobWalkAtlas.naturalWidth){
     ctx.drawImage(mobWalkAtlas,frame*64,row*64,64,64,-w/2,-2-h+TILE*.18,w,h);
@@ -6761,7 +6775,7 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
 }
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintBreakable(p);
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
-for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x])continue;enqueue(e.y+.84,()=>{if(e.type==='loot'&&e.alive)drawFieldLoot(e);else if(e.type==='enemy'&&e.alive)drawEnemy(e);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)})}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
+for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x]){if(e.type==='enemy')enemyMotion.delete(e);continue}const prepared=e.type==='enemy'&&e.alive?prepareEnemyPose(e,now):null;enqueue((prepared?.pose.y??e.y)+.84,()=>{if(e.type==='loot'&&e.alive)drawFieldLoot(e);else if(e.type==='enemy'&&e.alive)drawEnemy(e,prepared);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)})}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
  enqueue(py+.84,()=>{const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)})}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;enqueue(n.y+.84,()=>{ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)})}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])enqueue(state.wildAnimal.y+.84,()=>drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false));drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoomY)%(canvas.height/zoomY));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawCrawlerFollowers(visualX,visualY,enqueue);if(state.pet&&!orphanedPet()){const pet=petPosition(visualX,visualY);if(pet&&fieldSight(Math.round(pet.x),Math.round(pet.y)))enqueue(pet.y+.75,()=>drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing))}enqueue(visualY+.84,()=>drawHero(visualX,visualY,false));for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;enqueue(p.y+.84,()=>{const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();})}
 if(state.chapter==='mine')for(let y=Math.max(1,viewTop);y<Math.min(H,viewBottom+1);y++)for(let x=Math.max(0,viewLeft);x<Math.min(W,viewRight+1);x++)if(tile(x,y)===2&&[1,3].includes(tile(x,y-1))&&visible(x,y)&&seen[y]?.[x])enqueue(y+.08,()=>paintForegroundWall(x,y));
 paintDepthQueue(depthQueue);
