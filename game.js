@@ -792,7 +792,7 @@ function onAir(){
 // Register every corpse before counting living grubs.
 // A single earned recovery cache, never starting equipment or an automatic grant.
 function seedFirstFloorRecovery(run,enemy){
- if(run.floor!==1||run.chapter!=='mine'||run.firstFloorRecoveryAwarded||run.kills>0||enemy.boss||enemy.localBoss||enemy.chief||enemy.hostileCrawler||enemy.type!=='enemy'||enemy.hp>0)return false;
+ if(run.floor!==1||run.chapter!=='mine'||run.firstFloorRecoveryAwarded||enemy.boss||enemy.localBoss||enemy.chief||enemy.hostileCrawler||enemy.type!=='enemy'||enemy.hp>0)return false;
  const contents=enemy.contents??=[{id:'gold',qty:5}];
  for(const id of ['dock-knife-1','tonic'])if(!contents.some(item=>item.id===id))contents.push({id,qty:1});
  run.firstFloorRecoveryAwarded=true;return true;
