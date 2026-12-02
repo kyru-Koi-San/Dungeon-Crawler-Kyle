@@ -3756,7 +3756,7 @@ function encounterScreen(spellMenu=false){
   if(enemy.boss)moves.push(['trap',battle.trapUsed?'Trap spent':'Spring trap']);
   if(spellMenu)moves.splice(0,moves.length,...prepared().map(id=>[id,moveName(id)+' · '+abilityCost(id)+' MP']),['back','Back']);
   showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'Incoming: '+bossIntent(battle)+'</small><div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>'<button class="duel-command" data-boss="'+id+'" '+((techniques[id]&&state.mp<abilityCost(id))||(id==='mend'&&state.hp===state.maxHp&&!conditionText())||(id==='trap'&&battle.trapUsed)||(id==='heal'&&!quantity('tonic'))?'disabled':'')+'><i aria-hidden="true">'+(({attack:'⚔',guard:'⬟',heal:'✚',retreat:'↗',spells:'✧',trap:'⌖',back:'‹'})[id]||'✦')+'</i><span>'+label+'</span></button>').join('')+'</div></div>');
-  $('#duelHero').src=crawlerPose('side',0).toDataURL();if(enemy.hostileCrawler&&enemy.profile)$ ('.fighter.opponent img').src=crawlerPose('side',0,enemy.profile,enemy.profile.gear).toDataURL();
+  $('#duelHero').src=crawlerPose('side',0).toDataURL();if(enemy.hostileCrawler&&enemy.profile)$ ('.fighter.opponent img').src=duelCreatureArt(enemy,crawlerPose('side',0,enemy.profile,enemy.profile.gear)).toDataURL();
   const stage=$('.duel-stage');for(const [i,a] of recruitedCrawlers().filter(a=>!allyCaptive(a)).entries()){const img=document.createElement('img');img.className='duel-crawler-ally';img.dataset.role=a.role;img.dataset.allyId=String(a.id);img.src=crawlerPose('side',0,a.profile,allyLook(a)).toDataURL();img.alt=a.profile.name;img.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:2%;width:42px;height:56px;image-rendering:pixelated;z-index:3;pointer-events:none';styleCompanionPose(img,a.hp,a.maxHp);stage.appendChild(img);const tag=document.createElement('span');tag.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:1%;font-size:9px;color:#e9ddc1;text-shadow:1px 1px #151219;z-index:4;pointer-events:none';tag.textContent=a.hp<=0?'DOWN':a.hp+'/'+a.maxHp;stage.appendChild(tag)}const pet=readyPet()||(!orphanedPet()&&state.pet?.crawler&&petStats()?{p:state.pet,stats:petStats()}:null);if(pet){const portrait=document.createElement('canvas');portrait.width=32;portrait.height=32;portrait.className='duel-companion';portrait.setAttribute('aria-label','Companion crawler');portrait.style.cssText='position:absolute;left:9%;bottom:9%;width:56px;height:56px;image-rendering:pixelated;pointer-events:none;z-index:3';drawAnimal(pet.p.species,0,0,true,false,portrait.getContext('2d'));styleCompanionPose(portrait,pet.p.hp,pet.stats.maxHp);stage.appendChild(portrait);const info=document.createElement('p');info.textContent=(pet.p.name||animalNames[pet.p.species])+' · '+pet.p.hp+'/'+pet.stats.maxHp+' HP · Attack '+pet.stats.power;stage.after(info)}if(allies.length){
  const roster=document.createElement('div');roster.className='group-roster enemy-target-roster';
  const select=ally=>{if(animatingTurn||bossFight!==battle||!ally.alive||battle.hostChoice||Object.keys(battle.partyActions||{}).length||ally===battle.e)return;battle.group=battle.group.filter(i=>entities[i]!==ally);battle.group.push(entities.indexOf(battle.e));battle.e=ally;persistCampaign();encounterScreen(spellMenu)};
@@ -3768,7 +3768,7 @@ function encounterScreen(spellMenu=false){
   if(i===0)continue;
   const unit=document.createElement('button');unit.type='button';unit.className='duel-extra-enemy';unit.setAttribute('aria-label','Target '+foe.name);unit.style.setProperty('--enemy-x',String(52+((i-1)%2)*24)+'%');unit.style.setProperty('--enemy-y',String(i<=2?9:42)+'%');unit.style.zIndex=String(i<=2?5:2);
   const img=document.createElement('img');img.alt=foe.name;
-  if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?duelCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
+  if(foe.hostileCrawler&&foe.profile)img.src=duelCreatureArt(foe,crawlerPose('side',0,foe.profile,foe.profile.gear)).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?duelCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
   sizeDuelCreature(img,foe,true,true);
   const hp=document.createElement('span');hp.className='extra-enemy-hp';hp.textContent=foe.hp+'/'+foe.max;unit.append(img,hp);unit.onclick=()=>select(foe);stage.appendChild(unit);
  }
@@ -4010,7 +4010,7 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
     const p=Math.max(0,(now-started)/duration);
     if(p>=1){img.src=original;return}
     const pose=guardianAttackPose(p),frame=pose===2?2:0,key=pose+'/'+frame;
-    if(!frames.has(key)){const art=guardianSprite(floor,frame,pose);if(art)frames.set(key,art.toDataURL())}
+    if(!frames.has(key)){const art=guardianSprite(floor,frame,pose);if(art)frames.set(key,duelCreatureArt(enemy,art).toDataURL())}
     const src=frames.get(key);if(src&&img.src!==src)img.src=src;
     requestAnimationFrame(tick);
    };requestAnimationFrame(tick);
@@ -5964,6 +5964,7 @@ function sampleEnemyStep(m,now){
 }
 function creatureInjuryProfile(e){
  const base=enemySprite(e);
+ if(e.hostileCrawler)return {color:'#c77965',dark:'#713f39',motion:'recoil'};
  if(/drone|golem|automaton/.test(base))return {color:'#e7bd70',dark:'#514539',motion:'jolt'};
  if(/skeleton|bone/.test(base))return {color:'#ded6bd',dark:'#706b60',motion:'jolt'};
  if(/wraith|ghost|specter|phantom/.test(base))return {color:'#b9d8f0',dark:'#566786',motion:'drift'};
