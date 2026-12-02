@@ -76,3 +76,5 @@ Creature death source commit: 66f1881ccd37b6a95dc14aa3108832aeab464845. Nine dea
 Creature scale source commit: 7d0c6cabc8d5b28106f2f52dc26d945a220b317e. Species-specific overworld dimensions, matching corpse dimensions and proportional shadows/health bars. Turn-based scale, syntax, clipping, mobile rendering and deployment verification pending. Next: shadows and dynamic lighting.
 
 Creature lighting source commit: fda78e1fc98dfa94eedab01f0b5682ac7b3d6f1d. Full committed source syntax and 2,312 isolated lighting samples plus fixture obstruction and direction checks passed. Browser canvas filter compatibility, mobile visual acceptance and full runtime remain pending. Next: individual creature physical variations.
+
+Individual appearance source commit: 55862c724bbe20881522cf194458c94de28962a0. Syntax and 1,000 isolated appearance stability checks passed, 284 distinct profiles sampled. Actual save/load, co-op synchronization, Safari filters and visual acceptance pending. Next: guardian-specific attack presentation and authored creature details.
