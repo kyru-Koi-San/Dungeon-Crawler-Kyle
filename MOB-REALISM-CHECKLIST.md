@@ -52,3 +52,5 @@ Beast source commit: 34d3716e57742600a14f1cac0c32622aad98d5f3. Mire toad, blackw
 Drone source commit: 0b5a0b4f23db010c64d807c7f552f54ca99dbcc1. Signal and Beacon drones use distinct 96x96 chassis, twelve cached hovering poses, animated turbines, thruster exhaust and overworld energy charge poses. Render-clock animation honors reduced motion. Runtime and visual acceptance pending.
 
 Golem source commit: aee84d24689d7cb37434883ed16e52ddb3118722. Copper and Judgment golems use distinct 96x96 armored sprites, twelve cached walking poses, articulated pistons, luminous cores and overworld smash poses. Runtime and visual acceptance pending.
+
+Automaton source commit: e4aa3450e7dddf32d35411d3bfb0f57e1f902274. Ticket and Resonance automatons use distinct 96x96 mechanical skeletons, twelve cached walking poses, exposed rotating gears, articulated joints and overworld energy attack poses. Runtime and visual acceptance pending.
