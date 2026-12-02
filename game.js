@@ -1243,26 +1243,38 @@ function sanctuaryFloorDetails(g,kind){
  for(let y=116;y<241;y+=12){R(187,y,42,1,'#b9aa8128');R(204,y,8,2,'#c2af8040')}
  for(let x=20;x<396;x+=24){R(x,52,12,2,'#cab79322');R(x,260,12,2,'#15191e44')}
 }
+function interiorDepthQueue(){
+ const queue=[];
+ return {add(y,paint){queue.push({y,order:queue.length,paint})},flush(){paintDepthQueue(queue)}};
+}
+function paintInteriorThreshold(g,x,y,opening=0){
+ const R=(a,b,w,h,color)=>{g.fillStyle=color;g.fillRect(x+a,y+b,w,h)};
+ const leaf=Math.max(2,Math.round(22*(1-opening)));
+ R(1,0,30,32,'#201d22');R(2,0,28,3,'#b8a183');R(2,3,3,25,'#796551');R(27,3,3,25,'#796551');
+ R(5,4,22,24,'#14171c');R(5,4,leaf,24,'#73513b');
+ for(let i=4;i<leaf;i+=5)R(5+i,5,1,21,'#46352c');
+ if(leaf>9)R(leaf,15,2,3,'#d7b775');R(3,28,26,3,'#a58b66');
+}
 function drawSanctuaryWing(g,wing,h,x,y){
+ const depth=interiorDepthQueue();
  const R=(a,b,w,j,c)=>{g.fillStyle=c;g.fillRect(a,b,w,j)};
  R(0,0,416,320,'#201e25');R(16,48,384,226,wing.color);
  for(let j=0;j<7;j++)for(let i=0;i<12;i++){R(16+i*32,48+j*32,31,1,'#27252b');R(16+i*32,48+j*32,1,31,'#27252b')}
  sanctuaryFloorDetails(g,h.wing);
  R(16,12,384,43,'#343039');R(176,265,64,20,'#80745e');for(let i=0;i<12;i++){R(16+i*32,14,1,33,'#211f25');R(18+i*32,29,28,1,'#4a4247')}
- for(const [a,b] of wing.furniture){const px=a*32,py=b*32;
+ for(const [a,b] of wing.furniture){const px=a*32,py=b*32;depth.add(b+.84,()=>{
  if(h.wing==='dorm'&&(a===3||a===9)){R(px+3,py+2,26,28,'#322c30');R(px+5,py+4,22,22,'#8f9b9b');R(px+7,py+5,18,7,'#d2c9b4')}
  else if(h.wing==='lounge'&&a===6&&b===2){R(px-20,py-20,72,38,'#292831');R(px-16,py-16,64,28,recapAvailable()?'#4c9bb0':'#25333c');R(px-10,py+18,52,5,'#968266')}
  else if(h.wing==='lounge'){R(px+1,py+5,30,24,'#765c66');R(px+3,py+4,26,8,'#a38087')}
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
- else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}}
- for(const [a,b] of wing.furniture)sanctuaryFurnitureDetail(g,h.wing,a,b);
- sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
+ else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}sanctuaryFurnitureDetail(g,h.wing,a,b)})}
+ sanctuaryInteriorDetails(g,h);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;depth.add(v.y+.84,()=>{R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
  if(v.activity!=='walking'){const phase=ambientMotion.matches?0:Math.sin(performance.now()/340+p.seed);if(v.activity==='eating'){g.fillStyle='#c5a778';g.fillRect(6,16+phase,5,4);}else if(v.activity==='sorting'){g.fillStyle='#b49d76';g.fillRect(6,18+phase,5,4)}else if(v.activity==='washing'){g.fillStyle='#a5d2d5';g.fillRect(8,17+phase,2,2)}}
- g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)}
+ g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)})}
+ depth.add(y+.84,()=>drawHero(x,y));for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)depth.add(ally.hall.y+.84,()=>g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32));depth.flush();
  for(const st of wing.stations){g.font='bold 10px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(st.kind==='tv'&&recapAvailable()?'TV LIVE':st.label.toUpperCase(),st.x*32+16,st.y*32-4)}
  g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#f1dcaa';g.fillText(wing.name.toUpperCase(),208,30);g.fillText('RETURN TO MAIN HALL',208,300);
- drawHero(x,y);for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
 }
 function drawHall(){
   const h=state.hall,x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y;
@@ -1279,7 +1291,7 @@ function drawHall(){
   g.save();g.translate(rx,ry-bob);if(rp.dx<0)g.scale(-1,1);g.drawImage(ratMasterArt(),-15,-40,30,40);g.restore();
   g.font='bold 11px monospace';g.textAlign='center';g.fillStyle='#161b1e';g.fillRect(rx-59,ry-55,118,14);g.fillStyle='#eed19a';g.fillText('Guild Master Rowan',rx,ry-45);
   g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#19212a';g.fillRect(91,265,234,16);g.fillStyle=hallStyles[hallTheme()].color;g.fillText(hallStyles[hallTheme()].name+' · '+state.floor+'-'+(h.index+1),208,277);
-  for(const d of sanctuaryDoors){g.fillStyle='#27252c';g.fillRect(d.x*32,d.y*32,32,32);g.fillStyle='#bba17a';g.fillRect(d.x*32+3,d.y*32+3,26,3);g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
+  for(const d of sanctuaryDoors){paintInteriorThreshold(g,d.x*32,d.y*32,doorwayOpening(step,d,performance.now(),ambientMotion.matches));g.fillStyle='#e7d0a8';g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
   drawHero(x,y);
   for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&!ally.hall?.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
   g.restore();
@@ -3719,7 +3731,7 @@ function drawMerchantWork(g,site,now){
  g.restore();
 }
 function drawCityInterior(){
- const h=state.cityInterior,site=interiorSite();if(!site)return;const a=cityServices[site.id],theme=cityInteriorThemes[site.id],g=ctx,now=performance.now();
+ const h=state.cityInterior,site=interiorSite();if(!site)return;const a=cityServices[site.id],theme=cityInteriorThemes[site.id],g=ctx,now=performance.now(),depth=interiorDepthQueue();
  g.fillStyle='#101318';g.fillRect(0,0,canvas.width,canvas.height);
  const cw=canvas.clientWidth||canvas.width,ch=canvas.clientHeight||canvas.height,scale=Math.min(cw/416,ch/320),sx=scale*canvas.width/cw,sy=scale*canvas.height/ch;
  g.save();g.translate((canvas.width-416*sx)/2,(canvas.height-320*sy)/2);g.scale(sx,sy);g.imageSmoothingEnabled=false;
@@ -3730,14 +3742,14 @@ function drawCityInterior(){
  g.fillStyle='#6a5540';g.fillRect(160,228,96,9);g.fillRect(192,256,32,32);
  if(site.id==='pit'){g.strokeStyle='#c08c58';g.lineWidth=2;g.strokeRect(126,138,164,81);g.strokeRect(131,143,154,71)}
  if(site.id==='guild'||site.id==='shadow'){g.fillStyle=a.color;g.fillRect(154,149,108,62);g.strokeStyle='#b5a17d';g.strokeRect(158,153,100,54)}
- for(const [i,[x,y]] of (cityInteriorFurniture[site.id]||[]).entries())cityFurnitureArt(g,site.id,x,y,a.color,i);
+ for(const [i,[x,y]] of (cityInteriorFurniture[site.id]||[]).entries())depth.add(y+.84,()=>cityFurnitureArt(g,site.id,x,y,a.color,i));
  if(site.id==='tavern'||site.id==='forge'){g.fillStyle='#241d22';g.fillRect(43,55,46,35);g.fillStyle='#8a6a54';g.fillRect(43,55,46,5);cityInteriorFlame(g,66,81,now,site.id==='forge')}
  for(const x of [113,303])cityInteriorFlame(g,x,59,now);
  g.fillStyle='#423026';g.fillRect(144,112,128,10);g.fillStyle='#a58a61';g.fillRect(144,110,128,5);
- if(site.id==='tavern')for(const [i,p] of tavernPatrons.entries()){const bob=ambientMotion.matches?0:Math.sin(now/650+i)*.8;g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,121+i),{}),p.x*32+4,p.y*32-9+bob,24,32);g.fillStyle='#d9c6a0';g.font='9px monospace';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-13)}
+ if(site.id==='tavern')for(const [i,p] of tavernPatrons.entries()){const bob=ambientMotion.matches?0:Math.sin(now/650+i)*.8;depth.add(p.y+.85,()=>{g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,121+i),{}),p.x*32+4,p.y*32-9+bob,24,32);g.fillStyle='#d9c6a0';g.font='9px monospace';g.textAlign='center';g.fillText(p.name,p.x*32+16,p.y*32-13)})}
  g.drawImage(crawlerPose('down',0,crawlerProfile(state.floor,100+Object.keys(cityServices).indexOf(site.id)),{}),196,64,24,32);drawMerchantWork(g,site,now);cityAmbient(site,now);
  g.textAlign='center';g.font='bold 11px monospace';g.fillStyle='#efdbac';g.fillText(a.npc,208,61);g.fillText(a.name.toUpperCase(),208,29);g.fillText('EXIT',208,280);
- const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y;drawHero(x,y);
+ const x=step?(visualX??h.x):h.x,y=step?(visualY??h.y):h.y;depth.add(y+.84,()=>drawHero(x,y));depth.flush();
  g.restore();
 }
 function cityServiceInteract(site,skipInterview=false){
