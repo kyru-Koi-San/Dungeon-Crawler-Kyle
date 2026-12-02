@@ -49,3 +49,49 @@ test('physical damage grants toe-ring bonus only to a valid unarmed kick',()=>{
  assert.equal(d('kick',null,10,{small:true},{toe:true}),15);
  assert.equal(d('slash',null,10,{small:true}),null);
 });
+
+test('underwear shield absorbs at most eight damage once and preserves spent status after reload',()=>{
+ const e=engine(),protect=e.underwearProtection;
+ for(const hit of [0,1,7,8,9,20]){
+  for(const eligible of [true,false]){
+   const result=protect(hit,eligible,false),absorbed=eligible?Math.min(hit,8):0;
+   assert.equal(result.hit,hit-absorbed);
+   assert.equal(result.absorbed,absorbed);
+   assert.equal(result.spent,absorbed>0);
+   const restored=JSON.parse(JSON.stringify(result));
+   const next=protect(10,true,restored.spent);
+   assert.equal(next.hit,absorbed>0?10:2);
+  }
+ }
+ e.setup(1);e.generate();
+ const s=e.snapshot(),mob=s.entities.find(v=>v.type==='enemy'&&v.alive);
+ assert.ok(mob);
+ e.battle(mob);
+ e.encounter().underwearShieldUsed=true;
+ e.encounter().partyUnderwearUsed={guestA:true,guestB:false};
+ e.writeCampaign();assert.equal(e.load(),true);
+ assert.equal(e.encounter().underwearShieldUsed,true);
+ assert.equal(e.encounter().partyUnderwearUsed.guestA,true);
+ assert.equal(e.encounter().partyUnderwearUsed.guestB,false);
+ assert.equal(protect(10,true,e.encounter().underwearShieldUsed).hit,10);
+ assert.equal(protect(10,true,e.encounter().partyUnderwearUsed.guestB).hit,2);
+});
+test('field ambush closes nested item inspection without executing inventory actions',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function exposedBackpack()'),end=source.indexOf('function advanceEnemySimulation(',start);
+ assert.ok(start>=0&&end>start);
+ let open=true,bag=true,safe=false,closed=0,resumed=0,removed=0;
+ const screen={open:true,close(){this.open=false}},confirm={onclick:()=>assert.fail('stale action executed')};
+ const context={state:{chapter:'mine',x:5,y:5},modalOpen:()=>open,sanctuaryAt:()=>safe,
+  $:id=>id==='#inspectScreen'?screen:id==='#inspectAction'?confirm:bag,
+  document:{getElementById:()=>({remove(){removed++}})},
+  resumeInspectionClock:()=>{resumed++},closeModal:()=>{open=false;closed++}};
+ const api=vm.runInNewContext(source.slice(start,end)+';({exposedBackpack,interruptBackpack})',context);
+ safe=true;assert.equal(api.interruptBackpack(),false);assert.equal(screen.open,true);
+ safe=false;context.state.hall={};assert.equal(api.interruptBackpack(),false);
+ context.state.hall=null;bag=false;assert.equal(api.interruptBackpack(),false);
+ bag=true;assert.equal(api.exposedBackpack(),true);assert.equal(api.interruptBackpack(),true);
+ assert.equal(screen.open,false);assert.equal(confirm.onclick,null);
+ assert.equal(closed,1);assert.equal(resumed,1);assert.equal(removed,1);
+ assert.equal(api.interruptBackpack(),false);
+});
