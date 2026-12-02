@@ -3906,6 +3906,7 @@ function presentBossEntrance(stage,battle,enemy,theme){
  if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
  setTimeout(()=>overlay.remove(),reduced?1100:1800);
 }
+function oddEquipmentFlags(){return {toe:quantity('odd-toe-ring')>0&&state.character?.shoes==='Barefoot',shield:quantity('odd-underwear')>0&&state.character?.shirt==='None'&&state.character?.pants==='Underwear'&&state.character?.shoes==='Barefoot'&&!state.equipment?.armor};}
 function physicalAttackChoices(weapon=gearLook().weapon){
  if(!weapon)return [['punch','Punch',1],['kick','Kick',1.15],['stomp','Stomp',.85]];
  return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],contractblade:[['slash','Contract slash',1],['thrust','Piercing thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
@@ -7066,7 +7067,7 @@ function acceptPartyAction(d){
  b.partyActions[d.id]=m[3];(b.partyParticipants??={})[d.id]={...p};b.partySpellCosts??={};b.partySpellDetails??={};
  if(ability){b.partySpellCosts[d.id]=abilityCost(spell,p);const damage=Math.min(1000,techniqueDamage(spell,p,target)),racial=spell==='racial'?racialEffect(p):{};b.partyDamage[d.id]=damage;b.partySpellDetails[d.id]={spell,magic:!!racial.magic,guard:!!ability.guard||!!racial.guard||['brace','bastion'].includes(spell),heal:spell==='mend'?30+(p.spellBonus||0):Math.floor(Math.min(target.hp,damage)*(racial.heal||ability.heal||0))};}
  if(m[3]==='strike')b.partyDamage[d.id]=Math.max(1,p.power||8)+2;
- if(physical)b.partyDamage[d.id]=Math.max(1,Math.round(((p.power||8)+2)*physical[2]*(m[3]==='stomp'?(target.small?1.3:.8):1)));
+ if(physical)b.partyDamage[d.id]=Math.max(1,Math.round(((p.power||8)+2)*physical[2]*(m[3]==='stomp'?(target.small?1.3:.8):1))+(m[3]==='kick'&&p.oddEquipment?.toe===true&&p.character?.shoes==='Barefoot'?3:0));
  if(m[3]==='focus')b.partyDamage[d.id]=0;
  b.log='Ally action locked: '+Object.keys(b.partyActions).length+' ready.';
  persistCampaign();bossScreen();sendPartyWorld();
@@ -7093,7 +7094,8 @@ function partyRoundDamage(b,e,won=false){
  for(const [id,choice] of Object.entries(b.partyActions||{})){
  const p=netPlayers[id]||b.partyParticipants?.[id];if(!p||p.hp<=0||p.floor!==state.floor||p.hall||Math.hypot(p.x-e.x,p.y-e.y)>3)continue;
  const spell=b.partySpellDetails?.[id],cost=b.partySpellCosts?.[id]||0;
- const survivors=(b.group||[]).map(i=>entities[i]).filter(v=>v?.alive&&v!==e);const threat=won?survivors[0]:e;const damage=threat?Math.max(1,Math.floor(threat.atk*((choice==='guard'||choice==='focus'||spell?.guard)?0.2:0.65))-Math.floor((p.armor||0)*.3)):0;
+ const survivors=(b.group||[]).map(i=>entities[i]).filter(v=>v?.alive&&v!==e);const threat=won?survivors[0]:e;let damage=threat?Math.max(1,Math.floor(threat.atk*((choice==='guard'||choice==='focus'||spell?.guard)?0.2:0.65))-Math.floor((p.armor||0)*.3)):0;
+ const used=b.partyUnderwearUsed??={};if(damage>0&&!used[id]&&p.oddEquipment?.shield===true&&p.character?.shirt==='None'&&p.character?.pants==='Underwear'&&p.character?.shoes==='Barefoot'&&!p.gear?.armor){damage=Math.max(0,damage-8);used[id]=true;}
  const key=id+'/'+b.roundId+'/'+b.turn;(state.pendingPartyRounds??={})[key]={room:window.DCKNet.roomCode,target:id,roundId:b.roundId,turn:b.turn,damage,mana:choice==='focus'?Math.max(5,Math.floor((p.maxMp||35)*.12)):-cost,heal:spell?.heal||0};
  }
  b.partyActions={};b.partySpellCosts={};b.partySpellDetails={};b.partyTargets={};b.partyDamage={};b.partyParticipants={};
@@ -7135,7 +7137,7 @@ if(step){
   visualX=step.x+(step.nx-step.x)*progress;
   visualY=step.y+(step.ny-step.y)*progress;
 }
-}}if(state.hall){advanceRowan(dt);advanceSanctuaryResidents(dt)}if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y,wing:state.hall.wing||null}:null,gear:gearLook(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
+}}if(state.hall){advanceRowan(dt);advanceSanctuaryResidents(dt)}if(!partyGuest())advanceEnemySimulation(dt);worldClock+=dt;if(worldClock>(entities.length>=350?.8:.5)){worldClock=0;sendPartyWorld()}attackCooldown=Math.max(0,attackCooldown-dt);particles.forEach(p=>p.t+=dt);particles=particles.filter(p=>p.t<.65);autosaveElapsed+=dt;if(autosaveElapsed>=15){autosaveElapsed=0;persistCampaign()}netSyncClock+=dt;if(netSyncClock>.18&&window.DCKNet?.inRoom){netSyncClock=0;window.DCKNet.sendState({hall:state.hall?{index:state.hall.index,x:state.hall.x,y:state.hall.y,wing:state.hall.wing||null}:null,gear:gearLook(),oddEquipment:oddEquipmentFlags(),character:state.character,floor:state.floor,x:state.x,y:state.y,level:state.level,hp:state.hp,maxHp:state.maxHp,mp:state.mp,maxMp:state.maxMp,power:state.power,armor:state.armor,spellBonus:state.spellBonus||0,spells:prepared(),name:localStorage.getItem('dck-net-name')||'Crawler'});}}if(!state.dead&&Math.floor(ts/200)!==Math.floor((ts-dt*1000)/200))render();else draw();requestAnimationFrame(tick)}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(!load()){startStory()}else{if(!state.sanctuaries?.length&&state.safe)state.sanctuaries=[state.safe];if(state.hall&&!state.sanctuaries?.[state.hall.index]?.door)state.hall=null;
   if(!state.hall&&!state.dead){const q=sanctuaryAt(state.x,state.y);if(q?.door)enterHall(q)}
