@@ -5745,7 +5745,9 @@ function realisticEelArt(e,frame=0,bite=false){
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticScorpionArt(e,frame=0,sting=false){
- const phase=((frame%12)+12)%12,floor=state.floor,key='scorpion-real/'+floor+'/'+Number(sting)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='scorpion-real/'+floor+'/'+Number(sting)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#1c1c22';
  const [shell,hi,shade]=({6:['#9b704c','#d4aa75','#554438'],10:['#9e5039','#e6a467','#542d2d'],15:['#74717f','#b7b4c4','#3d3c4a']})[floor]||['#89644b','#c0a283','#514238'];
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -5759,18 +5761,21 @@ function realisticScorpionArt(e,frame=0,sting=false){
  for(let i=0;i<5;i++){const y=43+i*6,w=30-i*3,x=48-w/2;P([[x,y],[x+w,y],[x+w-2,y+5],[x+2,y+5]],shell);R(x+3,y,w-6,1,hi);R(47,y+2,2,3,shade)}
  P([[35,27],[61,27],[66,36],[61,47],[35,47],[30,36]],d);P([[37,30],[59,30],[62,36],[59,43],[37,43],[34,36]],shell);R(39,31,18,2,hi);R(43,34,3,2,d);R(50,34,3,2,d);R(44,34,1,1,'#f3b56a');R(51,34,1,1,'#f3b56a');
  // Independently articulated pincers at the ends of the pedipalps.
- for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const v=Math.round(Math.sin(t+side*.9)*3),open=sting?5:3+Math.round(Math.sin(t+side)*2),y=14+v;
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const v=Math.round(Math.sin(t+side*.9)*3),open=(sting?5:3+Math.round(Math.sin(t+side)*2))+variant,y=14+v;
  L([12,34],[24,25+v],9,d);L([12,34],[24,25+v],5,shell);L([24,25+v],[28,y+7],8,d);L([24,25+v],[28,y+7],4,hi);
  P([[20,y+1],[26,y-3],[34,y],[38,y+9],[34,y+16],[24,y+16],[19,y+9]],d);P([[23,y+2],[27,y],[33,y+2],[35,y+9],[31,y+13],[25,y+13],[22,y+8]],shell);R(25,y+2,6,2,hi);
  P([[24,y+3],[19-open,y-7],[21-open,y-12],[26,y-8],[29,y+2]],d);P([[32,y+2],[36+open,y-9],[39+open,y-6],[37+open,y+1],[34,y+5]],d);L([24,y],[21-open,y-7],2,hi);L([34,y],[36+open,y-6],2,hi);g.restore()}
  // Five tail segments arch over the back; the strike pose extends toward the head.
  const tail=sting?[[48,75],[61,69],[68,56],[66,43],[59,29],[51,18]]:[[48,75],[62,79],[77,70],[82,54],[76,39],[65,32]];
  for(let i=0;i<tail.length-1;i++){const a=tail[i],b=tail[i+1],w=10-i;L(a,b,w+2,d);L(a,b,w,shell);L([a[0],a[1]-2],[b[0],b[1]-2],2,hi);R(b[0]-1,b[1]-1,3,3,shade)}
- const [x,y]=tail[tail.length-1];P([[x+4,y-3],[x-2,y-5],[x-9,y-1],[x-7,y+7],[x-3,y+8],[x-4,y+2],[x+3,y+1]],d);P([[x+2,y-2],[x-3,y-3],[x-7,y],[x-5,y+4],[x-4,y],[x+1,y]],hi);
+ if(variant===1){R(40,52,5,3,shade);R(51,58,5,3,shade)}else if(variant===2){R(37,47,22,2,shade);R(40,59,16,2,shade)}
+ const [x,y]=tail[tail.length-1];P([[x+4,y-3],[x-2,y-5],[x-9-variant*2,y-1],[x-7-variant*2,y+7],[x-3,y+8],[x-4,y+2],[x+3,y+1]],d);P([[x+2,y-2],[x-3,y-3],[x-7,y],[x-5,y+4],[x-4,y],[x+1,y]],hi);
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticBeetleArt(e,frame=0,charge=false){
- const phase=((frame%12)+12)%12,floor=state.floor,key='beetle-real/'+floor+'/'+Number(charge)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='beetle-real/'+floor+'/'+Number(charge)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#181e21';
  const [shell,hi,shade]=({1:['#747c63','#b7b99a','#414b41'],9:['#658e9e','#c0e0dd','#344d60'],18:['#a48a50','#e1cc88','#594a31']})[floor]||['#71836a','#bbc5a4','#3a5044'];
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -5792,6 +5797,7 @@ function realisticBeetleArt(e,frame=0,charge=false){
  if(floor===9){P([[5,49],[17,55],[10,65],[18,73],[7,79],[12,65]],'#d2e8dc')}
  else if(floor===18){R(9,56,8,2,hi);R(12,52,2,13,hi)}
  else{for(let j=0;j<3;j++)R(10+j*3,56+j*7,3,2,'#4a5449')}
+ if(variant===1){R(12,62,5,5,hi);R(13,63,3,3,shade)}else if(variant===2){P([[5,47],[9,55],[6,63],[11,72]],shade)}
  g.restore()}
  R(47,44,2,40,d);
  // Pronotum, head, compound eyes and paired mandibles.
@@ -5800,8 +5806,8 @@ function realisticBeetleArt(e,frame=0,charge=false){
  P([[36,16],[60,16],[64,26],[60,36],[36,36],[32,26]],d);
  P([[38,19],[58,19],[61,26],[57,33],[39,33],[35,26]],shell);
  R(36,22,5,6,d);R(55,22,5,6,d);R(37,23,2,2,'#ecb96d');R(57,23,2,2,'#ecb96d');
- for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const wave=Math.round(Math.sin(t+side*.9)*4),jaw=charge?6:2;
- L([9,20],[17,10+wave],4,d);L([17,10+wave],[25,5+wave],2,hi);R(24,4+wave,3,3,shell);
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const wave=Math.round(Math.sin(t+side*.9)*4),jaw=(charge?6:2)+variant*2;
+ L([9,20],[17,10+wave],4,d);L([17,10+wave],[25+variant*2,5+wave],2,hi);R(24+variant*2,4+wave,3,3,shell);
  P([[3,20],[8,11],[13+jaw,7],[12+jaw,14],[7,23]],d);P([[5,19],[9,13],[11+jaw,10],[8,19]],hi);g.restore()}
  return retainArt(customEnemyArt,key,c,96);
 }
