@@ -117,3 +117,17 @@ test('victory feedback reports earned experience without opening a modal',()=>{
  assert.equal(messages.length,3);assert.match(messages[0],/ENCOUNTER WON · \+8 XP · Loot remains/);
  assert.match(messages[1],/^LOCAL BOSS DEFEATED/);assert.match(messages[2],/^MINIBOSS DEFEATED/);
 });
+
+test('creature movement interpolation respects cardinal paths and visible walkable cells',()=>{
+ const start=source.indexOf('function safeCreatureInterpolation('),end=source.indexOf('function prepareEnemyPose(',start);
+ assert.ok(start>=0&&end>start);
+ const can=vm.runInNewContext(source.slice(start,end)+';safeCreatureInterpolation');
+ const p={x:1,y:1},open=()=>true;
+ assert.equal(can(p,{x:2,y:1},open),true);
+ assert.equal(can(p,{x:1,y:2},open),true);
+ assert.equal(can(p,{x:2,y:2},open),false);
+ assert.equal(can(p,{x:4,y:1},open),false);
+ assert.equal(can(p,{x:2,y:1},x=>x!==1),false);
+ assert.equal(can(p,{x:2,y:1},x=>x!==2),false);
+ assert.equal(can({x:1.5,y:1},{x:2,y:1},open),true);
+});
