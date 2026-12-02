@@ -203,3 +203,27 @@ test('sanctuary themes are deterministic and have six distinct decoration signat
  assert.equal(api.sanctuaryResidentSpawn('dorm',[3,3],()=>true,open),null);
  assert.deepEqual(Array.from(api.sanctuaryResidentSpawn('departed',[3,3],()=>true,open)),[3,3]);
 });
+
+test('sanctuary residents have distinct stories, room dialogue and staggered schedules',()=>{
+ const start=source.indexOf('const residentPersonalities='),end=source.indexOf('function sanctuaryDecorVariant(',start);
+ assert.ok(start>=0&&end>start);
+ const api=vm.runInNewContext(source.slice(start,end)+';({residentPersonalities,residentSchedulePhase,residentContextLine,residentDestination})');
+ assert.equal(Object.keys(api.residentPersonalities).length,5);
+ for(const [name,persona] of Object.entries(api.residentPersonalities)){
+  assert.ok(persona.story.length>25&&persona.advice.length>25);
+  for(const [wing,line] of Object.entries(persona.rooms)){
+   const base={name,line:'fallback'};
+   assert.equal(api.residentContextLine(base,{wing},600),line);
+   const repeat=api.residentContextLine(base,{wing,talked:true,shared:true,request:{done:true}},600);
+   assert.match(repeat,/Good to see you again/);assert.match(repeat,/ration earlier/);assert.match(repeat,/Your help made a difference/);
+   assert.match(api.residentContextLine(base,{wing},300),/recap/);
+   assert.match(api.residentContextLine(base,{wing},120),/stairs/);
+  }
+ }
+ assert.equal(api.residentSchedulePhase(180,850),0);
+ assert.equal(api.residentSchedulePhase(184,850),1);
+ const resident={seed:184,rooms:['storage','kitchen','lounge']};
+ assert.equal(api.residentDestination(resident,850),'kitchen');
+ assert.equal(api.residentDestination(resident,300),'lounge');
+ assert.equal(api.residentDestination(resident,120),'departed');
+});
