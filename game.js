@@ -5645,7 +5645,7 @@ function realisticLlamaArt(e,frame=0,attack=false){
 function realisticGoblinArt(e,frame=0,attack=false){
  // Stable, bounded variants: no random changes between animation frames.
  const variant=(String(e.name||'goblin').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+Math.max(0,state.floor))%3;
- const anatomy=humanoidAnatomy(e),phase=((frame%4)+4)%4,armored=state.floor===3||!!e.chief,key='goblin-real-v3/'+variant+'/'+Number(armored)+'/'+phase+'/'+Number(attack)+'/'+anatomy.shape+'/'+anatomy.accessory+'/'+anatomy.side;
+ const anatomy=humanoidAnatomy(e),phase=((frame%4)+4)%4,armored=state.floor===3||!!e.chief,key='goblin-real-v3/'+variant+'/'+Number(armored)+'/'+Number(state.floor===1&&!e.chief)+'/'+phase+'/'+Number(attack)+'/'+anatomy.shape+'/'+anatomy.accessory+'/'+anatomy.side;
  const cached=cachedArt(customEnemyArt,key);if(cached)return cached;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
