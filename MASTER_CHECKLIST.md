@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.3)
-- 🔵 Implemented — verification outstanding: 83
+- 🔵 Implemented — verification outstanding: 82
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 30
-- Verified on current build: 2
+- Verified on current build: 3
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -68,7 +68,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
-- [ ] 06.06 🔵 Implemented — verification outstanding — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
+- [x] 06.06 🟢 Tested and verified — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
 - [ ] 06.07 🔵 Implemented — verification outstanding — Disease-spreading leprechauns
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
@@ -238,6 +238,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+- 06.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Five focused Node tests passed for three hatchlings per eligible corpse, credited non-grub kills, no hatches on Floors 1 and 3, simultaneous deaths, the 500-living-grub cap, and save/reload without duplicate hatches. The live Pages game script matched this commit byte for byte. Dense-floor balance remains under 06.10.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
 - 0.44.1: 581cabf4870d552b7f698cf5cd0000d3a016a4c9 — motion, enemy lunges, impact and health bars.

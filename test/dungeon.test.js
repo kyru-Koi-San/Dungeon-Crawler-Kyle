@@ -100,3 +100,43 @@ test('simultaneous enemy deaths hatch once per corpse and respect the living gru
  assert.equal(restored.filter(e=>e.alive&&e.sprite==='flood-grub').length,500);
  const corpse=restored.find(e=>e.corpseHatched&&!e.alive);assert.ok(corpse);assert.equal(a.hatchGrub(corpse),false);
 });
+
+test('credited Floor 2 kills hatch three grubs from a non-grub corpse once', () => {
+ const game = engine();
+ game.setup(2);
+ game.generate();
+ const { entities } = game.snapshot();
+ const enemy = entities.find(mob => mob.type === 'enemy' && mob.sprite !== 'flood-grub');
+ assert.ok(enemy);
+ const initialCount = entities.length;
+ assert.equal(game.hatchGrub(enemy), false, 'a living enemy cannot hatch grubs');
+
+ enemy.hp = 0;
+ assert.equal(game.finalizeEnemyDeaths([enemy]).length, 1);
+ const hatchlings = entities.slice(initialCount);
+ assert.equal(hatchlings.length, 3);
+ assert.ok(hatchlings.every(mob => mob.alive && mob.sprite === 'flood-grub' && mob.hatchling));
+ assert.equal(new Set(hatchlings.map(mob => mob.x + ',' + mob.y)).size, 3);
+
+ game.writeCampaign();
+ assert.equal(game.load(), true);
+ const restored = game.snapshot().entities;
+ assert.equal(restored.filter(mob => mob.hatchling).length, 3);
+ assert.equal(game.hatchGrub(restored[entities.indexOf(enemy)]), false);
+});
+
+test('enemy deaths on other floors do not hatch Floor 2 grubs', () => {
+ for (const floor of [1, 3]) {
+  const game = engine();
+  game.setup(floor);
+  game.generate();
+  const { entities } = game.snapshot();
+  const enemy = entities.find(mob => mob.type === 'enemy' && !mob.boss);
+  assert.ok(enemy);
+  const initialCount = entities.length;
+  enemy.hp = 0;
+  assert.equal(game.finalizeEnemyDeaths([enemy]).length, 1);
+  assert.equal(entities.length, initialCount);
+  assert.equal(entities.some(mob => mob.hatchling), false);
+ }
+});
