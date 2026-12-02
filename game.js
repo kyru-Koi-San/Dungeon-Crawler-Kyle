@@ -1308,13 +1308,20 @@ function buildEntranceHallway(){
  state.chapter='descent';state.x=5;state.y=2;state.hall=null;state.scenery=[];state.npc=null;state.relay=null;entities=[];particles=[];W=11;H=42;
  tiles=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>x===5&&y===39?3:y>=1&&y<=39&&x>=3&&x<=7?1:2));
  seen=tiles.map(row=>row.map(()=>true));state.sanctuaries=[{x:5,y:39,door:{x:5,y:39},room:{x:5,y:39,w:1,h:1},legacyExit:{x:5,y:38},rested:false}];
- step=null;clearMovement();visualX=state.x;visualY=state.y;cameraX=null;caption('The Underfloor AI','Follow the lights. Rowan is waiting at the end of the passage. Your broadcast is not live yet.',true);persistCampaign();render();
+ step=null;clearMovement();visualX=state.x;visualY=state.y;cameraX=null;caption('The Underfloor AI','Walk down the three stair flights. Rowan is waiting beyond the bottom landing. Your broadcast is not live yet.',true);persistCampaign();render();
 }
 function entranceTile(x,y,t){
  const px=x*TILE,py=y*TILE,fill=(a,b,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(px+a,py+b,w,h)};
  fill(0,0,32,32,t===2?'#080c12':'#20252b');
  if(t===2){fill(0,15,32,1,'#151b23');fill((y%2)*16,0,1,15,'#171d25');return}
  fill(0,31,32,1,'#11171e');fill(31,0,1,32,'#171d23');
+ // Three stair flights separated by flat landings; continuous walkable geometry.
+ const stairs=(y>=3&&y<=12)||(y>=15&&y<=24)||(y>=27&&y<=36);
+ if(stairs&&t===1){
+  for(let k=0;k<4;k++){const top=k*8;fill(0,top,32,5,'#45464a');fill(0,top,32,1,'#73716a');fill(0,top+5,32,3,'#171a20');fill((x*13+y*7+k*5)%27,top+2,4,1,'#35383d')}
+  if(x===3||x===7){const rail=x===3?3:26;fill(rail,0,3,32,'#302b25');fill(rail,0,1,32,'#a08a64');}
+ }else if(t===1){fill(0,0,32,2,'#696259');fill(0,29,32,2,'#36312b');}
+
  if((x===3||x===7)&&y%6===3){fill(9,5,14,19,'#3d352c');fill(11,7,10,13,'#584737');fill(14,9,4,7,'#d9ad65')}
  if(t===3){fill(0,0,32,32,'#392e2d');fill(2,1,28,29,'#786348');fill(5,4,22,23,'#211f24');fill(15,4,2,23,'#aa8e57');fill(10,15,3,3,'#e6c47d')}
 }
@@ -3709,7 +3716,7 @@ state.surfaceBeats??={};
  if(ny>=15&&!state.surfaceBeats.silence){state.surfaceBeats.silence=true;caption('Internal monologue','No sirens now. Just that voice. Where is everybody?',true)}
  if(ny>=20&&!state.surfaceBeats.threshold){state.surfaceBeats.threshold=true;caption('The Underfloor AI','That entrance is open. The city is not getting any safer.',true);beep(75,.6,'sine');notify('DUNGEON ENTRANCE DETECTED')}
 
-if(tile(nx,ny)===3){persistCampaign();showModal('<h2>Cross the threshold?</h2><p>Behind you, Seattle lies in ruins. Ahead, the stairs disappear into darkness. Once you enter, you cannot return to the surface.</p><button class="widebtn" id="surfaceEnter">Descend into the dungeon</button><button class="widebtn" id="surfaceStay">Stay on the surface</button>');$('#surfaceEnter').onclick=surfaceDescentFilm;$('#surfaceStay').onclick=()=>{state.y=21;visualY=21;step=null;closeModal();persistCampaign();render()};}else persistCampaign();
+if(tile(nx,ny)===3){persistCampaign();showModal('<h2>Cross the threshold?</h2><p>Behind you, Seattle lies in ruins. Ahead, the stairs disappear into darkness. Once you enter, you cannot return to the surface.</p><button class="widebtn" id="surfaceEnter">Descend into the dungeon</button><button class="widebtn" id="surfaceStay">Stay on the surface</button>');$('#surfaceEnter').onclick=()=>{closeModal();buildEntranceHallway()};$('#surfaceStay').onclick=()=>{state.y=21;visualY=21;step=null;closeModal();persistCampaign();render()};}else persistCampaign();
 return}
 const shelter=state.sanctuaries?.find(q=>(q.door?.x===nx&&q.door.y===ny)||q.room&&q.door&&sanctuaryAt(nx,ny)===q||!q.room&&q.x===nx&&q.y===ny);if(shelter){enterHall(shelter);return}let wasSafe=sanctuaryAt(state.x,state.y);if(state.relay)state.relay.trail={x:state.x,y:state.y};rememberAllyStep(state.x,state.y);setPetTile(state);state.x=nx;state.y=ny;rideWear();triggerHazard(nx,ny);if(state.dead)return;approachCreatureNests();expeditionStep();if(wasSafe&&!sanctuaryAt(nx,ny))notify('LEFT SAFE ROOM');if(!wasSafe&&sanctuaryAt(nx,ny)){notify('SAFE ROOM — ATTACKS DISABLED');ridiculous('Even Cowards Need a Break')}walkUntil=performance.now()+340;state.steps++;if(state.steps===50)ridiculous('Congratulations, You Have Legs');if(state.steps===1000)ridiculous('Certified Corridor Enthusiast','Legendary');if(state.steps===250)ridiculous('The Dungeon Is Not a Treadmill','Silver');if(Math.random()<.002)ridiculous('Suspiciously Competent Wandering');if(state.torchTurns>0)state.torchTurns--;reveal();if(tile(nx,ny)===3){nextFloor();return}if(Math.random()<.05)ai(quips[Math.floor(Math.random()*quips.length)]);render();}
 function nearby(){return entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=1.65).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0]}
