@@ -23,6 +23,8 @@ test('campaign descent, guardian gates, class training and victory survive all 1
  const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,character:{race:'Human'},skillPoints:30});
  for(let f=1;f<=18;f++){
   const q=a.snapshot();assert.equal(q.state.floor,f);const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
+  if(f===1){q.state.collapseLeft=301;a.nextFloor();assert.equal(q.state.floor,1)}
+  q.state.collapseLeft=300;
   const boss=q.entities.find(e=>e.boss);if(boss){a.nextFloor();assert.equal(q.state.floor,f);assert.ok(!q.state.campaignWon);boss.alive=false;boss.hp=0;}
   if(f===4){assert.ok(q.state.hall);q.state.hall=null;a.nextFloor();assert.equal(q.state.floor,4);q.state.identityLocked=true;q.state.specialization='Vanguard';}
   if(f===7){a.chooseSubclass(0);assert.ok(!q.state.subclass);}
