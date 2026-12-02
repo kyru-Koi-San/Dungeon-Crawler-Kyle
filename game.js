@@ -3911,6 +3911,13 @@ function physicalAttackChoices(weapon=gearLook().weapon){
  if(!weapon)return [['punch','Punch',1],['kick','Kick',1.15],['stomp','Stomp',.85]];
  return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],contractblade:[['slash','Contract slash',1],['thrust','Piercing thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
 }
+// Resolve the same physical move rules for solo crawlers and party guests.
+function physicalStrikeDamage(action,weapon,base,target,flags={}){
+ const move=physicalAttackChoices(weapon).find(([id])=>id===action);
+ if(!move)return null;
+ const multiplier=action==='stomp'?(target?.small?1.3:.8):1;
+ return Math.max(1,Math.round(base*move[2]*multiplier)+(action==='kick'&&flags.toe===true?3:0));
+}
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
@@ -4021,7 +4028,7 @@ async function animateTurn(action){
   if(window.DCKNet?.isHost&&pendingRoundGuests(battle).length){battle.hostChoice=action;battle.log='Your action is locked. Waiting for nearby crawlers.';persistCampaign();bossScreen();sendPartyWorld();return}
   battle.hostChoice=null;
   const stage=$('.duel-stage');
-  const physical=physicalAttackChoices().find(([id])=>id===action);const strike=physical?Math.max(1,Math.round((state.power+Math.floor(Math.random()*5))*physical[2]*(action==='stomp'?(battle.e.small?1.3:.8):1))+(action==='kick'&&state.character?.shoes==='Barefoot'&&quantity('odd-toe-ring')>0?3:0)):action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
+  const physical=physicalAttackChoices().find(([id])=>id===action);const strike=physical?physicalStrikeDamage(action,gearLook().weapon||null,state.power+Math.floor(Math.random()*5),battle.e,oddEquipmentFlags()):action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
   const damage=strike+(action==='trap'?25+state.level*3:0)+(battle.assist||0);
   animatingTurn=true;
   const wait=ms=>battleFrames(ms,null,()=>bossFight===battle);
@@ -7067,7 +7074,7 @@ function acceptPartyAction(d){
  b.partyActions[d.id]=m[3];(b.partyParticipants??={})[d.id]={...p};b.partySpellCosts??={};b.partySpellDetails??={};
  if(ability){b.partySpellCosts[d.id]=abilityCost(spell,p);const damage=Math.min(1000,techniqueDamage(spell,p,target)),racial=spell==='racial'?racialEffect(p):{};b.partyDamage[d.id]=damage;b.partySpellDetails[d.id]={spell,magic:!!racial.magic,guard:!!ability.guard||!!racial.guard||['brace','bastion'].includes(spell),heal:spell==='mend'?30+(p.spellBonus||0):Math.floor(Math.min(target.hp,damage)*(racial.heal||ability.heal||0))};}
  if(m[3]==='strike')b.partyDamage[d.id]=Math.max(1,p.power||8)+2;
- if(physical)b.partyDamage[d.id]=Math.max(1,Math.round(((p.power||8)+2)*physical[2]*(m[3]==='stomp'?(target.small?1.3:.8):1))+(m[3]==='kick'&&p.oddEquipment?.toe===true&&p.character?.shoes==='Barefoot'?3:0));
+ if(physical)b.partyDamage[d.id]=physicalStrikeDamage(m[3],p.gear?.weapon||null,(p.power||8)+2,target,{toe:p.oddEquipment?.toe===true&&p.character?.shoes==='Barefoot'});
  if(m[3]==='focus')b.partyDamage[d.id]=0;
  b.log='Ally action locked: '+Object.keys(b.partyActions).length+' ready.';
  persistCampaign();bossScreen();sendPartyWorld();
