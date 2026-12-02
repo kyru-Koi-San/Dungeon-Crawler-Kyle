@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.47.2)
+## Current counts (0.47.3)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.2
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.3
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -302,3 +302,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.47.1: 92362cfc286b481ccf12946292f1205c33347e7b — crawler ranged and spell projectile travel for arrow, beam, orb and bolt effects, followed by impact; existing reduced-motion and encounter guards retained. 05.04/05.05 remain in development. Syntax, runtime, deployment and visual acceptance not verified in this session. No combat balance changes.
 
 - 0.47.2: 7a70e9745c9dfe24efc3bcd909baf31efe376433 — overworld creature damage reactions, six injury palettes, transient impact particles and three HP-dependent cosmetic damage levels; reduced-motion support. 06.03 remains in development pending sprite-specific injury art, turn-based injury integration and runtime/visual acceptance. No balance or save changes. Syntax and deployment not verified in this session.
+
+- 0.47.3: 66f1881ccd37b6a95dc14aa3108832aeab464845 — expanded death classification to nine styles, distinct mechanical, winged and shell collapses, recognizable sprite-based persistent unlooted bodies, shadows and reduced-motion fallback. 06.03 remains in development; runtime, sprite positioning, performance, syntax and deployment verification outstanding. No loot, combat or save changes.
