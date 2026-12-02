@@ -4342,7 +4342,7 @@ if(state.floor>=3&&!e.localBoss&&!e.hostileCrawler&&!e.campRaid&&!e.courierGuard
  choices.sort((a,b)=>((b[0]-state.x)**2+(b[1]-state.y)**2)-((a[0]-state.x)**2+(a[1]-state.y)**2));
  if(choices.length){release(e);[e.x,e.y]=choices[0];occupy(e);e.cool=1.2;continue}
 }
-if(distanceSq<1.96){if(!partyGuest()&&!modalOpen()){enemyOccupancy=null;beginBoss(e);return}if(e.cool<=0){e.attackAt=performance.now();
+if(distanceSq<1.96){if(!partyGuest()&&(!modalOpen()||exposedBackpack())){enemyOccupancy=null;beginBoss(e);return}if(e.cool<=0){e.attackAt=performance.now();
  {if(e.sprite==='mire-leprechaun'&&Math.random()<.4){mistCloud(e);(state.wounds??={}).sick=true}takeDamage(e.atk,e)}e.cool=1.2+Math.random()*.45;if(state.dead)break}}else if(Math.random()<patrolChance){
 const chasing=territoryChase(e,state,chaseRadius);
 const target=chasing?state:e.den;if(!target)continue;
