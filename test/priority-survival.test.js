@@ -28,3 +28,24 @@ test('enchantments require ownership and compatible clothing',()=>{
  s.character.shoes='Boots';assert.equal(e.oddEquipmentFlags().toe,false);assert.equal(e.oddEquipmentFlags().shield,false);
  s.character.shoes='Barefoot';s.equipment={armor:'test'};assert.equal(e.oddEquipmentFlags().shield,false);
 });
+
+test('physical damage grants toe-ring bonus only to a valid unarmed kick',()=>{
+ const e=engine(),d=e.physicalStrikeDamage;
+ for(const small of [true,false]){
+  const target={small};
+  for(const move of ['punch','kick','stomp']){
+   const plain=d(move,null,10,target,{toe:false});
+   assert.equal(d(move,null,10,target,{toe:true})-plain,move==='kick'?3:0);
+  }
+  for(const weapon of ['knife','hammer','sword','contractblade','bow','staff']){
+   assert.equal(d('kick',weapon,10,target,{toe:true}),null);
+   for(const [move] of e.physicalAttackChoices(weapon)){
+    assert.equal(d(move,weapon,10,target,{toe:true}),d(move,weapon,10,target,{toe:false}));
+   }
+  }
+ }
+ assert.equal(d('stomp',null,10,{small:true}),11);
+ assert.equal(d('stomp',null,10,{small:false}),7);
+ assert.equal(d('kick',null,10,{small:true},{toe:true}),15);
+ assert.equal(d('slash',null,10,{small:true}),null);
+});
