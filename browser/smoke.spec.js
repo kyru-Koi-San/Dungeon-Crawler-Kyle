@@ -22,6 +22,62 @@ const {test,expect}=require('@playwright/test');
    expect(errors).toEqual([]);
   });
 
+test('stairs open at the recap and stale party updates cannot undo descent', async ({page}) => {
+ test.setTimeout(90000);
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.evaluate(() => {
+  const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state, {
+   floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
+   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
+   hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+  });
+  save.tiles = Array.from({length: 16}, (_, y) =>
+   Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
+  );
+  save.tiles[5][5] = 3;
+  save.seen = save.tiles.map(row => row.map(() => true));
+  save.entities = [];
+  save.encounter = null;
+  sessionStorage.setItem('dck-evacuation-fixture', JSON.stringify(save));
+ });
+ await page.addInitScript(() => {
+  const fixture = sessionStorage.getItem('dck-evacuation-fixture');
+  if (!fixture) return;
+  localStorage.setItem('dck-final-save-v1', fixture);
+  sessionStorage.removeItem('dck-evacuation-fixture');
+ });
+ await page.reload();
+
+ const readFloor = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor);
+ await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
+ await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
+ expect(await readFloor()).toBe(1);
+
+ const descend = page.getByRole('button', {name: 'Interact: Descend'});
+ await expect(descend).toBeVisible({timeout: 15000});
+ await descend.click();
+ await expect.poll(readFloor, {timeout: 30000}).toBe(2);
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ expect(await readFloor()).toBe(2);
+
+ await page.evaluate(() => {
+  window.DCKNet = {
+   ...window.DCKNet, inRoom: true, isHost: false,
+   sendState: position => { window.dckEvacuationGuestFloor = position.floor; }
+  };
+  window.dispatchEvent(new CustomEvent('dcknet', {
+   detail: {type: 'world', world: {floor: 1, collapse: 123}}
+  }));
+ });
+ await expect.poll(() => page.evaluate(() => window.dckEvacuationGuestFloor)).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+});
+
 test('native touch joystick moves and resets after release',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();

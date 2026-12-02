@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.3)
-- 🔵 Implemented — verification outstanding: 83
+- 🔵 Implemented — verification outstanding: 81
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 30
-- Verified on current build: 2
+- Verified on current build: 4
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -115,8 +115,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 ## 11. Collapse timers and dungeon rules
 
 - [ ] 11.01 🔵 Implemented — verification outstanding — Countdown and floor collapse
-- [ ] 11.02 🔵 Implemented — verification outstanding — Stairs unavailable until final five minutes
-- [ ] 11.03 🔵 Implemented — verification outstanding — No return to previous floor after descent
+- [x] 11.02 🟢 Tested and verified — Stairs unavailable until final five minutes
+- [x] 11.03 🟢 Tested and verified — No return to previous floor after descent
 - [ ] 11.04 🔵 Implemented — verification outstanding — No NPC foreknowledge of later floors
 - [ ] 11.05 🟠 Testing required — Evacuation gates, death, victory and timer behavior
 
@@ -344,3 +344,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - Floor 2 audit promotion: PR #4 candidate 777bd5ffcbf4bb829a3ea4a33cfec62686fd9574 passed all five CI jobs (Node 22/24 and browser runs 46837370929, 46837370917, 46837391579); merged at c869ac7325d200753429160d4b5349391fe92166. Current version remains 0.48.3 pending cache update. Full live co-op and all death-path gameplay acceptance outstanding, no checklist count change. PR #5 candidate ec57794cb246948b95291dd7fa239086efbd38f6 introduces seed-based goblin ear silhouettes/earrings/eye patches and mire leprechaun beard silhouettes/hat feathers/belt pouches, with variant-aware bounded art caching and synchronized 0.48.4 cache version. Syntax and 432 mocked renderer calls passed; browser rendering, actual art quality, cache performance and co-op persistence remain open. Next: more species-specific anatomical details and mob intelligence.
 
 - Cross-chat reconciliation (2026-12-02): recovered project conversations rechecked against the 145 master and 10 mob-realism entries. Preserve Seattle opening, clothing-only starting inventory, irreversible descent, no future-floor knowledge, five-minute recap/evacuation, physical safe rooms, floor-specific ecology, guardian room-only HUD, Floor 4 guild registration, sale inventory, loot-box rewards, and solo/private co-op. Explicit acceptance details to retain under existing IDs: 16.03 gemstone socketing, elemental engraving, weaknesses/resistances and status effects; 16.02 durability/repair; 18.03 advanced materials; 10.05 safe-room quests/exchanges; 20.03 companion storylines and abilities; 05.05 player-selected prepared spell menu. Prior reports of solo-only implementations do not establish co-op parity. This is a recovered-chat reconciliation, not exhaustive historical or source acceptance. No status promotion. Continue PR #5 review and broader anatomy, intelligence and ecology work.
+
+- 11.02 and 11.03 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). The engine rejects a descent just above five minutes and at or below zero, accepts exactly 5:00, and persists Floor 2 with a fresh timer. The smoke test passed on the iPhone 13 WebKit and Pixel 7 Chromium profiles: the stair control opens when the recap starts, a reload stays on Floor 2, and a simulated delayed Floor 1 party update cannot rewind the guest. The live Pages game script matched the tested source byte for byte. Collapse, death and victory acceptance remain under 11.05.
