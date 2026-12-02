@@ -3808,7 +3808,7 @@ async function animateTurn(action){
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
-    if(melee)await Promise.all([playDuelStrike(stage,battle),combatEffect(stage,theme,target,battle,520)]);
+    if(melee){const timing=crawlerStrikeTiming();const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
     else await combatEffect(stage,theme,target,battle);
     if(bossFight!==battle)return;
     await animateCrawlerAssists(stage,battle,action,damage);const helper=readyPet();
@@ -4831,7 +4831,7 @@ function smoothPhase(p,a,b){
   return t*t*(3-2*t);
 }
 function drawStrike(g,p,dir='side',aim=0){
-  const gear=gearLook(),weapon=gear.weapon,heavy=weapon==='hammer',contact=heavy?.52:.43;
+  const gear=gearLook(),weapon=gear.weapon,heavy=weapon==='hammer',long=weapon==='contractblade',contact=heavy?.52:long?.46:weapon?.39:.32;
   const wind=smoothPhase(p,0,contact-.16);
   const drive=smoothPhase(p,contact-.16,contact+.03);
   const settle=smoothPhase(p,contact+.07,1);
@@ -4846,8 +4846,8 @@ function drawStrike(g,p,dir='side',aim=0){
   g.rotate(forward*(.19*reach-.13*coil));
   g.drawImage(body,0,0,48,42,-12,-21,24,21);
   const shoulderX=3, shoulderY=-7;
-  const angle=aim+(heavy?(-2.35*coil+.58*reach-.42*(1-wind)):weapon?(-1.45*coil+.12*reach-.22*(1-wind)):(.72*coil-.05*reach));
-  const extension=heavy?5+5*reach:weapon?5+7*reach:3+10*reach;
+  const angle=aim+(heavy?(-2.35*coil+.58*reach-.42*(1-wind)):long?(-1.9*coil+.65*reach-.3*(1-wind)):weapon?(-.65*coil+.04*reach-.15*(1-wind)):(.85*coil-.05*reach));
+  const extension=heavy?5+5*reach:long?5+8*reach:weapon?4+10*reach:3+10*reach;
   const handX=shoulderX+Math.cos(angle)*extension,handY=shoulderY+Math.sin(angle)*extension;
   const elbowX=shoulderX+forward*(reach*4-coil*4),elbowY=shoulderY+5+drop*reach;
   g.lineCap='round';g.lineJoin='round';
@@ -4857,21 +4857,24 @@ function drawStrike(g,p,dir='side',aim=0){
     const bladeAngle=angle-.65+.8*drive*(1-settle);
     if(p>contact-.13&&p<contact+.16){
       const opacity=Math.sin(Math.PI*(p-contact+.13)/.29)*.65;
-      g.save();g.translate(shoulderX,shoulderY);g.strokeStyle=(weapon==='contractblade'?'rgba(210,157,235,':'rgba(247,218,161,')+opacity+')';g.lineWidth=heavy?2.2:1.4;
+      g.save();g.translate(shoulderX,shoulderY);g.strokeStyle=(weapon==='contractblade'?'rgba(210,157,235,':'rgba(247,218,161,')+opacity+')';g.lineWidth=heavy?2.2:long?1.8:1.1;
       g.beginPath();g.arc(0,0,heavy?22:19,bladeAngle-(heavy?1.4:.75),bladeAngle);g.stroke();g.globalAlpha=.45;g.lineWidth=1;g.beginPath();g.arc(0,0,heavy?25:22,bladeAngle-1.1,bladeAngle-.2);g.stroke();g.restore();
     }
     g.save();g.translate(handX,handY);g.rotate(bladeAngle);
     g.fillStyle='#815638';g.fillRect(-2,-1,heavy?12:5,2);
     if(heavy){g.fillStyle='#303640';g.fillRect(7,-5,7,10);g.fillStyle='#778491';g.fillRect(8,-4,5,8);g.fillStyle='#d0d1bb';g.fillRect(8,-4,5,2);g.fillStyle='#444d55';g.fillRect(8,2,5,2)}
-    else{g.fillStyle=weapon==='contractblade'?'#b96662':'#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle=weapon==='contractblade'?'#d9c1ee':'#dce7e1';g.beginPath();g.moveTo(3,-1.4);g.lineTo(13,-.6);g.lineTo(10,1.2);g.lineTo(3,1.2);g.fill()}
+    else{g.fillStyle=weapon==='contractblade'?'#b96662':'#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle=weapon==='contractblade'?'#d9c1ee':'#dce7e1';g.beginPath();g.moveTo(3,long?-2:-1.4);g.lineTo(long?20:13,-.6);g.lineTo(long?17:10,long?2:1.2);g.lineTo(3,long?2:1.2);g.fill()}
     g.restore();
   }
   g.fillStyle=skin;g.fillRect(handX-1.5,handY-1.5,3,3);g.restore();
 }
+function crawlerStrikeTiming(weapon=gearLook().weapon){
+ return weapon==='hammer'?{duration:640,contact:.52}:weapon==='contractblade'?{duration:580,contact:.46}:weapon?{duration:440,contact:.39}:{duration:360,contact:.32};
+}
 function playDuelStrike(stage,battle){
   const canvas=stage.querySelector('.strike-pose'),g=canvas.getContext('2d');
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const duration=gearLook().weapon==='hammer'?640:520;
+  const duration=crawlerStrikeTiming().duration;
   return battleFrames(reduced?1:duration,p=>{
     g.clearRect(0,0,72,48);g.save();g.imageSmoothingEnabled=false;g.translate(36,47);
     drawStrike(g,reduced?.45:p);g.restore();
