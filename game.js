@@ -3894,13 +3894,18 @@ function presentBossEntrance(stage,battle,enemy,theme){
  if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
  setTimeout(()=>overlay.remove(),reduced?1100:1800);
 }
+function physicalAttackChoices(){
+ const weapon=gearLook().weapon;
+ if(!weapon)return [['punch','Punch',1],['kick','Kick',1.15],['stomp','Stomp',.85]];
+ return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
+}
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
   const enemy=battle.e;
   battle.roundId??=crypto.randomUUID().replace(/-/g,'');battle.partyActions??={};
   const allies=encounterAllies(battle);
-  const moves=[['attack',state.equipment?.weapon?'Swing':'Punch'],['guard','Guard'],['heal','Health potion']];
+  const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion']];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
   if(Object.keys(techniques).some(learned))moves.push(['spells','Spells']);
   if(enemy.boss)moves.push(['trap',battle.trapUsed?'Trap spent':'Spring trap']);
@@ -4001,13 +4006,13 @@ async function animateTurn(action){
   if(window.DCKNet?.isHost&&pendingRoundGuests(battle).length){battle.hostChoice=action;battle.log='Your action is locked. Waiting for nearby crawlers.';persistCampaign();bossScreen();sendPartyWorld();return}
   battle.hostChoice=null;
   const stage=$('.duel-stage');
-  const strike=action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
+  const physical=physicalAttackChoices().find(([id])=>id===action);const strike=physical?Math.max(1,Math.round((state.power+Math.floor(Math.random()*5))*physical[2]*(action==='stomp'?(battle.e.small?1.3:.8):1))):action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
   const damage=strike+(action==='trap'?25+state.level*3:0)+(battle.assist||0);
   animatingTurn=true;
   const wait=ms=>battleFrames(ms,null,()=>bossFight===battle);
   try{
     $$('[data-boss]').forEach(button=>button.disabled=true);
-    const melee=['attack','brace','rend','lunge','bloodknight','avenger','executioner','aegis','commander','bastion'].includes(action);stage.dataset.move=melee?'attack':action;
+    const melee=!!physical||['attack','brace','rend','lunge','bloodknight','avenger','executioner','aegis','commander','bastion'].includes(action);stage.dataset.move=melee?'attack':action;
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
@@ -4023,7 +4028,7 @@ async function animateTurn(action){
     if(bossFight!==battle)return;
     // Counterattack feedback is displayed only after the resolved turn.
     if(bossFight!==battle)return;
-    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;animatingTurn=false;bossTurn(action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
+    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;animatingTurn=false;bossTurn(physical?'attack':action,strike);presentResolvedTurn(enemy,beforeEnemy,beforeHp,physical?'attack':action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
   }finally{animatingTurn=false}
 }
 
