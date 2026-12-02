@@ -3809,7 +3809,11 @@ async function animateTurn(action){
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
     if(melee){const timing=crawlerStrikeTiming();const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
-    else await combatEffect(stage,theme,target,battle);
+    else if(target==='enemy'&&!ambientMotion.matches&&crawlerProjectileKind(theme)){
+      const kind=crawlerProjectileKind(theme),valid=()=>bossFight===battle&&stage.isConnected;
+      const arrived=await animateCounterProjectile(stage,battle,{color:theme[0]},kind,kind==='arrow'?240:320,valid,true);
+      if(valid())await combatEffect(stage,arrived&&kind==='arrow'?[theme[0],'burst']:theme,target,battle,300);
+    } else await combatEffect(stage,theme,target,battle);
     if(bossFight!==battle)return;
     await animateCrawlerAssists(stage,battle,action,damage);const helper=readyPet();
     if(helper&&damage<battle.e.hp){const portrait=stage.querySelector('.duel-companion');const impact=stage.querySelector('.impact');if(impact)impact.textContent='ALLY ASSIST';if(portrait?.animate&&!ambientMotion.matches)portrait.animate([{transform:'translate(0,0)'},{transform:'translate('+Math.round(stage.clientWidth*.48)+'px,-18px) scale(1.15)',offset:.5},{transform:'translate(0,0)'}],{duration:360});await wait(360)}
@@ -3863,20 +3867,25 @@ function counterProjectileKind(enemy,fx){
  if(fx.kind==='vortex')return 'orb';
  return null;
 }
-function animateCounterProjectile(stage,battle,fx,kind,duration,valid){
+function crawlerProjectileKind(theme){
+ return ({arrow:'arrow',lightning:'beam',vortex:'orb',burst:'bolt'})[theme[1]]||null;
+}
+function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=false){
  if(!valid())return Promise.resolve(false);
  const c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve(false)}
- const start=performance.now(),from=188,to=52;
+ const start=performance.now(),from=fromHero?52:188,to=fromHero?188:52;
  return new Promise(resolve=>{
   const tick=now=>{
    if(!valid()){c.remove();resolve(false);return}
    const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=66-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
-   g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
-   if(kind==='arrow'){g.fillRect(Math.round(x),Math.round(y),21,2);g.beginPath();g.moveTo(x-5,y+1);g.lineTo(x+3,y-3);g.lineTo(x+3,y+5);g.fill();g.fillRect(x+17,y-2,4,6)}
-   else if(kind==='beam'){g.lineWidth=5;g.globalAlpha=.25;g.beginPath();g.moveTo(from,66);g.lineTo(x,y);g.stroke();g.globalAlpha=1;g.lineWidth=2;g.beginPath();g.moveTo(from,66);for(let i=1;i<=8;i++){const q=i/8;g.lineTo(from+(x-from)*q,66+(y-66)*q+(i===8?0:Math.sin(i*2+p*17)*4))}g.stroke()}
-   else if(kind==='mist'){for(let i=0;i<12;i++){g.globalAlpha=.25+.5*(1-i/12);g.fillRect(Math.round(x+i*3),Math.round(y+Math.sin(i*2+p*8)*9),5,4)}}
-   else{for(let i=0;i<7;i++){g.globalAlpha=(7-i)/10;g.fillRect(Math.round(x+i*4),Math.round(y+Math.sin(i+p*9)*3),kind==='bolt'?8:5,kind==='bolt'?3:5)}g.globalAlpha=1;g.fillStyle='#eff4df';g.fillRect(Math.round(x)-2,Math.round(y)-2,5,5)}
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
+   if(fromHero&&kind!=='beam'){g.translate(240,0);g.scale(-1,1)}
+   const px=fromHero&&kind!=='beam'?240-x:x;
+   if(kind==='arrow'){g.fillRect(Math.round(px),Math.round(y),21,2);g.beginPath();g.moveTo(px-5,y+1);g.lineTo(px+3,y-3);g.lineTo(px+3,y+5);g.fill();g.fillRect(px+17,y-2,4,6)}
+   else if(kind==='beam'){g.lineWidth=5;g.globalAlpha=.25;g.beginPath();g.moveTo(from,66);g.lineTo(px,y);g.stroke();g.globalAlpha=1;g.lineWidth=2;g.beginPath();g.moveTo(from,66);for(let i=1;i<=8;i++){const q=i/8;g.lineTo(from+(px-from)*q,66+(y-66)*q+(i===8?0:Math.sin(i*2+p*17)*4))}g.stroke()}
+   else if(kind==='mist'){for(let i=0;i<12;i++){g.globalAlpha=.25+.5*(1-i/12);g.fillRect(Math.round(px+i*3),Math.round(y+Math.sin(i*2+p*8)*9),5,4)}}
+   else{for(let i=0;i<7;i++){g.globalAlpha=(7-i)/10;g.fillRect(Math.round(px+i*4),Math.round(y+Math.sin(i+p*9)*3),kind==='bolt'?8:5,kind==='bolt'?3:5)}g.globalAlpha=1;g.fillStyle='#eff4df';g.fillRect(Math.round(px)-2,Math.round(y)-2,5,5)}
    g.globalAlpha=1;
    if(p>=1){c.remove();resolve(true)}else requestAnimationFrame(tick);
   };requestAnimationFrame(tick)
