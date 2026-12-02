@@ -4013,6 +4013,25 @@ function physicalStrikeDamage(action,weapon,base,target,flags={}){
  const multiplier=action==='stomp'?(target?.small?1.3:.8):1;
  return Math.max(1,Math.round(base*move[2]*multiplier)+(action==='kick'&&flags.toe===true?3:0));
 }
+function encounterPerspective(enemy,group){
+ return !group&&!enemy.boss&&!enemy.localBoss&&!enemy.chief&&!enemy.cityPit;
+}
+function battleEffectPoint(rect,width,height,fallback){
+ if(!rect||!(width>0&&height>0)||!(rect.width>0&&rect.height>0))return fallback;
+ return {x:240*(rect.left+rect.width*.5)/width,y:120*(rect.top+rect.height*.65)/height};
+}
+function battleTargetPoint(stage,target){
+ const unit=stage.querySelector(target==='hero'?'.crawler':'.opponent');
+ return battleEffectPoint(unit?{left:unit.offsetLeft,top:unit.offsetTop,width:unit.offsetWidth,height:unit.offsetHeight}:null,stage.clientWidth,stage.clientHeight,{x:target==='hero'?52:188,y:72});
+}
+const introducedFieldEncounters=new WeakSet();
+function presentFieldEncounter(stage,battle){
+ if(battle.turn!==1||introducedFieldEncounters.has(battle))return;
+ introducedFieldEncounters.add(battle);
+ if(ambientMotion.matches)return;
+ stage.classList.add('field-encounter-intro');
+ stage.addEventListener('animationend',e=>{if(e.target===stage&&e.animationName==='fieldEncounterReveal')stage.classList.remove('field-encounter-intro')});
+}
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
@@ -4045,6 +4064,7 @@ function encounterScreen(spellMenu=false){
 }const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=duelCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}sizeDuelCreature(opponent,enemy,allies.length>0);}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
+  if(encounterPerspective(enemy,allies.length>0)){stage.classList.add('angled-field-duel');presentFieldEncounter(stage,battle)}
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
 }
@@ -4080,7 +4100,7 @@ function combatFxTheme(action,enemy=false){
 }
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
- const g=c.getContext('2d'),tx=target==='hero'?52:188,ty=72,reduced=ambientMotion.matches;
+ const g=c.getContext('2d'),point=battleTargetPoint(stage,target),tx=point.x,ty=point.y,reduced=ambientMotion.matches;
  const paint=p=>{g.clearRect(0,0,240,120);g.save();g.translate(tx,ty);g.strokeStyle=color;g.fillStyle=color;g.globalAlpha=Math.max(.05,1-p);g.lineWidth=2;
  const ring=(r)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()};
  if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
@@ -4253,16 +4273,16 @@ function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=f
  if(!valid())return Promise.resolve(false);
  const c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve(false)}
- const start=performance.now(),from=fromHero?52:188,to=fromHero?188:52;
+ const start=performance.now(),origin=battleTargetPoint(stage,fromHero?'hero':'enemy'),destination=battleTargetPoint(stage,fromHero?'enemy':'hero'),from=origin.x,to=destination.x;
  return new Promise(resolve=>{
   const tick=now=>{
    if(!valid()){c.remove();resolve(false);return}
-   const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=66-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
+   const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=origin.y+(destination.y-origin.y)*p-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
    if(fromHero&&kind!=='beam'){g.translate(240,0);g.scale(-1,1)}
    const px=fromHero&&kind!=='beam'?240-x:x;
    if(kind==='arrow'){g.fillRect(Math.round(px),Math.round(y),21,2);g.beginPath();g.moveTo(px-5,y+1);g.lineTo(px+3,y-3);g.lineTo(px+3,y+5);g.fill();g.fillRect(px+17,y-2,4,6)}
-   else if(kind==='beam'){g.lineWidth=5;g.globalAlpha=.25;g.beginPath();g.moveTo(from,66);g.lineTo(px,y);g.stroke();g.globalAlpha=1;g.lineWidth=2;g.beginPath();g.moveTo(from,66);for(let i=1;i<=8;i++){const q=i/8;g.lineTo(from+(px-from)*q,66+(y-66)*q+(i===8?0:Math.sin(i*2+p*17)*4))}g.stroke()}
+   else if(kind==='beam'){g.lineWidth=5;g.globalAlpha=.25;g.beginPath();g.moveTo(from,origin.y);g.lineTo(px,y);g.stroke();g.globalAlpha=1;g.lineWidth=2;g.beginPath();g.moveTo(from,origin.y);for(let i=1;i<=8;i++){const q=i/8;g.lineTo(from+(px-from)*q,origin.y+(y-origin.y)*q+(i===8?0:Math.sin(i*2+p*17)*4))}g.stroke()}
    else if(kind==='mist'){for(let i=0;i<12;i++){g.globalAlpha=.25+.5*(1-i/12);g.fillRect(Math.round(px+i*3),Math.round(y+Math.sin(i*2+p*8)*9),5,4)}}
    else{for(let i=0;i<7;i++){g.globalAlpha=(7-i)/10;g.fillRect(Math.round(px+i*4),Math.round(y+Math.sin(i+p*9)*3),kind==='bolt'?8:5,kind==='bolt'?3:5)}g.globalAlpha=1;g.fillStyle='#eff4df';g.fillRect(Math.round(px)-2,Math.round(y)-2,5,5)}
    g.globalAlpha=1;
