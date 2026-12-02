@@ -6,16 +6,16 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- Prioritize the five P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
 - 🔵 Implemented — verification outstanding: 69
 - 🟡 In development: 26
-- ⚪ Pending / not confirmed: 4
+- ⚪ Pending / not confirmed: 9
 - 🟠 Testing required: 22
 - Verified on current build: 24
-- Total tracked requirements: 145
+- Total tracked requirements: 150
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -25,6 +25,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
+- [ ] 01.07 ⚪ Pending / not confirmed — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
 
 ## 02. Character creation and customization
 
@@ -73,6 +74,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
+- [ ] 06.11 ⚪ Pending / not confirmed — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 
 ## 07. Boss encounters and guardians
 
@@ -111,6 +113,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
+- [ ] 10.07 ⚪ Pending / not confirmed — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -159,6 +162,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
+- [ ] 16.06 ⚪ Pending / not confirmed — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 
 ## 17. Inventory, looting and equipment management
 
@@ -169,6 +173,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
+- [ ] 17.08 ⚪ Pending / not confirmed — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
