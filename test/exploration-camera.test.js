@@ -184,3 +184,22 @@ test('interior furniture and actors paint in stable foot-depth order',()=>{
  }
  assert.deepEqual(widths,[22,17,11,6,2]);
 });
+
+test('sanctuary themes are deterministic and have six distinct decoration signatures',()=>{
+ const start=source.indexOf('function sanctuaryDecorVariant('),end=source.indexOf('function sanctuaryResidents(',start);
+ assert.ok(start>=0&&end>start);
+ const api=vm.runInNewContext(source.slice(start,end)+';({sanctuaryDecorVariant,paintSanctuaryDecor,sanctuaryResidentSpawn})');
+ const signatures=new Set();
+ for(let i=0;i<6;i++){
+  const decor=api.sanctuaryDecorVariant(1,i,'dorm'),calls=[];
+  api.paintSanctuaryDecor({fillRect(...v){assert.ok(v[2]>0&&v[3]>0);calls.push([this.fillStyle,...v])}},decor);
+  signatures.add(JSON.stringify(calls));
+ }
+ assert.equal(signatures.size,6);
+ assert.equal(api.sanctuaryDecorVariant(2,1,'dorm').theme,api.sanctuaryDecorVariant(1,4,'dorm').theme);
+ const open=(w,x,y)=>!(x===3&&y===3);
+ assert.deepEqual(Array.from(api.sanctuaryResidentSpawn('dorm',[3,3],()=>false,open)),[3,2]);
+ assert.deepEqual(Array.from(api.sanctuaryResidentSpawn('dorm',[3,3],(x,y)=>x===3&&y===2,open)),[2,3]);
+ assert.equal(api.sanctuaryResidentSpawn('dorm',[3,3],()=>true,open),null);
+ assert.deepEqual(Array.from(api.sanctuaryResidentSpawn('departed',[3,3],()=>true,open)),[3,3]);
+});
