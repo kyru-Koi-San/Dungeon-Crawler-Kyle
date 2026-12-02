@@ -49,3 +49,32 @@ test('active joystick owns both axes and keyboard remains cardinal',()=>{
   assert.deepEqual(Array.from(movementVector(jx,jy,keys)),want);
  }
 });
+
+const transitionStart=source.indexOf('function explorationSceneKey('),transitionEnd=source.indexOf('function draw(){',transitionStart);
+assert.ok(transitionStart>=0&&transitionEnd>transitionStart);
+const {explorationSceneKey,roomFadeAlpha,doorwayOpening}=vm.runInNewContext(source.slice(transitionStart,transitionEnd)+';({explorationSceneKey,roomFadeAlpha,doorwayOpening})');
+test('room identity changes across sanctuary wings, cities and floors but not walking',()=>{
+ const s={floor:1,chapter:'mine',x:1,y:2};
+ assert.equal(explorationSceneKey(s),'1/mine/field');
+ s.x=2;assert.equal(explorationSceneKey(s),'1/mine/field');
+ s.hall={index:2};assert.equal(explorationSceneKey(s),'1/mine/hall/2/main');
+ s.hall.wing='dorm';assert.equal(explorationSceneKey(s),'1/mine/hall/2/dorm');
+ delete s.hall;s.cityInterior={id:'forge'};assert.equal(explorationSceneKey(s),'1/mine/city/forge');
+ delete s.cityInterior;s.floor=2;assert.equal(explorationSceneKey(s),'2/mine/field');
+});
+test('room fade decreases to zero and honors reduced motion',()=>{
+ let prev=1;
+ for(const t of [0,60,120,180,240,300]){
+  const alpha=roomFadeAlpha(t);assert.ok(alpha>=0&&alpha<=prev);prev=alpha;
+  assert.equal(roomFadeAlpha(t,true),0);
+ }
+ assert.equal(roomFadeAlpha(240),0);assert.equal(roomFadeAlpha(-1),0);
+});
+test('door leaf opens only during a committed approach to that door',()=>{
+ const m={nx:4,ny:5,start:0,duration:100},door={x:4,y:5};
+ for(const [t,want] of [[0,0],[15,0],[50,.5],[85,1],[100,1]])assert.ok(Math.abs(doorwayOpening(m,door,t)-want)<1e-8);
+ assert.equal(doorwayOpening(m,{x:3,y:5},50),0);
+ assert.equal(doorwayOpening({...m,returning:true},door,50),0);
+ assert.equal(doorwayOpening(null,door,50),0);
+ assert.equal(doorwayOpening(m,door,50,true),1);
+});
