@@ -50,3 +50,5 @@ Mimic source commit: 35215068636af02a9b5d7a96262105ccf4d2d2be. Closed and reveal
 Beast source commit: 34d3716e57742600a14f1cac0c32622aad98d5f3. Mire toad, blackwater toad and rail hound use distinct 96x96 sprites, twelve cached gait poses and overworld attack poses. Remaining floor-specific species still in development; runtime and visual acceptance pending.
 
 Drone source commit: 0b5a0b4f23db010c64d807c7f552f54ca99dbcc1. Signal and Beacon drones use distinct 96x96 chassis, twelve cached hovering poses, animated turbines, thruster exhaust and overworld energy charge poses. Render-clock animation honors reduced motion. Runtime and visual acceptance pending.
+
+Golem source commit: aee84d24689d7cb37434883ed16e52ddb3118722. Copper and Judgment golems use distinct 96x96 armored sprites, twelve cached walking poses, articulated pistons, luminous cores and overworld smash poses. Runtime and visual acceptance pending.
