@@ -1,13 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-function engine(){
- const source=fs.readFileSync('game.js','utf8'),i=source.indexOf("if('serviceWorker' in navigator");assert.ok(i>0,'startup boundary');
- const el={getContext:()=>({}),classList:{add(){},remove(){},toggle(){}},style:{},dataset:{}};
- let stored=null;
- const context={window:{matchMedia:()=>({matches:false}),addEventListener(){}},document:{querySelector:()=>el,querySelectorAll:()=>[],addEventListener(){}},Image:class{},localStorage:{getItem:()=>stored,setItem:(k,v)=>stored=v},performance:{now:()=>0}};
- const api=vm.runInNewContext(source.slice(0,i)+`return {bossTurn,bossIntent,techniqueDamage,abilityCost,quantity,equipItem,applyClassBonus,battle:e=>{bossFight={e,turn:1,group:[],partyActions:{},roundId:'a'.repeat(32)}},encounter:()=>bossFight,nextFloor,chooseSubclass,trainRace,trainBranch,learned,skillPaths, floorEnemy,fresh,generate,hatchGrub,moveStack,canonicalDrop,writeCampaign,load,solid,sanctuaryAt,snapshot:()=>({state,tiles,seen,entities,W,H}),setup:floor=>{state={...fresh(),floor,chapter:'mine'};bossFight=null;},quiet:()=>{render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};ridiculous=()=>{};unlock=()=>{};showModal=()=>{};closeModal=()=>{};guildIdentity=()=>{};enterHall=()=>{state.hall={index:0,x:6,y:7}};backpack=()=>{};openTab=()=>{};highlight=()=>{};bossScreen=()=>{};openDeath=()=>{};beep=()=>{};}};})()`,context);
- api.quiet();return api;
-}
+const test=require('node:test'),assert=require('node:assert/strict');
+const engine=require('./engine');
 test('all eighteen floors shrink, generate one exit and correct guardians',()=>{
  const a=engine();let area=Infinity;const names=new Set();
  for(let f=1;f<=18;f++){a.setup(f);a.generate();const q=a.snapshot();assert.ok(q.W*q.H<area);area=q.W*q.H;assert.equal(q.tiles.flat().filter(v=>v===3).length,1);assert.equal(q.entities.filter(e=>e.boss).length,f%3===0?1:0);for(let j=0;j<2;j++){const mob=a.floorEnemy(f,j,f,j);if(j===0){assert.ok(!names.has(mob.name));names.add(mob.name)}assert.ok(mob.hp>0);}}
@@ -22,7 +15,7 @@ test('inventory stack transfer and campaign save round trip',()=>{
 });
 
 test('all floor exits and guardian arenas are reachable through walkable terrain',()=>{
- const a=engine();for(let f=1;f<=18;f++){a.setup(f);a.generate();const q=a.snapshot(),queue=[[q.state.x,q.state.y]],visited=new Set([q.state.y*q.W+q.state.x]);for(let j=0;j<queue.length;j++){const [x,y]=queue[j];for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=x+dx,ny=y+dy,k=ny*q.W+nx;if(nx<0||nx>=q.W||ny<0||ny>=q.H||visited.has(k)||a.solid(nx,ny)||a.sanctuaryAt(nx,ny))continue;visited.add(k);queue.push([nx,ny])}}assert.ok(queue.some(([x,y])=>q.tiles[y][x]===3),'Floor '+f+' exit');const boss=q.entities.find(e=>e.boss);if(boss)assert.ok(visited.has(boss.y*q.W+boss.x),'Floor '+f+' guardian');}
+ const a=engine();for(let f=1;f<=18;f++){a.setup(f);a.generate();const q=a.snapshot(),queue=[[q.state.x,q.state.y]],visited=new Set([q.state.y*q.W+q.state.x]);for(let j=0;j<queue.length;j++){const [x,y]=queue[j];for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const nx=x+dx,ny=y+dy,k=ny*q.W+nx;if(nx<0||nx>=q.W||ny<0||ny>=q.H||visited.has(k)||a.solid(nx,ny)||a.sanctuaryAt(nx,ny))continue;visited.add(k);queue.push([nx,ny])}}assert.ok(queue.some(([x,y])=>q.tiles[y][x]===3),'Floor '+f+' exit');const boss=q.entities.find(e=>e.boss);if(boss){assert.ok(visited.has(boss.y*q.W+boss.x),'Floor '+f+' guardian');const a=q.state.arena;assert.ok(a&&a.layoutVersion===2,'Floor '+f+' dedicated arena');assert.ok(a.w>=8&&a.h>=6,'Floor '+f+' minimum arena dimensions');assert.ok(boss.x>=a.x&&boss.x<a.x+a.w&&boss.y>=a.y&&boss.y<a.y+a.h,'Floor '+f+' guardian within arena');assert.equal(a.gates.length,1,'Floor '+f+' single gate');for(const g of a.gates){assert.equal(q.tiles[g.y][g.x],1);assert.ok(visited.has(g.y*q.W+g.x),'Floor '+f+' entrance reachable');}}}
 });
 
 
@@ -30,6 +23,8 @@ test('campaign descent, guardian gates, class training and victory survive all 1
  const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,character:{race:'Human'},skillPoints:30});
  for(let f=1;f<=18;f++){
   const q=a.snapshot();assert.equal(q.state.floor,f);const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
+  if(f===1){q.state.collapseLeft=301;a.nextFloor();assert.equal(q.state.floor,1)}
+  q.state.collapseLeft=300;
   const boss=q.entities.find(e=>e.boss);if(boss){a.nextFloor();assert.equal(q.state.floor,f);assert.ok(!q.state.campaignWon);boss.alive=false;boss.hp=0;}
   if(f===4){assert.ok(q.state.hall);q.state.hall=null;a.nextFloor();assert.equal(q.state.floor,4);q.state.identityLocked=true;q.state.specialization='Vanguard';}
   if(f===7){a.chooseSubclass(0);assert.ok(!q.state.subclass);}
@@ -56,4 +51,36 @@ test('advanced magic subclasses can defeat the final guardian with trained build
   while(a.encounter()&&!p.dead&&turns<100){const b=a.encounter(),intent=a.bossIntent(b);const action=p.hp<p.maxHp*.35&&a.quantity('tonic')?'heal':p.mp<a.abilityCost(spell)?'focus':intent==='DEVASTATING STRIKE'&&!b.trapUsed?'trap':intent==='DEVASTATING STRIKE'?'focus':spell;a.bossTurn(action,a.techniqueDamage(action));turns++}
   assert.equal(e.alive,false,job+' '+spell+' failed after '+turns+' turns');assert.ok(!p.dead);assert.ok(turns<100);
  }
+});
+
+test('individual creature appearance survives campaign reload and legacy seed migration', () => {
+ const game = engine();
+ game.setup(4);
+ game.generate();
+ const entities = game.snapshot().entities;
+ const indexes = entities.flatMap((mob, index) =>
+  mob.type === 'enemy' && Number.isInteger(mob.appearanceSeed) && !mob.boss && !mob.hostileCrawler ? [index] : []
+ );
+ assert.ok(indexes.length >= 2);
+ const [current, legacy] = indexes;
+ const describe = mob => ({
+  appearance: game.creatureAppearance(mob),
+  markings: game.creatureDetailProfile(mob),
+  seed: mob.appearanceSeed
+ });
+ const original = describe(entities[current]);
+ delete entities[legacy].appearanceSeed;
+ game.writeCampaign();
+ game.setup(1);
+ assert.equal(game.load(), true);
+ const restored = game.snapshot().entities;
+ assert.deepEqual(describe(restored[current]), original);
+ const migrated = describe(restored[legacy]);
+ assert.ok(Number.isInteger(migrated.seed));
+ restored[legacy].x += 1;
+ assert.deepEqual(describe(restored[legacy]), migrated);
+ game.writeCampaign();
+ game.setup(1);
+ assert.equal(game.load(), true);
+ assert.deepEqual(describe(game.snapshot().entities[legacy]), migrated);
 });
