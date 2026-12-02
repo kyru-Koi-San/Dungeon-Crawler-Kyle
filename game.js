@@ -4420,7 +4420,7 @@ $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
   const base=item.id.replace(/-\d+$/,'');
   const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
-  const known=['meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
+  const known=['odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
 }
 function equippedCondition(slot){
