@@ -806,9 +806,11 @@ function seedFirstFloorRecovery(run,enemy){
  for(const id of ['dock-knife-1','tonic'])if(!contents.some(item=>item.id===id))contents.push({id,qty:1});
  run.firstFloorRecoveryAwarded=true;return true;
 }
+const creatureDeathClocks=new WeakMap();
+function markCreatureDeath(e,now=performance.now()){if(!creatureDeathClocks.has(e))creatureDeathClocks.set(e,now);delete e.deathAt;}
 function finalizeEnemyDeaths(victims,credited=true){
  const dead=[...new Set(victims)].filter(e=>e?.type==='enemy'&&e.alive&&e.hp<=0);
- for(const e of dead){e.hp=0;e.alive=false;e.deathAt=performance.now()}
+ for(const e of dead){e.hp=0;e.alive=false;markCreatureDeath(e)}
  for(const e of dead){if(credited){seedFirstFloorRecovery(state,e);broadcastKill(e)}else if(state.floor===2)hatchGrub(e)}
  return dead;
 }
@@ -5211,8 +5213,13 @@ function drawCorpseSprite(e,style,ease){
  if(art)ctx.drawImage(detailedCreatureArt(e,art),-w/2,-h,w,h);else spriteDraw(enemySprite(e),0,0,w,h);
  ctx.restore();
 }
+function creatureDeathPhase(style,age,reduced=false){
+ const duration=({spirit:850,machine:900,winged:760,bones:680,ooze:820,shell:740})[style]||700;
+ const t=reduced||!Number.isFinite(age)||age<0||age>=duration?1:Math.max(0,age/duration);
+ return {t,ease:t*t*(3-2*t),duration};
+}
 function drawRemains(e){
- const px=e.x*TILE,py=e.y*TILE,style=deathStyle(e),age=performance.now()-(e.deathAt??-1000),duration=style==='spirit'?850:style==='machine'?900:style==='winged'?760:700,t=ambientMotion.matches||age<0||age>=duration?1:age/duration,ease=t*t*(3-2*t);
+ const px=e.x*TILE,py=e.y*TILE,style=deathStyle(e),age=performance.now()-(creatureDeathClocks.get(e)??-Infinity),{t,ease}=creatureDeathPhase(style,age,ambientMotion.matches);
  const color=({spirit:'#a1c9dd',ooze:'#8ba65a',bones:'#d5cdb7',machine:'#e7bd70',shell:'#bca17e',winged:'#9b8eaa'})[style]||'#a69780';
  ctx.save();ctx.translate(px+16,py+23);
  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
@@ -6380,6 +6387,14 @@ function creatureInjuryLevel(e){
  const ratio=Number.isFinite(e.hp)&&Number.isFinite(e.max)&&e.max>0?Math.max(0,Math.min(1,e.hp/e.max)):1;
  return ratio<=.25?3:ratio<=.5?2:ratio<=.75?1:0;
 }
+function creatureInjuryPose(level,phase,motion,reduced=false){
+ if(reduced||level<=0)return {x:0,y:0,rotation:0,sx:1,sy:1};
+ const limp=Math.sin(phase*Math.PI*2),severity=Math.min(3,level)/3;
+ if(motion==='drift')return {x:limp*severity,y:Math.abs(limp)*2*severity,rotation:0,sx:1,sy:1};
+ if(motion==='squash')return {x:0,y:0,rotation:0,sx:1+.06*severity*limp,sy:1-.07*severity};
+ if(motion==='jolt')return {x:Math.round(limp*severity*2),y:0,rotation:limp*.035*severity,sx:1,sy:1};
+ return {x:0,y:Math.abs(limp)*2*severity,rotation:limp*.075*severity,sx:1,sy:1-.04*severity};
+}
 function drawCreatureInjury(e,w,h,age){
  const level=creatureInjuryLevel(e),profile=creatureInjuryProfile(e);
  if(age>=0&&age<260&&!ambientMotion.matches){
@@ -6465,6 +6480,7 @@ function drawEnemy(e){
     else if(insect){ctx.scale(1+strike*.08,1-strike*.06);ctx.translate(0,-Math.round(Math.abs(idle)))}
     else ctx.scale(1+idle*.014,1-idle*.025);
   }
+  const injury=creatureInjuryPose(creatureInjuryLevel(e),progress<1?pose.phase:now/850,creatureInjuryProfile(e).motion,ambientMotion.matches);ctx.translate(injury.x,injury.y);ctx.rotate(injury.rotation);ctx.scale(injury.sx,injury.sy);
   const hitAge=now-m.hit,hitFlash=hitAge<120;
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
   ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,enemyArtFilter(e)),light);
@@ -7132,7 +7148,7 @@ function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLoo
 function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}if(w.floor!==state.floor){bossFight=null;state.dead=false;state.hp=Math.max(1,state.hp);state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
  const old=state.npc,moved=old&&(old.x!==w.npc.x||old.y!==w.npc.y);
  state.npc={...w.npc,fromX:moved?old.x:old?.fromX,fromY:moved?old.y:old?.fromY,walkAt:moved?performance.now():old?.walkAt};
- }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
+ }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));if(e.type==='enemy'&&e.alive===true&&!v.alive)markCreatureDeath(e);e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
 // The current private-party architecture resolves encounters around the host.
 function partyCanStartEncounter(host,guest,enemy,range=2.15){
  return host.chapter==='mine'&&!host.dead&&!host.hall&&!host.cityInterior&&!guest.hall&&guest.hp>0&&host.floor===guest.floor&&Math.hypot(host.x-enemy.x,host.y-enemy.y)<=3&&Math.hypot(guest.x-enemy.x,guest.y-enemy.y)<=range;
