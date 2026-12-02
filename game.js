@@ -5526,7 +5526,9 @@ function realisticSkeletonArt(e,frame=0){
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
 function realisticSpiderArt(e,frame=0){
- const phase=((frame%12)+12)%12,floor=state.floor,key='spider-real/'+floor+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='spider-real/'+floor+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#171b21',col=floorArtColors[floor-1]||'#687463',hi='#a9a18a';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -5550,8 +5552,10 @@ function realisticSpiderArt(e,frame=0){
  P([[39,50],[57,50],[61,57],[57,66],[48,70],[39,66],[35,57]],col);
  P([[38,53],[48,51],[58,53],[53,57],[43,57]],hi);
  for(const [x,y,n] of [[39,58,2],[44,56,3],[49,56,3],[55,58,2],[42,62,1],[46,61,2],[51,61,2],[55,62,1]]){R(x-1,y-1,n+2,n+2,d);R(x,y,n,n,'#e5a65f')}
- const bite=Math.round(Math.sin(t)*2);
- for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[4,67],[12,65],[16,71+bite],[10,81+bite],[5,84+bite],[8,75+bite]],d);P([[7,68],[11,68],[13,72+bite],[8,80+bite],[10,73+bite]],'#d6c7a5');g.restore()}
+ if(variant===1){for(const x of [36,56]){R(x,27,4,8,d);R(x+1,28,2,5,hi)}}
+ if(variant===2){P([[37,15],[40,6],[44,15]],d);P([[52,15],[56,6],[59,15]],d);R(40,10,1,4,hi);R(56,10,1,4,hi)}
+ const bite=Math.round(Math.sin(t)*2),fang=variant*2;
+ for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[4,67],[12,65],[16,71+bite],[10,81+bite+fang],[5,84+bite+fang],[8,75+bite]],d);P([[7,68],[11,68],[13,72+bite],[8,80+bite+fang],[10,73+bite]],'#d6c7a5');g.restore()}
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticChampionArt(e,frame=0){
