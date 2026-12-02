@@ -187,3 +187,38 @@ test('early enemy attack patterns are distinct and have readable defensive windo
  assert.equal(enemyIntentMultiplier('Standard attack'),1);
  assert.equal(enemyIntentMultiplier('DEVASTATING STRIKE'),1.7);
 });
+
+test('wardrobe is restricted to trained living crawlers in sanctuaries and preserves identity',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function wardrobeAllowed('),end=source.indexOf('function showCreator(',start);
+ assert.ok(start>=0&&end>start);
+ const colors=['#667565','#414454'];
+ const context={shirtStyles:['T-shirt','None'],pantsStyles:['Trousers','Underwear'],shoeStyles:['Boots','Barefoot'],clothingColors:colors};
+ const {wardrobeAllowed,wardrobeSelection}=vm.runInNewContext(source.slice(start,end)+';({wardrobeAllowed,wardrobeSelection})',context);
+ const run={chapter:'mine',guildTrained:true};
+ assert.equal(wardrobeAllowed(run,false),false);
+ assert.equal(wardrobeAllowed(run,true),true);
+ assert.equal(wardrobeAllowed({...run,hall:{}},false),true);
+ for(const change of [{chapter:'descent'},{guildTrained:false},{dead:true},{cityInterior:{}}])assert.equal(wardrobeAllowed({...run,...change},true),false);
+ const current={name:'Crawler',race:'Human',gender:'Nonbinary',skin:2,hair:'Crop',shirt:'T-shirt',pants:'Trousers',shoes:'Boots',shirtColor:colors[0]};
+ const chosen={name:'Other',race:'Elf',gender:'Male',skin:5,hair:'Shaved',shirt:'None',pants:'Underwear',shoes:'Barefoot',shirtColor:colors[1]};
+ const result=wardrobeSelection(current,chosen);
+ for(const key of ['name','race','gender','skin','hair'])assert.equal(result[key],current[key]);
+ for(const key of ['shirt','pants','shoes','shirtColor'])assert.equal(result[key],chosen[key]);
+ assert.equal(wardrobeSelection(result,{shirt:'invalid'}).shirt,'None');
+ assert.equal(current.shirt,'T-shirt');
+});
+test('toe ring eligibility reflects weapon changes and prospective wardrobe',()=>{
+ const e=engine();e.setup(1);const s=e.snapshot().state;
+ s.character={shirt:'None',pants:'Underwear',shoes:'Boots'};
+ s.inventory.push({id:'odd-toe-ring',qty:1},{id:'odd-underwear',qty:1});
+ assert.equal(e.oddEquipmentFlags().toe,false);
+ const preview={...s.character,shoes:'Barefoot'};
+ assert.equal(e.oddEquipmentFlags(preview).toe,true);
+ assert.equal(e.oddEquipmentFlags(preview).shield,true);
+ assert.equal(s.character.shoes,'Boots');
+ s.equipment={weapon:'dock-knife-1'};
+ assert.equal(e.oddEquipmentFlags(preview).toe,false);
+ s.equipment.armor='raincoat-1';
+ assert.equal(e.oddEquipmentFlags(preview).shield,false);
+});
