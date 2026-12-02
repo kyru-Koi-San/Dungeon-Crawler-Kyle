@@ -90,3 +90,5 @@ Guardian attack sprite commit: d9301574344cc451e6673fac2a0fe2eae919d493. Six gua
 Physical guardian arena expansion: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f. Six preferred arena sizes and connected placement with fallback layouts; syntax and 72 synthetic cases passed. Full campaign generation, fallback behavior and mobile visual acceptance pending. Next: physical room architecture.
 
 Guardian architecture commit: 529d3f2463ed4f7fcace6def6a389f525b04b913. Six themed room decorations and entrance orientation, with syntax and 20,832 mocked configurations passed. Actual browser rendering and full runtime acceptance pending. Next: anatomical creature variations and accessories.
+
+Anatomical variation candidate: PR #5, ec57794cb246948b95291dd7fa239086efbd38f6. Goblin ear silhouette variants and accessories, mire leprechaun beard variants and accessories; deterministic appearance seed, variant-aware bounded art cache. Syntax and 432 mock renderer calls passed. Not yet merged; broader species coverage, actual pixel-art inspection and co-op acceptance pending.
