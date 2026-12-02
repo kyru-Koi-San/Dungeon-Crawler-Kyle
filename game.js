@@ -5306,8 +5306,8 @@ function smoothPhase(p,a,b){
   const t=Math.max(0,Math.min(1,(p-a)/(b-a)));
   return t*t*(3-2*t);
 }
-function drawStrike(g,p,dir='side',aim=0){
-  const gear=gearLook(),weapon=gear.weapon,heavy=weapon==='hammer',long=weapon==='contractblade',contact=heavy?.52:long?.46:weapon?.39:.32;
+function drawStrike(g,p,dir='side',aim=0,action='attack'){
+  const gear=gearLook(),weapon=gear.weapon,heavy=weapon==='hammer',long=weapon==='contractblade',contact=crawlerStrikeTiming(weapon,action).contact;
   const wind=smoothPhase(p,0,contact-.16);
   const drive=smoothPhase(p,contact-.16,contact+.03);
   const settle=smoothPhase(p,contact+.07,1);
@@ -5362,7 +5362,7 @@ function playDuelStrike(stage,battle,action='attack'){
       g.drawImage(body,0,42,24,22,-12,-11,12,11);
       g.save();g.translate(3,-11-lift);g.rotate(stomp?(-.85*coil-.18*reach):(-.65*coil-1.48*reach));g.drawImage(body,24,42,24,22,-3,0,12,11);g.restore();
       if(stomp&&phase>=timing.contact&&phase<timing.contact+.2){g.save();g.fillStyle='#e1b994';g.globalAlpha=(1-(phase-timing.contact)/.2)*.6;g.fillRect(1,-2,Math.round(16*reach),2);g.restore();}
-    }else {const aim=({stab:0,cut:.35,slash:.5,thrust:0,smash:.65,overhead:1.05,staffstrike:.1,staffsweep:.55})[action]||0;drawStrike(g,reduced?.45:p,'side',aim);}g.restore();
+    }else {const aim=({stab:0,cut:.35,slash:.5,thrust:0,smash:.65,overhead:1.05,staffstrike:.1,staffsweep:.55})[action]||0;drawStrike(g,reduced?timing.contact:p,'side',aim,action);}g.restore();
   },()=>bossFight===battle&&stage.isConnected);
 }
 let allyTrail=[],allyTrailFloor=0;
