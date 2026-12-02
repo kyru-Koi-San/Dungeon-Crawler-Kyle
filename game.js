@@ -5429,13 +5429,15 @@ function realisticGrubArt(e,frame=0){
  return retainArt(customEnemyArt,key,c,96);
 }
 function realisticRatArt(e,frame=0){
- const phase=((frame%12)+12)%12,armored=state.floor===3&&!e.chief,key='rat-real/'+Number(armored)+'/'+phase;
+ creatureAppearance(e);
+ const variant=(e.appearanceSeed>>>23)%3;
+ const phase=((frame%12)+12)%12,armored=state.floor===3&&!e.chief,key='rat-real/'+Number(armored)+'/'+variant+'/'+phase;
  const old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=80;c.height=64;const g=c.getContext('2d'),t=phase*Math.PI/6,bob=Math.round(Math.sin(t*2)),d='#1b1c21';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  // Tapered segmented tail follows the rump with a delayed lateral wave.
- for(let i=0;i<9;i++){const x=2+i*3,y=46-Math.round(i*.9)+Math.round(Math.sin(t-i*.4)*3),h=i<3?2:3;R(x,y,4,h,d);R(x,y,3,1,'#a07a71')}
+ for(let i=0;i<9-variant*2;i++){const x=2+variant*6+i*3,y=46-Math.round((i+variant*2)*.9)+Math.round(Math.sin(t-i*.4)*3),h=i<3?2:3;R(x,y,4,h,d);R(x,y,3,1,'#a07a71')}
  const leg=(x,off,far,hind)=>{const a=Math.round(Math.sin(t+off)*5),lift=Math.round(Math.max(0,Math.cos(t+off))*3),y=55-lift,k=x+(hind?-4:2)+Math.round(a*.5);
  P([[x-3,39],[x+4,39],[k+2,47],[x+a+3,y-2],[x+a+6,y],[x+a-3,y],[k-3,48]],d);P([[x,42],[x+2,42],[k,48],[x+a+2,y-2],[x+a-1,y-2]],far?'#655651':'#a08b80');R(x+a,y-1,5,1,far?'#8e7770':'#c1a49a')};
  leg(29,Math.PI,true,true);leg(51,0,true,false);
@@ -5447,8 +5449,9 @@ function realisticRatArt(e,frame=0){
  for(let i=0;i<12;i++){const x=25+i*2,y=29+(i*7)%10;R(x,y,2,1,'#514b49');R(x+1,y-1,2,1,'#b1a18d')}
  P([[48,29],[51,23],[57,24],[61,30],[65,33],[75,39],[75,43],[67,47],[56,45],[49,40]],d);
  P([[51,30],[54,26],[59,28],[63,34],[72,39],[72,42],[66,44],[57,43],[52,39]],'#8f8072');
- P([[53,29],[50,23],[51,17],[57,15],[62,19],[62,26],[58,30]],d);
- P([[54,26],[53,20],[57,18],[60,21],[59,25]],'#b58983');R(56,21,2,4,'#795a5b');
+ const earTop=[15,12,19][variant];
+ P([[53,29],[50,23],[51,earTop+2],[57,earTop],[62,earTop+4],[62,26],[58,30]],d);
+ P([[54,26],[53,earTop+5],[57,earTop+3],[60,earTop+6],[59,25]],'#b58983');R(56,earTop+6,2,Math.max(1,25-earTop-6),'#795a5b');
  R(62,34,3,2,'#292125');R(63,34,1,1,'#eab15f');R(72,38,3,3,'#584049');
  R(67,43,4,1,d);R(68,44,2,3,'#d9c8a0');R(70,44,1,2,'#bbaa86');
  for(let i=0;i<3;i++){R(72,41+i*2,5,1,'#b1a69b');R(76,40+i*3,3,1,'#827b75')}
