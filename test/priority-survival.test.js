@@ -268,3 +268,30 @@ test('rat, llama and goblin have separate reusable attack sprite canvases',()=>{
  const e={name:'Mob',appearanceSeed:12345},club=api.realisticGoblinArt(e,0);
  state.floor=4;assert.notEqual(api.realisticGoblinArt(e,0),club);
 });
+
+test('creature sight respects walls and tracking memory expires by species',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function territoryProfile('),end=source.indexOf('function territoryRival(',start);
+ assert.ok(start>=0&&end>start);
+ const {enemyLineOfSight,enemyTracking}=vm.runInNewContext(source.slice(start,end)+';({enemyLineOfSight,enemyTracking})');
+ const clear=()=>false,wall=(x,y)=>x===2&&y===1,corner=(x,y)=>(x===1&&y===0)||(x===0&&y===1);
+ assert.equal(enemyLineOfSight({x:0,y:1},{x:4,y:1},clear),true);
+ assert.equal(enemyLineOfSight({x:0,y:1},{x:4,y:1},wall),false);
+ assert.equal(enemyLineOfSight({x:4,y:1},{x:0,y:1},wall),false);
+ assert.equal(enemyLineOfSight({x:0,y:0},{x:2,y:2},corner),false);
+ assert.equal(enemyLineOfSight({x:0,y:0},{x:2,y:2},clear),true);
+ for(const [sprite,seconds] of [['dingo',6],['sewer-rat',3],['beetle',2]]){
+  const mob={sprite,x:0,y:1,den:{x:0,y:1}},hero={x:4,y:1};
+  const first=enemyTracking(mob,hero,.1,10,clear);
+  assert.equal(first.left,seconds);assert.equal(first.x,4);
+  const memory=enemyTracking(mob,{x:4,y:2},.5,10,(x,y)=>x===2);
+  assert.equal(memory.x,4);assert.equal(memory.y,1);assert.equal(memory.left,seconds-.5);
+  assert.equal(enemyTracking(mob,hero,seconds,10,wall),null);
+  assert.equal(mob.lastSeen,undefined);
+  enemyTracking(mob,hero,.1,10,clear);mob.lured=1;
+  assert.equal(enemyTracking(mob,hero,.1,10,clear),null);
+ }
+ const guard={sprite:'beetle',x:0,y:1,den:{x:0,y:1}};
+ enemyTracking(guard,{x:3,y:1},.1,10,clear);
+ assert.equal(enemyTracking(guard,{x:10,y:1},.1,10,clear),null);
+});
