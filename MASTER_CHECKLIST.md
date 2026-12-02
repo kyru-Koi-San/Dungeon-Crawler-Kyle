@@ -6,16 +6,16 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- Prioritize the six P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
+- Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 69
+- 🔵 Implemented — verification outstanding: 70
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 22
 - Verified on current build: 24
-- Total tracked requirements: 151
+- Total tracked requirements: 152
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -105,6 +105,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+
+- [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider generated corridors (three-tile core), visibly taller defined masonry, wall-blocked field visibility and exploration reveal, no live enemy markers through walls, and an optional special equipped item that permits limited wall sight without changing collision. Preserve existing saved geometry, minimap history, sanctuary and stair access, and validate all 18 floors, mobile performance, co-op and equipment swaps.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -244,6 +246,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+- 09.07 (December 2, 2026): source commit `2bdc5acd622ba70c1c436dabc369cadc7569774a`. Seven isolated line-of-sight cases passed during implementation; integration, corridor generation, guardian access, mobile rendering and co-op remain unverified. Masonry Eye is an optional premium loot charm from Floor 4. Existing saved floor layouts are not regenerated.
+- 09.07 follow-up: `fa55139f939cca2b068869dfe56121047f13286c` blocks physical melee, enemy contact and field loot across masonry even with magical sight; caches tile sight per render frame and restores charm description when transferred. `4596304c368814d2da8cff89a07d4b1d6b0ae002` adds regression cases for equipment changes and physical reach. Full CI pending; mixed-version co-op geometry and existing saves require explicit acceptance.
 
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
