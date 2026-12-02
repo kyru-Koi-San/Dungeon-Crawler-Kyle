@@ -11,7 +11,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Species-specific attacks | In development: archer overworld aiming pose and shaman casting pose and bat diving pose and eel biting pose and scorpion stinger pose and beetle charge pose and mimic reveal |
 | Wounds and damage reactions | In development: six overworld injury palettes, impact particles, recoil and three HP-dependent damage levels |
 | Death animations and corpses | In development: nine death styles and recognizable sprite-based unlooted remains |
-| Species size differences | In development: 33 sprite-specific dimensions, guardian scaling, proportional health bars and shared corpse dimensions |
+| Species size differences | In development: 35 species dimensions shared across overworld, corpses and turn-based opponents; actual visual acceptance pending |
 | Shadows and dynamic lighting | In development: local creature brightness, directional contact shadows, corpse lighting and capped fixture reuse |
 | Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
 
@@ -82,3 +82,5 @@ Individual appearance source commit: 55862c724bbe20881522cf194458c94de28962a0. S
 Guardian attack presentation commit: 605b83160b48bccc1592038258235ecc51386b54. Six named guardian visual counterattack profiles, 756 mocked animation frames and syntax validation passed. Actual browser rendering, mobile performance and combat integration remain unverified. Next: authored creature details and turn-based scaling.
 
 Individual marking source commit: c1aad1bc55f115a9011b81324399d5e27353b773. Four stable marking patterns and two placements across seven creature families; source syntax and 224 mocked configurations passed. Actual sprite alignment, compositing, cache performance, anatomical variants and runtime acceptance pending. Next: turn-based creature scaling.
+
+Turn-based scale commit: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3. Syntax and 6,300 isolated size checks passed; actual responsive layout, attack alignment and iPhone runtime remain unverified. Next: guardian-specific attack sprite frames.
