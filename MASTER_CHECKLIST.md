@@ -10,12 +10,12 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Current counts (0.48.5)
-- 🔵 Implemented — verification outstanding: 70
+- 🔵 Implemented — verification outstanding: 71
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 22
 - Verified on current build: 24
-- Total tracked requirements: 152
+- Total tracked requirements: 153
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -51,6 +51,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [ ] 04.06 🟠 Testing required — Joystick synchronization, reversal and indoor movement
+
+- [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
 
 ## 05. Combat mechanics
 
@@ -420,3 +422,5 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - NEW P0 user requirement (December 2, 2026) — 09.07 Wider hallways, tall masonry and wall-occluded player visibility, with special-item exception. **Implemented on branch; integrated acceptance pending.** 3bab054903d4592098f14879688a3aa6c56ed682 adds 3/4-tile generated corridor bands and nearest connected room routing, raised masonry faces, ordinary/torch line-of-sight, field fog and live minimap marker filtering, and consumable Cracked Wallglass Lens (6% chance in Silver/Gold/Legendary boxes; eight-tile sight for 24 steps, not wall attacks). bfd2d529a1114b98215ed7d780580062f4da4c15 adds item art. 64a2ca9dd40309485f33dfca0ff36c3c63736abb preserves layout v3 generation for legacy co-op floors, announces layout version, strengthens wall shadows, checks co-op attack sight. b98b82241f931923df0a2463ee2a8e6675bc50f5 adds HUD countdown and nearby interaction sight. Executed 188 assertions on exact fetched sight, band and room-generation source in JavaScript: every room center reachable on all 18 base floor maps and outer boundaries intact; game.js parsed. This is pre-feature-carving geometry, not complete campaign/guardian/sanctuary connectivity, actual wall art, browser fog behavior, existing-save migration or co-op verification. Existing floor geometry is retained in saves; new layouts apply to newly generated floors. All timings, widths and odds are provisional implementation choices. No deployment or verified-count change; draft PR #18 remains unmerged. Now tracked as 09.07; duplicate PR #19 must not be merged independently of this integration branch.
 
 - 09.07 reconciliation: `3f6c16a2a24a2e30e2dd4c7857cab6fde472f4b1` prevents diagonal sight around a single blocking wall, filters ordinary combat reinforcements behind walls, and validates field sight bounds before caching. Twelve isolated assertions on exact fetched source passed; permanent tests added. Prefer the existing integration branch layout v4 and consumable Wallglass over the competing generator in PR #19; retain PR #19 for review only. No integrated test or deployment confirmation.
+
+- 04.07 (December 2, 2026): `52c875cbb536e90db8c78e227c20635b85b669aa` adds a fixed north-up overhead field camera with 0.84 vertical projection, pixel-aligned interpolated player tracking, 54% vertical anchor, modest mobile zoom adjustment, north-to-south actor depth ordering and a raised foreground wall lip. Lighting, weather, fog and viewport bounds use the same projection. 28 isolated camera/depth assertions and whole-source JS syntax parsing passed; permanent tests added. Browser visual quality, collision alignment, directional input, actual iPhone performance and co-op remain unverified. Interior and combat views retain their existing rendering; companions are drawn with the hero. Projection and zoom are provisional design choices. No deployment or verified-count change.
