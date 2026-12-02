@@ -95,3 +95,32 @@ test('field ambush closes nested item inspection without executing inventory act
  assert.equal(closed,1);assert.equal(resumed,1);assert.equal(removed,1);
  assert.equal(api.interruptBackpack(),false);
 });
+
+test('descent tread animation is bounded and landings use ordinary movement',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function entranceFlight('),end=source.indexOf('function entranceTile(',start);
+ const {entranceFlight,stairMotion}=vm.runInNewContext(source.slice(start,end)+';({entranceFlight,stairMotion})');
+ for(let y=0;y<42;y++){
+  const expected=y>=3&&y<=12?1:y>=15&&y<=24?2:y>=27&&y<=36?3:0;
+  assert.equal(entranceFlight(y),expected);
+ }
+ for(const [from,to] of [[5,6],[6,5],[18,19],[31,30]])for(let i=0;i<=32;i++){
+  const pose=stairMotion(from,to,i/32);
+  assert.equal(pose.active,true);assert.ok(pose.lift>=0&&pose.lift<=1.8);assert.ok(pose.frame>=0&&pose.frame<16);
+ }
+ for(const p of [0,.25,.5,.75,1])assert.equal(stairMotion(5,6,p).lift,0);
+ assert.equal(stairMotion(13,14,.5).active,false);
+ assert.equal(stairMotion(5,5,.5).active,false);
+});
+test('physical moves use distinct bounded strike and contact timings',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function crawlerStrikeTiming('),end=source.indexOf('function playDuelStrike(',start);
+ const timing=vm.runInNewContext(source.slice(start,end)+';crawlerStrikeTiming');
+ const e=engine();
+ for(const weapon of [null,'knife','sword','hammer','staff','contractblade'])for(const [action] of e.physicalAttackChoices(weapon)){
+  const t=timing(weapon,action);assert.ok(t.duration>=300&&t.duration<=800);assert.ok(t.contact>0&&t.contact<1);
+ }
+ assert.ok(timing(null,'punch').duration<timing(null,'kick').duration);
+ assert.ok(timing(null,'kick').duration<timing(null,'stomp').duration);
+ assert.ok(timing('hammer','smash').contact<timing('hammer','overhead').contact);
+});
