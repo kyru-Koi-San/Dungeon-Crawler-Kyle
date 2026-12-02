@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.47.9)
+## Current counts (0.48.0)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.9
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.48.0
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -316,3 +316,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.47.8: c1aad1bc55f115a9011b81324399d5e27353b773 — seven family-specific creature marking palettes, four stable marking patterns with two placements, alpha-composited detail on animated source sprites, encounter sprites and recognizable corpses; bounded 96-entry detail cache. Source syntax, 224 isolated configurations and 1,120 mocked fill operations passed. 06.03 remains in development: authored anatomical changes, accessories, actual pixel alignment, browser compositing, performance and runtime acceptance outstanding. No balance changes.
 
 - 0.47.9: 295e05b8e6f638d2c00c8bd1deb6cb5431aef9d3 — shared species-based dimensions for primary and additional turn-based opponents, stable center alignment, bounded group sizing and no double application of individual scale. Source syntax and 6,300 isolated dimension cases across 35 species passed, along with guardian/crawler checks. Existing combat mechanics unchanged. Actual CSS layout, attack alignment, mobile clipping, performance, runtime and deployment acceptance outstanding. Next: guardian-specific attack sprite frames.
+
+- 0.48.0: d9301574344cc451e6673fac2a0fe2eae919d493 — six guardian-specific attack sprite pose sets, articulated limbs and weapon motion, staged idle/wind-up/strike/recovery animation integrated with existing counterattack presentation and cancellation guards. Full source syntax, 96 mocked sprite configurations, 12,240 drawing calls and phase sequence checks passed. Combat mechanics unchanged; browser visual alignment, actual rendering, deployment and iPhone gameplay acceptance outstanding. Next: physical boss arenas.
