@@ -2512,8 +2512,10 @@ function realisticBeastArt(sprite,frame=0,attack=false){
  }
  return retainArt(customEnemyArt,key,c,96);
 }
-function realisticDroneArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='drone-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticDroneArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='drone-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,beacon=sprite==='beacon-drone',d='#171f26',shell=beacon?'#8299a9':'#526b72',hi=beacon?'#c2d8df':'#91b4ae',shade='#35454f',energy=beacon?'#b5d9ff':'#80eee0';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -2536,13 +2538,16 @@ function realisticDroneArt(sprite,frame=0,attack=false){
  R(40,52,16,7,d);for(let j=0;j<4;j++)R(42+j*3,54,1,3,hi);
  if(beacon){R(45,9,6,12,d);R(46,10,4,9,hi);P([[39,9],[43,4],[53,4],[57,9],[53,13],[43,13]],d);R(44,7,8,3,energy)}
  else{for(const x of [36,58]){R(x,10,2,12,hi);R(x-1,8,4,3,energy)}}
+ if(variant===1){R(31,34,5,9,d);R(32,36,2,5,hi)}else if(variant===2){R(58,34,5,12,shade);R(59,36,2,7,energy)}
  // Attack pose extends the underside emitter, with a pulsing localized charge.
  if(attack){R(40,62,16,8,d);R(43,65,10,5,shell);R(46,70,4,4,energy);g.globalAlpha=.25;P([[42,72],[54,72],[60,85],[36,85]],energy);g.globalAlpha=1;R(47,74,2,8,energy);for(let i=0;i<4;i++){const a=t+i*Math.PI/2;R(Math.round(48+Math.cos(a)*9),Math.round(77+Math.sin(a)*6),2,2,energy)}}
  else{R(42,62,12,3,d);R(46,63,4,2,energy)}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticGolemArt(sprite,frame=0,smash=false){
- const phase=((frame%12)+12)%12,key='golem-real/'+sprite+'/'+Number(smash)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticGolemArt(sprite,frame=0,smash=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='golem-real/'+sprite+'/'+Number(smash)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,judge=sprite==='judgment-golem';
  const d='#1b1c23',shell=judge?'#777386':'#996c4c',hi=judge?'#c1b6cc':'#d2a478',shade=judge?'#484252':'#594336',energy=judge?'#e0b8fc':'#8ce0c8';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -2562,6 +2567,7 @@ function realisticGolemArt(sprite,frame=0,smash=false){
  P([[38,35],[48,30],[58,35],[60,44],[54,51],[42,51],[36,44]],d);
  P([[41,37],[48,34],[55,37],[56,43],[52,48],[44,48],[40,43]],shade);g.globalAlpha=.75+.25*Math.sin(t);P([[44,37],[52,37],[55,42],[51,47],[45,47],[41,42]],energy);g.globalAlpha=1;R(46,39,4,3,'#eee9d6');
  plate(34,52,28,10);R(46,54,4,5,energy);
+ if(variant===1){R(29,35,7,10,d);for(let k=0;k<3;k++)R(30,36+k*3,5,1,hi)}else if(variant===2){R(44,38,8,7,d);R(46,39,4,5,energy)}
  // Distinct head silhouette and permanent battle damage.
  plate(35,7,26,19);R(39,14,18,5,d);R(41,15,5,2,energy);R(50,15,5,2,energy);
  if(judge){P([[34,9],[36,1],[43,6],[48,1],[53,6],[60,1],[62,9]],hi);R(46,24,4,5,energy);R(42,26,12,2,energy)}
@@ -2570,8 +2576,10 @@ function realisticGolemArt(sprite,frame=0,smash=false){
  if(smash){g.globalAlpha=.55;for(let i=0;i<6;i++){const x=10+i*15,y=83+Math.round(Math.sin(t+i)*3);R(x,y,3+i%2,2,energy)}g.globalAlpha=1}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticAutomatonArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='automaton-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticAutomatonArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='automaton-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,res=sprite==='resonance-automaton';
  const d='#1a2026',metal=res?'#9a8555':'#65767b',hi=res?'#d6c38e':'#aabbbc',shade=res?'#514735':'#39464b',energy=res?'#f5d58d':'#9bd7d0';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -2589,6 +2597,7 @@ function realisticAutomatonArt(sprite,frame=0,attack=false){
  for(const side of [-1,1]){rod([48+side*13,32],[48+side*7,55],5);R(48+side*10-2,34,4,3,hi)}
  gear(48,40,10,t);gear(48,53,6,-t*2);
  for(const side of [-1,1]){const shoulder=[48+side*17,32],elbow=[48+side*24,attack?40:47+side*step],hand=[48+side*(attack?36:25),attack?29:62+side*step];joint(...shoulder,6);rod(shoulder,elbow,6);joint(...elbow,4);rod(elbow,hand,5);R(hand[0]-5,hand[1]-4,10,8,d);R(hand[0]-3,hand[1]-3,6,5,metal);for(let i=0;i<3;i++)R(hand[0]-4+i*3,hand[1]+3,2,3,hi)}
+ if(variant===1){gear(39,48,5,t*2)}else if(variant===2){R(53,35,7,15,metal);R(54,36,2,12,hi)}
  // Ticket machine has a punched-paper face; resonance model has a bell-shaped head.
  if(res){P([[34,8],[42,3],[54,3],[62,8],[65,20],[68,25],[28,25],[31,20]],d);P([[37,9],[43,6],[53,6],[59,9],[62,20],[65,22],[31,22],[34,20]],metal);R(43,7,10,2,hi);R(36,17,24,3,energy);R(45,25,6,4,hi)}
  else{R(34,7,28,21,d);R(37,10,22,15,metal);R(39,11,18,2,hi);R(40,15,16,4,d);R(42,16,4,2,energy);R(50,16,4,2,energy);R(42,22,12,2,d);R(44,24,8,8,'#d4c9ab');R(46,26,4,1,shade);R(46,29,4,1,shade)}
@@ -3962,9 +3971,9 @@ function creatureCounterPoses(motion,travel){
 const counterSpriteRenderers={
  archer:realisticArcherArt,shaman:realisticShamanArt,bat:realisticBatArt,eel:realisticEelArt,scorpion:realisticScorpionArt,beetle:realisticBeetleArt,
  'mire-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'blackwater-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'rail-hound':(e,f,a)=>realisticBeastArt(e.sprite,f,a),
- 'signal-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a),'beacon-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a),
- 'copper-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a),'judgment-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a),
- 'ticket-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a),'resonance-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a),
+ 'signal-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),'beacon-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),
+ 'copper-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a,e),'judgment-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a,e),
+ 'ticket-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a,e),'resonance-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a,e),
  'prism-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),'crypt-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),
  'rust-mite':(e,f,a)=>realisticShellArt(e.sprite,f,a),'sluice-crab':(e,f,a)=>realisticShellArt(e.sprite,f,a),'salt-crawler':(e,f,a)=>realisticShellArt(e.sprite,f,a),
  'rope-stalker':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ember-salamander':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ash-jackal':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ink-ooze':(e,f,a)=>realisticOozeArt(e.sprite,f,a),mimic:(e,f)=>realisticMimicArt(e,f,true)
@@ -6150,7 +6159,7 @@ function drawEnemy(e){
   const hitAge=now-m.hit,hitFlash=hitAge<120;
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
   ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,enemyArtFilter(e)),light);
-  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true,e):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true,e):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true,e):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e),light);ctx.drawImage(detailedCreatureArt(e,original),-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
