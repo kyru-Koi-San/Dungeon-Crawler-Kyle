@@ -84,3 +84,19 @@ test('individual creature appearance survives campaign reload and legacy seed mi
  assert.equal(game.load(), true);
  assert.deepEqual(describe(game.snapshot().entities[legacy]), migrated);
 });
+
+
+test('simultaneous enemy deaths hatch once per corpse and respect the living grub cap',()=>{
+ const a=engine();a.setup(2);a.generate();const q=a.snapshot();
+ const victim=q.entities.find(e=>e.type==='enemy'&&e.sprite!=='flood-grub');assert.ok(victim);
+ const grub=q.entities.find(e=>e.type==='enemy'&&e.sprite==='flood-grub');assert.ok(grub);
+ while(q.entities.filter(e=>e.alive&&e.sprite==='flood-grub').length<498)q.entities.push(a.floorEnemy(2,0,0,0));
+ victim.hp=0;grub.hp=0;
+ assert.equal(a.finalizeEnemyDeaths([victim,grub,victim],false).length,2);
+ assert.equal(q.entities.filter(e=>e.alive&&e.sprite==='flood-grub').length,500);
+ assert.ok(victim.corpseHatched&&grub.corpseHatched);assert.ok(!victim.alive&&!grub.alive);
+ assert.equal(a.finalizeEnemyDeaths([victim,grub],false).length,0);
+ a.writeCampaign();assert.ok(a.load());const restored=a.snapshot().entities;
+ assert.equal(restored.filter(e=>e.alive&&e.sprite==='flood-grub').length,500);
+ const corpse=restored.find(e=>e.corpseHatched&&!e.alive);assert.ok(corpse);assert.equal(a.hatchGrub(corpse),false);
+});
