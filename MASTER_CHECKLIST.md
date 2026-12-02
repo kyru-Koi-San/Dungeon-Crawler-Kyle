@@ -9,7 +9,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.47.4)
+## Current counts (0.47.5)
 - 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
@@ -228,7 +228,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.4
+- [ ] 25.01 🔵 Implemented — verification outstanding — Mobile cache version 0.47.5
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
@@ -306,3 +306,5 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.47.3: 66f1881ccd37b6a95dc14aa3108832aeab464845 — expanded death classification to nine styles, distinct mechanical, winged and shell collapses, recognizable sprite-based persistent unlooted bodies, shadows and reduced-motion fallback. 06.03 remains in development; runtime, sprite positioning, performance, syntax and deployment verification outstanding. No loot, combat or save changes.
 
 - 0.47.4: 7d0c6cabc8d5b28106f2f52dc26d945a220b317e — 33 species-specific visual dimensions, guardian scale, early-floor size adjustment, proportional health bars and shadows, shared living/corpse dimensions. 06.03 remains in development; turn-based scale, clipping, syntax, runtime and deployment verification outstanding. No collision, combat, loot or save changes.
+
+- 0.47.5: fda78e1fc98dfa94eedab01f0b5682ac7b3d6f1d — creature sprite brightness and local directional shadows using existing capped fixture list and player torch; corpse sprite lighting, reduced-motion support. Committed game.js syntax and 2,312 isolated lighting samples plus fixture obstruction/direction assertions passed. 06.03 remains in development; browser canvas filter compatibility, visual positioning, performance, full runtime and deployment verification outstanding. No balance or save changes.
