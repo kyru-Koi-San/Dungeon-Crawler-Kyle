@@ -9,12 +9,12 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.3)
-- 🔵 Implemented — verification outstanding: 83
+## Current counts (0.48.4 candidate)
+- 🔵 Implemented — verification outstanding: 73
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
-- 🟠 Testing required: 29
-- Verified on current build: 3
+- 🟠 Testing required: 24
+- Verified on current build: 18
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -68,7 +68,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
-- [ ] 06.06 🔵 Implemented — verification outstanding — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
+- [x] 06.06 🟢 Tested and verified — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
 - [ ] 06.07 🔵 Implemented — verification outstanding — Disease-spreading leprechauns
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
@@ -80,7 +80,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 07.02 🔵 Implemented — verification outstanding — Multiple boss types, hidden bosses and dedicated chambers
 - [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
 - [ ] 07.04 🟡 In development — Flashing red Get Ready To Battle warning
-- [ ] 07.05 🟠 Testing required — Boss bar only in fight room
+- [x] 07.05 🟢 Tested and verified — Boss bar only in fight room
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
 - [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
 - [ ] 07.08 🟠 Testing required — Guardian combat and progression
@@ -91,7 +91,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
 - [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
-- [ ] 08.05 🟠 Testing required — All stairs and required objectives reachable
+- [x] 08.05 🟢 Tested and verified — All stairs and required objectives reachable
 - [ ] 08.06 🟠 Testing required — Full 18-floor campaign
 
 ## 09. Environmental diversity and exploration
@@ -114,18 +114,18 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 11. Collapse timers and dungeon rules
 
-- [ ] 11.01 🔵 Implemented — verification outstanding — Countdown and floor collapse
-- [ ] 11.02 🔵 Implemented — verification outstanding — Stairs unavailable until final five minutes
-- [ ] 11.03 🔵 Implemented — verification outstanding — No return to previous floor after descent
+- [x] 11.01 🟢 Tested and verified — Countdown and floor collapse
+- [x] 11.02 🟢 Tested and verified — Stairs unavailable until final five minutes
+- [x] 11.03 🟢 Tested and verified — No return to previous floor after descent
 - [ ] 11.04 🔵 Implemented — verification outstanding — No NPC foreknowledge of later floors
-- [ ] 11.05 🟠 Testing required — Evacuation gates, death, victory and timer behavior
+- [x] 11.05 🟢 Tested and verified — Evacuation gates, death, victory and timer behavior
 
 ## 12. Television recaps and broadcasts
 
-- [ ] 12.01 🔵 Implemented — verification outstanding — Physical safe-room television
-- [ ] 12.02 🔵 Implemented — verification outstanding — Recap begins five minutes before collapse and alerts crawler
-- [ ] 12.03 🔵 Implemented — verification outstanding — Crawler must be in safe room to watch
-- [ ] 12.04 🟠 Testing required — Broadcast timing, access and persistence
+- [x] 12.01 🟢 Tested and verified — Physical safe-room television
+- [x] 12.02 🟢 Tested and verified — Recap begins five minutes before collapse and alerts crawler
+- [x] 12.03 🟢 Tested and verified — Crawler must be in safe room to watch
+- [x] 12.04 🟢 Tested and verified — Broadcast timing, access and persistence
 
 ## 13. Campaign and story progression
 
@@ -146,7 +146,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 15. Race, class and skill progression
 
-- [ ] 15.01 🔵 Implemented — verification outstanding — Floor 4 guild tutorial before race/class selection
+- [x] 15.01 🟢 Tested and verified — Floor 4 guild tutorial before race/class selection
 - [ ] 15.02 🔵 Implemented — verification outstanding — Eight races, six classes, twelve subclasses reported in README
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
@@ -163,8 +163,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 ## 17. Inventory, looting and equipment management
 
 - [ ] 17.01 🔵 Implemented — verification outstanding — Accessible backpack and quick inventory
-- [ ] 17.02 🔵 Implemented — verification outstanding — Body looting, dropped bags and recovery
-- [ ] 17.03 🔵 Implemented — verification outstanding — Separate for-sale inventory and loot-box section
+- [x] 17.02 🟢 Tested and verified — Body looting, dropped bags and recovery
+- [x] 17.03 🟢 Tested and verified — Separate for-sale inventory and loot-box section
 - [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
@@ -228,9 +228,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.3 (browser offline reload; physical device remains under 25.05)
+- [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.4 (browser offline reload; physical iPhone remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
-- [ ] 25.03 🟠 Testing required — Latest syntax, automated regression and WebSocket tests
+- [x] 25.03 🟢 Tested and verified — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
 - [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
 - [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
@@ -245,7 +245,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - 0.44.1: 581cabf4870d552b7f698cf5cd0000d3a016a4c9 — motion, enemy lunges, impact and health bars.
 - 0.44.2: 397625319c173a95f775d9f1f0db26dddaca9524 — crawler shading, clothing, stride and surface portrait gear suppression.
 - 0.44.3: af49f987701c2de65e0ff1055d29c4638029a49e — running, idle and indoor movement; cache release 19f7032ff1e1f990be128a8560477d6c5c5abb7d.
-- Current blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.
+- At the 0.44.3 baseline, runtime, Pages, physical iPhone, full campaign and hosted relay acceptance were outstanding.
 
 - 0.44.4: 77e0b2ffa10719841e6fe3da95c5d6c0bdf5861c — creature-specific idle, attack motion and death effects; cache release 68a5ffd32aa6e75db387fc2901013143684a70be. 06.03 moved to in development; frightening artwork and runtime verification remain outstanding. 06.02 improved, remains in development.
 
@@ -348,3 +348,35 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 - Cross-chat reconciliation (2026-12-02): recovered project conversations rechecked against the 145 master and 10 mob-realism entries. Preserve Seattle opening, clothing-only starting inventory, irreversible descent, no future-floor knowledge, five-minute recap/evacuation, physical safe rooms, floor-specific ecology, guardian room-only HUD, Floor 4 guild registration, sale inventory, loot-box rewards, and solo/private co-op. Explicit acceptance details to retain under existing IDs: 16.03 gemstone socketing, elemental engraving, weaknesses/resistances and status effects; 16.02 durability/repair; 18.03 advanced materials; 10.05 safe-room quests/exchanges; 20.03 companion storylines and abilities; 05.05 player-selected prepared spell menu. Prior reports of solo-only implementations do not establish co-op parity. This is a recovered-chat reconciliation, not exhaustive historical or source acceptance. No status promotion. Continue PR #5 review and broader anatomy, intelligence and ecology work.
 
 - 11.01 / 11.05 (December 2, 2026): PR #7 candidate `3f2ff72368a87cc54ef454b2879cb567a1276689` passed all six focused browser cases (three each on iPhone 13 WebKit and Pixel 7 Chromium). The floor timer reaches zero and the collapse screen survives reload with no revive action. Starting a new run from that screen reaches character creation. A lethal combat turn still allows revival after reload on the same floor and clears the saved encounter. Floor 18 stairs block completion while the guardian lives, then show the victory screen after the fight. The all-clear, stopped clock and defeated guardian survive reload. Node 24.22.3 passed all 22 automated tests against the same gameplay source. Keep the checklist boxes open for merge and live verification. Physical iPhone and hosted co-op acceptance remain tracked in 25.05 and 25.06.
+
+## 0.48.4 combined acceptance
+
+[The combined candidate](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/15) integrates PR #5 through PR #14 and gives coordinated enemy attacks a distinct Pack Strike warning. It preserves the existing campaign save key.
+
+- 05.06, 07.05, 17.02 and 17.03 passed in iPhone 13 WebKit and Pixel 7 Chromium. Ordinary retreat cleared the encounter without damage and remained cleared after reload. The Floor 3 guardian had no retreat option. Its health bar appeared inside the arena and hid outside it, including for a simulated guest stepping across the boundary. The solo browser case also looted the defeated guardian, moved the loot-box stack to the For Sale section, reloaded, returned the stack and recovered it once from a dropped bag.
+- 06.06 passed focused engine checks for three hatchlings per eligible corpse, credited non-grub kills, no hatches on Floors 1 and 3, simultaneous deaths, the 500-living-grub cap and no duplicate hatches after reload.
+- 08.05 and 15.01 passed the generated campaign route audit for 18 stair exits, all six guardian fight approaches and the Floor 4 guild. Both browser profiles registered an Elf Ranger with Rowan in the generated Floor 4 guild, exited from the expected door and retained the identity after reload.
+- 11.01–11.03 and 11.05 passed the exact 5:00 evacuation boundary in the engine and the browser evacuation, collapse, combat revival and victory scenarios. A delayed party update could not rewind the guest. Terminal collapse survived reload and allowed a new run. Combat death offered revival on the same floor. Final stairs blocked victory until the guardian fell, and the all-clear persisted after reload.
+- 12.01–12.04 passed both browser profiles. The television stayed on standby until the alert, lounge playback became available on time, other wings indicated the route back to the television, replay did not award the episode twice, and television controls were absent outside the sanctuary.
+- 24.07 gained evidence from an actual two-client local WebSocket test on both browser profiles. A guest saved loot and damage, reloaded before acknowledgement, resumed the same party identity, and received the queued messages without applying their effects twice. Remote devices, hosted TLS relay and physical phone suspension are open.
+- 07.05 and 25.02: the first hosted browser run found that repeated party renders appended duplicate encounter controls. The renderer now replaces the previous party controls and pending-drop notice. The regression sends three identical snapshots, checks one visible notice and clears the encounter to check that the notice goes away.
+- 25.03 passed the 26-test Node suite, including the distinct Pack Strike warning and the local WebSocket cases. [Candidate Node CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46919568729) passed on Node 22 and 24.
+- 25.01 passed precache manifest consistency and offline campaign reload in the two browser profiles. The 26 existing browser smoke cases and the two new local relay cases passed across the two profiles.
+- A reduced-motion iPhone WebKit spot check rendered the Seattle start and generated arenas on Floors 3, 9 and 18 without page exceptions. The opening street still needs less repetitive wreckage and more recognizable Seattle at walking scale. The spot check did not substitute for full visual acceptance.
+- Full continuous campaign play, hosted co-op, visual comparison on a physical iPhone, dense-floor performance on hardware, and store and commercial acceptance remain open. No items in the mob realism supplement have passed its physical iPhone visual acceptance.
+
+### Prior evidence from the integrated branches
+
+- 06.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Five focused Node tests passed for three hatchlings per eligible corpse, credited non-grub kills, no hatches on Floors 1 and 3, simultaneous deaths, the 500-living-grub cap, and save/reload without duplicate hatches. The live Pages game script matched this commit byte for byte. Dense-floor balance remains under 06.10.
+
+- 07.05 (December 2, 2026): A party guest on build 0.48.3 could see the guardian health bar outside the host's fight room. A browser regression reproduced the issue on main at 3182502d3b6d56f120ee426a53404cc72f7bf049. The fix uses the local arena boundary, with the existing party-combat distance as a fallback on saves without arena geometry. Four focused Playwright cases passed on the candidate across iPhone 13 WebKit and Pixel 7 Chromium, covering the Floor 3 solo encounter and a guest stepping in and back out during a simulated host encounter. Hosted co-op and the release are pending.
+
+- 11.02 and 11.03 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). The engine rejects a descent just above five minutes and at or below zero, accepts exactly 5:00, and persists Floor 2 with a fresh timer. The smoke test passed on the iPhone 13 WebKit and Pixel 7 Chromium profiles: the stair control opens when the recap starts, a reload stays on Floor 2, and a simulated delayed Floor 1 party update cannot rewind the guest. The live Pages game script matched the tested source byte for byte. Collapse, death and victory acceptance remain under 11.05.
+
+- 12.01–12.04 (December 2, 2026): A mobile browser test reproduced the live recap prompt pointing to the upper right while the lounge television sits on the north wall. The candidate now gives room-specific directions for the main hall, lounge, and other sanctuary wings. The same test passed in iPhone 13 WebKit and Pixel 7 Chromium. It covers standby before the final five minutes, the alert, playback at the lounge TV, persistence of the episode after reload, and unavailable TV controls outside the sanctuary. The guidance fix awaits merge and live verification.
+
+- 08.05 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). The generated-map route audit passed all 18 stair exits, six guardian encounter positions, and the Floor 4 identity guild approach and return. Routes cannot cross sanctuary doors as outdoor shortcuts or walk onto the guardian’s occupied tile. The Floor 4 browser smoke test passed on iPhone 13 WebKit and Pixel 7 Chromium. It registers an Elf Ranger via Rowan, exits at the expected doorway and retains the choice after reload. The served GitHub Pages game script matched the tested commit byte for byte. Full campaign playthrough remains under 08.06.
+
+- 0.48.3 verification (December 2, 2026): [main commit 3182502](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). **25.03** passed `npm test` on Node 24.22.3 (22/22), including JavaScript syntax, campaign engine regressions, the offline release shell and local WebSocket integration. **25.07** passed a live GitHub Pages check against the same commit. The 0.48.3 entry page, every service-worker precache URL and the worker script returned successfully and matched repository bytes (30/30). Physical iPhone, hosted relay and full campaign gameplay acceptance remain open.
+
+- 0.44.3 baseline blockers: no verified current-build runtime suite, live Pages version, physical iPhone acceptance, full campaign or hosted relay acceptance. README version is stale relative to index/cache.

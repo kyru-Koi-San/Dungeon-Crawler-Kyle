@@ -599,11 +599,15 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
    floor: 3,
    encounter: {index: 0, name: 'Pip, Keeper of the Cage', hp: 32, max: 45, turn: 2, assist: 0}
   };
-  window.dispatchEvent(new CustomEvent('dcknet', {detail: {type: 'world', world}}));
+  for (let i = 0; i < 3; i++) {
+   window.dispatchEvent(new CustomEvent('dcknet', {detail: {type: 'world', world}}));
+  }
  });
  const guestPosition = () => page.evaluate(() => window.dckGuardianGuestX);
  await expect.poll(guestPosition).toBe(5);
- await expect(page.getByText(/Party encounter · Pip/)).toBeVisible();
+ const encounterNotice = page.getByText(/Party encounter · Pip/);
+ await expect(encounterNotice).toHaveCount(1);
+ await expect(encounterNotice).toBeVisible();
  const bar = page.locator('#bossbar');
  await expect(bar).toBeHidden();
 
@@ -615,6 +619,11 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  await page.keyboard.press('ArrowLeft');
  await expect.poll(guestPosition).toBe(5);
  await expect(bar).toBeHidden();
+
+ await page.evaluate(() => window.dispatchEvent(new CustomEvent('dcknet', {
+  detail: {type: 'world', world: {floor: 3, encounter: null}}
+ })));
+ await expect(encounterNotice).toHaveCount(0);
 });
 
 test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {

@@ -1,9 +1,9 @@
-# Dungeon Crawler Kyle — 0.41.0
+# Dungeon Crawler Kyle — 0.48.4 candidate
 
 Mobile-first pixel-art dungeon RPG, installable as a browser app. Single-player release candidate; private co-op remains experimental and its deployment is deferred.
 
 ## Play
-Open https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/ in Safari. Confirm BUILD 0.41.0 in the header. Use Share → Add to Home Screen for standalone play. Existing campaign saves remain in browser storage; do not clear site data merely to refresh the build.
+Open https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/ in Safari. The header shows the version currently served by GitHub Pages. Use Share → Add to Home Screen for standalone play. Existing campaign saves remain in browser storage; do not clear site data merely to refresh the build.
 
 ## Gameplay
 - Eighteen progressively smaller dungeon floors, six guardians, distinct floor themes, roaming enemies, hidden bosses, hazards, discoveries and physical safe rooms.
@@ -41,9 +41,9 @@ This is host-trusted private co-op, not an authoritative commercial multiplayer 
 
 Includes mobile suspension checkpoints, regular autosaves, cached inventory and map rendering, dense-floor enemy optimization, offline fallback, snapshot validation, revival and reward fixes, and corrected expedition goals. Targeted headless checks covered base layout reachability on 18 floors and six guardian locations, progression gates and victory, inventory stacking and strike damage. Full campaign playthrough, physical iPhone validation and this version's live Pages deployment are not yet verified. Existing save keys are unchanged.
 
-## Single-player acceptance checklist
+## Historical 0.41.0 single-player acceptance checklist
 
-Development scope is frozen for the 0.41.0 candidate. Before labeling a build 1.0 stable:
+The [permanent master checklist](MASTER_CHECKLIST.md) tracks current acceptance. The following checks were recorded for the 0.41.0 candidate:
 
 - [ ] Verify the public Pages URL displays BUILD 0.41.0 and loads all art without errors.
 - [ ] On iPhone Safari, start a fresh campaign, complete guild induction, walk/run, enter combat, loot and equip a reward.
