@@ -894,7 +894,24 @@ const residentRoster=[
  {name:'Oren',seed:184,rooms:['storage','kitchen','lounge'],line:'Keep a spare tonic. You never know when you will need it.'}
 ];
 const residentSeats=[[3,3],[9,3],[3,6],[9,6],[7,5]];
-function residentDestination(p,seconds){return seconds<=120?'departed':seconds<=300?'lounge':p.rooms[Math.floor(Math.max(0,900-seconds)/90)%p.rooms.length]}
+const residentPersonalities={
+ Niko:{title:'Cautious scout',story:'I used to inspect bridges around the Sound. Now I count exits instead of support beams.',advice:'Keep a wall at your back when you can. Never mistake a quiet corridor for a safe one.',rooms:{dorm:'I am trying to sleep, but every creak sounds like another crawler.',kitchen:'A warm meal helps me think straight.',wash:'Dust gets into everything down here.'}},
+ Sera:{title:'Hopeful searcher',story:'My brother and I were separated when the buildings came down. I keep checking every broadcast.',advice:'Search abandoned equipment and listen to other crawlers. A clue may be worth more than a coin.',rooms:{lounge:'I watch the names on the recap. There has to be someone I recognize.',dorm:'I leave my pack ready in case someone brings news.',kitchen:'I am saving a little food for the next person through the door.'}},
+ Dane:{title:'Practical builder',story:'I repaired machinery before the collapse. Now I patch anything that might keep us alive.',advice:'Inspect your equipment condition and save materials for repairs. A broken tool will not help in a fight.',rooms:{lounge:'The cameras never show the work it takes to survive.',storage:'Someone has to organize the scrap before it disappears.',dorm:'Even a good barricade needs someone awake to watch it.'}},
+ Mika:{title:'Community cook',story:'My kitchen on the surface fed a whole neighborhood. I am not letting the dungeon change that.',advice:'Eat before a hard fight. A shared ration is also a useful way to earn a stranger’s trust.',rooms:{kitchen:'There is enough broth for another bowl if we stretch it.',wash:'Clean hands matter even when the world is falling apart.',dorm:'I miss the sound of a busy kitchen more than I expected.'}},
+ Oren:{title:'Careful quartermaster',story:'I managed inventories on the surface. The stakes are a little higher when the missing stock is medicine.',advice:'Save a health potion for emergencies and check what your equipment actually does.',rooms:{storage:'I am counting the supplies. We cannot afford to waste them.',kitchen:'Trade fairly and people will remember you.',lounge:'I want to know when we can safely leave, not who got the highest score.'}}
+};
+function residentSchedulePhase(seed,seconds){
+ return Math.floor((Math.max(0,900-seconds)+((Math.max(0,seed-180)%5)*13))/90);
+}
+function residentContextLine(base,record,seconds){
+ const persona=residentPersonalities[base.name];
+ if(seconds<=120)return 'I have to get to the stairs now.';
+ if(seconds<=300)return 'The recap is live. We should leave enough time to reach the stairs.';
+ const room=persona?.rooms[record.wing]||base.line;
+ return (record.talked?'Good to see you again. ':'')+room+(record.shared?' Thanks for the ration earlier.':'')+(record.request?.done?' Your help made a difference here.':'');
+}
+function residentDestination(p,seconds){return seconds<=120?'departed':seconds<=300?'lounge':p.rooms[residentSchedulePhase(p.seed||180,seconds)%p.rooms.length]}
 function sanctuaryDecorVariant(floor,index,wing){
  const themes=['nautical','botanical','industrial','celestial','apothecary','cartographic'];
  const id=((3*(floor-1)+index)%themes.length+themes.length)%themes.length;
@@ -934,7 +951,7 @@ function sanctuaryResidents(h=state.hall){
   const wing=residentDestination(p,state.collapseLeft),occupied=(x,y,w)=>q.residents.some(v=>v.wing===w&&v.x===x&&v.y===y)||(h.wing===w&&h.x===x&&h.y===y);
   const spot=sanctuaryResidentSpawn(wing,residentSeats[i],occupied,residentTile);if(spot)q.residents.push({name:p.name,wing,x:spot[0],y:spot[1],wait:0});
  }}
- return q.residents.filter(p=>p.wing===h.wing&&!p.recruited).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:state.collapseLeft<=300?'The recap is live. We should leave enough time to reach the stairs.':base.line}});
+ return q.residents.filter(p=>p.wing===h.wing&&!p.recruited).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:residentContextLine(base,p,state.collapseLeft)}});
 }
 function residentTile(wing,x,y){return x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6)&&!sanctuaryWings[wing]?.furniture.some(([a,b])=>a===x&&b===y)}
 // Route residents around furniture instead of greedily walking into corners.
@@ -1171,7 +1188,17 @@ function sanctuaryResidentTalk(q,station){
  if(!p.shared&&quantity('food')>0&&!partyGuest())choices.push({label:'Share a ration (+1 trust)',run:()=>{if(residentInteractionValid(q,p)&&!p.shared&&quantity('food')>0&&!partyGuest()){p.shared=true;state.inventory.find(i=>i.id==='food').qty--;p.trust=(p.trust||0)+1;persistCampaign()}sanctuaryResidentTalk(q,station)}});
  if((p.trust||0)>=2&&recruitedCrawlers().length<2&&state.chapter==='mine'&&state.collapseLeft>120&&!partyGuest())choices.push({label:'Invite to your party',run:()=>{if(sanctuaryRecruit(q,p)){closeModal();render();notify(p.name+' joined the party')}else sanctuaryResidentTalk(q,station)}});
  const requestChoice=residentRequestChoice(q,p,station);if(requestChoice)choices.unshift(requestChoice);const barterChoice=residentBarterChoice(q,p,station);if(barterChoice)choices.push(barterChoice);
- choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,station.line+residentRequestLine(p)+' Trust: '+(p.trust||0)+'/2.',profile,choices,'SANCTUARY RESIDENT');
+ const persona=residentPersonalities[p.name];
+ if(persona){
+  for(const [topic,label] of [['story','Ask about life before the collapse'],['advice','Ask for survival advice']]){
+   choices.push({label,visited:!!p.topics?.[topic],run:()=>{
+    if(!residentInteractionValid(q,p))return closeModal();
+    if(!partyGuest()){(p.topics??={})[topic]=true;persistCampaign()}
+    dialogueFrame(p.name,persona[topic],profile,[{label:'Back to conversation',run:()=>sanctuaryResidentTalk(q,station)},{label:'Leave',run:closeModal}],persona.title.toUpperCase());
+   }});
+  }
+ }
+ choices.push({label:'Leave',run:closeModal});dialogueFrame(station.name,residentContextLine(station,p,state.collapseLeft)+residentRequestLine(p)+' Trust: '+(p.trust||0)+'/2.',profile,choices,persona?.title.toUpperCase()||'SANCTUARY RESIDENT');
 }
 const kitchenRecipes=[{id:'stew',name:'Hearty stew',cost:{food:2},stat:'armor',bonus:2},{id:'skillet',name:'Trail skillet',cost:{food:2,fuel:1},stat:'power',bonus:3},{id:'broth',name:'Mana broth',cost:{food:1,shard:1},stat:'spellBonus',bonus:3}];
 function cookSanctuaryMeal(q,id){
