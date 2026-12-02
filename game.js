@@ -3716,11 +3716,11 @@ function encounterScreen(spellMenu=false){
   if(i===0)continue;
   const unit=document.createElement('button');unit.type='button';unit.className='duel-extra-enemy';unit.setAttribute('aria-label','Target '+foe.name);unit.style.setProperty('--enemy-x',String(52+((i-1)%2)*24)+'%');unit.style.setProperty('--enemy-y',String(i<=2?9:42)+'%');unit.style.zIndex=String(i<=2?5:2);
   const img=document.createElement('img');img.alt=foe.name;
-  if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?art.toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
+  if(foe.hostileCrawler&&foe.profile)img.src=crawlerPose('side',0,foe.profile,foe.profile.gear).toDataURL();else{const art=customEnemy(foe)||nativeFloorEnemy(foe);img.src=art?detailedCreatureArt(foe,art).toDataURL():foe.sprite+'.png';styleDuelCreature(img,foe,art?'none':enemyArtFilter(foe))}
   const hp=document.createElement('span');hp.className='extra-enemy-hp';hp.textContent=foe.hp+'/'+foe.max;unit.append(img,hp);unit.onclick=()=>select(foe);stage.appendChild(unit);
  }
  stage.after(roster);
-}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=original.toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
+}const theme=enemy.boss&&guardianThemes[state.floor];stage.style.backgroundImage='url('+(enemy.cityPit?pitBattleBackdrop(state.floor):battleBackdrop(state.floor,!!theme)).toDataURL()+')';stage.style.backgroundSize='100% 100%';if(theme)stage.setAttribute('aria-label',theme.detail);const opponent=stage.querySelector('.opponent img');if(opponent){if(enemy.hostileCrawler&&enemy.profile){styleDuelCreature(opponent,enemy)}else{const original=customEnemy(enemy)||nativeFloorEnemy(enemy);if(original){opponent.src=detailedCreatureArt(enemy,original).toDataURL();opponent.style.imageRendering='pixelated'}styleDuelCreature(opponent,enemy,original?'none':enemyArtFilter(enemy));}}stage.dataset.enemy=enemy.sprite;stage.dataset.weapon=gearLook().weapon||'fist';stage.style.setProperty('--fist',skinTones[state.character?.skin]||skinTones[2]);
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   presentBossEntrance(stage,battle,enemy,theme);
@@ -3959,7 +3959,7 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
    const p=(now-started)/duration;
    if(p>=1){img.src=original;return}
    const active=p>=.18&&p<.72,frame=Math.min(11,Math.max(0,Math.floor(p*12))),key=frame+'/'+active;
-   if(!frames.has(key)){const art=renderer(enemy,frame,active);if(art)frames.set(key,art.toDataURL())}
+   if(!frames.has(key)){const art=renderer(enemy,frame,active);if(art)frames.set(key,detailedCreatureArt(enemy,art).toDataURL())}
    const src=frames.get(key);if(src&&img.src!==src)img.src=src;
    requestAnimationFrame(tick);
   };
@@ -4753,6 +4753,38 @@ function creatureAppearance(e){
  const h=e.appearanceSeed>>>0;
  return {size:[.90,.96,1,1.05,1.10][h%5],hue:[-15,-7,0,7,15][(h>>>4)%5],saturation:[.84,1,1.13][(h>>>9)%3],tone:[.88,.96,1,1.07][(h>>>13)%4]};
 }
+// A small shared cache, never one canvas per enemy. Preserve source alpha and animation poses.
+const creatureDetailCache=new Map(),creatureDetailSources=new WeakMap();
+let creatureDetailSourceId=0;
+function creatureDetailProfile(e){
+ if(e.boss||e.hostileCrawler)return null;
+ creatureAppearance(e);
+ const h=e.appearanceSeed>>>0,base=enemySprite(e);
+ const family=/golem|drone|automaton|champion/.test(base)?'metal':/skeleton|bone/.test(base)?'bone':/wraith|ghost|specter/.test(base)?'spectral':/goblin|leprechaun|archer|shaman/.test(base)?'cloth':/spider|beetle|scorpion|crab|mite|salt-crawler/.test(base)?'shell':/grub|ooze|slime/.test(base)?'soft':'hide';
+ return {family,variant:(h>>>17)%4,side:(h>>>21)&1};
+}
+function paintCreatureDetail(g,w,h,d){
+ const unit=Math.max(1,Math.round(Math.min(w,h)/64)),x=Math.round(w*(d.side?.56:.37)),y=Math.round(h*(d.family==='hide'?.50:d.family==='cloth'?.42:.40));
+ const R=(a,b,c,f,color)=>{g.fillStyle=color;g.fillRect(x+a*unit,y+b*unit,c*unit,f*unit)};
+ const pal={metal:['#474754','#c5b399'],bone:['#706c60','#ddd0b4'],spectral:['#4a627c','#9fbfd4'],cloth:['#46382e','#c0a079'],shell:['#504537','#c5ad79'],soft:['#51633c','#a7bc76'],hide:['#594c44','#b7a38b']}[d.family];
+ g.save();g.globalCompositeOperation='source-atop';g.globalAlpha=.65;
+ if(d.variant===0){for(let i=0;i<4;i++){R(i,-i,2,2,pal[0]);R(i,-i-1,1,1,pal[1])}}
+ else if(d.variant===1){for(let i=0;i<3;i++){R(-2+i*3,i%2*3,2,2,pal[0]);R(-2+i*3,i%2*3,1,1,pal[1])}}
+ else if(d.variant===2){R(-2,-2,7,4,pal[0]);R(-1,-1,5,1,pal[1]);R(2,2,2,2,pal[1])}
+ else {R(-1,-3,2,8,pal[0]);R(1,-2,1,6,pal[1]);R(-3,1,6,1,pal[0])}
+ g.restore();
+}
+function detailedCreatureArt(e,art){
+ if(!art||!art.width||!art.height)return art;
+ const detail=creatureDetailProfile(e);if(!detail)return art;
+ if(!creatureDetailSources.has(art))creatureDetailSources.set(art,++creatureDetailSourceId);
+ const key=creatureDetailSources.get(art)+'/'+detail.family+'/'+detail.variant+'/'+detail.side;
+ const old=cachedArt(creatureDetailCache,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=art.width;c.height=art.height;
+ const g=c.getContext('2d');if(!g)return art;
+ g.drawImage(art,0,0);paintCreatureDetail(g,c.width,c.height,detail);
+ return retainArt(creatureDetailCache,key,c,96);
+}
 function creatureAppearanceFilter(e,base='none'){
  const a=creatureAppearance(e);
  return [base==='none'?'':base,a.hue?'hue-rotate('+a.hue+'deg)':'',a.saturation!==1?'saturate('+a.saturation+')':'',a.tone!==1?'brightness('+a.tone+')':''].filter(Boolean).join(' ')||'none';
@@ -4787,7 +4819,7 @@ function drawCorpseSprite(e,style,ease){
  ctx.translate(0,ease*h*.18);
  const light=creatureLightSample(e.x,e.y,performance.now());
  ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,art?'none':enemyArtFilter(e)),light,ease>.65&&style!=='spirit'?'brightness(.63) saturate(.65)':'');
- if(art)ctx.drawImage(art,-w/2,-h,w,h);else spriteDraw(enemySprite(e),0,0,w,h);
+ if(art)ctx.drawImage(detailedCreatureArt(e,art),-w/2,-h,w,h);else spriteDraw(enemySprite(e),0,0,w,h);
  ctx.restore();
 }
 function drawRemains(e){
@@ -5930,7 +5962,7 @@ function drawEnemy(e){
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
   ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,enemyArtFilter(e)),light);
   const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
-  if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e),light);ctx.drawImage(original,-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
+  if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e),light);ctx.drawImage(detailedCreatureArt(e,original),-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale(m.facing*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
   }else if(row>=0&&mobWalkAtlas.complete&&mobWalkAtlas.naturalWidth){
