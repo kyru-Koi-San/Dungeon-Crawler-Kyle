@@ -5361,10 +5361,15 @@ function guardianSprite(floor,frame=0,attackPose=0){
  }
  return retainArt(customEnemyArt,key,c,96);
 }
+function humanoidAnatomy(e){
+ creatureAppearance(e);
+ const h=e.appearanceSeed>>>0;
+ return {shape:(h>>>24)%3,accessory:(h>>>27)%3,side:(h>>>30)&1};
+}
 function realisticGoblinArt(e,frame=0){
  // Stable, bounded variants: no random changes between animation frames.
  const variant=(String(e.name||'goblin').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+Math.max(0,state.floor))%3;
- const phase=((frame%4)+4)%4,armored=state.floor===3||!!e.chief,key='goblin-real/'+variant+'/'+Number(armored)+'/'+phase;
+ const anatomy=humanoidAnatomy(e),phase=((frame%4)+4)%4,armored=state.floor===3||!!e.chief,key='goblin-real-v2/'+variant+'/'+Number(armored)+'/'+phase+'/'+anatomy.shape+'/'+anatomy.accessory+'/'+anatomy.side;
  const cached=cachedArt(customEnemyArt,key);if(cached)return cached;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
  const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
@@ -5385,13 +5390,16 @@ function realisticGoblinArt(e,frame=0){
  R(23,40,17,4,'#3e3028');R(30,40,5,4,'#b59b61');R(31,41,3,2,dark);
  if(armored){for(const x of [19,39]){P([[x,24],[x+7,25],[x+9,31],[x+1,33],[x-2,29]],'#424952');R(x+1,26,5,2,'#a8a99b')}for(let i=0;i<3;i++){R(31,29+i*3,7,2,'#71766f');R(31,29+i*3,6,1,'#b0afa1')}}
  // Narrow cheekbones, brow ridge, crooked ears and small deep-set eyes.
- P([[19,12],[8,7],[11,19],[20,23],[24,29],[38,29],[44,22],[53,17],[56,6],[44,12],[40,5],[26,4]],dark);
- P([[19,14],[11,10],[14,17],[22,20],[26,26],[37,26],[42,19],[50,15],[53,9],[43,14],[38,8],[27,7]],skin);
+ const earL=anatomy.shape===1?6:anatomy.shape===2&&anatomy.side===0?14:8,earR=anatomy.shape===1?59:anatomy.shape===2&&anatomy.side===1?49:56;
+ P([[19,12],[earL,7],[11,19],[20,23],[24,29],[38,29],[44,22],[53,17],[earR,6],[44,12],[40,5],[26,4]],dark);
+ P([[19,14],[earL+3,10],[14,17],[22,20],[26,26],[37,26],[42,19],[50,15],[earR-3,9],[43,14],[38,8],[27,7]],skin);
  P([[22,14],[28,9],[37,9],[42,14],[37,13],[34,15],[28,14]],light);
  P([[22,19],[27,21],[29,26],[25,24]],'#526043');P([[39,19],[36,21],[35,26],[40,23]],'#526043');
  R(23,14,7,3,dark);R(34,14,7,3,dark);R(26,15,2,1,'#e8b86e');R(36,15,2,1,'#e8b86e');
  P([[31,15],[29,21],[34,22],[35,20]],light);R(27,24,11,2,dark);R(28,24,2,2,'#d8c9a2');R(35,24,2,2,'#d8c9a2');
  if(variant===0){R(24,11,2,3,'#594738');R(25,13,1,4,'#594738')}else if(variant===1){R(12,17,3,2,'#b9a36d');R(12,19,2,2,'#b9a36d')}else{P([[25,6],[30,1],[35,4],[39,8]],'#40372d')}
+ if(anatomy.accessory===1){const x=anatomy.side?49:13;R(x,16,4,5,dark);R(x+1,17,2,3,'#c5a465');R(x,20,4,1,'#e4c787')}
+ else if(anatomy.accessory===2){const x=anatomy.side?36:23;R(x-1,12,9,5,dark);R(x,13,7,3,'#534239');R(21,12,22,1,'#51423a')}
  // Worn short blade, follows the forearm rather than floating beside the mob.
  R(47,42-stride,3,10,'#65513d');P([[46,43-stride],[45,30-stride],[49,23-stride],[53,28-stride],[52,42-stride]],dark);P([[47,40-stride],[47,31-stride],[49,26-stride],[51,29-stride],[50,40-stride]],'#9da39b');R(48,31-stride,1,8,'#d1d2ba');R(45,42-stride,8,2,'#a38a5f');
  g.restore();return retainArt(customEnemyArt,key,c,96);
@@ -5455,7 +5463,7 @@ function realisticRatArt(e,frame=0){
 }
 function realisticMireArt(e,frame=0){
  // A twelve-pose asymmetric shuffle, with a permanently stooped silhouette.
- const phase=((frame%12)+12)%12,variant=(String(e.name||'mire').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+(e.dread?1:0))%3,key='mire-real/'+variant+'/'+phase;
+ const anatomy=humanoidAnatomy(e),phase=((frame%12)+12)%12,variant=(String(e.name||'mire').split('').reduce((n,c)=>n+c.charCodeAt(0),0)+(e.dread?1:0))%3,key='mire-real-v2/'+variant+'/'+phase+'/'+anatomy.shape+'/'+anatomy.accessory+'/'+anatomy.side;
  const old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),t=phase*Math.PI/6;
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -5480,12 +5488,15 @@ function realisticMireArt(e,frame=0){
  // Narrow face, sunken eyes, mottled skin and ragged beard beneath a collapsed hat.
  P([[20,14],[25,9],[39,10],[45,16],[43,26],[36,31],[27,29],[19,22]],d);
  P([[23,15],[27,12],[38,13],[42,17],[40,24],[35,28],[27,26],[22,21]],skin);
- P([[22,21],[27,23],[29,29],[33,27],[36,31],[40,24],[37,22],[34,25],[29,24]],'#756247');
+ const beard=anatomy.shape===1?4:anatomy.shape===2?-3:0;
+ P([[22,21],[27,23],[29,29+beard],[33,27+beard],[36,31+beard],[40,24],[37,22],[34,25],[29,24]],'#756247');
  R(25,17,5,2,d);R(35,17,5,2,d);R(27,17,1,1,'#c7bc72');R(36,17,1,1,'#c7bc72');P([[31,17],[29,22],[34,23],[35,21]],'#b4b18a');
  for(const [x,y] of [[23,20],[39,20],[26,24]]){R(x,y,2,1,'#6f705b');R(x+1,y-1,1,1,'#c0b996')}
  P([[16,13],[20,11],[22,3],[36,2],[42,7],[43,12],[50,15],[44,18],[17,17],[12,15]],d);
  P([[19,13],[23,11],[25,5],[35,4],[40,8],[40,13],[46,15],[18,15]],coat);R(23,10,17,3,'#82704b');R(30,10,5,3,'#b3a16a');R(31,11,3,1,d);
  if(variant===1)R(22,23,2,3,'#a9905e');if(variant===2)R(37,6,2,5,'#a6a17b');
+ if(anatomy.accessory===1){const x=anatomy.side?38:24;P([[x,11],[x-2,3],[x+1,0],[x+3,4],[x+2,11]],d);R(x,4,1,6,'#b6a46b')}
+ else if(anatomy.accessory===2){R(28,38,8,6,d);R(29,39,6,4,'#776347');R(31,39,2,2,'#b3a16a')}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
 function realisticSkeletonArt(e,frame=0){
