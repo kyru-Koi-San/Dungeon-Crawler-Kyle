@@ -309,3 +309,31 @@ test('bounded pursuit detours around walls, water and sanctuary doors',()=>{
  assert.equal(Math.abs(enemy.x-state.x)+Math.abs(enemy.y-state.y),1);
  const lost={x:1,y:4};move(lost,{x:2,y:4});assert.equal(lost.x,2);assert.equal(lost.y,4);
 });
+
+test('death clocks are local, idempotent and not persisted with corpses',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const creatureDeathClocks='),end=source.indexOf('function finalizeEnemyDeaths(',start);
+ const {clocks,mark}=vm.runInNewContext(source.slice(start,end)+';({clocks:creatureDeathClocks,mark:markCreatureDeath})');
+ const e={alive:false,deathAt:900};mark(e,100);assert.equal(clocks.get(e),100);
+ mark(e,500);assert.equal(clocks.get(e),100);
+ assert.equal(e.deathAt,undefined);
+ assert.equal(clocks.get(JSON.parse(JSON.stringify(e))),undefined);
+});
+test('injury and death animation phases remain bounded and respect reduced motion',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const a=source.indexOf('function creatureDeathPhase('),b=source.indexOf('function drawRemains(',a);
+ const c=source.indexOf('function creatureInjuryPose('),d=source.indexOf('function drawCreatureInjury(',c);
+ const {death,pose}=vm.runInNewContext(source.slice(a,b)+source.slice(c,d)+';({death:creatureDeathPhase,pose:creatureInjuryPose})');
+ for(const style of ['beast','spirit','machine','winged','shell','ooze','bones']){
+  const duration=death(style,0).duration;
+  assert.equal(death(style,0).t,0);assert.equal(death(style,duration/2).ease,.5);
+  assert.equal(death(style,duration).t,1);assert.equal(death(style,-1).t,1);
+  assert.equal(death(style,Infinity).t,1);assert.equal(death(style,0,true).t,1);
+ }
+ for(const kind of ['drift','squash','jolt','recoil'])for(let level=0;level<=3;level++)for(const phase of [0,.25,.5,.75,1]){
+  const p=pose(level,phase,kind);assert.ok(p.sx>.9&&p.sx<1.1&&p.sy>.9&&p.sy<1.1);
+  assert.ok(Math.abs(p.rotation)<=.075&&Math.abs(p.x)<=2&&Math.abs(p.y)<=2);
+  const still=pose(level,phase,kind,true);assert.equal(still.sx,1);assert.equal(still.sy,1);
+  assert.equal(still.x+still.y+still.rotation,0);
+ }
+});
