@@ -9,12 +9,12 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize graphics and animation now. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Current counts (0.48.4 candidate)
-- 🔵 Implemented — verification outstanding: 73
+## Current counts (0.48.5)
+- 🔵 Implemented — verification outstanding: 69
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
-- 🟠 Testing required: 24
-- Verified on current build: 18
+- 🟠 Testing required: 22
+- Verified on current build: 24
 - Total tracked requirements: 145
 
 ## 01. Seattle introduction and opening cinematic
@@ -28,11 +28,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 02. Character creation and customization
 
-- [ ] 02.01 🔵 Implemented — verification outstanding — Customize gender, skin, hair, shirt, pants, shoes and colors
-- [ ] 02.02 🔵 Implemented — verification outstanding — Underwear and pixelated nudity options
-- [ ] 02.03 🔵 Implemented — verification outstanding — Enter with no dungeon equipment
-- [ ] 02.04 🔵 Implemented — verification outstanding — Surface NPC portraits display civilian clothes, no weapons or armor
-- [ ] 02.05 🟠 Testing required — Verify wardrobe and portrait continuity through descent
+- [x] 02.01 🟢 Tested and verified — Customize gender, skin, hair, shirt, pants, shoes and colors
+- [x] 02.02 🟢 Tested and verified — Underwear and pixelated nudity options
+- [x] 02.03 🟢 Tested and verified — Enter with no dungeon equipment
+- [x] 02.04 🟢 Tested and verified — Surface NPC portraits display civilian clothes, no weapons or armor
+- [x] 02.05 🟢 Tested and verified — Verify wardrobe and portrait continuity through descent
 
 ## 03. Graphics and pixel-art quality
 
@@ -228,13 +228,13 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## 25. Performance, testing and commercial release readiness
 
-- [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.4 (browser offline reload; physical iPhone remains under 25.05)
+- [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.5 (browser offline reload; physical iPhone remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [x] 25.03 🟢 Tested and verified — Latest syntax, automated regression and WebSocket tests
 - [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
 - [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
 - [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
-- [ ] 25.07 🟠 Testing required — Latest Pages deployment and asset validation
+- [x] 25.07 🟢 Tested and verified — Latest Pages deployment and asset validation
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
@@ -384,3 +384,7 @@ Reconciled December 1, 2026 (Pacific time), build 0.48.2. The master has 145 sta
 ### 0.48.5 Seattle street-art candidate
 
 - 01.04 and 03.02 gained an authored wall collapse spanning several tiles, overturned wrecks set back from the first path, and continuous fault lines in two streets. The three static artwork canvases are reused across frames. A reduced-motion iPhone 13 WebKit spot check showed the storefront at spawn, the overturned vehicle to the west and an uninterrupted fault line after walking south. No page exceptions occurred. Physical iPhone art acceptance remains open.
+
+- 02.01–02.05 passed four focused checks across iPhone 13 WebKit and Pixel 7 Chromium. The creator preview changed between underwear and the pixelated wardrobe option. Gender, skin, hair, shirt, pants, shoes and colors persisted through the transition from Seattle to the descent, including after reload. The rendered player portrait stayed identical across both transitions. The crawler had zero gold and empty inventory and equipment during those stages. Eli's rendered surface-dialogue portrait showed civilian clothing with empty hands in both profiles.
+
+- 25.01, 25.03 and 25.07 passed for 0.48.5 on December 2, 2026. The [26-test Node suite](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46921489121) passed on Node 22 and 24. The [browser suite](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46921489130) passed all 28 WebKit and Chromium cases, including offline reload. The live entry pages, precached assets and service worker matched the [merged source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/ec82857e3da720230b72f8a6011b89bbd8904129) byte for byte for all 30 requested URLs. The earlier 0.48.4 deployment also matched all 30.

@@ -13,7 +13,7 @@ Added December 1, 2026. These ten requirements supplement the existing campaign 
 | Death animations and corpses | In development: nine death styles and recognizable sprite-based unlooted remains |
 | Species size differences | In development: 35 species dimensions shared across overworld, corpses and turn-based opponents; actual visual acceptance pending |
 | Shadows and dynamic lighting | In development: local creature brightness, directional contact shadows, corpse lighting and capped fixture reuse |
-| Physical variations within species | In development: three deterministic goblin name/floor variants and leprechaun name/dread variants |
+| Physical variations within species | In development: seed-stable anatomy and accessories across goblins, mire leprechauns, grubs, rats, dingos, skeletons, armored champions, spiders, beetles, scorpions, and mechanical creatures |
 
 Next: remaining floor-specific species, bats and arthropods; then attack and death frames. Maintain bounded sprite caches and existing save compatibility. Dingo source commit: 56ba1e4a3a7cc46c436c67f7768c5f7ab683ab96. Runtime and deployment are not yet verified.
 
@@ -92,3 +92,5 @@ Physical guardian arena expansion: 1f3397dd67683a5cfa8d04f411c0c348f3a5ed0f. Six
 Guardian architecture commit: 529d3f2463ed4f7fcace6def6a389f525b04b913. Six themed room decorations and entrance orientation, with syntax and 20,832 mocked configurations passed. Actual browser rendering and full runtime acceptance pending. Next: anatomical creature variations and accessories.
 
 Anatomical variation candidate: PR #5, ec57794cb246948b95291dd7fa239086efbd38f6. Goblin ear silhouette variants and accessories, mire leprechaun beard variants and accessories; deterministic appearance seed, variant-aware bounded art cache. Syntax and 432 mock renderer calls passed. Not yet merged; broader species coverage, actual pixel-art inspection and co-op acceptance pending.
+
+0.48.4 combined candidate: [PR #15](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/15) integrated both authored-variation branches and the pack and wounded-enemy behavior. The browser and engine suite cover encounter entry and recovery, guardian HUD isolation, appearance seed persistence, and the conditional Pack Strike warning. Emulated iPhone WebKit spot checks rendered three generated guardian fights. All ten supplement entries still require physical iPhone visual acceptance.
