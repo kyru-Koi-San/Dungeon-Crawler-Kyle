@@ -99,7 +99,7 @@ function wardrobeSelection(current,chosen){
  return next;
 }
 function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockHint();return}
-  const wardrobe=state.chapter==='mine';if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight||partyEncounter)){notify('Change clothing inside a safe room.');return}
+  const wardrobe=state.chapter==='mine';if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight)){notify('Change clothing inside a safe room.');return}
   const current=state.character||{race:'Human',skin:2,gender:'Nonbinary'};
   const choices=(list,value)=>list.map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('');
   const outfitChoices=(name,list,value)=>'<label>'+name+'<select name="'+name.toLowerCase().replace(' ','')+'">'+choices(list,value)+'</select></label>';
@@ -118,7 +118,7 @@ function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockH
   }
   form.onchange=preview;preview();
   form.onsubmit=e=>{
-    e.preventDefault();if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight||partyEncounter))return;const chosen=selection();state.character=wardrobe?wardrobeSelection(state.character,chosen):chosen;
+    e.preventDefault();if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight))return;const chosen=selection();state.character=wardrobe?wardrobeSelection(state.character,chosen):chosen;
     if(state.chapter==='create'){
       state.origin='Seattle, USA';state.gold=0;state.inventory=[];state.equipment={};state.chapter='surface';state.introPage=0;state.introComplete=false;persistCampaign();render();crawlerIntro(0);return;
     }
@@ -1197,7 +1197,7 @@ function hallInteract(){
     }
     showModal('<small>'+t.name+'</small><h2>'+t.object+'</h2><p>'+t.lore+'</p><p>'+detail+'</p>');return
   }
-  if(station.kind==='locker'){showModal('<h2>Safe-room locker</h2>'+button('lockerStorage','Store or retrieve items')+button('lockerWardrobe','Change clothing')+button('lockerBack','Leave'));$('#lockerStorage').onclick=()=>storageMenu(q);$('#lockerWardrobe').onclick=showCreator;$('#lockerBack').onclick=closeModal;return}
+  if(station.kind==='locker'){showModal('<h2>Safe-room locker</h2>'+button('lockerStorage','Store or retrieve items')+(wardrobeAllowed(state,sanctuaryAt(state.x,state.y))?button('lockerWardrobe','Change clothing'):'')+button('lockerBack','Leave'));$('#lockerStorage').onclick=()=>storageMenu(q);if($('#lockerWardrobe'))$('#lockerWardrobe').onclick=showCreator;$('#lockerBack').onclick=closeModal;return}
   sanctuaryMenu(q);
 }
 function sanctuaryResidentVisual(p,now,reduced){
@@ -6892,7 +6892,7 @@ function backpack(){
     const slot=button.dataset.gear,current=state.inventory.find(i=>i.id===state.equipment?.[slot]);
     if(current){inspectOwned(current);return}
     const choices=state.inventory.filter(i=>i.slot===slot&&i.qty>0);
-    showModal('<h2>Equip '+slot+'</h2>'+choices.map((item,i)=>'<button class="widebtn" data-choice="'+i+'">'+picture(item)+safeAttr(item.name)+'</button>').join('')+(choices.length?'':'<p>No '+slot+' items in your backpack.</p>')+'<button id="gearBack" class="widebtn">Back to equipment</button>');
+    showModal('<div class="bag-layout"><h2>Equip '+slot+'</h2>'+choices.map((item,i)=>'<button class="widebtn" data-choice="'+i+'">'+picture(item)+safeAttr(item.name)+'</button>').join('')+(choices.length?'':'<p>No '+slot+' items in your backpack.</p>')+'<button id="gearBack" class="widebtn">Back to equipment</button></div>');
     $('#gearBack').onclick=backpack;
     $$('[data-choice]').forEach(b=>b.onclick=()=>inspectOwned(choices[Number(b.dataset.choice)]));
   });
