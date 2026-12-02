@@ -56,3 +56,5 @@ Golem source commit: aee84d24689d7cb37434883ed16e52ddb3118722. Copper and Judgme
 Automaton source commit: e4aa3450e7dddf32d35411d3bfb0f57e1f902274. Ticket and Resonance automatons use distinct 96x96 mechanical skeletons, twelve cached walking poses, exposed rotating gears, articulated joints and overworld energy attack poses. Runtime and visual acceptance pending.
 
 Moth source commit: a95ffb4eb326811a7304b7d0bef798e2f543a809. Prism and Crypt moths use distinct 96x96 sprites, four overlapping wings, twelve cached flight poses, render-clock fluttering with reduced-motion support, and overworld supernatural dust attack poses. New helper syntax checked; full-game runtime and visual acceptance pending.
+
+Shell creature source commit: e1db4c0acc0b6825161b058c07fc0951d7fbac05. Rust mite, sluice crab and salt crawler have distinct 96x96 shells, eight articulated walking legs, twelve cached gait poses and overworld attack poses. New helper syntax checked; full-game runtime and visual acceptance pending. Remaining tracked redesigns: ink ooze, rope stalker, ember salamander, ash jackal.
