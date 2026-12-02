@@ -161,3 +161,29 @@ test('odd rewards favor new collectibles and preserve premium equipment tiers',(
  }
  assert.ok(ids.includes(chooseOddReward(ids,()=>.5)));
 });
+
+test('early enemy attack patterns are distinct and have readable defensive windows',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function earlyEnemyIntent('),end=source.indexOf('function bossIntent(',start);
+ assert.ok(start>=0&&end>start);
+ const {earlyEnemyIntent,enemyIntentMultiplier}=vm.runInNewContext(source.slice(start,end)+';({earlyEnemyIntent,enemyIntentMultiplier})');
+ const cycles={
+  'sewer-rat':['QUICK BITE','SCRATCH','LUNGING BITE'],
+  goblin:['CLUB SWING','DEFENSIVE STANCE','HEAVY SWING'],
+  'pack-llama':['SPIT','HOOF KICK','BODY CHARGE'],
+  beetle:['MANDIBLE SNAP','DEFENSIVE STANCE','SHELL RAM'],
+  'rust-mite':['QUICK BITE','SCUTTLE STRIKE','LUNGING BITE']
+ };
+ for(const [sprite,expected] of Object.entries(cycles)){
+  for(let turn=1;turn<=9;turn++){
+   const move=earlyEnemyIntent({sprite},turn);
+   assert.equal(move,expected[(turn-1)%3]);
+   assert.ok(enemyIntentMultiplier(move)>0&&enemyIntentMultiplier(move)<=1.7);
+  }
+  assert.ok(enemyIntentMultiplier(expected[2])>enemyIntentMultiplier(expected[0]));
+ }
+ assert.equal(earlyEnemyIntent({sprite:'wraith'},1),null);
+ assert.equal(enemyIntentMultiplier('DEFENSIVE STANCE'),.5);
+ assert.equal(enemyIntentMultiplier('Standard attack'),1);
+ assert.equal(enemyIntentMultiplier('DEVASTATING STRIKE'),1.7);
+});
