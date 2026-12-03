@@ -457,3 +457,24 @@ test('terrain discovery skips remembered tiles and batches visibility checks bef
  assert.equal(seen[10][18],true);
  state.torchTurns=40;state.hall={};reveal();assert.equal(calls.length,0);
 });
+
+
+test('grubs and spiders have separate attack poses without changing passive grubs',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const section=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start);assert.ok(start>=0&&end>start);return source.slice(start,end)};
+ const cache=new Map();
+ const context={state:{floor:5},floorArtColors:Array(18).fill('#687463'),customEnemyArt:cache,
+  creatureAppearance:e=>{e.appearanceSeed??=12345},cachedArt:(m,k)=>m.get(k),retainArt:(m,k,c)=>(m.set(k,c),c),
+  document:{createElement:()=>{const calls=[],c={calls};const g=new Proxy({},{
+   get:(o,k)=>k in o?o[k]:(...args)=>calls.push([k,...args]),
+   set:(o,k,v)=>(o[k]=v,true)
+  });c.getContext=()=>g;return c;}}};
+ const api=vm.runInNewContext(section('function realisticGrubArt(','function realisticRatArt(')+section('function realisticSpiderArt(','function realisticChampionArt(')+';({realisticGrubArt,realisticSpiderArt})',context);
+ for(const fn of Object.values(api))for(let f=0;f<12;f++){
+  const e={appearanceSeed:12345},idle=fn(e,f,false),attack=fn(e,f,true);
+  assert.notEqual(idle,attack);assert.notEqual(JSON.stringify(idle.calls),JSON.stringify(attack.calls));
+  assert.equal(fn(e,f,true),attack);
+ }
+ const passive={appearanceSeed:12345,passiveGrub:true};
+ assert.equal(api.realisticGrubArt(passive,4,false),api.realisticGrubArt(passive,4,true));
+});
