@@ -10,9 +10,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Candidate counts (0.48.7 development)
-- 🔵 Implemented — verification outstanding: 78
+- 🔵 Implemented — verification outstanding: 80
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 10
+- ⚪ Pending / not confirmed: 8
 - 🟠 Testing required: 21
 - Verified with recorded evidence: 27
 - Total tracked requirements: 161
@@ -55,7 +55,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
-- [ ] 04.08 ⚪ Pending / not confirmed — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
+- [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
 
 ## 05. Combat mechanics
 
@@ -81,7 +81,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
-- [ ] 06.12 ⚪ Pending / not confirmed — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
+- [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 
 ## 07. Boss encounters and guardians
 
@@ -513,3 +513,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Additional user priorities (December 2, 2026)
 - Added 01.08–09, 04.08, 06.12, 09.08–09, 10.08, 21.05. Reprioritize these before routine art. Existing run/jump buttons and mechanics (04.03–04.04) remain open for acceptance; running noise/stamina are new. Early sanctuary redesign retains Rowan induction, but not ordinary residents. Initial lighting choices (floors 2, 10, 13, 16 darker) are provisional. Expanded map displays the existing map at larger scale, not new undiscovered terrain. Timer and enemy simulation continue while viewing; combat closes the overlay. Physical mobile acceptance pending. No production change.
+
+- 04.08 / 06.12: `fd968c5` adds persisted sprint stamina (100 maximum, 18/sec drain during active sprint, 12/sec recovery, restart threshold 25), meter and exhaustion notification, and bounded 13-tile path-based sound propagation. Host/solo mobs investigate a reachable noise location; passive grubs, guardians, sanctuary interiors and sealed paths are excluded. Guest-origin noise synchronization remains unimplemented. `1ad9a1b` adds stamina and path/hearing tests; `abcb155` styles meter. Values are provisional. Prior map Node CI [47051702899](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702899) passed; [mobile run 47051702831](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702831) failed two WebKit scenarios (unexpected extra tonic and Wallglass step timing), so no status promotion or deployment. Investigate these failures before next preview. New stamina/noise CI and mobile acceptance pending.
