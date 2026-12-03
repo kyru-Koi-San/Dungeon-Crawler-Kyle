@@ -334,3 +334,79 @@ test('pet trail uses cardinal paths and never sidesteps through blocked corners'
  assert.notEqual(petTrailScene(s),petTrailScene({...s,hall:null}));
  assert.notEqual(petTrailScene(s),petTrailScene({...s,floor:2}));
 });
+
+
+test('remembered terrain remains readable but unknown terrain is masked',()=>{
+ const a=source.indexOf('function dungeonDarkZone('),b=source.indexOf('function lightShade(',a);
+ assert.ok(a>=0&&b>a);
+ const {dungeonDarkZone,rememberedTerrainShade}=vm.runInNewContext(source.slice(a,b)+';({dungeonDarkZone,rememberedTerrainShade})');
+ for(let floor=1;floor<=18;floor++){
+  const dark=dungeonDarkZone(floor);
+  assert.equal(rememberedTerrainShade(false,false,dark),1);
+  assert.equal(rememberedTerrainShade(true,true,dark),0);
+  assert.equal(rememberedTerrainShade(true,false,dark),dark?.64:.14);
+ }
+ assert.equal(dungeonDarkZone(1),false);
+ assert.equal(dungeonDarkZone(2),true);
+});
+
+
+test('running stamina drains only during sprint and recovers with hysteresis',()=>{
+ const a=source.indexOf('function staminaAmount('),b=source.indexOf('function strideDuration(',a);
+ assert.ok(a>=0&&b>a);
+ const {staminaAmount,updateStamina,canSprint}=vm.runInNewContext(source.slice(a,b)+';({staminaAmount,updateStamina,canSprint})');
+ const s={};assert.equal(staminaAmount(s),100);assert.equal(canSprint(s),true);
+ for(let i=0;i<60;i++)updateStamina(s,true,.1);
+ assert.equal(s.stamina,0);assert.equal(canSprint(s),false);
+ for(let i=0;i<20;i++)updateStamina(s,false,.1);
+ assert.ok(s.stamina<25);assert.equal(canSprint(s),false);
+ updateStamina(s,false,.1);assert.equal(canSprint(s),true);
+ for(let i=0;i<100;i++)updateStamina(s,false,.1);
+ assert.equal(s.stamina,100);
+ assert.equal(staminaAmount({stamina:NaN}),100);
+ assert.equal(staminaAmount({stamina:-5}),0);
+});
+test('running noise travels around open corners, not through sealed walls or to passive mobs',()=>{
+ const a=source.indexOf('function territoryProfile('),b=source.indexOf('function enemyTracking(',a);
+ assert.ok(a>=0&&b>a);
+ const {runningNoiseDistances,hearRunningNoise}=vm.runInNewContext(source.slice(a,b)+';({runningNoiseDistances,hearRunningNoise})');
+ const origin={x:2,y:2},blocked=(x,y)=>x<0||y<0||x>8||y>8||x===3&&y!==4;
+ const path=runningNoiseDistances(2,2,10,(x,y)=>!blocked(x,y));
+ assert.equal(path.get('4,2'),6);
+ const enemy={type:'enemy',alive:true,sprite:'sewer-rat',x:4,y:2};
+ assert.equal(hearRunningNoise(enemy,origin,path),true);
+ assert.equal(enemy.lastSeen.x,2);assert.equal(enemy.pursuit,4);
+ assert.equal(hearRunningNoise({...enemy,passiveGrub:true},origin,path),false);
+ assert.equal(hearRunningNoise({...enemy,boss:true},origin,path),false);
+ const sealed=runningNoiseDistances(2,2,10,(x,y)=>x>=0&&x<3&&y>=0&&y<9);
+ assert.equal(hearRunningNoise(enemy,origin,sealed),false);
+});
+
+
+test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>{
+ const a=source.indexOf('function sanctuaryResidentSpawn('),b=source.indexOf('function sanctuaryResidents(',a);
+ assert.ok(a>=0&&b>a);
+ const context={residentDestination:(p,seconds)=>seconds<=120?'departed':p.rooms[0]};
+ const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
+ const roster=Array.from({length:5},(_,i)=>({name:'Resident '+i,rooms:['dorm']}));
+ const run={floor:1,chapter:'descent',guildTrained:false,collapseLeft:900},h={index:0,wing:'dorm',x:5,y:7},q={};
+ const open=(w,x,y)=>x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6);
+ const stage=()=>stageSanctuaryArrivals(q,h,run,roster,open,{nx:7,ny:7});
+ assert.equal(stage(),0);assert.equal(q.residents.length,0);
+ Object.assign(run,{chapter:'mine',guildTrained:true,collapseLeft:721});
+ assert.equal(stage(),0);
+ run.collapseLeft=720;assert.equal(stage(),1);assert.equal(q.residents.length,1);
+ assert.notDeepEqual([q.residents[0].x,q.residents[0].y],[5,7]);
+ assert.notDeepEqual([q.residents[0].x,q.residents[0].y],[7,7]);
+ q.residents[0].trust=3;q.residents[0].recruited=true;
+ assert.equal(stage(),0);
+ run.collapseLeft=645;assert.equal(stage(),1);
+ assert.equal(q.residents[0].trust,3);assert.equal(q.residents[0].recruited,true);
+ assert.equal(stage(),0);
+ run.collapseLeft=120;assert.equal(stage(),0);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:810,floor:2},0,0),true);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:810,floor:2},1,0),false);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:600,guildTrained:false},0,0),false);
+ const reloaded=JSON.parse(JSON.stringify(q));assert.equal(stageSanctuaryArrivals(reloaded,h,run,roster,open),0);
+ assert.equal(reloaded.residents[0].trust,3);
+});

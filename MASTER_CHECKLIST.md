@@ -9,13 +9,27 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Candidate counts (0.48.6)
-- 🔵 Implemented — verification outstanding: 76
+## Build roadmap and ownership
+
+The integration lead maintains this roadmap and the candidate branch. Feature owners use focused branches and record the checklist IDs and test evidence with their PRs. Coordinate edits to shared runtime files through the integration lead.
+
+| Build | Gameplay owner | World and presentation owner | iPhone playtest |
+| --- | --- | --- | --- |
+| **0.48.7: Exploration and safe rooms** | Run, jump, stamina, noise-driven pursuit, sanctuary protection and resident arrival timing (04.03–04.04, 04.08, 06.12, 10.06, 10.08). | Expandable map, readable explored paths, wall occlusion and Wallglass, sanctuary rooms and visuals (09.07–09.09, 10.03, 23.02). | From a floor-one test save, open and close the map, revisit an explored path, run and jump, watch stamina drain and recover, lead a pursuer to a sanctuary, then reload and check discovery and room state. |
+| **Seattle opening and audio** | Surface-to-stair transition, save continuity and mobile audio controls. | Seattle landmarks and collapse presentation, destruction sound, stair-descent music and captioned game-show commentary (01, 03, 14, 21, 23). | Start a fresh run and walk from the Seattle street to Rowan’s guild. Check sound, mute and captions. |
+| **Survival and enemy variety** | Early difficulty, weapon and unarmed moves, loot and inventory ambushes, enemies and guardian encounters (05–07, 16–17). | Distinct creature silhouettes, attack animations, effects and readable guardian warnings (03, 06–07). | Earn first gear, try a conditional item and use a supplied checkpoint to fight the Floor 3 guardian. |
+| **Campaign chapters** | Guild choices, objectives, floor progression, crafting, vehicles, companions, and economy (08, 11–13, 15, 18–20, 22). | Floor identity, cities, recap presentation and dialogue (08–09, 12–14, 22). | Use a chapter checkpoint to verify objectives, rewards, recap timing, descent gates and reload. Ship chapters as Floors 4–6, 7–12, and 13–18. |
+| **Private co-op and release readiness** | Hosted party flow, shared combat and loot, reconnect, save handling and load testing (24–25). | Mobile party UX and performance review on hardware (23–25). | Invite a friend, clear a fight, reconnect and verify shared progress. Check Home Screen and offline launch. |
+
+For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
+
+## Candidate counts (0.48.7 development)
+- 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 4
+- ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 21
-- Verified with recorded evidence: 27
-- Total tracked requirements: 153
+- Verified with recorded evidence: 30
+- Total tracked requirements: 161
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -25,7 +39,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
-- [ ] 01.07 🔵 Implemented — verification outstanding — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [x] 01.07 🟢 Tested and verified — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [ ] 01.08 ⚪ Pending / not confirmed — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
+- [ ] 01.09 ⚪ Pending / not confirmed — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
 
 ## 02. Character creation and customization
 
@@ -53,6 +69,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
+- [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
 
 ## 05. Combat mechanics
 
@@ -78,6 +95,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
+- [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 
 ## 07. Boss encounters and guardians
 
@@ -109,6 +127,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
+- [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
+- [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -119,6 +139,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
+- [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -167,7 +188,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
-- [ ] 16.06 🔵 Implemented — verification outstanding — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
+- [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 
 ## 17. Inventory, looting and equipment management
 
@@ -178,7 +199,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
-- [ ] 17.08 🔵 Implemented — verification outstanding — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
@@ -208,6 +229,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
+- [ ] 21.05 ⚪ Pending / not confirmed — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback.
 
 ## 22. Cities, merchants, factions and economy
 
@@ -497,3 +519,32 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 20.04 / 20.05 / 04.02: `98785f2` replaces lagged pet position blending with cardinal-path interpolation, allows lateral passing only along two unobstructed adjacent cells, validates saved trail tiles against collision, and includes chapter and sanctuary wing in the trail identity. Old pet trails without the scene key are safely reselected from adjacent walkable tiles. `5161ebb` adds exact-source tests for turns, narrow corridors, blocked side paths and room transitions. [Movement Node CI 47027879061](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47027879061) and [integrated Node CI 47027907709](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47027907709) passed. New pet tests, browser visual acceptance and actual save recovery remain outstanding. No verified-count change or deployment.
 
 - 06.01 / 05.04: `155ef8b` adds species-specific flood grub and spider attack sprite poses, with `14c8e47` adding exact-source frame and passive behavior tests. The previous pet [Node CI 47038184607](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47038184607) and integrated [Node CI 47038216825](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47038216825) passed. Creature pose choices are provisional; new CI, actual battle visuals and iPhone acceptance remain outstanding. No deployment or verified-count change.
+
+### 0.48.6 playable preview release checkpoint
+- Exact candidate `b49bc6f555e7ae38473892c7d2f421de8dd925ea`: Node 22/24 [PR CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039312220), [push CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039304813) and [mobile WebKit/Chromium smoke tests](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039304888) all passed. PR #20 merged as `ba5640a55ada3ce0707e7d1ec5f8747a9362d5c5`. GitHub [Pages build and deployment](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040482652) completed successfully, including deploy and report-build-status jobs. Main HTML and service-worker cache identify 0.48.6. Public HTTP verification was blocked by network access/DNS in this run; do not claim direct live asset byte parity or physical device acceptance. Post-merge Node/mobile runs were in progress at inspection. Existing save key preserved. Keep further development on this separate branch and do not change production until the next tested preview. No verified-count promotion based solely on deployment.
+
+- 06.11 / 05.07 / 25.04 (post-release QA): [first main mobile run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040484578) and [main Node run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040484428) passed on release merge `ba5640a`. A repeat [mobile run 47040747222](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040747222) failed one Android recovery-loot assertion: expected one tonic, received two. The guaranteed knife and tonic were present. `7e3bb33` replaces fixed tonic quantity with exact inventory-before plus saved corpse contents after opening, checks one knife, at least one tonic, and preserves reload equality checks. This addresses suspected test flakiness without changing gameplay. New CI pending; duplicate-item defect not established and cannot be ruled out until rerun. Production 0.48.6 unchanged; no counts promoted.
+
+### Additional user priorities (December 2, 2026)
+- Added 01.08–09, 04.08, 06.12, 09.08–09, 10.08, 21.05. Reprioritize these before routine art. Existing run/jump buttons and mechanics (04.03–04.04) remain open for acceptance; running noise/stamina are new. Early sanctuary redesign retains Rowan induction, but not ordinary residents. Initial lighting choices (floors 2, 10, 13, 16 darker) are provisional. Expanded map displays the existing map at larger scale, not new undiscovered terrain. Timer and enemy simulation continue while viewing; combat closes the overlay. Physical mobile acceptance pending. No production change.
+
+- 04.08 / 06.12: `fd968c5` adds persisted sprint stamina (100 maximum, 18/sec drain during active sprint, 12/sec recovery, restart threshold 25), meter and exhaustion notification, and bounded 13-tile path-based sound propagation. Host/solo mobs investigate a reachable noise location; passive grubs, guardians, sanctuary interiors and sealed paths are excluded. Guest-origin noise synchronization remains unimplemented. `1ad9a1b` adds stamina and path/hearing tests; `abcb155` styles meter. Values are provisional. Prior map Node CI [47051702899](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702899) passed; [mobile run 47051702831](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702831) failed two WebKit scenarios (unexpected extra tonic and Wallglass step timing), so no status promotion or deployment. Investigate these failures before next preview. New stamina/noise CI and mobile acceptance pending.
+
+### 0.48.6 live verification and development QA — December 2, 2026
+
+- 25.07: The [public solo preview](https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/) served `BUILD 0.48.6`. The published HTML, service worker, CSS, and game, music and multiplayer JavaScript matched the Git blob hashes at release merge `ba5640a`. A Chromium browser with a seeded `dck-shell-v485` cache loaded the public worker, which took control, removed the old cache and populated `dck-shell-v486` with 29 entries. Offline reload showed 0.48.6 with `dck-final-save-v1` still present. A same-origin Chromium upgrade using the actual 0.48.5 worker and 0.48.6 release assets also preserved the character, chapter, floor, position and inventory across online and offline reloads. Physical iPhone and hosted co-op acceptance remain open.
+- 16.06 / 17.08 verified for solo play. On `aad7b69`, [mobile CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47059449193) passed 48/48 on iPhone WebKit and Pixel 7 Chromium. The browser cases cover odd reward reveal, clothing-dependent activation and reload, a field ambush that closes item inspection without consuming the tonic, and protection inside a physical sanctuary. Four focused Node tests passed for reward odds, kick-only damage, one-use shield absorption and preservation through reload, and cancellation of stale inventory actions. Hosted co-op is tracked separately.
+- 06.11 / 09.07 browser test reliability: The Floor 1 fixture now guarantees a second nearby tonic source and verifies that Take all transfers the exact contents of every opened container, including any additional randomized cache. The Wallglass expiry test sends each discrete keydown and keyup within one browser task so slow input dispatch cannot hold a direction over a second movement frame. It still checks every charge, reload persistence and wall restrictions. Both scenarios passed twice on each mobile profile (8/8 locally). These test changes apply to the development branch only. Hosted co-op geometry for 09.07 remains open.
+- 01.07 verified on development commit `94c100d`: [mobile browser CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47060830382) passed 48/48 across iPhone WebKit and Pixel 7 Chromium. The surface-to-guild scenario checks player-controlled entry, the stairwell's blocking sidewall, travel across all three flights, an exact mid-flight save and reload, the bottom landing and seamless entry into Rowan's guild. The focused `descent tread animation is bounded and landings use ordinary movement` Node case passed independently and covers stair-step lift, planted landings and bounded interpolation. This evidence verifies the automated mobile-browser scope; physical iPhone acceptance remains under 25.05.
+
+- 10.08: `bb11181` stages new resident arrivals after induction, beginning at 180 elapsed floor seconds on floor 1, 90 on subsequent floors, then staggered by roster index and sanctuary index. No arrivals in the entrance tutorial or final two minutes. Saved resident relationships and recruitment retained; spawn avoids furniture, crawler and pending step; arrival state persisted. Added warm sconces, timber trim, and entry mat to sanctuary wings without collision changes. `1367097` adds exact-source tests for timing, occupied tiles, repeat/reload and legacy relationship preservation. Timing and decorative choices provisional; new CI, actual visual/mobile acceptance and shared guest arrival behavior pending. Previous `aad7b69` Node and mobile 48/48 passed. No production deployment.
+
+- 25.04 / 25.07: The 0.48.7 development candidate now advertises 0.48.7 in both build labels and uses asset query version 0487 and shell cache `dck-shell-v487`. The mobile workflow now runs on pull requests as well as pushes. Prior draft head `57631ee` passed [Node PR](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47065718859), [Node push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47065683754), and [mobile WebKit and Chromium push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47065683883). A Chromium same-origin upgrade from the actual 0.48.6 release changed the active cache from `dck-shell-v486` to `dck-shell-v487`, matched the cached game asset to the candidate SHA-256, and preserved character, chapter, floor, position and inventory under `dck-final-save-v1` through online and offline reloads. This used a fresh surface save. Exact-head CI, a separately hosted playtest, broader save fixtures and physical-device acceptance remain open. The 0.48.6 Pages deployment is unchanged.
+
+### 0.48.7 playtest and browser coverage — December 3, 2026
+
+- 25.04 / 25.07: Candidate `eb58c86` passed Node 22 and 24 on [pull request](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47069001465) and [push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47068993720), plus mobile WebKit and Chromium on [pull request](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47069001522) and [push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47068993810). An owner-private playtest deployed the candidate’s unmodified static game files. The host confirmed publication and the browser reached its owner sign-in gate. Gameplay at that URL requires a signed-in owner session. The playtest has a separate browser origin with separate save storage. The public Pages URL continued serving 0.48.6.
+- 09.08 / 09.09 / 10.08: Added browser regressions for both map launchers, remembered terrain, hidden fog and enemy markers, and staged sanctuary arrivals across reloads with resident trust preserved. Both passed independently on iPhone 13 WebKit and Pixel 7 Chromium against `eb58c86`. Physical iPhone and shared party behavior remain open. Item counts require no adjustment at this checkpoint.
+- 04.03 / 04.04 / 04.08 / 06.12 / 10.06: Added a mobile browser regression covering the touch jump pose and wall collision, stamina drain and recovery, pursuit on a reachable path, a sealed enemy that stays unaware, and stopping pursuit on sanctuary entry and reload. The regression passed on iPhone 13 WebKit and Pixel 7 Chromium against `eb58c86`. Node covers exhaustion and recovery thresholds. Guest sprint noise synchronization, physical-device behavior and broader animation review remain open.
+
+- 09.07 / 25.04: At draft PR #21 head `09130e9`, Node [push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118440830) and [PR](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118453377) passed, and [mobile push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118440755) passed. [Mobile PR](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118453022) passed 53/54; WebKit Wallglass test expected 7 charges but stayed at 8. Source inspection identifies a plausible nondeterministic interruption: the random walking achievement pauses simulation and keyboard input until dismissed. `cc1b860` initializes steps to zero and seeds only that achievement in the Wallglass fixture, checks for open award/game modals before each discrete tap, and retains exact charge, collision, inventory and reload assertions. This is a test isolation change, not a confirmed gameplay defect fix; root cause not proven from logs. Exact-head rerun required. Keep public 0.48.6 unchanged until the candidate passes. No verified-count change.
