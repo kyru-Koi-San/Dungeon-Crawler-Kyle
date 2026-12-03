@@ -4729,7 +4729,7 @@ function resumeInspectionClock(){
 $('#awardScreen').oncancel=e=>e.preventDefault();
 $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
-  const base=item.id.replace(/-\d+$/,'');
+  const base=item.id.replace(/-gem-(ruby|sapphire|emerald)$/,'').replace(/-rune-(ember|frost|storm)$/,'').replace(/-\d+$/,'');
   const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
   const known=['wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
@@ -7462,10 +7462,12 @@ function startLoot(containers,owner){
   persistCampaign();drawLoot(activeLoot,!owner);sendPartyWorld();
 }
 function incomingLootItem(row){
-  const canonical=canonicalDrop(row.id,Number(row.qty))||enchantedGear(row.id,Number(row.qty))||{};
+  const qty=Number(row.qty);
+  const canonical=canonicalDrop(row.id,qty)||socketedGear(row.id,qty)||enchantedGear(row.id,qty)||{};
   const {name:sourceName,itemName,index,key,...metadata}=row;
   const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
-  return {...canonical,...metadata,id:row.id,name:itemName||canonical.name||lootNames[row.id]||supplies[row.id]?.name||row.id,desc:row.desc||canonical.desc||supplies[row.id]?.desc||desc[row.id]||'Dungeon loot.'};
+  const effect=canonical.effect==='buff'?'Gain '+(2+canonical.rank)+' power until you leave this floor. Replaces any active tea.':canonical.effect==='boon'?'Spend 5 mana to learn a permanent +'+canonical.rank+' spell damage.':'';
+  return {...canonical,...metadata,id:row.id,name:itemName||canonical.name||lootNames[row.id]||supplies[row.id]?.name||row.id,desc:row.desc||canonical.desc||supplies[row.id]?.desc||desc[row.id]||effect||'Dungeon loot.'};
 }
 function drawLoot(session,canTake){
   let lastIndex=null;
