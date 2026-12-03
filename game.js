@@ -6961,10 +6961,37 @@ if(state.chapter==='mine'){
 if(now-hurtAt<220){const fade=Math.max(0,1-(now-hurtAt)/220);const edge=ctx.createRadialGradient(canvas.width/2,canvas.height/2,canvas.height*.22,canvas.width/2,canvas.height/2,Math.hypot(canvas.width,canvas.height)*.5);edge.addColorStop(0,'rgba(160,20,25,0)');edge.addColorStop(1,'rgba(180,20,25,'+(.42*fade)+')');ctx.fillStyle=edge;ctx.fillRect(0,0,canvas.width,canvas.height)}}
 let miniTerrain=null,miniTerrainKey='',miniSeen=null,miniPaintAt=0,miniTerrainRevision=-1;
 let miniDrawTime=-Infinity,miniDrawFloor=null,miniDrawSeen=null;
-function drawMini(){const stamp=performance.now(),floorKey=state.floor+'/'+(state.hall?.index??'field');if(miniDrawFloor===floorKey&&miniDrawSeen===seen&&stamp-miniDrawTime<120)return;miniDrawTime=stamp;miniDrawFloor=floorKey;miniDrawSeen=seen;if(state.hall){
-mini.fillStyle='#182222';mini.fillRect(0,0,240,180);mini.fillStyle='#725e48';mini.fillRect(24,25,188,128);
-mini.fillStyle='#efc783';mini.fillRect(118,61,7,7);mini.fillStyle='#93cfc3';mini.fillRect(118,143,8,5);
-mini.fillStyle='#fff1ba';mini.fillRect(34+state.hall.x*14,21+state.hall.y*15,7,7);return}
+function sanctuaryMinimapCells(wing,theme,furniture,stations,doors){
+ const blocked=new Set(furniture.map(([x,y])=>x+'/'+y));
+ const entries=[{x:6,y:8,kind:'exit'},...(!wing?doors.map(d=>({...d,kind:'door'})):[])];
+ const tiles=[];
+ for(let y=2;y<=7;y++)for(let x=1;x<=11;x++)tiles.push({x,y,kind:blocked.has(x+'/'+y)?'furniture':'floor'});
+ for(const entry of entries)tiles.push(entry);
+ for(const st of stations)if(st.kind!=='master')tiles.push({x:st.x,y:st.y,kind:'service',service:st.kind});
+ if(!wing&&theme)tiles.push({x:theme.x,y:theme.y,kind:'furniture'});
+ return tiles;
+}
+function paintSanctuaryMinimap(g,w,h,room,tiles,actors){
+ const scale=Math.min((w-12)/13,(h-22)/9);
+ if(scale<=0)return;
+ const ox=(w-13*scale)/2,oy=17+(h-22-9*scale)/2;
+ const colors={floor:'#62594e',furniture:'#30343a',exit:'#79cfa5',door:'#79cfa5',service:'#dbb475'};
+ g.fillStyle='#182222';g.fillRect(0,0,w,h);
+ g.fillStyle='#e8dbbd';g.font='bold 10px monospace';g.textAlign='center';g.fillText(room,w/2,12);
+ for(const cell of tiles){g.fillStyle=cell.service==='tv'?'#7fbfda':colors[cell.kind];g.fillRect(ox+cell.x*scale,oy+cell.y*scale,Math.max(1,scale-1),Math.max(1,scale-1))}
+ for(const a of actors){if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||a.x<0||a.x>12||a.y<0||a.y>8)continue;
+  const size=Math.max(2,Math.min(scale-2,a.kind==='self'?7:5));
+  g.fillStyle=a.kind==='self'?'#fff1ba':a.kind==='party'?'#65c9d5':'#eeeeee';
+  g.fillRect(ox+(a.x+.5)*scale-size/2,oy+(a.y+.5)*scale-size/2,size,size);
+ }
+}
+function drawMini(){const stamp=performance.now(),floorKey=state.floor+'/'+(state.hall?.index??'field')+'/'+(state.hall?.wing||'main');if(miniDrawFloor===floorKey&&miniDrawSeen===seen&&stamp-miniDrawTime<120)return;miniDrawTime=stamp;miniDrawFloor=floorKey;miniDrawSeen=seen;if(state.hall){
+ const h=state.hall,wing=sanctuaryWing(),theme=hallStyles[hallTheme(h)],m=$('#minimap');
+ const cells=sanctuaryMinimapCells(wing,theme,wing?wing.furniture:hallFurniture[hallTheme(h)],wing?wing.stations:guildStations,sanctuaryDoors);
+ const actors=wing?sanctuaryResidents(h).map(p=>({...p,kind:'resident'})):[{...rowanPosition(),kind:'resident'}];
+ for(const p of Object.values(netPlayers))if(p.floor===state.floor&&p.hall?.index===h.index&&(p.hall.wing||null)===(h.wing||null))actors.push({...p.hall,kind:'party'});
+ actors.push({...h,kind:'self'});
+ paintSanctuaryMinimap(mini,m.width,m.height,wing?wing.name:theme.name,cells,actors);return}
 let m=$('#minimap'),w=m.width,h=m.height;let s=Math.min(w/W,h/H),ox=(w-W*s)/2,oy=(h-H*s)/2;
 const arena=!!(bossFight?.e?.boss||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(r=>r.floor===state.floor))),key=[state.floor,W,H,w,h,arena].join('/');
 if(!miniTerrain||miniTerrainKey!==key||miniSeen!==seen){miniTerrain=document.createElement('canvas');miniTerrain.width=w;miniTerrain.height=h;miniTerrainKey=key;miniSeen=seen;miniPaintAt=0;}
