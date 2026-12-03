@@ -4739,7 +4739,7 @@ function resumeInspectionClock(){
 $('#awardScreen').oncancel=e=>e.preventDefault();
 $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
-  const base=item.id.replace(/-\d+$/,'');
+  const base=item.id.replace(/-gem-(ruby|sapphire|emerald)$/,'').replace(/-rune-(ember|frost|storm)$/,'').replace(/-\d+$/,'');
   const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
   const known=['wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
@@ -4778,6 +4778,18 @@ function forgeRepairMenu(site){
 function gearModifiers(piece){
   if(!piece)return {};
   return piece.mods||{[piece.slot==='weapon'?'power':'armor']:piece.bonus||0};
+}
+function lootComparisonMarkup(item){
+  if(!item?.slot)return '<p class="muted">Not equipment · No equipped slot to compare.</p>';
+  const worn=state.inventory.find(i=>i.qty>0&&i.id===state.equipment?.[item.slot]);
+  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'}[item.slot]||'Empty slot';
+  const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
+  const a=gearModifiers(item),b=gearModifiers(worn);
+  const rows=Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'}).filter(([key])=>key in a||key in b).map(([key,title])=>{
+    const delta=(a[key]||0)-(b[key]||0);
+    return '<tr><th scope="row">'+title+'</th><td>'+Number(b[key]||0)+'</td><td>'+Number(a[key]||0)+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>';
+  }).join('');
+  return '<div class="loot-comparison"><table aria-label="Equipped versus incoming loot" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+safeAttr(worn?label(worn):empty)+'</th><th>Found<br>'+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
 }
 function showComparison(item){
   const panel=$('#itemCompare');panel.replaceChildren();
@@ -4821,9 +4833,9 @@ function showComparison(item){
   select.onchange=draw;draw();
 }
 
-function inspectItem(item,label,action){
+function inspectItem(item,label,action,lootOptions=null){
   if(!item||awardShowing)return;
-  const screen=$('#inspectScreen');document.getElementById('inventoryActions')?.remove();
+  const screen=$('#inspectScreen');screen.dataset.fieldLoot=lootOptions?.allowLeave?'yes':'';document.getElementById('inventoryActions')?.remove();
   const display=$('#inspectArt');display.replaceChildren();
   if(item.art!==undefined){
     const c=document.createElement('canvas');c.width=c.height=32;
@@ -4836,11 +4848,12 @@ function inspectItem(item,label,action){
   }
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
-  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(item.slot&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');showComparison(item);
+  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(item.slot&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
   const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
   confirm.onclick=()=>{if(!screen.open)return;dismiss();action?.()};
+  if(lootOptions?.allowLeave){const leave=document.createElement('button');leave.id='inventoryActions';leave.className='widebtn';leave.textContent='Leave your shit in the dungeon';leave.onclick=dismiss;confirm.after(leave)}
   if(!exposedBackpack())pauseInspectionClock();else clearMovement();if(!screen.open)screen.showModal();
 }
 function moveStack(from,to,item,qty){
@@ -4857,23 +4870,23 @@ function leaveDungeonItem(item,qty){
  entities.push({type:'loot',name:'Dropped backpack',x:state.x,y:state.y,alive:true,droppedBag:true,contents:dropped});persistCampaign();sendPartyWorld();render();backpack();return true;
 }
 function rewardComparison(reward){
- if(!reward.slot)return '';
+ if(!reward.slot)return lootComparisonMarkup(reward);
  const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
  const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
- const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+(item?.ability?'<p>'+safeAttr(item.ability)+'</p>':'')+'</article>';
- const a=gearModifiers(equipped),b=gearModifiers(reward),rows=Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'}).filter(([key])=>key in a||key in b).map(([key,label])=>{const before=a[key]||0,after=b[key]||0,delta=after-before;return '<tr><th scope="row">'+label+'</th><td>'+before+'</td><td>'+after+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>'}).join('');
- return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div><table><thead><tr><th>Stat</th><th>Equipped</th><th>New</th><th>Change</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+ const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
+ return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward)+'</section>';
 }
 function revealBoxReward(tier,reward,received){
  if(!reward||received<1)return;
  const alreadyEquipped=reward.slot&&state.equipment?.[reward.slot]===reward.id;
  // Credit once at roll time so closing/reloading the reveal never destroys a reward.
  persistCampaign();
- showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
+ showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
  const done=$('#rewardDone');
  const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
  const bag=()=>{bagSection='general';bagPage=0;persistCampaign();render();backpack()};
  done.onclick=()=>{if(active())bag()};
+ $('#inspectReward').onclick=()=>{if(active())inspectItem({...reward,qty:received},'Add to bag',()=>{if(active())bag()},{loot:true})};
  const equip=$('#rewardEquip');if(equip)equip.onclick=()=>{if(active()&&state.equipment?.[reward.slot]!==reward.id){equipItem(reward);bag()}};
  const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active()){bagSection='general';bagPage=0;leaveDungeonItem(reward,received)}};
  feed('Unboxed '+reward.name+'.');persistCampaign();
@@ -7481,21 +7494,28 @@ function startLoot(containers,owner){
   activeLoot={owner,name:'Nearby loot',rows,sessionId:Math.random().toString(36).slice(2,10)};
   persistCampaign();drawLoot(activeLoot,!owner);sendPartyWorld();
 }
+function incomingLootItem(row){
+  const qty=Number(row.qty);
+  const canonical=canonicalDrop(row.id,qty)||socketedGear(row.id,qty)||enchantedGear(row.id,qty)||{};
+  const {name:sourceName,itemName,index,key,...metadata}=row;
+  const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
+  const effect=canonical.effect==='buff'?'Gain '+(2+canonical.rank)+' power until you leave this floor. Replaces any active tea.':canonical.effect==='boon'?'Spend 5 mana to learn a permanent +'+canonical.rank+' spell damage.':'';
+  return {...canonical,...metadata,id:row.id,name:itemName||canonical.name||lootNames[row.id]||supplies[row.id]?.name||row.id,desc:row.desc||canonical.desc||supplies[row.id]?.desc||desc[row.id]||effect||'Dungeon loot.'};
+}
 function drawLoot(session,canTake){
   let lastIndex=null;
   const rows=session.rows.map(row=>{
     let heading=lastIndex===row.index?'':'<h3>'+safeAttr(row.name||session.name)+'</h3>';
     lastIndex=row.index;
-    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(row.icon||lootIcons[row.id]||supplies[row.id]?.icon||'✦')+'</b><span>'+safeAttr(lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id)+'</span><span>×'+Number(row.qty)+'</span></button>';
+    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(incomingLootItem(row).icon||lootIcons[row.id]||'✦')+'</b><span>'+safeAttr(incomingLootItem(row).name)+'</span><span>×'+Number(row.qty)+'</span></button>';
   }).join('');
   showModal('<small>GAME PAUSED</small><h2>Nearby loot</h2><p>'+(canTake?'Choose items from bodies and chests within three tiles.':'A party member is searching nearby containers.')+'</p><div class="loot-pocket">'+rows+'</div>'+(canTake?'<div class="bag-nav"><button id="takeAll">Take all</button><button id="leaveLoot">Leave</button></div>':''));
   if(!canTake)return;
   const take=id=>partyGuest()?window.DCKNet.sendIntent('take_'+(session.sessionId?session.sessionId+'_':'')+id):transferLoot(id);
-  $$('[data-take]').forEach(b=>b.onclick=()=>{
+  $('[data-take]').forEach(b=>b.onclick=()=>{
     const row=session.rows.find(r=>String(r.key??r.id)===b.dataset.take);
     if(!row)return;
-    const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
-    inspectItem({id:row.id,name:lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id,desc:row.desc||supplies[row.id]?.desc||desc[row.id]},'Take ×'+row.qty,()=>take(b.dataset.take));
+    inspectItem(incomingLootItem(row),(row.id==='gold'?'Collect gold':'Add to bag')+' ×'+row.qty,()=>take(b.dataset.take),{loot:true,allowLeave:true});
   });
   $('#takeAll').onclick=()=>take('all');$('#leaveLoot').onclick=closeModal;
 }
@@ -7600,9 +7620,11 @@ function transferLoot(key){
   drawLoot(activeLoot,!owner);sendPartyWorld();
 }
 function syncLoot(session){
-  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
-  const signature=JSON.stringify(session);
+  const signature=session?JSON.stringify(session):'';
   if(signature===lootSignature)return;
+  const inspect=$('#inspectScreen');
+  if(remoteLoot&&inspect?.open&&inspect.dataset.fieldLoot==='yes'){inspect.close();resumeInspectionClock();}
+  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
   lootSignature=signature;remoteLoot=session;drawLoot(session,session.owner===window.DCKNet.playerId);
 }
 
