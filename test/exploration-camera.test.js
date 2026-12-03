@@ -227,3 +227,29 @@ test('sanctuary residents have distinct stories, room dialogue and staggered sch
  assert.equal(api.residentDestination(resident,300),'lounge');
  assert.equal(api.residentDestination(resident,120),'departed');
 });
+
+
+test('sanctuary minimaps represent the active wing, service tiles, and actual exits',()=>{
+ const start=source.indexOf('function sanctuaryMinimapCells('),end=source.indexOf('function drawMini(){',start);
+ assert.ok(start>=0&&end>start);
+ const api=vm.runInNewContext(source.slice(start,end)+';({sanctuaryMinimapCells,paintSanctuaryMinimap})');
+ const doors=[{x:0,y:6,wing:'dorm'},{x:6,y:1,wing:'lounge'},{x:12,y:4,wing:'wash'}];
+ const theme={x:2,y:6};
+ const main=api.sanctuaryMinimapCells(null,theme,[[2,5]],[{x:11,y:2,kind:'tv'},{x:6,y:3,kind:'master'}],doors);
+ assert.equal(main.filter(p=>p.kind==='door').length,3);
+ assert.ok(main.some(p=>p.kind==='exit'&&p.x===6&&p.y===8));
+ assert.ok(main.some(p=>p.kind==='furniture'&&p.x===2&&p.y===6));
+ assert.ok(main.some(p=>p.service==='tv'&&p.x===11));
+ const lounge=api.sanctuaryMinimapCells({},theme,[[6,2],[3,4]],[{x:6,y:2,kind:'tv'}],doors);
+ assert.equal(lounge.filter(p=>p.kind==='door').length,0);
+ assert.ok(lounge.some(p=>p.service==='tv'&&p.x===6));
+ assert.ok(lounge.some(p=>p.kind==='furniture'&&p.x===3&&p.y===4));
+ for(const [w,h] of [[240,180],[120,90],[320,100]]){
+  const calls=[],g={fillRect(x,y,a,b){assert.ok(x>=0&&y>=0&&a>0&&b>0&&x+a<=w+.001&&y+b<=h+.001);calls.push([this.fillStyle,x,y,a,b])},fillText(s){assert.equal(s,'Broadcast lounge')}};
+  api.paintSanctuaryMinimap(g,w,h,'Broadcast lounge',lounge,[{x:6,y:7,kind:'self'},{x:3,y:3,kind:'party'},{x:2,y:3,kind:'resident'},{x:-1,y:3,kind:'party'}]);
+  assert.ok(calls.some(c=>c[0]==='#7fbfda'));
+  assert.equal(calls.filter(c=>c[0]==='#65c9d5').length,1);
+  assert.equal(calls.filter(c=>c[0]==='#fff1ba').length,1);
+  assert.equal(calls.at(-1)[0],'#eeeeee');
+ }
+});
