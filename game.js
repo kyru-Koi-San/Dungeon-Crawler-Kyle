@@ -4825,7 +4825,7 @@ function showComparison(item){
 
 function inspectItem(item,label,action,lootOptions=null){
   if(!item||awardShowing)return;
-  const screen=$('#inspectScreen');document.getElementById('inventoryActions')?.remove();
+  const screen=$('#inspectScreen');screen.dataset.fieldLoot=lootOptions?.allowLeave?'yes':'';document.getElementById('inventoryActions')?.remove();
   const display=$('#inspectArt');display.replaceChildren();
   if(item.art!==undefined){
     const c=document.createElement('canvas');c.width=c.height=32;
@@ -7585,9 +7585,11 @@ function transferLoot(key){
   drawLoot(activeLoot,!owner);sendPartyWorld();
 }
 function syncLoot(session){
-  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
-  const signature=JSON.stringify(session);
+  const signature=session?JSON.stringify(session):'';
   if(signature===lootSignature)return;
+  const inspect=$('#inspectScreen');
+  if(remoteLoot&&inspect?.open&&inspect.dataset.fieldLoot==='yes'){inspect.close();resumeInspectionClock();}
+  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
   lootSignature=signature;remoteLoot=session;drawLoot(session,session.owner===window.DCKNet.playerId);
 }
 
