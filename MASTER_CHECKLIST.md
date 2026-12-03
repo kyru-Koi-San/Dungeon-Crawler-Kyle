@@ -11,10 +11,10 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 
 ## Candidate counts (0.48.6)
 - 🔵 Implemented — verification outstanding: 76
-- 🟡 In development: 26
+- 🟡 In development: 25
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 21
-- Verified with recorded evidence: 26
+- Verified with recorded evidence: 27
 - Total tracked requirements: 153
 
 ## 01. Seattle introduction and opening cinematic
@@ -84,7 +84,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [x] 07.01 🟢 Tested and verified — Six guardians on floors 3, 6, 9, 12, 15, 18
 - [ ] 07.02 🔵 Implemented — verification outstanding — Multiple boss types, hidden bosses and dedicated chambers
 - [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
-- [ ] 07.04 🟡 In development — Flashing red Get Ready To Battle warning
+- [x] 07.04 🟢 Tested and verified — Flashing red Get Ready To Battle warning
 - [x] 07.05 🟢 Tested and verified — Boss bar only in fight room
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
 - [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
@@ -478,3 +478,4 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 01.07 / 09.07 / 10.06 / 10.07 / 16.06 / 17.08: CI covers stair collision, mid-stair save/reload and the guild arrival; generated corridor and exit connectivity; solo sanctuary protection and wardrobe persistence; odd loot reveals and modifier rules; and interruption of field item inspection. This evidence is scoped to these scenarios and the checked build. Physical iPhone, hosted co-op, full campaign playthrough, and release acceptance remain open.
 - 07.04: Added focused browser regressions that sample the red warning animation at its keyframes, verify a static banner under reduced motion, and check that it clears. Both new cases and the existing guardian battle/reload/loot case passed locally in Pixel 7 Chromium emulation. The local WebKit runner could not launch because `libgtk-4-1` and `libgraphene-1.0-0` are missing. Await browser CI for those new cases on WebKit before closing the item.
 - 09.07 independent Pixel 7 Chromium probe on `e86338f`: an authentic Floor 4 save from 0.48.5 `2aa506a` loaded and re-saved with every layout-v3 tile, gold amount and inventory entry preserved. A layout-v4 fixture verified one Wallglass is consumed, reveals behind a wall within eight tiles, and cannot be used to walk, attack or loot through that wall. A blocked move spends no charge, an open step ticks 24 to 23, and charge and inventory survive reload. Hosted co-op geometry and visual/minimap acceptance remain open.
+- 07.04 verified on PR #20 commit `43f1554`: [mobile browser CI run 47022245289](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47022245289) passed 42/42 across iPhone 13 WebKit and Pixel 7 Chromium. The focused checks sample the warning's dark-red, bright-red and dark-red keyframes, verify the static reduced-motion presentation, verify its accessible alert text and confirm removal after the warning interval. This verifies the browser presentation on both emulated mobile profiles; physical iPhone acceptance remains tracked under 25.05.
