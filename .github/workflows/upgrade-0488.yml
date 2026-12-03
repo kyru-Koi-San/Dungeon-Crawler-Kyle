@@ -8,8 +8,6 @@ jobs:
   upgrade:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DCK_UPGRADE_ROOT: ${{ runner.temp }}/dck-upgrade
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +18,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts @playwright/test
       - run: npx playwright install --with-deps webkit chromium
       - run: |
+          export DCK_UPGRADE_ROOT="$RUNNER_TEMP/dck-upgrade"
           mkdir -p "$DCK_UPGRADE_ROOT"/{old,candidate,live}
           git archive 4f82e3a93ab0d22984d9dda35fcfa80a0554ffd1 | tar -x -C "$DCK_UPGRADE_ROOT/old"
           git archive 2a1125fb6e7a09eddc7387648e183c1dd9a72e86 | tar -x -C "$DCK_UPGRADE_ROOT/candidate"
