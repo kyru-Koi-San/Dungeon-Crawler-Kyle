@@ -582,11 +582,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
 const runEndingSaveKey = 'dck-final-save-v1';
 
-async function startRunEndingFixture(page, {floor, player, enemy, stairs = false}) {
+async function startRunEndingFixture(page, {floor, player, enemy, stairs = false, walls = [], extraEntities = []}) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
- await page.evaluate(({key, floor, player, enemy, stairs}) => {
+ await page.evaluate(({key, floor, player, enemy, stairs, walls, extraEntities}) => {
   const run = JSON.parse(localStorage.getItem(key));
   Object.assign(run.state, {
    chapter: 'mine', floor, guildTrained: true, hall: null, x: 5, y: 5,
@@ -596,15 +596,17 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
   });
   run.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
+  for (const [x, y] of walls) run.tiles[y][x] = 2;
   if (stairs) run.tiles[5][5] = 3;
   run.seen = run.tiles.map(row => row.map(() => true));
   run.entities = enemy ? [{
    type: 'enemy', sprite: 'goblin', x: 7, y: 5, alive: true, armor: 0,
    xp: 1, balanceVersion: 1, rosterVersion: 2, ...enemy
   }] : [];
+  run.entities.push(...extraEntities);
   run.encounter = null;
   sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(run));
- }, {key: runEndingSaveKey, floor, player, enemy, stairs});
+ }, {key: runEndingSaveKey, floor, player, enemy, stairs, walls, extraEntities});
  await page.addInitScript(key => {
   // Install after the previous page has completed its unload autosave.
   const fixture = sessionStorage.getItem('dck-run-ending-fixture');
@@ -769,6 +771,75 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
  await page.keyboard.press('j');
  await expect(page.locator('.duel')).toBeVisible();
+});
+
+
+test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
+ test.setTimeout(90000);
+ const walls = Array.from({length: 14}, (_, i) => [6, i + 1]);
+ // Enclose the test enemy so its minimap coordinate cannot change during the probe.
+ walls.push([7, 4], [8, 5], [7, 6]);
+ await startRunEndingFixture(page, {
+  floor: 1, walls,
+  player: {collapseLeft: 900, layoutVersion: 4, wallglassSteps: 0,
+   torchTurns: 40, inventory: [{id: 'wallglass', name: 'Cracked Wallglass Lens', qty: 2}]},
+  enemy: {name: 'Walled rat', sprite: 'sewer-rat', x: 7, y: 5, hp: 20, max: 20, atk: 1, small: true},
+  extraEntities: [{type: 'loot', name: 'Walled cache', x: 7, y: 7, alive: true,
+   contents: [{id: 'gold', qty: 17}]}]
+ });
+ await expect(page.locator('#game')).toBeVisible();
+ const marker = () => page.locator('#minimap').evaluate(canvas => {
+  const scale = Math.min(canvas.width / 16, canvas.height / 16);
+  const x = Math.floor((canvas.width - 16 * scale) / 2 + 7.5 * scale);
+  const y = Math.floor((canvas.height - 16 * scale) / 2 + 5.5 * scale);
+  return Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data);
+ });
+ const red = [227, 78, 75, 255];
+ const hud = page.locator('#fieldHud');
+ const saved = () => readRunEndingSave(page);
+ const useLens = async () => {
+  await page.locator('#packBtn').click();
+  await page.locator('[data-bag-section="general"]').click();
+  await page.locator('.bag-slot[data-slot]').filter({hasText: 'Cracked Wallglass Lens'}).click();
+  await page.getByRole('button', {name: 'Use', exact: true}).click();
+ };
+ // The terrain is already discovered: a live enemy marker must still respect sight,
+ // even with a torch lit.
+ await expect.poll(marker).not.toEqual(red);
+ await useLens();
+ await expect(hud).toContainText('WALLGLASS · 24 steps remaining');
+ await expect.poll(marker).toEqual(red);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
+
+ // A blocked move must neither cross masonry nor spend a charge.
+ await page.keyboard.press('ArrowRight');
+ await expect(hud).toContainText('WALLGLASS · 24 steps remaining');
+ await page.keyboard.press('j');
+ await expect(page.locator('.duel')).toHaveCount(0);
+ await page.keyboard.press('f');
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ expect((await saved()).entities[0]).toMatchObject({alive: true, hp: 20});
+ expect((await saved()).entities[1]).toMatchObject({alive: true, contents: [{id: 'gold', qty: 17}]});
+
+ // Spend one walking step, reload, and verify the remaining duration and marker.
+ await page.keyboard.press('ArrowLeft');
+ await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
+ await expect.poll(async () => (await saved()).state).toMatchObject({x: 4, y: 5, wallglassSteps: 23});
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
+ await expect.poll(marker).toEqual(red);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
+
+ // Walk back and forth in the same corridor until the effect expires.
+ for (let remaining = 22; remaining >= 0; remaining--) {
+  await page.keyboard.press(remaining % 2 === 0 ? 'ArrowRight' : 'ArrowLeft');
+  if (remaining > 0) await expect(hud).toContainText('WALLGLASS · ' + remaining + ' steps remaining');
+  else await expect(hud).not.toContainText('WALLGLASS');
+ }
+ await expect.poll(marker).not.toEqual(red);
+ await expect.poll(async () => (await saved()).state.wallglassSteps).toBe(0);
+ expect((await saved()).seen[5][7]).toBe(true);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
 });
 
 test('floor collapse remains terminal after a reload', async ({page}) => {
