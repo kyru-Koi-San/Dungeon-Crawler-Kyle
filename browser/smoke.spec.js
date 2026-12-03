@@ -558,7 +558,7 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.getByRole('button',{name:'Return to backpack',exact:true}).click();
  await page.locator('[data-bag-section="boxes"]').click();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'}).click();
- await page.getByRole('button',{name:/Drop .* in a bag/}).click();
+ await page.getByRole('button',{name:/Leave your shit in the dungeon/}).click();
  const readWorld=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
  const dropped=await readWorld();
  const bag=dropped.entities.find(e=>e.droppedBag&&e.alive);
@@ -808,9 +808,10 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
    }
   });
   const reveal = page.locator('.box-reveal');
-  await expect(reveal.getByRole('heading', {name, exact: true})).toBeVisible();
+  await expect(reveal.getByRole('heading', {name: name+' ×1', exact: true})).toBeVisible();
   await expect(reveal.locator('img')).toHaveAttribute('src', 'item-art.svg#'+id);
-  await reveal.getByRole('button', {name: 'Back to backpack'}).click();
+  await reveal.getByRole('button', {name: 'Add to bag'}).click();
+  await page.locator('[data-bag-section="boxes"]').click();
  }
  await expect(bronze).toHaveCount(0);
  await page.reload({waitUntil: 'domcontentloaded'});
@@ -1345,4 +1346,47 @@ test('an empty sanctuary stages new resident arrivals and preserves them after r
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect.poll(async () => (await residents()).map(r => r.name), {timeout: 10_000}).toEqual(['Niko', 'Sera']);
  expect(errors).toEqual([]);
+});
+
+test('loot boxes compare equipped gear and preserve kept equipped and discarded quantities',async({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,inventory:[
+  {id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,spellBonus:-2},qty:1},
+  {id:'box-Celestial',name:'Celestial loot box',qty:3}
+ ],equipment:{weapon:'rail-hammer-1'}}});
+ const openBox=async()=>{
+  await page.locator('[data-bag-section="boxes"]').click();
+  await page.locator('.bag-slot[data-slot]').filter({hasText:'Celestial loot box'}).click();
+  await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+   const original=Math.random;let i=0;const rolls=[.1,.9,0];
+   Math.random=()=>rolls[i++]??.9;try{button.click()}finally{Math.random=original}
+  });
+ };
+ await page.locator('#packBtn').click();
+ await openBox();
+ const compare=page.locator('#rewardComparison');
+ await expect(compare).toBeVisible();
+ await expect(compare.locator('select')).toHaveCount(0);
+ await expect(compare).toContainText('CURRENTLY EQUIPPED');
+ await expect(compare).toContainText('Rail hammer');
+ await expect(compare).toContainText('Dock knife');
+ await expect(compare.locator('tbody tr').filter({hasText:'Power'})).toContainText('-3');
+ await page.getByRole('button',{name:'Add to bag',exact:true}).click();
+ let saved=await readRunEndingSave(page);
+ expect(saved.state.equipment.weapon).toBe('rail-hammer-1');
+ expect(saved.state.inventory.find(i=>i.id==='dock-knife-1').qty).toBe(1);
+ await openBox();
+ await page.getByRole('button',{name:'Equip now',exact:true}).click();
+ saved=await readRunEndingSave(page);
+ expect(saved.state.equipment.weapon).toBe('dock-knife-1');
+ expect(saved.state.inventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
+ await openBox();
+ await expect(page.locator('#rewardEquip')).toHaveCount(0);
+ await expect(page.locator('.box-reveal')).toContainText('Already equipped');
+ await page.getByRole('button',{name:'Leave your shit in the dungeon',exact:true}).click();
+ saved=await readRunEndingSave(page);
+ expect(saved.state.equipment.weapon).toBe('dock-knife-1');
+ expect(saved.state.inventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
+ expect(saved.entities.find(e=>e.droppedBag).contents).toEqual([expect.objectContaining({id:'dock-knife-1',qty:1})]);
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
 });
