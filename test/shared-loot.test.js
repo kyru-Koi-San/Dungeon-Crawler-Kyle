@@ -54,3 +54,20 @@ test('comparison escapes custom equipment names and abilities',()=>{
  const html=lootComparisonMarkup({id:'test',name:'<script>',slot:'weapon',mods:{power:1},ability:'<img src=x>'});
  assert.match(html,/&lt;script&gt;/);assert.match(html,/&lt;img src=x&gt;/);assert.doesNotMatch(html,/<script>|<img src=x>/);
 });
+
+test('field loot binds every row and take-all using the correct selector helper',()=>{
+ const buttons=[{dataset:{take:'0'}},{dataset:{take:'1'}}],actions={takeAll:{},leaveLoot:{}},taken=[],inspected=[];
+ const rows=[row('dock-knife-1'),row('tonic',{key:'1'})];
+ const draw=vm.runInNewContext(section('function drawLoot(','function finishLoot(')+'\ndrawLoot',{
+  safeAttr:String,incomingLootItem,lootIcons:{},showModal:()=>{},
+  $:selector=>actions[selector.slice(1)],$$:selector=>{assert.equal(selector,'[data-take]');return buttons},
+  partyGuest:()=>false,transferLoot:key=>taken.push(key),closeModal:()=>{},
+  inspectItem:(item,label,action,options)=>inspected.push({item,label,action,options})
+ });
+ draw({name:'Remains',rows},true);
+ buttons[0].onclick();buttons[1].onclick();
+ assert.equal(inspected.length,2);assert.equal(inspected[0].item.id,'dock-knife-1');
+ assert.equal(inspected[0].options.allowLeave,true);assert.match(inspected[1].label,/Add to bag/);
+ assert.equal(taken.length,0);inspected[0].action();actions.takeAll.onclick();
+ assert.deepEqual(taken,['0','all']);
+});

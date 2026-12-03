@@ -7512,7 +7512,7 @@ function drawLoot(session,canTake){
   showModal('<small>GAME PAUSED</small><h2>Nearby loot</h2><p>'+(canTake?'Choose items from bodies and chests within three tiles.':'A party member is searching nearby containers.')+'</p><div class="loot-pocket">'+rows+'</div>'+(canTake?'<div class="bag-nav"><button id="takeAll">Take all</button><button id="leaveLoot">Leave</button></div>':''));
   if(!canTake)return;
   const take=id=>partyGuest()?window.DCKNet.sendIntent('take_'+(session.sessionId?session.sessionId+'_':'')+id):transferLoot(id);
-  $('[data-take]').forEach(b=>b.onclick=()=>{
+  $$('[data-take]').forEach(b=>b.onclick=()=>{
     const row=session.rows.find(r=>String(r.key??r.id)===b.dataset.take);
     if(!row)return;
     inspectItem(incomingLootItem(row),(row.id==='gold'?'Collect gold':'Add to bag')+' ×'+row.qty,()=>take(b.dataset.take),{loot:true,allowLeave:true});
