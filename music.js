@@ -23,6 +23,48 @@ function descentMusicCell(pulse){
  if(i===5)notes.push([cell[2]+12,beat*.8,.019,'sine',0]);
  return {beat,notes};
 }
+function bindDungeonHostVoice(panel,isActivated,store){
+  const enabled=panel.querySelector('#hostVoiceOn'), unavailable=panel.querySelector('#hostVoiceUnavailable');
+  const preference='dck-host-voice', speech=window.speechSynthesis;
+  const supported=typeof window.SpeechSynthesisUtterance==='function'&&typeof speech?.getVoices==='function'&&
+    typeof speech.speak==='function'&&typeof speech.cancel==='function';
+  function localVoice(){
+    if(!supported)return null;
+    try{
+      const voices=speech.getVoices().filter(voice=>voice.localService&&/^en(?:-|$)/i.test(voice.lang));
+      return voices.find(voice=>voice.default)||voices[0]||null;
+    }catch{return null}
+  }
+  try{enabled.checked=localStorage.getItem(preference)==='on'}catch{}
+  enabled.disabled=!supported;
+  const showAvailability=()=>{unavailable.hidden=Boolean(localVoice())};
+  showAvailability();speech?.addEventListener?.('voiceschanged',showAvailability);
+  let current=null;
+  function stop(){
+    if(!current)return;
+    current=null;
+    try{speech.cancel()}catch{}
+  }
+  function speak(line){
+    if(!enabled.checked||!isActivated()||document.hidden)return;
+    const voice=localVoice();
+    if(!voice){showAvailability();return}
+    stop();
+    try{
+      const utterance=new window.SpeechSynthesisUtterance(line);
+      utterance.voice=voice;utterance.lang=voice.lang;
+      utterance.pitch=.65;utterance.rate=.92;
+      utterance.onend=utterance.onerror=()=>{if(current===utterance)current=null};
+      current=utterance;
+      speech.speak(utterance);
+    }catch{current=null}
+  }
+  enabled.onchange=()=>{
+    store(preference,enabled.checked);
+    if(enabled.checked)speak('Underfloor Network online.');else stop();
+  };
+  return {speak,stop};
+}
 // Original 6/8 miniature for plucked strings, wooden keys and celesta.
 window.startDungeonAudio = function ({context, scene, setEffects}) {
   const bars = [
@@ -49,6 +91,7 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   const panel=document.querySelector('#audioPanel'), music=panel.querySelector('#musicOn'), effects=panel.querySelector('#effectsOn');
   music.checked=saved('dck-music');effects.checked=saved('dck-effects');setEffects(effects.checked);
   let ctx,bus,timer=null,next=0,pulse=0,activated=false;
+  const hostVoice=window.dungeonHostVoice=bindDungeonHostVoice(panel,()=>activated,store);
   const effectVoices=new Set();
   let noiseBuffer=null,noiseContext=null;
   function stopEffects(){for(const v of effectVoices){try{v.stop();}catch{}}effectVoices.clear()}
@@ -164,6 +207,6 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   effects.onchange=()=>{store('dck-effects',effects.checked);setEffects(effects.checked);if(!effects.checked)stopEffects()};
   document.querySelector('#soundBtn').onclick=()=>panel.showModal();
   panel.querySelector('button').onclick=()=>panel.close();
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();stopEffects()}else play()});
-  window.addEventListener('pagehide',()=>{stop();stopEffects()});window.addEventListener('pageshow',play);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();stopEffects();hostVoice.stop()}else play()});
+  window.addEventListener('pagehide',()=>{stop();stopEffects();hostVoice.stop()});window.addEventListener('pageshow',play);
 };

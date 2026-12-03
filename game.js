@@ -32,12 +32,21 @@ function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
  const finish=()=>{clearInterval(dialogueTimer);dialogueTimer=null;target.textContent=line;skip.hidden=true};
  skip.onclick=finish;if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else dialogueTimer=setInterval(()=>{if(!target.isConnected){clearInterval(dialogueTimer);dialogueTimer=null;return}i+=3;target.textContent=line.slice(0,i);if(i>=line.length)finish()},22);
  $$('[data-conversation]').forEach(b=>b.onclick=()=>{clearInterval(dialogueTimer);dialogueTimer=null;const choice=choices[Number(b.dataset.conversation)];if(!choice||choice.disabled)return;choice.run()});
+ if(profile?.aiHost){
+  const audioOptions=document.createElement('button');
+  audioOptions.type='button';audioOptions.className='smallbtn';audioOptions.textContent='Audio settings';
+  audioOptions.onclick=()=>$('#audioPanel').showModal();
+  skip.after(audioOptions);
+  window.dungeonHostVoice?.speak(line);
+ }
 }
 function caption(speaker,line,story=false){
   if(!story && performance.now()<captionUntil)return;
   const strip=$('#storyCaption');
   strip.querySelector('b').textContent=speaker;strip.classList.toggle('story-emphasis',story);
   strip.querySelector('span').textContent=line;
+  if(['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker))window.dungeonHostVoice?.speak(line);
+  else if(story)window.dungeonHostVoice?.stop();
   if(story){
     captionUntil=performance.now()+8000;
     state.storyLine={speaker,line};
@@ -7241,7 +7250,7 @@ function bindMovementControls(){
     control.addEventListener('contextmenu',e=>e.preventDefault());
   }
 }
-function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
+function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
 clearInterval(dialogueTimer);dialogueTimer=null;
 if(activeLoot){if(!activeLoot.owner)finishLoot();return}
 if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}

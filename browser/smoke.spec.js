@@ -1,4 +1,76 @@
 const {test,expect}=require('@playwright/test');
+
+async function openUnderfloorIntroduction(page) {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).click();
+ for (let scene = 0; scene < 3; scene++) await page.locator('#filmNext').click();
+ await expect(page.locator('#conversationLine')).toContainText('survival broadcast');
+}
+
+test('Underfloor speech is opt-in, interrupts old lines and leaves captions on', async ({page}) => {
+ await page.addInitScript(() => {
+  window.dckSpeechEvents = [];
+  const speech = new EventTarget();
+  speech.getVoices = () => [
+   {name: 'Cloud English', lang: 'en-US', localService: false, default: true},
+   {name: 'Device English', lang: 'en-US', localService: true}
+  ];
+  speech.speak = ({text, voice, pitch}) => window.dckSpeechEvents.push([text, voice.name, pitch]);
+  speech.cancel = () => window.dckSpeechEvents.push('cancel');
+  Object.defineProperty(window, 'speechSynthesis', {value: speech});
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {
+   constructor(text) { this.text = text; }
+  }});
+ });
+ const events = () => page.evaluate(() => window.dckSpeechEvents);
+ const voice = page.getByRole('checkbox', {name: 'Underfloor host voice'});
+ const audio = page.locator('#audioPanel');
+ const settings = page.locator('#modal').getByRole('button', {name: 'Audio settings'});
+ const next = page.getByRole('button', {name: 'Continue transmission'});
+ await openUnderfloorIntroduction(page);
+ expect(await events()).toEqual([]);
+ await settings.click();
+ await expect(voice).not.toBeChecked();
+ await voice.check();
+ expect(await events()).toEqual([['Underfloor Network online.', 'Device English', .65]]);
+ await audio.getByRole('button', {name: 'Done'}).click();
+ await next.click();
+ const firstLine = await page.locator('#conversationLine').textContent();
+ expect(firstLine).toContain('collapse timer');
+ expect((await events()).slice(-2)).toEqual(['cancel', [firstLine, 'Device English', .65]]);
+ await next.click();
+ const secondLine = await page.locator('#conversationLine').textContent();
+ expect(secondLine).toContain('reward boxes');
+ expect((await events()).slice(-2)).toEqual(['cancel', [secondLine, 'Device English', .65]]);
+ await settings.click();
+ await voice.uncheck();
+ const muted = await events();
+ expect(muted.at(-1)).toBe('cancel');
+ await audio.getByRole('button', {name: 'Done'}).click();
+ await page.getByRole('button', {name: 'Skip introduction'}).click();
+ await expect(page.locator('#storyCaption')).toContainText('Your broadcast is about to begin.');
+ expect(await events()).toEqual(muted);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await page.getByRole('button', {name: 'Audio settings'}).click();
+ await expect(voice).not.toBeChecked();
+ expect(await events()).toEqual([]);
+});
+
+test('Underfloor captions work when browser speech is unavailable', async ({page}) => {
+ await page.addInitScript(() => {
+  Object.defineProperty(window, 'speechSynthesis', {value: undefined});
+  localStorage.setItem('dck-host-voice', 'on');
+ });
+ await openUnderfloorIntroduction(page);
+ await page.locator('#modal').getByRole('button', {name: 'Audio settings'}).click();
+ await expect(page.getByRole('checkbox', {name: 'Underfloor host voice'})).toBeDisabled();
+ await expect(page.getByText('No on-device English voice is available. Captions stay on.')).toBeVisible();
+ await page.locator('#audioPanel').getByRole('button', {name: 'Done'}).click();
+ await page.getByRole('button', {name: 'Continue transmission'}).click();
+ await expect(page.locator('#conversationLine')).toContainText('collapse timer');
+});
+
   test('startup, creator, movement and save menu',async({page})=>{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:8000/');
