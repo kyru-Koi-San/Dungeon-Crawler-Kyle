@@ -3840,7 +3840,18 @@ function fieldSight(x,y){
  const k=y*W+x;if(!sightCache.has(k))sightCache.set(k,crawlerSight(state,{x,y},rad,wallglass,sightOpaque));
  return sightCache.get(k);
 }
-function reveal(){if(state.hall)return;sightCache.clear();sightKey='';let rad=state.wallglassSteps>0&&state.chapter==='mine'?8:state.torchTurns>0?7:5;for(let y=Math.max(0,state.y-rad);y<=Math.min(H-1,state.y+rad);y++)for(let x=Math.max(0,state.x-rad);x<=Math.min(W-1,state.x+rad);x++)if(Math.hypot(x-state.x,y-state.y)<=rad&&fieldSight(x,y))markMapSeen(x,y)}
+function reveal(){
+ if(state.hall)return;
+ sightCache.clear();sightKey='';
+ const rad=state.wallglassSteps>0&&state.chapter==='mine'?8:state.torchTurns>0?7:5;
+ const pending=[];
+ // Remembered terrain never needs another discovery ray. Live markers still use fieldSight.
+ // Batch new discoveries so the map revision cannot invalidate the sight cache mid-scan.
+ for(let y=Math.max(0,state.y-rad);y<=Math.min(H-1,state.y+rad);y++)for(let x=Math.max(0,state.x-rad);x<=Math.min(W-1,state.x+rad);x++){
+  if(!seen[y][x]&&Math.hypot(x-state.x,y-state.y)<=rad&&fieldSight(x,y))pending.push([x,y]);
+ }
+ for(const [x,y] of pending)markMapSeen(x,y);
+}
 function feed(s){let d=new Date(),tm=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});state.feed.unshift({tm,s});state.feed=state.feed.slice(0,30);renderFeed()}
 function ai(s){caption("Underfloor",s);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
 function beep(f=180,d=.07,type='square'){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
