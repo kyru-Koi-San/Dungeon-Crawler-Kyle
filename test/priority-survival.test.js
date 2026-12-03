@@ -427,3 +427,33 @@ test('field interaction prompts respect masonry even when Wallglass is active',(
  context.availableSurfaceEvidence=()=>[];context.surfaceEncounters=()=>[];
  assert.equal(target(),undefined);
 });
+
+
+test('terrain discovery skips remembered tiles and batches visibility checks before updating map revision',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function reveal(){'),end=source.indexOf('function feed(',start);
+ assert.ok(start>=0&&end>start);
+ const W=21,H=21,seen=Array.from({length:H},()=>Array(W).fill(false));
+ const state={chapter:'mine',x:10,y:10},calls=[],marks=[];
+ let revision=0;
+ const context={state,W,H,seen,sightCache:new Map(),sightKey:'old',
+  fieldSight:(x,y)=>{calls.push([x,y,revision]);return state.wallglassSteps>0||x<=10},
+  markMapSeen:(x,y)=>{assert.equal(seen[y][x],false);seen[y][x]=true;marks.push([x,y]);revision++}};
+ const reveal=vm.runInNewContext(source.slice(start,end)+';reveal',context);
+ reveal();
+ assert.equal(calls.length,81);
+ assert.ok(calls.every(c=>c[2]===0));
+ assert.equal(seen[10][15],false);assert.equal(seen[10][5],true);
+ const remembered=marks.length;
+ calls.length=0;reveal();
+ assert.equal(calls.length,81-remembered);
+ assert.equal(marks.length,remembered);
+ state.wallglassSteps=24;calls.length=0;reveal();
+ assert.ok(calls.every(c=>c[2]===remembered));
+ assert.equal(seen[10][18],true);assert.equal(seen[10][2],true);
+ assert.equal(seen[10][19],false);
+ state.wallglassSteps=0;calls.length=0;reveal();
+ assert.equal(calls.length,0);
+ assert.equal(seen[10][18],true);
+ state.torchTurns=40;state.hall={};reveal();assert.equal(calls.length,0);
+});
