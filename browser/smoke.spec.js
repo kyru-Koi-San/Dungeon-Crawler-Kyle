@@ -951,7 +951,10 @@ test('wallglass reveals live markers without bypassing masonry and expires after
  walls.push([7, 4], [8, 5], [7, 6]);
  await startRunEndingFixture(page, {
   floor: 1, walls,
-  player: {collapseLeft: 900, layoutVersion: 4, wallglassSteps: 0,
+  player: {collapseLeft: 900, layoutVersion: 4, wallglassSteps: 0, steps: 0,
+   // Isolate charge accounting from random achievement overlays. The ordinary
+   // walking milestone cannot be reached in this 24-step scenario.
+   achievements: ['Suspiciously Competent Wandering'],
    torchTurns: 40, inventory: [{id: 'wallglass', name: 'Cracked Wallglass Lens', qty: 2}]},
   enemy: {name: 'Walled rat', sprite: 'sewer-rat', x: 7, y: 5, hp: 20, max: 20, atk: 1, small: true},
   extraEntities: [{type: 'loot', name: 'Walled cache', x: 7, y: 7, alive: true,
@@ -1014,6 +1017,9 @@ test('wallglass reveals live markers without bypassing masonry and expires after
 
  // Walk back and forth in the same corridor until the effect expires.
  for (let remaining = 22; remaining >= 0; remaining--) {
+  // A blocked input must be diagnosed, not silently retried or skipped.
+  await expect(page.locator('#awardScreen')).not.toBeVisible();
+  await expect(page.locator('#modal')).toBeHidden();
   // Deliver each tap in one browser task so a slow driver keyup cannot start a held step.
   await page.evaluate(key => {
    document.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
