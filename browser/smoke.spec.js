@@ -445,8 +445,7 @@ test('a field backpack ambush closes item inspection, offers unarmed moves and p
  await expect(page.locator('.duel')).toBeHidden();
 });
 
-test('guardian battle controls, victory and corpse loot',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+async function openGuardianArenaFixture(page) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
@@ -462,6 +461,37 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.addInitScript(()=>{const fixture=sessionStorage.getItem('dck-smoke-fixture');if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-smoke-fixture')}});
  await page.reload();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor)).toBe(3);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`guardian warning respects ${reducedMotion} motion preference`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  await openGuardianArenaFixture(page);
+  const warning = page.getByRole('alert').filter({hasText: 'GET READY TO BATTLE'});
+  await expect(warning).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(warning).toBeVisible();
+  const colors = await warning.evaluate(banner => {
+   const background = () => getComputedStyle(banner).backgroundColor;
+   const [pulse] = banner.getAnimations();
+   if (!pulse) return [background()];
+   const duration = pulse.effect.getComputedTiming().duration;
+   pulse.pause();
+   return [0, duration / 2, duration].map(time => {
+    pulse.currentTime = time;
+    return background();
+   });
+  });
+  expect(colors).toEqual(reducedMotion === 'reduce'
+   ? ['rgb(120, 12, 24)']
+   : ['rgb(120, 12, 24)', 'rgb(197, 33, 50)', 'rgb(120, 12, 24)']);
+  await expect(warning).toHaveCount(0);
+ });
+}
+
+test('guardian battle controls, victory and corpse loot',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await openGuardianArenaFixture(page);
  const warning = page.locator('#guardianWarning');
  await expect(warning).toHaveCount(0);
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);

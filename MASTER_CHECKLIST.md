@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Candidate counts (0.48.6)
-- 🔵 Implemented — verification outstanding: 77
+- 🔵 Implemented — verification outstanding: 76
 - 🟡 In development: 26
 - ⚪ Pending / not confirmed: 4
 - 🟠 Testing required: 21
-- Verified with recorded evidence: 25
+- Verified with recorded evidence: 26
 - Total tracked requirements: 153
 
 ## 01. Seattle introduction and opening cinematic
@@ -77,7 +77,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
-- [ ] 06.11 🔵 Implemented — verification outstanding — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
+- [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 
 ## 07. Boss encounters and guardians
 
@@ -470,3 +470,11 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.08 / 10.06: Local Android Chromium verified a pursuing rat interrupted nested field item inspection without consuming the inspected tonic. A separate physical-sanctuary case verified the pursuer stopped outside, the sanctuary and HP survived reload, and the crawler could fight again after leaving.
 - 16.06 / 17.07: Local Android Chromium opened three Bronze boxes with controlled reward rolls, checked all three distinct odd-reward reveals and artwork, and verified the spent boxes and rewards after reload. A controlled draw establishes the reward flow. Tier odds and duplicate prevention are covered by the focused engine suite.
 - 07.04: The local Android guardian smoke case verified the warning appeared on arena entry with the battle text and accessible alert role. Flashing and reduced-motion presentation still need visual verification.
+
+### 0.48.6 integration CI checkpoint — December 2, 2026
+
+- [PR #20 head `e86338f`](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/e86338ff264a1b7ac60cd038edfa1721917eb7db): [Node CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46977567174) passed 73/73 on both Node 22 and 24. [Mobile browser CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/46977551296) passed 38/38 across iPhone 13 WebKit and Pixel 7 Chromium emulation.
+- 06.11 verified for the solo Floor 1 requirement: generated route to sanctuary and reachable first fight; unarmed encounter against a normal-stat Drain rat incurs damage; winning and looting earns the knife and tonic, and reload preserves both. The evidence combines the generated-floor engine test and the browser combat fixture on both mobile browser profiles.
+- 01.07 / 09.07 / 10.06 / 10.07 / 16.06 / 17.08: CI covers stair collision, mid-stair save/reload and the guild arrival; generated corridor and exit connectivity; solo sanctuary protection and wardrobe persistence; odd loot reveals and modifier rules; and interruption of field item inspection. This evidence is scoped to these scenarios and the checked build. Physical iPhone, hosted co-op, full campaign playthrough, and release acceptance remain open.
+- 07.04: Added focused browser regressions that sample the red warning animation at its keyframes, verify a static banner under reduced motion, and check that it clears. Both new cases and the existing guardian battle/reload/loot case passed locally in Pixel 7 Chromium emulation. The local WebKit runner could not launch because `libgtk-4-1` and `libgraphene-1.0-0` are missing. Await browser CI for those new cases on WebKit before closing the item.
+- 09.07 independent Pixel 7 Chromium probe on `e86338f`: an authentic Floor 4 save from 0.48.5 `2aa506a` loaded and re-saved with every layout-v3 tile, gold amount and inventory entry preserved. A layout-v4 fixture verified one Wallglass is consumed, reveals behind a wall within eight tiles, and cannot be used to walk, attack or loot through that wall. A blocked move spends no charge, an open step ticks 24 to 23, and charge and inventory survive reload. Hosted co-op geometry and visual/minimap acceptance remain open.
