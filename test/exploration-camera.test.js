@@ -349,3 +349,35 @@ test('remembered terrain remains readable but unknown terrain is masked',()=>{
  assert.equal(dungeonDarkZone(1),false);
  assert.equal(dungeonDarkZone(2),true);
 });
+
+
+test('running stamina drains only during sprint and recovers with hysteresis',()=>{
+ const a=source.indexOf('function staminaAmount('),b=source.indexOf('function strideDuration(',a);
+ assert.ok(a>=0&&b>a);
+ const {staminaAmount,updateStamina,canSprint}=vm.runInNewContext(source.slice(a,b)+';({staminaAmount,updateStamina,canSprint})');
+ const s={};assert.equal(staminaAmount(s),100);assert.equal(canSprint(s),true);
+ for(let i=0;i<60;i++)updateStamina(s,true,.1);
+ assert.equal(s.stamina,0);assert.equal(canSprint(s),false);
+ for(let i=0;i<20;i++)updateStamina(s,false,.1);
+ assert.ok(s.stamina<25);assert.equal(canSprint(s),false);
+ updateStamina(s,false,.1);assert.equal(canSprint(s),true);
+ for(let i=0;i<100;i++)updateStamina(s,false,.1);
+ assert.equal(s.stamina,100);
+ assert.equal(staminaAmount({stamina:NaN}),100);
+ assert.equal(staminaAmount({stamina:-5}),0);
+});
+test('running noise travels around open corners, not through sealed walls or to passive mobs',()=>{
+ const a=source.indexOf('function territoryProfile('),b=source.indexOf('function enemyTracking(',a);
+ assert.ok(a>=0&&b>a);
+ const {runningNoiseDistances,hearRunningNoise}=vm.runInNewContext(source.slice(a,b)+';({runningNoiseDistances,hearRunningNoise})');
+ const origin={x:2,y:2},blocked=(x,y)=>x<0||y<0||x>8||y>8||x===3&&y!==4;
+ const path=runningNoiseDistances(2,2,10,(x,y)=>!blocked(x,y));
+ assert.equal(path.get('4,2'),6);
+ const enemy={type:'enemy',alive:true,sprite:'sewer-rat',x:4,y:2};
+ assert.equal(hearRunningNoise(enemy,origin,path),true);
+ assert.equal(enemy.lastSeen.x,2);assert.equal(enemy.pursuit,4);
+ assert.equal(hearRunningNoise({...enemy,passiveGrub:true},origin,path),false);
+ assert.equal(hearRunningNoise({...enemy,boss:true},origin,path),false);
+ const sealed=runningNoiseDistances(2,2,10,(x,y)=>x>=0&&x<3&&y>=0&&y<9);
+ assert.equal(hearRunningNoise(enemy,origin,sealed),false);
+});
