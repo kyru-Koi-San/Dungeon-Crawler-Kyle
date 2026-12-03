@@ -625,7 +625,9 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
  await startRunEndingFixture(page, {
   floor: 1,
   player: {collapseLeft: 900, achievements: ['First blood', 'Local Pest Control', 'Scavenger']},
-  enemy: {name: 'Drain rat', sprite: 'sewer-rat', small: true, hp: 23, max: 23, atk: 8}
+  enemy: {name: 'Drain rat', sprite: 'sewer-rat', small: true, hp: 23, max: 23, atk: 8},
+  extraEntities: [{type: 'loot', name: 'Nearby tonic cache', x: 7, y: 5, alive: true,
+   contents: [{id: 'tonic', qty: 1}]}]
  });
  const initial = await readRunEndingSave(page);
  expect(initial.state.inventory).toEqual([]);
@@ -654,15 +656,15 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
   {id: 'dock-knife-1', qty: 1}, {id: 'tonic', qty: 1}
  ])});
  await page.locator('[data-action="loot"]').click();
- // Opening a corpse can add randomized materials; count the actual saved contents
- // and any earlier rewards instead of assuming the guaranteed tonic is the only one.
+ // Take all gathers the corpse and the nearby cache, plus any cache spawned by victory.
  const opened = await readRunEndingSave(page);
  const count = (items, id) => items.filter(item => item.id === id).reduce((n, item) => n + item.qty, 0);
+ const contents = opened.entities.flatMap(source => source.contents ?? []);
  const expected = Object.fromEntries(['dock-knife-1', 'tonic'].map(id => [
-  id, count(opened.state.inventory, id) + count(opened.entities[0].contents, id)
+  id, count(opened.state.inventory, id) + count(contents, id)
  ]));
  expect(expected['dock-knife-1']).toBe(1);
- expect(expected.tonic).toBeGreaterThanOrEqual(1);
+ expect(expected.tonic).toBeGreaterThanOrEqual(2);
  await page.locator('#takeAll').click();
  const inventory = (await readRunEndingSave(page)).state.inventory;
  expect(inventory).toEqual(expect.arrayContaining([
@@ -910,7 +912,11 @@ test('wallglass reveals live markers without bypassing masonry and expires after
 
  // Walk back and forth in the same corridor until the effect expires.
  for (let remaining = 22; remaining >= 0; remaining--) {
-  await page.keyboard.press(remaining % 2 === 0 ? 'ArrowRight' : 'ArrowLeft');
+  // Deliver each tap in one browser task so a slow driver keyup cannot start a held step.
+  await page.evaluate(key => {
+   document.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
+   document.dispatchEvent(new KeyboardEvent('keyup', {key, bubbles: true}));
+  }, remaining % 2 === 0 ? 'ArrowRight' : 'ArrowLeft');
   if (remaining > 0) await expect(hud).toContainText('WALLGLASS · ' + remaining + ' steps remaining');
   else await expect(hud).not.toContainText('WALLGLASS');
  }

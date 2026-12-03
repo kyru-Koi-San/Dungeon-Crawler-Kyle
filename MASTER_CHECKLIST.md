@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Candidate counts (0.48.7 development)
-- 🔵 Implemented — verification outstanding: 80
+- 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 25
 - ⚪ Pending / not confirmed: 8
 - 🟠 Testing required: 21
-- Verified with recorded evidence: 27
+- Verified with recorded evidence: 29
 - Total tracked requirements: 161
 
 ## 01. Seattle introduction and opening cinematic
@@ -174,7 +174,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
-- [ ] 16.06 🔵 Implemented — verification outstanding — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
+- [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 
 ## 17. Inventory, looting and equipment management
 
@@ -185,7 +185,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
-- [ ] 17.08 🔵 Implemented — verification outstanding — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 
 ## 18. Crafting and resource gathering
 
@@ -515,3 +515,9 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - Added 01.08–09, 04.08, 06.12, 09.08–09, 10.08, 21.05. Reprioritize these before routine art. Existing run/jump buttons and mechanics (04.03–04.04) remain open for acceptance; running noise/stamina are new. Early sanctuary redesign retains Rowan induction, but not ordinary residents. Initial lighting choices (floors 2, 10, 13, 16 darker) are provisional. Expanded map displays the existing map at larger scale, not new undiscovered terrain. Timer and enemy simulation continue while viewing; combat closes the overlay. Physical mobile acceptance pending. No production change.
 
 - 04.08 / 06.12: `fd968c5` adds persisted sprint stamina (100 maximum, 18/sec drain during active sprint, 12/sec recovery, restart threshold 25), meter and exhaustion notification, and bounded 13-tile path-based sound propagation. Host/solo mobs investigate a reachable noise location; passive grubs, guardians, sanctuary interiors and sealed paths are excluded. Guest-origin noise synchronization remains unimplemented. `1ad9a1b` adds stamina and path/hearing tests; `abcb155` styles meter. Values are provisional. Prior map Node CI [47051702899](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702899) passed; [mobile run 47051702831](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47051702831) failed two WebKit scenarios (unexpected extra tonic and Wallglass step timing), so no status promotion or deployment. Investigate these failures before next preview. New stamina/noise CI and mobile acceptance pending.
+
+### 0.48.6 live verification and development QA — December 2, 2026
+
+- 25.07: The [public solo preview](https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/) served `BUILD 0.48.6`. The published HTML, service worker, CSS, and game, music and multiplayer JavaScript matched the Git blob hashes at release merge `ba5640a`. A Chromium browser with a seeded `dck-shell-v485` cache loaded the public worker, which took control, removed the old cache and populated `dck-shell-v486` with 29 entries. Offline reload showed 0.48.6 with `dck-final-save-v1` still present. A same-origin Chromium upgrade using the actual 0.48.5 worker and 0.48.6 release assets also preserved the character, chapter, floor, position and inventory across online and offline reloads. Physical iPhone and hosted co-op acceptance remain open.
+- 16.06 / 17.08 verified for solo play. On `aad7b69`, [mobile CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47059449193) passed 48/48 on iPhone WebKit and Pixel 7 Chromium. The browser cases cover odd reward reveal, clothing-dependent activation and reload, a field ambush that closes item inspection without consuming the tonic, and protection inside a physical sanctuary. Four focused Node tests passed for reward odds, kick-only damage, one-use shield absorption and preservation through reload, and cancellation of stale inventory actions. Hosted co-op is tracked separately.
+- 06.11 / 09.07 browser test reliability: The Floor 1 fixture now guarantees a second nearby tonic source and verifies that Take all transfers the exact contents of every opened container, including any additional randomized cache. The Wallglass expiry test sends each discrete keydown and keyup within one browser task so slow input dispatch cannot hold a direction over a second movement frame. It still checks every charge, reload persistence and wall restrictions. Both scenarios passed twice on each mobile profile (8/8 locally). These test changes apply to the development branch only. Hosted co-op geometry for 09.07 remains open.
