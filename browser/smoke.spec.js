@@ -102,6 +102,63 @@ test('native touch joystick moves and resets after release',async({page})=>{
  await expect.poll(()=>knob.evaluate(el=>el.style.transform)).toBe('');
 });
 
+test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
+ const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+  const b=el.getBoundingClientRect();
+  const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
+  const event=new Event(type,{bubbles:true,cancelable:true});
+  const active=type==='touchend'?[]:[touch];
+  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+  el.dispatchEvent(event);
+ },{type,x,y});
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await expect(page.locator('#modal')).toBeHidden();
+ const start=await saved();
+
+ await moveStick('touchstart',.42,0);
+ await page.waitForTimeout(70);
+ await moveStick('touchmove',-.42,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toContain('translate(-');
+ await page.waitForTimeout(230);
+ await moveStick('touchend',0,0);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
+ await expect.poll(async()=>(await saved()).x).toBeLessThanOrEqual(start.x);
+
+ const beforeDown=await saved();
+ await moveStick('touchstart',0,.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).y).toBeGreaterThan(beforeDown.y);
+
+ await page.evaluate(()=>{
+  const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(save.state,{
+   chapter:'mine',floor:1,rowanIntroduced:true,guildTrained:true,identityLocked:true,
+   hall:{index:0,x:6,y:7,returnX:5,returnY:6,wing:'lounge'},
+   sanctuaries:[{door:{x:5,y:5},room:{x:4,y:4,w:4,h:4},residents:[],visitedGuild:true}],
+   safe:null,scenery:[],rivals:[],dead:false
+  });
+  save.entities=[];save.encounter=null;
+  sessionStorage.setItem('dck-joystick-hall-fixture',JSON.stringify(save));
+ });
+ await page.addInitScript(()=>{
+  const fixture=sessionStorage.getItem('dck-joystick-hall-fixture');
+  if(!fixture)return;
+  localStorage.setItem('dck-final-save-v1',fixture);
+  sessionStorage.removeItem('dck-joystick-hall-fixture');
+ });
+ await page.reload();
+ await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
+ await moveStick('touchstart',0,-.42);
+ await page.waitForTimeout(350);
+ await moveStick('touchend',0,0);
+ await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+});
+
 test('surface to guild induction and backpack',async({page})=>{
  test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -109,14 +166,47 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
- // The surface threshold and entrance hallway are separate stages.
+ // The surface threshold leads directly onto the playable stairwell.
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
  await page.locator('#surfaceEnter').click();
- await page.locator('#descentContinue').click();
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
+ const stairStart = await saved();
+ expect(stairStart).toMatchObject({x: 5, y: 2});
+ // The sidewall blocks further travel. Returning to the center opens all three flights.
+ await page.keyboard.down('ArrowLeft');
+ try {
+  await expect.poll(async () => (await saved()).x).toBe(3);
+  await page.waitForTimeout(400);
+  expect((await saved()).x).toBe(3);
+ } finally {
+  await page.keyboard.up('ArrowLeft');
+ }
+ for (const x of [4, 5]) {
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await saved()).x).toBe(x);
+ }
  await page.keyboard.down('ArrowDown');
- try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
+ try {
+  await expect.poll(async () => (await saved()).y).toBeGreaterThanOrEqual(11);
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ // Settle the released direction before checking that the in-flight landing save reloads.
+ await expect.poll(async () => (await saved()).y).toBeLessThan(15);
+ await page.waitForTimeout(400);
+ const midway = await saved();
+ expect(midway.y).toBeGreaterThan(stairStart.y);
+ await page.reload();
+ await expect.poll(async () => (await saved()).chapter).toBe('descent');
+ expect((await saved()).y).toBe(midway.y);
+ await page.keyboard.down('ArrowDown');
+ try {
+  await expect.poll(async () => !!(await saved()).hall, {timeout: 30000}).toBe(true);
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
+ expect((await saved()).y).toBe(39);
  for(let i=0;i<6;i++){
   if(await page.locator('[data-conversation="0"]').isVisible())break;
   await page.keyboard.press('ArrowUp');
@@ -295,7 +385,7 @@ test('offline reload retains the created crawler',async({page,context})=>{
  }finally{await context.setOffline(false)}
 });
 
-test('regular combat offers Run away and saves the cleared encounter', async ({page}) => {
+test('a field backpack ambush closes item inspection, offers unarmed moves and preserves the retreat after reload', async ({page}) => {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
@@ -305,7 +395,7 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
    collapseLeft: 900, arena: null, sanctuaries: [], safe: null, scenery: [],
-   rivals: [], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
+   rivals: [], inventory: [{id: 'tonic', name: 'Health tonic', qty: 1}], patrolFloor: 1, rivalFloor: 1, hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
   });
   save.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
@@ -314,7 +404,7 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
   save.entities = [{
    type: 'enemy', name: 'Retreat Test Rat', sprite: 'sewer-rat',
    small: true, alive: true, x: 7, y: 5, hp: 12, max: 12, atk: 1, armor: 0,
-   xp: 2, rosterVersion: 2
+   xp: 2, rosterVersion: 2, pursuit: 8, pursuitDelay: 3.5
   }];
   save.encounter = null;
   sessionStorage.setItem('dck-smoke-fixture', JSON.stringify(save));
@@ -327,7 +417,16 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
  });
  await page.reload();
  await expect(page.locator('#game')).toBeVisible();
- await page.keyboard.press('j');
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await page.locator('[data-bag-section="general"]').click();
+ await page.locator('.bag-slot[data-slot]').filter({hasText: 'Health tonic'}).click();
+ const inspect = page.locator('#inspectScreen');
+ await expect(inspect).toBeVisible();
+ await expect(page.locator('.duel')).toBeVisible({timeout: 15000});
+ await expect(page.locator('.bag-layout')).toHaveCount(0);
+ await expect(inspect).toBeHidden();
+ for (const move of ['Punch', 'Kick', 'Stomp']) await expect(page.getByRole('button', {name: move, exact: true})).toBeVisible();
  const retreat = page.getByRole('button', {name: 'Run away'});
  await expect(retreat).toBeVisible();
  const readSave = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')));
@@ -339,14 +438,14 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
  const escaped = await readSave();
  expect(escaped.encounter).toBeNull();
  expect(escaped.state.hp).toBe(inBattle.state.hp);
+ expect(escaped.state.inventory.find(item => item.id === 'tonic')?.qty).toBe(1);
  expect(escaped.entities[0]).toMatchObject({alive: true, hp: 12});
  await page.reload();
  await expect(page.locator('#game')).toBeVisible();
  await expect(page.locator('.duel')).toBeHidden();
 });
 
-test('guardian battle controls, victory and corpse loot',async({page})=>{
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
+async function openGuardianArenaFixture(page) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
@@ -362,13 +461,48 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.addInitScript(()=>{const fixture=sessionStorage.getItem('dck-smoke-fixture');if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-smoke-fixture')}});
  await page.reload();
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor)).toBe(3);
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`guardian warning respects ${reducedMotion} motion preference`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  await openGuardianArenaFixture(page);
+  const warning = page.getByRole('alert').filter({hasText: 'GET READY TO BATTLE'});
+  await expect(warning).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(warning).toBeVisible();
+  const colors = await warning.evaluate(banner => {
+   const background = () => getComputedStyle(banner).backgroundColor;
+   const [pulse] = banner.getAnimations();
+   if (!pulse) return [background()];
+   const duration = pulse.effect.getComputedTiming().duration;
+   pulse.pause();
+   return [0, duration / 2, duration].map(time => {
+    pulse.currentTime = time;
+    return background();
+   });
+  });
+  expect(colors).toEqual(reducedMotion === 'reduce'
+   ? ['rgb(120, 12, 24)']
+   : ['rgb(120, 12, 24)', 'rgb(197, 33, 50)', 'rgb(120, 12, 24)']);
+  await expect(warning).toHaveCount(0);
+ });
+}
+
+test('guardian battle controls, victory and corpse loot',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await openGuardianArenaFixture(page);
+ const warning = page.locator('#guardianWarning');
+ await expect(warning).toHaveCount(0);
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
  await page.keyboard.press('ArrowRight');
- await expect(page.locator('#guardianWarning')).toBeVisible();
+ await expect(warning).toBeVisible();
+ await expect(warning).toHaveText('⚠ GET READY TO BATTLE ⚠');
+ await expect(warning).toHaveAttribute('role', 'alert');
  await expect(page.locator('.duel')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('.resolved-hit.enemy-hit')).toBeVisible();
  const battleSave=()=>page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('dck-final-save-v1'));return {turn:o.encounter?.turn,enemyHp:o.entities[0].hp,hp:o.state.hp,gold:o.state.gold}});
@@ -379,14 +513,17 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  expect(await battleSave()).toEqual(beforeReload);
- await expect(page.locator('[data-boss="attack"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 
- for(let i=0;i<3;i++){
-  if(await page.locator('#bossDone').isVisible())break;
-  await page.locator('[data-boss="attack"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="attack"]').isEnabled()).toBe(true);
+ const readyAttack = page.locator('[data-boss="punch"]:enabled');
+ const victory = page.locator('#bossDone');
+ for (let i = 0; i < 3; i++) {
+  if (await victory.isVisible()) break;
+  await readyAttack.click();
+  // Victory replaces the attack buttons. Observe both possibilities in one query.
+  await expect(readyAttack.or(victory)).toBeVisible({timeout: 10000});
  }
- await expect(page.locator('#bossDone')).toBeVisible();
+ await expect(victory).toBeVisible();
  await page.locator('#bossDone').click();
  await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
  await page.locator('[data-action="loot"]').click();
@@ -445,11 +582,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
 const runEndingSaveKey = 'dck-final-save-v1';
 
-async function startRunEndingFixture(page, {floor, player, enemy, stairs = false}) {
+async function startRunEndingFixture(page, {floor, player, enemy, stairs = false, walls = [], extraEntities = []}) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
- await page.evaluate(({key, floor, player, enemy, stairs}) => {
+ await page.evaluate(({key, floor, player, enemy, stairs, walls, extraEntities}) => {
   const run = JSON.parse(localStorage.getItem(key));
   Object.assign(run.state, {
    chapter: 'mine', floor, guildTrained: true, hall: null, x: 5, y: 5,
@@ -459,15 +596,17 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
   });
   run.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
+  for (const [x, y] of walls) run.tiles[y][x] = 2;
   if (stairs) run.tiles[5][5] = 3;
   run.seen = run.tiles.map(row => row.map(() => true));
   run.entities = enemy ? [{
    type: 'enemy', sprite: 'goblin', x: 7, y: 5, alive: true, armor: 0,
    xp: 1, balanceVersion: 1, rosterVersion: 2, ...enemy
   }] : [];
+  run.entities.push(...extraEntities);
   run.encounter = null;
   sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(run));
- }, {key: runEndingSaveKey, floor, player, enemy, stairs});
+ }, {key: runEndingSaveKey, floor, player, enemy, stairs, walls, extraEntities});
  await page.addInitScript(key => {
   // Install after the previous page has completed its unload autosave.
   const fixture = sessionStorage.getItem('dck-run-ending-fixture');
@@ -481,6 +620,288 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('an unequipped Floor 1 crawler earns recovery gear through combat and looting', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, achievements: ['First blood', 'Local Pest Control', 'Scavenger']},
+  enemy: {name: 'Drain rat', sprite: 'sewer-rat', small: true, hp: 23, max: 23, atk: 8}
+ });
+ const initial = await readRunEndingSave(page);
+ expect(initial.state.inventory).toEqual([]);
+ expect(Object.values(initial.state.equipment ?? {}).filter(Boolean)).toEqual([]);
+ await page.keyboard.press('j');
+ const kick = page.locator('[data-boss="kick"]:enabled');
+ await kick.click();
+ await expect.poll(async () => (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ const afterFirstTurn = await readRunEndingSave(page);
+ expect(afterFirstTurn.state.hp).toBeLessThan(initial.state.hp);
+ expect(afterFirstTurn.entities[0].hp).toBeGreaterThan(0);
+
+ const duel = page.locator('.duel');
+ for (let i = 0; i < 3; i++) {
+  const save = await readRunEndingSave(page);
+  if (!save.encounter) break;
+  await kick.click();
+  await expect.poll(async () => (await readRunEndingSave(page)).encounter?.turn ?? 0).not.toBe(save.encounter.turn);
+ }
+ await expect(duel).toBeHidden();
+ const corpse = await readRunEndingSave(page);
+ expect(corpse.state.dead).toBeFalsy();
+ expect(corpse.state.firstFloorRecoveryAwarded).toBe(true);
+ expect(corpse.state.inventory.some(item => item.id === 'dock-knife-1')).toBe(false);
+ expect(corpse.entities[0]).toMatchObject({alive: false, contents: expect.arrayContaining([
+  {id: 'dock-knife-1', qty: 1}, {id: 'tonic', qty: 1}
+ ])});
+ await page.locator('[data-action="loot"]').click();
+ await page.locator('#takeAll').click();
+ const inventory = (await readRunEndingSave(page)).state.inventory;
+ expect(inventory).toEqual(expect.arrayContaining([
+  expect.objectContaining({id: 'dock-knife-1', qty: 1, slot: 'weapon'}),
+  expect.objectContaining({id: 'tonic', qty: 1})
+ ]));
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const restored = await readRunEndingSave(page);
+ expect(restored.state.inventory).toEqual(inventory);
+ expect(restored.entities[0].looted).toBe(true);
+});
+
+test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, inventory: [{id: 'box-Bronze', name: 'Bronze loot box', qty: 3}]}
+ });
+ const pack = page.locator('#packBtn');
+ await pack.click();
+ await page.locator('[data-bag-section="boxes"]').click();
+ const bronze = page.locator('.bag-slot[data-slot]').filter({hasText: 'Bronze loot box'});
+ const open = page.getByRole('button', {name: 'Open', exact: true});
+ const rewards = [
+  ['Underwear of Questionable Protection', 'odd-underwear'],
+  ['Toe Ring of Brutality', 'odd-toe-ring'],
+  ['Unremarkable Button', 'odd-button']
+ ];
+ for (const [name, id] of rewards) {
+  await bronze.click();
+  await expect(open).toBeVisible();
+  await open.evaluate(button => {
+   // Limit the deterministic roll to this click handler.
+   const random = Math.random;
+   Math.random = () => 0.1;
+   try {
+    button.click();
+   } finally {
+    Math.random = random;
+   }
+  });
+  const reveal = page.locator('.box-reveal');
+  await expect(reveal.getByRole('heading', {name, exact: true})).toBeVisible();
+  await expect(reveal.locator('img')).toHaveAttribute('src', 'item-art.svg#'+id);
+  await reveal.getByRole('button', {name: 'Back to backpack'}).click();
+ }
+ await expect(bronze).toHaveCount(0);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const {state} = await readRunEndingSave(page);
+ expect(state.inventory.filter(item => item.id.startsWith('odd-')).map(item => [item.id, item.qty]))
+  .toEqual(rewards.map(([, id]) => [id, 1]));
+ expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
+});
+
+test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
+ const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
+  gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {
+   character, collapseLeft: 900,
+   hall: {index: 0, x: 6, y: 7, returnX: 5, returnY: 6, wing: 'lounge'},
+   sanctuaries: [{door: {x: 5, y: 5}, room: {x: 4, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
+   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
+   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct']
+  }
+ });
+ const pack = page.locator('#packBtn');
+ const wardrobe = page.locator('#bagWardrobe');
+ await pack.click();
+ await wardrobe.click();
+ await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
+ await expect(page.locator('[name="crawlerName"]')).toBeDisabled();
+ await expect(page.locator('#wardrobeEffects')).toContainText('Inactive');
+ await page.locator('[name="shirt"]').selectOption({label: 'None'});
+ await page.locator('[name="pants"]').selectOption({label: 'Underwear'});
+ await page.locator('[name="shoes"]').selectOption({label: 'Barefoot'});
+ await expect(page.locator('#wardrobeEffects')).toContainText('unarmed kicks +3 damage');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: ACTIVE');
+ await page.getByRole('button', {name: 'Save clothing'}).click();
+ const expected = {...character, shirt: 'None', pants: 'Underwear', shoes: 'Barefoot'};
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(wardrobe).toBeVisible();
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
+
+
+for (const variant of [0, 1]) {
+ test(`sanctuary partition geometry survives reload (layout ${variant})`, async ({page}) => {
+  const room = {x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+   residents: [], visitedGuild: true, ...(variant ? {interiorLayout: variant} : {})};
+  await startRunEndingFixture(page, {
+   floor: 1,
+   player: {collapseLeft: 900, rowanIntroduced: true, identityLocked: true,
+    hall: {index: 0, x: 6, y: 4, returnX: 7, returnY: 9, wing: 'lounge'}, sanctuaries: [room]}
+  });
+  const hall = async () => (await readRunEndingSave(page)).state.hall;
+  const pixel = () => page.locator('#minimap').evaluate(canvas => {
+   const w = canvas.width, h = canvas.height;
+   const s = Math.min((w - 12) / 13, (h - 22) / 9);
+   const ox = (w - 13 * s) / 2, oy = 17 + (h - 22 - 9 * s) / 2;
+   return Array.from(canvas.getContext('2d').getImageData(Math.floor(ox + 5.25 * s), Math.floor(oy + 4.25 * s), 1, 1).data);
+  });
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+  const color = variant ? [48, 52, 58, 255] : [98, 89, 78, 255];
+  await expect.poll(pixel).toEqual(color);
+  await page.keyboard.press('ArrowLeft');
+  if (variant) {
+   // Allow an ordinary walking step to finish if a regression lets it begin.
+   await page.waitForTimeout(450);
+   expect(await hall()).toMatchObject({x: 6, y: 4});
+   await page.keyboard.press('ArrowDown');
+   await expect.poll(hall).toMatchObject({x: 6, y: 5});
+   await page.keyboard.press('ArrowLeft');
+   await expect.poll(hall).toMatchObject({x: 5, y: 5});
+  } else {
+   await expect.poll(hall).toMatchObject({x: 5, y: 4});
+   // Return to the unblocked central aisle before sampling the map again.
+   await page.keyboard.press('ArrowRight');
+   await expect.poll(hall).toMatchObject({x: 6, y: 4});
+  }
+  const before = await hall();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+  await expect.poll(hall).toEqual(before);
+  expect((await readRunEndingSave(page)).state.sanctuaries[0].interiorLayout || 0).toBe(variant);
+  await expect.poll(pixel).toEqual(color);
+  // Reach the exit through the central aisle in either layout.
+  if (variant) {
+   await page.keyboard.press('ArrowRight');
+   await expect.poll(hall).toMatchObject({x: 6, y: 5});
+  }
+  for (let y = variant ? 6 : 5; y <= 7; y++) {
+   await page.keyboard.press('ArrowDown');
+   await expect.poll(hall).toMatchObject({x: 6, y});
+  }
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await hall()).wing).toBeNull();
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ });
+}
+
+test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {
+   collapseLeft: 900, rowanIntroduced: true,
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true}]
+  },
+  enemy: {name: 'Pursuing rat', sprite: 'sewer-rat', x: 3, y: 5, hp: 23, max: 23,
+   atk: 8, small: true, pursuit: 8, pursuitDelay: 2}
+ });
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall?.index).toBe(0);
+ const sheltered = await readRunEndingSave(page);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
+ await page.locator('#modalClose').click();
+ const restored = await readRunEndingSave(page);
+ expect(restored.state.hall).toEqual(sheltered.state.hall);
+ expect(restored.state.hp).toBe(sheltered.state.hp);
+ expect(restored.entities[0]).toMatchObject({x: 3, y: 5, pursuit: 0});
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await page.keyboard.press('j');
+ await expect(page.locator('.duel')).toBeVisible();
+});
+
+
+test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
+ test.setTimeout(90000);
+ const walls = Array.from({length: 14}, (_, i) => [6, i + 1]);
+ // Enclose the test enemy so its minimap coordinate cannot change during the probe.
+ walls.push([7, 4], [8, 5], [7, 6]);
+ await startRunEndingFixture(page, {
+  floor: 1, walls,
+  player: {collapseLeft: 900, layoutVersion: 4, wallglassSteps: 0,
+   torchTurns: 40, inventory: [{id: 'wallglass', name: 'Cracked Wallglass Lens', qty: 2}]},
+  enemy: {name: 'Walled rat', sprite: 'sewer-rat', x: 7, y: 5, hp: 20, max: 20, atk: 1, small: true},
+  extraEntities: [{type: 'loot', name: 'Walled cache', x: 7, y: 7, alive: true,
+   contents: [{id: 'gold', qty: 17}]}]
+ });
+ await expect(page.locator('#game')).toBeVisible();
+ const marker = () => page.locator('#minimap').evaluate(canvas => {
+  const scale = Math.min(canvas.width / 16, canvas.height / 16);
+  const x = Math.floor((canvas.width - 16 * scale) / 2 + 7.5 * scale);
+  const y = Math.floor((canvas.height - 16 * scale) / 2 + 5.5 * scale);
+  return Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data);
+ });
+ const red = [227, 78, 75, 255];
+ const hud = page.locator('#fieldHud');
+ const saved = () => readRunEndingSave(page);
+ const useLens = async () => {
+  await page.locator('#packBtn').click();
+  await page.locator('[data-bag-section="general"]').click();
+  await page.locator('.bag-slot[data-slot]').filter({hasText: 'Cracked Wallglass Lens'}).click();
+  await page.getByRole('button', {name: 'Use', exact: true}).click();
+ };
+ // The terrain is already discovered: a live enemy marker must still respect sight,
+ // even with a torch lit.
+ await expect.poll(marker).not.toEqual(red);
+ await useLens();
+ await expect(hud).toContainText('WALLGLASS · 24 steps remaining');
+ await expect.poll(marker).toEqual(red);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
+
+ // A blocked move must neither cross masonry nor spend a charge.
+ await page.keyboard.press('ArrowRight');
+ await expect(hud).toContainText('WALLGLASS · 24 steps remaining');
+ await page.keyboard.press('j');
+ await expect(page.locator('.duel')).toHaveCount(0);
+ await page.keyboard.press('f');
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ expect((await saved()).entities[0]).toMatchObject({alive: true, hp: 20});
+ expect((await saved()).entities[1]).toMatchObject({alive: true, contents: [{id: 'gold', qty: 17}]});
+
+ // Spend one walking step, reload, and verify the remaining duration and marker.
+ await page.keyboard.press('ArrowLeft');
+ await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
+ // Field movement saves periodically; actual reload checkpoints via pagehide.
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
+ await expect.poll(async () => (await saved()).state).toMatchObject({x: 4, y: 5, wallglassSteps: 23});
+ await expect.poll(marker).toEqual(red);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
+
+ // Walk back and forth in the same corridor until the effect expires.
+ for (let remaining = 22; remaining >= 0; remaining--) {
+  await page.keyboard.press(remaining % 2 === 0 ? 'ArrowRight' : 'ArrowLeft');
+  if (remaining > 0) await expect(hud).toContainText('WALLGLASS · ' + remaining + ' steps remaining');
+  else await expect(hud).not.toContainText('WALLGLASS');
+ }
+ await expect.poll(marker).not.toEqual(red);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(hud).not.toContainText('WALLGLASS');
+ await expect.poll(marker).not.toEqual(red);
+ await expect.poll(async () => (await saved()).state.wallglassSteps).toBe(0);
+ expect((await saved()).seen[5][7]).toBe(true);
+ expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
+});
 
 test('floor collapse remains terminal after a reload', async ({page}) => {
  const errors = [];
@@ -509,7 +930,7 @@ test('combat death can be revived after reload on the same floor', async ({page}
   enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
  });
  await page.keyboard.press('Space');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  const title = page.getByRole('heading', {name: 'The dungeon claims you'});
  await expect(title).toBeVisible();
  expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
@@ -543,7 +964,7 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
  expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
 
  await page.keyboard.press('ArrowRight');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await page.locator('#bossDone').click();
  await page.keyboard.press('ArrowLeft');
  await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();

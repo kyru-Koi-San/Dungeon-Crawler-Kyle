@@ -97,12 +97,12 @@ wss.on('connection',(ws,req)=>{
  send(ws,{type:'round_stored',key});if(!entry.acked)send(room.players.get(entry.target)?.ws,entry.result);return;
  }
  if(m.type==='round_ack'){const room=rooms.get(client.room),entry=room?.roundResults?.get(id+'/'+m.roundId+'/'+m.turn);if(entry){entry.acked=true;dirty=true;persistNow()}return}
-  if(m.type==='combat_intent'){const room=rooms.get(client.room);if(!room)return;const p=room.players.get(id);if(!p||!['attack','spell','loot','loot_close','take_gold','take_torch','take_tonic','take_all'].includes(m.action)&&!/^take_(?:[a-z0-9]{1,8}_)?(?:all|[0-9]{1,4})$/.test(m.action)&&!/^round_[a-f0-9]{32}_[0-9]{1,5}_(strike|guard|focus|cast[0-2])(?:_[0-9]{1,5})?$/.test(m.action))return;const host=room.players.get(room.host);if(host)send(host.ws,{type:'combat_intent',id,action:m.action,player:p.state});return;}
+  if(m.type==='combat_intent'){const room=rooms.get(client.room);if(!room)return;const p=room.players.get(id);if(!p||!['attack','spell','loot','loot_close','take_gold','take_torch','take_tonic','take_all'].includes(m.action)&&!/^take_(?:[a-z0-9]{1,8}_)?(?:all|[0-9]{1,4})$/.test(m.action)&&!/^round_[a-f0-9]{32}_[0-9]{1,5}_(strike|punch|kick|stomp|stab|cut|slash|thrust|smash|overhead|quickshot|aimedshot|staffstrike|staffsweep|attack|guard|focus|cast[0-2])(?:_[0-9]{1,5})?$/.test(m.action))return;const host=room.players.get(room.host);if(host)send(host.ws,{type:'combat_intent',id,action:m.action,player:p.state});return;}
   if(m.type==='player_state'){
    const room=rooms.get(client.room);if(!room)return;const p=room.players.get(id);if(!p)return;
    const s=m.player||{};const floor=clampInt(s.floor,1,999),x=clampInt(s.x,0,117),y=clampInt(s.y,0,79);
    const gear={};
-   for(const [slot,looks] of Object.entries({weapon:['knife','hammer'],armor:['coat','mail','steel'],charm:['bell','glass','iron']})){
+   for(const [slot,looks] of Object.entries({weapon:['knife','hammer','sword','bow','staff','contractblade'],armor:['coat','mail','steel','oathkeeper','wayfarer'],charm:['bell','glass','iron','mercylight']})){
      if(looks.includes(s.gear?.[slot]))gear[slot]=s.gear[slot];
    }
    const hair=['Signature','Crop','Pixie','Bob','Curls','Ponytail','Braid','Shaved'].includes(s.character?.hair)?s.character.hair:'Signature';
@@ -112,7 +112,8 @@ wss.on('connection',(ws,req)=>{
    const choice=(value,allowed,fallback)=>allowed.includes(value)?value:fallback;
    Object.assign(character,{shirt:choice(s.character?.shirt,['T-shirt','Long sleeve','Tank top','None'],'T-shirt'),pants:choice(s.character?.pants,['Trousers','Shorts','Underwear','Pixelated nude'],'Trousers'),shoes:choice(s.character?.shoes,['Boots','Sneakers','Barefoot'],'Boots'),shirtColor:choice(s.character?.shirtColor,colors,colors[0]),pantsColor:choice(s.character?.pantsColor,colors,colors[1]),shoeColor:choice(s.character?.shoeColor,colors,colors[6])});
    const hall=s.hall?{index:clampInt(s.hall.index,0,5),x:clampInt(s.hall.x,1,11),y:clampInt(s.hall.y,2,8)}:null;
-   p.state={hall,gear,character,name:client.name,floor,x,y,level:clampInt(s.level,1,100),hp:clampInt(s.hp,0,9999),maxHp:clampInt(s.maxHp,1,9999),mp:clampInt(s.mp,0,clampInt(s.maxMp??s.mp,0,9999)),maxMp:clampInt(s.maxMp??s.mp,0,9999),power:clampInt(s.power,1,200),armor:clampInt(s.armor,0,100),spellBonus:clampInt(s.spellBonus,0,100),spells:Array.isArray(s.spells)?s.spells.filter(v=>typeof v==='string'&&/^[a-z]{1,24}$/.test(v)).slice(0,3):[]};
+   const oddEquipment={toe:s.oddEquipment?.toe===true&&character.shoes==='Barefoot'&&!gear.weapon,shield:s.oddEquipment?.shield===true&&character.shoes==='Barefoot'&&character.shirt==='None'&&character.pants==='Underwear'&&!gear.armor};
+   p.state={hall,gear,character,oddEquipment,name:client.name,floor,x,y,level:clampInt(s.level,1,100),hp:clampInt(s.hp,0,9999),maxHp:clampInt(s.maxHp,1,9999),mp:clampInt(s.mp,0,clampInt(s.maxMp??s.mp,0,9999)),maxMp:clampInt(s.maxMp??s.mp,0,9999),power:clampInt(s.power,1,200),armor:clampInt(s.armor,0,100),spellBonus:clampInt(s.spellBonus,0,100),spells:Array.isArray(s.spells)?s.spells.filter(v=>typeof v==='string'&&/^[a-z]{1,24}$/.test(v)).slice(0,3):[]};
    dirty=true;broadcast(room,{type:'player_state',id,player:p.state},id);return;
   }
   send(ws,{type:'error',message:'Unsupported message.'});
