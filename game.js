@@ -1928,32 +1928,46 @@ function petVictory(){
   pet.wins=(pet.wins||0)+1;if(pet.crawler){pet.level=Math.max(pet.level||1,Math.min(30,1+Math.floor(pet.wins/5)));const stats=petStats();if(pet.hp!==0)pet.hp=Math.min(stats.maxHp,(pet.hp??stats.maxHp)+Math.max(4,Math.ceil(stats.maxHp*.05)))}
   if(pet.wins%5===0)awardBox('Pet');
 }
+function petTrailScene(s){
+ return [s.floor,s.chapter,s.hall?.index??'field',s.hall?.wing||'main'].join('/');
+}
+function petTrailPose(trail,leader,hero,progress,walkable){
+ if(!trail||!walkable(trail.x,trail.y)||Math.abs(trail.x-leader.x)+Math.abs(trail.y-leader.y)!==1)return null;
+ const dx=leader.x-trail.x,dy=leader.y-trail.y,p=Math.max(0,Math.min(1,progress));
+ // Only sidestep a reversing crawler if both cells beside the shared path are open.
+ const swapping=(hero.x-leader.x)*dx+(hero.y-leader.y)*dy<0;
+ let lateral=0;
+ if(swapping)for(const side of [1,-1]){
+  const sx=-dy*side,sy=dx*side;
+  if(walkable(trail.x+sx,trail.y+sy)&&walkable(leader.x+sx,leader.y+sy)){lateral=Math.sin(p*Math.PI)*.28*side;break}
+ }
+ return {x:trail.x+dx*p-dy*lateral,y:trail.y+dy*p+dx*lateral,dx,dy};
+}
 function setPetTile(pos){
-  if(state.pet)state.pet.trail={x:pos.x,y:pos.y,floor:state.floor,hall:state.hall?.index??null};
+ if(state.pet)state.pet.trail={x:pos.x,y:pos.y,floor:state.floor,hall:state.hall?.index??null,scene:petTrailScene(state)};
 }
 let petVisual=null;
 function petPosition(heroX,heroY){
-  const leader=state.hall||state;
-  const hall=state.hall?.index??null;
-  let trail=state.pet.trail;
-  if(!trail||trail.floor!==state.floor||trail.hall!==hall||Math.abs(trail.x-leader.x)+Math.abs(trail.y-leader.y)!==1){
-    const behind={up:[0,1],down:[0,-1],left:[1,0],right:[-1,0]}[state.facing]||[0,1];
-    for(const [dx,dy] of [behind,[0,1],[0,-1],[-1,0],[1,0]]){
-      const x=leader.x+dx,y=leader.y+dy;
-      if(hall!==null?!hallWalkable(x,y):solid(x,y)||sanctuaryAt(x,y)||entities.some(e=>e.alive&&e.x===x&&e.y===y))continue;
-      setPetTile({x,y});trail=state.pet.trail;break;
-    }
-    if(!trail||trail.floor!==state.floor||trail.hall!==hall||Math.abs(trail.x-leader.x)+Math.abs(trail.y-leader.y)!==1)return null;
+ const leader=state.hall||state,key=petTrailScene(state);
+ const walkable=(x,y)=>state.hall?hallWalkable(x,y):!solid(x,y)&&!sanctuaryAt(x,y)&&!entities.some(e=>e.alive&&e.x===x&&e.y===y);
+ let trail=state.pet.trail;
+ const valid=p=>p?.scene===key&&Math.abs(p.x-leader.x)+Math.abs(p.y-leader.y)===1&&walkable(p.x,p.y);
+ if(!valid(trail)){
+  const behind={up:[0,1],down:[0,-1],left:[1,0],right:[-1,0]}[state.facing]||[0,1];
+  for(const [dx,dy] of [behind,[0,1],[0,-1],[-1,0],[1,0]]){
+   const x=leader.x+dx,y=leader.y+dy;if(!walkable(x,y))continue;
+   setPetTile({x,y});trail=state.pet.trail;break;
   }
-  const dx=leader.x-trail.x,dy=leader.y-trail.y;
-  const progress=step?Math.min(1,Math.abs(heroX-leader.x)+Math.abs(heroY-leader.y)):0;
-  // When trading places in a narrow corridor, pass shoulder to shoulder.
-  const passing=(heroX-leader.x)*dx+(heroY-leader.y)*dy<0?Math.sin(progress*Math.PI)*.4:0;
-  const target={x:trail.x+dx*progress-dy*passing,y:trail.y+dy*progress+dx*passing};
-  const now=performance.now(),key=state.floor+'/'+hall;
-  if(!petVisual||petVisual.owner!==state.pet||petVisual.key!==key||Math.hypot(target.x-petVisual.x,target.y-petVisual.y)>1.5){petVisual={...target,key,owner:state.pet,time:now,facing:state.facing==='left'?-1:1}}
-  else{const dt=Math.max(0,Math.min(80,now-petVisual.time)),blend=1-Math.exp(-dt/55);if(Math.abs(target.x-petVisual.x)>.03)petVisual.facing=target.x>petVisual.x?1:-1;petVisual.x+=(target.x-petVisual.x)*blend;petVisual.y+=(target.y-petVisual.y)*blend;petVisual.time=now}
-  return {x:petVisual.x,y:petVisual.y,facing:petVisual.facing,walking:!!step||Math.hypot(target.x-petVisual.x,target.y-petVisual.y)>.04};
+  if(!valid(trail))return null;
+ }
+ const progress=step?Math.min(1,Math.abs(heroX-leader.x)+Math.abs(heroY-leader.y)):0;
+ const pose=petTrailPose(trail,leader,{x:heroX,y:heroY},progress,walkable);
+ if(!pose)return null;
+ // Use the same tile interpolation as the crawler instead of blending across corners.
+ const previous=petVisual?.owner===state.pet&&petVisual.key===key?petVisual.facing:null;
+ const facing=pose.dx?Math.sign(pose.dx):previous??(state.facing==='left'?-1:1);
+ petVisual={owner:state.pet,key,facing};
+ return {x:pose.x,y:pose.y,facing,walking:!!step&&progress>0};
 }
 function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   const px=Math.round(x*TILE+16),py=Math.round(y*TILE+24);
