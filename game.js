@@ -2079,14 +2079,14 @@ function interactionTarget(){
   const rival=(state.rivals||[]).find(n=>!n.gone&&near(n));if(rival)return {kind:'rival',label:'Talk to '+rival.profile.name,rival};
   const n=state.npc;
   if(n&&(near(n)||(state.floor===2&&!['saved','following'].includes(state.season?.crew)&&near(state.relay?.berth))))return {kind:'npc',label:state.floor===1?'Talk to Iven':'Talk to '+crewName().split(' · ')[0]};
-  if(state.wildAnimal&&Math.hypot(state.x-state.wildAnimal.x,state.y-state.wildAnimal.y)<=1.65)return {kind:"animal",label:"Meet "+animalNames[state.wildAnimal.species]};
+  if(near(state.wildAnimal,1.65))return {kind:"animal",label:"Meet "+animalNames[state.wildAnimal.species]};
   const secret=(state.secrets||[]).find(p=>!p.opened&&near(p,1.45));if(secret)return {kind:'secret',label:'Inspect cracked wall',secret};
   const discovery=(state.discoveries||[]).find(d=>!d.used&&near(d));if(discovery)return {kind:'discovery',label:discoveryInfo(discovery)[0],discovery};
-  const site=state.scenery?.find(p=>p.art>=3&&Math.hypot(p.x-state.x,p.y-state.y)<=1.6);
+  const site=state.scenery?.find(p=>p.art>=3&&near(p,1.6));
   if(site)return {kind:'site',label:site.art>=6?'Examine site':'Inspect hideout',site};
   const door=state.sanctuaries?.find(q=>Math.hypot((q.door||q).x-state.x,(q.door||q).y-state.y)<=1.1);
   if(door)return {kind:'door',label:'Enter guild',door};
-  if(window.DCKNet?.inRoom&&entities.some(e=>e.type==='enemy'&&e.alive&&!e.passiveGrub&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15))return {kind:'combat',label:'Engage'};
+  if(window.DCKNet?.inRoom&&state.chapter==='mine'&&!sanctuaryAt(state.x,state.y)&&entities.some(e=>e.type==='enemy'&&e.alive&&!e.passiveGrub&&(!e.boss||!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15&&crawlerLineClear(e.x,e.y)))return {kind:'combat',label:'Engage'};
 }
 function interact(){
   if(state.dead||bossFight||modalOpen()||activeLoot||remoteLoot)return;
