@@ -1,3 +1,28 @@
+// Original synthesized disaster effects, with no external audio downloads.
+function disasterSoundPlan(kind){
+ if(kind==='collapse')return [
+  ['rumble',0,2.8,70,28,.16],['crash',.45,1.1,380,75,.18],
+  ['glass',.65,.24,4700,1500,.09],['crash',1.2,1.4,220,45,.19],
+  ['debris',1.55,.7,1100,170,.08],['siren',1.1,2.1,670,420,.045],
+  ['glass',2.15,.22,3900,1000,.07],['rumble',2.3,1.5,50,24,.12]
+ ];
+ if(kind==='aftershock')return [
+  ['rumble',0,1.5,65,28,.14],['crash',.16,.85,320,55,.13],
+  ['debris',.4,.6,1200,180,.07],['glass',.73,.18,4000,1300,.055]
+ ];
+ if(kind==='stair')return [['debris',0,.09,550,120,.045],['debris',.13,.12,290,95,.017]];
+ return [];
+}
+function descentMusicCell(pulse){
+ const cells=[[26,50,57,61],[24,48,55,59],[22,46,53,58],[21,45,52,56]];
+ const cell=cells[Math.floor(pulse/6)%cells.length],i=pulse%6,beat=.52;
+ const notes=[];
+ if(i===0)notes.push([cell[0],beat*5.5,.065,'sine',0],[cell[1],beat*3,.026,'triangle',0]);
+ if(i===1||i===4){const pitch=cell[i===1?2:3];notes.push([pitch,beat*1.8,.057,'sine',0],[pitch,beat*1.3,.014,'sine',.21]);}
+ if(i===3)notes.push([cell[1]-12,beat*2,.035,'triangle',0]);
+ if(i===5)notes.push([cell[2]+12,beat*.8,.019,'sine',0]);
+ return {beat,notes};
+}
 // Original 6/8 miniature for plucked strings, wooden keys and celesta.
 window.startDungeonAudio = function ({context, scene, setEffects}) {
   const bars = [
@@ -24,6 +49,32 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   const panel=document.querySelector('#audioPanel'), music=panel.querySelector('#musicOn'), effects=panel.querySelector('#effectsOn');
   music.checked=saved('dck-music');effects.checked=saved('dck-effects');setEffects(effects.checked);
   let ctx,bus,timer=null,next=0,pulse=0,activated=false;
+  const effectVoices=new Set();
+  let noiseBuffer=null,noiseContext=null;
+  function stopEffects(){for(const v of effectVoices){try{v.stop();}catch{}}effectVoices.clear()}
+  function sceneEffect(kind){
+    if(!activated||!effects.checked||document.hidden)return false;
+    try{
+      const ac=context();if(!ac||ac.state!=='running')return false;
+      const plan=disasterSoundPlan(kind);if(!plan.length)return false;
+      if(kind!=='stair')stopEffects();
+      const start=ac.currentTime+.015;
+      for(const [type,offset,length,from,to,volume] of plan){
+        const time=start+offset,gain=ac.createGain();let source,filter=null;
+        if(type==='siren'){source=ac.createOscillator();source.type='sine';source.frequency.setValueAtTime(from,time);source.frequency.exponentialRampToValueAtTime(to,time+length*.5);source.frequency.exponentialRampToValueAtTime(from,time+length);}
+        else if(type==='rumble'){source=ac.createOscillator();source.type='triangle';source.frequency.setValueAtTime(from,time);source.frequency.exponentialRampToValueAtTime(to,time+length);}
+        else{
+          if(!noiseBuffer||noiseContext!==ac){noiseContext=ac;noiseBuffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*2),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;}
+          source=ac.createBufferSource();source.buffer=noiseBuffer;filter=ac.createBiquadFilter();filter.type=type==='glass'?'bandpass':'lowpass';filter.Q.value=type==='glass'?2:.7;filter.frequency.setValueAtTime(from,time);filter.frequency.exponentialRampToValueAtTime(to,time+length);source.connect(filter);filter.connect(gain);
+        }
+        if(!filter)source.connect(gain);gain.connect(ac.destination);
+        gain.gain.setValueAtTime(.0001,time);gain.gain.exponentialRampToValueAtTime(volume,time+Math.min(.045,length*.25));gain.gain.exponentialRampToValueAtTime(.0001,time+length);
+        effectVoices.add(source);source.onended=()=>{effectVoices.delete(source);source.disconnect();filter?.disconnect();gain.disconnect()};source.start(time);source.stop(time+length+.01);
+      }
+      return true;
+    }catch{return false}
+  }
+  window.dungeonSceneEffect=sceneEffect;window.stopDungeonSceneEffects=stopEffects;
   function note(pitch,time,length,volume,type,multiple=1){
     const voice=ctx.createOscillator(), envelope=ctx.createGain();
     voice.type=type;voice.frequency.value=440*2**((pitch-69)/12)*multiple;
@@ -73,6 +124,7 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
       const setting=scene(),hall=setting==='hall',fight=setting==='fight';
       if(setting!==previousSetting){previousSetting=setting;surfacePulse=0;}
       if(cityScore[setting]){next+=scoreCity(setting,next);continue;}
+      if(setting==='descent'){const cell=descentMusicCell(surfacePulse++);for(const [pitch,length,volume,type,offset] of cell.notes)note(pitch,next+offset,length,volume,type);next+=cell.beat;continue;}
       if(surfaceScore[setting]){next+=scoreSurface(setting,next);continue;}
       const beat=hall?.32:fight?.224:.268;
       const [bass,chord,melody]=bars[Math.floor(pulse/6)],i=pulse%6;
@@ -109,9 +161,9 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   }
   for(const event of ['click','touchend','keydown'])document.addEventListener(event,gesture,{capture:true,passive:true});
   music.onchange=()=>{store('dck-music',music.checked);music.checked?play():stop()};
-  effects.onchange=()=>{store('dck-effects',effects.checked);setEffects(effects.checked)};
+  effects.onchange=()=>{store('dck-effects',effects.checked);setEffects(effects.checked);if(!effects.checked)stopEffects()};
   document.querySelector('#soundBtn').onclick=()=>panel.showModal();
   panel.querySelector('button').onclick=()=>panel.close();
-  document.addEventListener('visibilitychange',()=>document.hidden?stop():play());
-  window.addEventListener('pagehide',stop);window.addEventListener('pageshow',play);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();stopEffects()}else play()});
+  window.addEventListener('pagehide',()=>{stop();stopEffects()});window.addEventListener('pageshow',play);
 };
