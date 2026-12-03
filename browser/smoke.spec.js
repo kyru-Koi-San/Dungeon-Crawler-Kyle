@@ -1425,14 +1425,20 @@ test('guest compares field loot using local equipment and stale inspection close
  });
  await page.evaluate(()=>{
   window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,playerId:'guest',sendState:()=>{},sendIntent:action=>{window.dckLootIntent=action}};
-  const world={floor:1,loot:{owner:'guest',sessionId:'session1',name:'Nearby loot',rows:[{index:0,key:'0',name:'Fallen goblin',id:'dock-knife-2',qty:1}]}};
-  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world}}));
+  const layoutVersion=JSON.parse(localStorage.getItem('dck-final-save-v1')).state.layoutVersion||3;
+  window.dckTestLootWorld={floor:1,layoutVersion,loot:{owner:'guest',sessionId:'session1',name:'Nearby loot',rows:[{index:0,key:'0',name:'Fallen goblin',id:'dock-knife-2',qty:1}]}};
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:window.dckTestLootWorld}}));
  });
  await page.locator('[data-take]').first().click();
  const inspect=page.locator('#inspectScreen');
  await expect(inspect.getByRole('table',{name:'Equipped versus incoming loot'})).toContainText('Rank 1');
  await expect(inspect.getByRole('table',{name:'Equipped versus incoming loot'})).toContainText('Rank 2');
- await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{floor:1,loot:null}}})));
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{...window.dckTestLootWorld,loot:null}}})));
  await expect(inspect).toBeHidden();
  expect(await page.evaluate(()=>window.dckLootIntent)).toBeUndefined();
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{...window.dckTestLootWorld,loot:{...window.dckTestLootWorld.loot,sessionId:'session2'}}}})));
+ await page.locator('[data-take]').first().click();
+ await inspect.getByRole('button',{name:'Add to bag ×1'}).click();
+ expect(await page.evaluate(()=>window.dckLootIntent)).toBe('take_session2_0');
+ expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='dock-knife-2')).toBe(false);
 });
