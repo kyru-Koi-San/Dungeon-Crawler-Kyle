@@ -334,3 +334,18 @@ test('pet trail uses cardinal paths and never sidesteps through blocked corners'
  assert.notEqual(petTrailScene(s),petTrailScene({...s,hall:null}));
  assert.notEqual(petTrailScene(s),petTrailScene({...s,floor:2}));
 });
+
+
+test('remembered terrain remains readable but unknown terrain is masked',()=>{
+ const a=source.indexOf('function dungeonDarkZone('),b=source.indexOf('function lightShade(',a);
+ assert.ok(a>=0&&b>a);
+ const {dungeonDarkZone,rememberedTerrainShade}=vm.runInNewContext(source.slice(a,b)+';({dungeonDarkZone,rememberedTerrainShade})');
+ for(let floor=1;floor<=18;floor++){
+  const dark=dungeonDarkZone(floor);
+  assert.equal(rememberedTerrainShade(false,false,dark),1);
+  assert.equal(rememberedTerrainShade(true,true,dark),0);
+  assert.equal(rememberedTerrainShade(true,false,dark),dark?.64:.14);
+ }
+ assert.equal(dungeonDarkZone(1),false);
+ assert.equal(dungeonDarkZone(2),true);
+});
