@@ -1473,7 +1473,7 @@ let surfaceQuakeUntil=0,surfaceQuakeStarted=0;
 function surfaceAftershock(){
  surfaceQuakeStarted=performance.now();surfaceQuakeUntil=surfaceQuakeStarted+1600;
  if(sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
- beep(42,.7,'triangle');beep(61,.4,'sawtooth');
+ if(!window.dungeonSceneEffect?.('aftershock')){beep(42,.7,'triangle');beep(61,.4,'sawtooth')}
  notify('AFTERSHOCK');
  const witness=surfaceEncounters().filter(p=>p.id!=='radio').sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(witness&&Math.hypot(witness.x-state.x,witness.y-state.y)<5)caption(witness.name,'Another one! Stay away from the buildings!',true);
 }
@@ -1481,7 +1481,8 @@ function surfaceCutscene(page,tag,line,next,skip){
  clearInterval(dialogueTimer);
  showModal('<section class="conversation"><small>PROLOGUE · THE NIGHT SEATTLE FELL · '+(page+1)+'/3</small><h2>'+safeAttr(tag)+'</h2><canvas id="surfaceFilm" width="384" height="216" aria-label="Animated Seattle disaster scene" style="width:100%;image-rendering:pixelated;display:block"></canvas><p>'+safeAttr(line)+'</p><button class="widebtn" id="filmNext">'+(page===2?'Hear the transmission':'Continue')+'</button><button class="smallbtn" id="filmSkip">Skip prologue and introduction</button></section>');
  const c=$('#surfaceFilm'),g=c.getContext('2d'),start=performance.now();
- $('#filmNext').onclick=next;$('#filmSkip').onclick=skip;
+ if(page===1)window.dungeonSceneEffect?.('collapse');
+ $('#filmNext').onclick=()=>{window.stopDungeonSceneEffects?.();next()};$('#filmSkip').onclick=()=>{window.stopDungeonSceneEffects?.();skip()};
  function film(now){
   if(!c.isConnected)return;
   const reduced=ambientMotion.matches,elapsed=now-start,t=reduced?1:Math.min(1,elapsed/4200),damage=page===0?0:page===1?Math.max(0,Math.min(1,(t-.12)/.78)):1;
@@ -3921,7 +3922,7 @@ if(state.cityInterior){state.cityInterior.x=nx;state.cityInterior.y=ny;if(ny===8
 if(state.hall){if(sanctuaryWing()&&nx===6&&ny===8){switchSanctuaryWing(null);return}const door=!sanctuaryWing()&&sanctuaryDoors.find(p=>p.x===nx&&p.y===ny);if(door){switchSanctuaryWing(door.wing);return}if(ny===8&&personalMenusLocked()){leaveHall();return}setPetTile(state.hall);state.hall.x=nx;state.hall.y=ny;if(ny===8){leaveHall();return}persistCampaign();render();return}
 
 if(entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;
-if(state.chapter==='descent'){state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
+if(state.chapter==='descent'){if(entranceFlight(ny))window.dungeonSceneEffect?.('stair');state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
 if(state.chapter==='surface'){
 setPetTile(state);state.x=nx;state.y=ny;
 state.surfaceBeats??={};
