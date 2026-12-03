@@ -310,3 +310,27 @@ test('reversing a walking step preserves interpolated position and toggles commi
  }
  assert.equal(reverse(null,1,0,0),false);
 });
+
+
+test('pet trail uses cardinal paths and never sidesteps through blocked corners',()=>{
+ const start=source.indexOf('function petTrailScene('),end=source.indexOf('function setPetTile(',start);
+ assert.ok(start>=0&&end>start);
+ const {petTrailScene,petTrailPose}=vm.runInNewContext(source.slice(start,end)+';({petTrailScene,petTrailPose})');
+ const leader={x:5,y:5},trail={x:4,y:5};
+ for(const p of [0,.1,.25,.5,.75,1]){
+  const turn=petTrailPose(trail,leader,{x:5,y:5+p},p,()=>true);
+  assert.equal(turn.x,4+p);assert.equal(turn.y,5);
+  const narrow=petTrailPose(trail,leader,{x:5-p,y:5},p,(x,y)=>y===5);
+  assert.equal(narrow.x,4+p);assert.equal(narrow.y,5);
+  const open=petTrailPose(trail,leader,{x:5-p,y:5},p,()=>true);
+  assert.ok(Math.abs(open.y-5)<=.281);
+  const oneSide=petTrailPose(trail,leader,{x:5-p,y:5},p,(x,y)=>y!==6);
+  assert.ok(oneSide.y<=5);
+ }
+ assert.equal(petTrailPose(trail,leader,leader,0,()=>false),null);
+ assert.equal(petTrailPose({x:3,y:5},leader,leader,0,()=>true),null);
+ const s={floor:1,chapter:'mine',hall:{index:0,wing:'lounge'}};
+ assert.notEqual(petTrailScene(s),petTrailScene({...s,hall:{index:0,wing:'dorm'}}));
+ assert.notEqual(petTrailScene(s),petTrailScene({...s,hall:null}));
+ assert.notEqual(petTrailScene(s),petTrailScene({...s,floor:2}));
+});
