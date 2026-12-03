@@ -199,6 +199,13 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   }
   function gesture(){
     activated=true;
+    if(effects.checked&&!music.checked){
+      try{
+        const effectsContext=context();
+        if(effectsContext?.state==='suspended')effectsContext.resume().catch(()=>{});
+      }catch{/* Audio is optional when the browser cannot open a context. */}
+      return;
+    }
     if(ctx&&music.checked&&ctx.state!=='running')ctx.resume().catch(()=>{});
     play();
   }
