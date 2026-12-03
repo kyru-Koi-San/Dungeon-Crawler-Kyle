@@ -742,6 +742,63 @@ test('safe-room clothing persists and activates the odd-item effects', async ({p
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
 });
 
+
+for (const variant of [0, 1]) {
+ test(`sanctuary partition geometry survives reload (layout ${variant})`, async ({page}) => {
+  const room = {x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+   residents: [], visitedGuild: true, ...(variant ? {interiorLayout: variant} : {})};
+  await startRunEndingFixture(page, {
+   floor: 1,
+   player: {collapseLeft: 900, rowanIntroduced: true, identityLocked: true,
+    hall: {index: 0, x: 6, y: 4, returnX: 7, returnY: 9, wing: 'lounge'}, sanctuaries: [room]}
+  });
+  const hall = async () => (await readRunEndingSave(page)).state.hall;
+  const pixel = () => page.locator('#minimap').evaluate(canvas => {
+   const w = canvas.width, h = canvas.height;
+   const s = Math.min((w - 12) / 13, (h - 22) / 9);
+   const ox = (w - 13 * s) / 2, oy = 17 + (h - 22 - 9 * s) / 2;
+   return Array.from(canvas.getContext('2d').getImageData(Math.floor(ox + 5.25 * s), Math.floor(oy + 4.25 * s), 1, 1).data);
+  });
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+  const color = variant ? [48, 52, 58, 255] : [98, 89, 78, 255];
+  await expect.poll(pixel).toEqual(color);
+  await page.keyboard.press('ArrowLeft');
+  if (variant) {
+   // Allow an ordinary walking step to finish if a regression lets it begin.
+   await page.waitForTimeout(450);
+   expect(await hall()).toMatchObject({x: 6, y: 4});
+   await page.keyboard.press('ArrowDown');
+   await expect.poll(hall).toMatchObject({x: 6, y: 5});
+   await page.keyboard.press('ArrowLeft');
+   await expect.poll(hall).toMatchObject({x: 5, y: 5});
+  } else {
+   await expect.poll(hall).toMatchObject({x: 5, y: 4});
+   // Return to the unblocked central aisle before sampling the map again.
+   await page.keyboard.press('ArrowRight');
+   await expect.poll(hall).toMatchObject({x: 6, y: 4});
+  }
+  const before = await hall();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+  await expect.poll(hall).toEqual(before);
+  expect((await readRunEndingSave(page)).state.sanctuaries[0].interiorLayout || 0).toBe(variant);
+  await expect.poll(pixel).toEqual(color);
+  // Reach the exit through the central aisle in either layout.
+  if (variant) {
+   await page.keyboard.press('ArrowRight');
+   await expect.poll(hall).toMatchObject({x: 6, y: 5});
+  }
+  for (let y = variant ? 6 : 5; y <= 7; y++) {
+   await page.keyboard.press('ArrowDown');
+   await expect.poll(hall).toMatchObject({x: 6, y});
+  }
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await hall()).wing).toBeNull();
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ });
+}
+
 test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
