@@ -902,3 +902,65 @@ test('kick-only toe ring and one-use underwear shield resolve actual combat turn
  await expect(page.locator('.duel')).not.toContainText('Questionable Protection absorbed');
  expect(errors).toEqual([]);
 });
+
+
+test('Bronze boxes reveal distinct situational loot with activation instructions',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,sanctuaries:[{x:5,y:5,room:{x:4,y:4,w:2,h:3},door:{x:4,y:5}}],inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:2}],equipment:{}}
+ });
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="boxes"]').click();
+ const expected=[['Underwear of Questionable Protection','once per encounter','odd-underwear'],['Toe Ring of Brutality','No bonus to punches or stomps','odd-toe-ring']];
+ for(const [name,description,id] of expected){
+  await page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'}).click();
+  await expect(page.locator('#inspectAction')).toHaveText('Open');
+  await page.evaluate(()=>{Math.random=()=>.1});
+  await page.locator('#inspectAction').click();
+  await expect(page.locator('.box-reveal h3')).toHaveText(name);
+  await expect(page.locator('.box-reveal')).toContainText(description);
+  expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id===id)?.qty).toBe(1);
+  await page.locator('#rewardDone').click();
+ }
+ const saved=await readRunEndingSave(page);
+ expect(saved.state.inventory.find(i=>i.id==='box-Bronze')?.qty||0).toBe(0);
+ await page.reload();
+ const restored=await readRunEndingSave(page);
+ for(const [, ,id] of expected)expect(restored.state.inventory.find(i=>i.id===id)?.qty).toBe(1);
+ expect(errors).toEqual([]);
+});
+
+test('first floor unarmed victory leaves a recoverable knife and tonic in the corpse',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:1,player:{collapseLeft:850,retreatGrace:25,power:10,armor:0,hp:100,maxHp:100,kills:0,firstFloorRecoveryAwarded:false,equipment:{},inventory:[],achievements:['Management Has Been Terminated','Getting stronger','Scavenger','First blood','Local Pest Control']},
+  enemy:{name:'Sewer rat',sprite:'sewer-rat',x:6,y:5,hp:23,max:23,atk:8,armor:0,small:true,cool:0,contents:[{id:'gold',qty:5}]}
+ });
+ await page.evaluate(()=>{Math.random=()=>.4});
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel')).toBeVisible();
+ await page.locator('[data-boss="punch"]').click();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2',{timeout:15000});
+ const first=await readRunEndingSave(page);
+ expect(first.state.hp).toBeLessThan(100);
+ expect(first.entities[0].hp).toBeGreaterThan(0);
+ expect(first.state.equipment.weapon).toBeFalsy();
+ await page.locator('[data-boss="punch"]').click();
+ await expect.poll(async()=>(await readRunEndingSave(page)).entities[0].alive,{timeout:15000}).toBe(false);
+ const victory=await readRunEndingSave(page);
+ expect(victory.state.firstFloorRecoveryAwarded).toBe(true);
+ expect(victory.entities[0].contents).toEqual(expect.arrayContaining([expect.objectContaining({id:'dock-knife-1',qty:1}),expect.objectContaining({id:'tonic',qty:1})]));
+ expect(victory.state.inventory.some(i=>i.id==='dock-knife-1')).toBe(false);
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await page.locator('[data-action="loot"]').click();
+ await expect(page.locator('#takeAll')).toBeVisible();
+ await page.locator('#takeAll').click();
+ const recovered=await readRunEndingSave(page);
+ expect(recovered.state.inventory).toEqual(expect.arrayContaining([expect.objectContaining({id:'dock-knife-1',qty:1,slot:'weapon'}),expect.objectContaining({id:'tonic',qty:1})]));
+ expect(recovered.entities[0].looted).toBe(true);
+ expect(errors).toEqual([]);
+});
