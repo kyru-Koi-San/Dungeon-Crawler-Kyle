@@ -872,6 +872,17 @@ test('wallglass reveals live markers without bypassing masonry and expires after
  // The terrain is already discovered: a live enemy marker must still respect sight,
  // even with a torch lit.
  await expect.poll(marker).not.toEqual(red);
+ await page.locator('#fieldMini').click();
+ await expect(page.locator('#expandedMapDialog')).toBeVisible();
+ await expect(page.locator('#expandedMapTitle')).toHaveText('FLOOR 1 MAP');
+ const expandedMarker=()=>page.locator('#expandedMap').evaluate(canvas=>{
+  const x=Math.floor(((240-16*11.25)/2+7.5*11.25)*3);
+  const y=Math.floor(5.5*11.25*3);
+  return Array.from(canvas.getContext('2d').getImageData(x,y,1,1).data);
+ });
+ await expect.poll(expandedMarker).not.toEqual(red);
+ await page.locator('#expandedMapClose').click();
+ await expect(page.locator('#expandedMapDialog')).toBeHidden();
  await useLens();
  await expect(hud).toContainText('WALLGLASS · 24 steps remaining');
  await expect.poll(marker).toEqual(red);
