@@ -10,11 +10,11 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Candidate counts (0.48.7 development)
-- 🔵 Implemented — verification outstanding: 78
+- 🔵 Implemented — verification outstanding: 77
 - 🟡 In development: 25
 - ⚪ Pending / not confirmed: 8
 - 🟠 Testing required: 21
-- Verified with recorded evidence: 29
+- Verified with recorded evidence: 30
 - Total tracked requirements: 161
 
 ## 01. Seattle introduction and opening cinematic
@@ -25,7 +25,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
-- [ ] 01.07 🔵 Implemented — verification outstanding — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [x] 01.07 🟢 Tested and verified — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
 - [ ] 01.08 ⚪ Pending / not confirmed — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
 - [ ] 01.09 ⚪ Pending / not confirmed — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
 
@@ -521,3 +521,4 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 25.07: The [public solo preview](https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/) served `BUILD 0.48.6`. The published HTML, service worker, CSS, and game, music and multiplayer JavaScript matched the Git blob hashes at release merge `ba5640a`. A Chromium browser with a seeded `dck-shell-v485` cache loaded the public worker, which took control, removed the old cache and populated `dck-shell-v486` with 29 entries. Offline reload showed 0.48.6 with `dck-final-save-v1` still present. A same-origin Chromium upgrade using the actual 0.48.5 worker and 0.48.6 release assets also preserved the character, chapter, floor, position and inventory across online and offline reloads. Physical iPhone and hosted co-op acceptance remain open.
 - 16.06 / 17.08 verified for solo play. On `aad7b69`, [mobile CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47059449193) passed 48/48 on iPhone WebKit and Pixel 7 Chromium. The browser cases cover odd reward reveal, clothing-dependent activation and reload, a field ambush that closes item inspection without consuming the tonic, and protection inside a physical sanctuary. Four focused Node tests passed for reward odds, kick-only damage, one-use shield absorption and preservation through reload, and cancellation of stale inventory actions. Hosted co-op is tracked separately.
 - 06.11 / 09.07 browser test reliability: The Floor 1 fixture now guarantees a second nearby tonic source and verifies that Take all transfers the exact contents of every opened container, including any additional randomized cache. The Wallglass expiry test sends each discrete keydown and keyup within one browser task so slow input dispatch cannot hold a direction over a second movement frame. It still checks every charge, reload persistence and wall restrictions. Both scenarios passed twice on each mobile profile (8/8 locally). These test changes apply to the development branch only. Hosted co-op geometry for 09.07 remains open.
+- 01.07 verified on development commit `94c100d`: [mobile browser CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47060830382) passed 48/48 across iPhone WebKit and Pixel 7 Chromium. The surface-to-guild scenario checks player-controlled entry, the stairwell's blocking sidewall, travel across all three flights, an exact mid-flight save and reload, the bottom landing and seamless entry into Rowan's guild. The focused `descent tread animation is bounded and landings use ordinary movement` Node case passed independently and covers stair-step lift, planted landings and bounded interpolation. This evidence verifies the automated mobile-browser scope; physical iPhone acceptance remains under 25.05.
