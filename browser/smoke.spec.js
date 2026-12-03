@@ -1239,13 +1239,15 @@ test('private party reload preserves identity, loot and combat receipts through 
   });
   const lootId = 'a'.repeat(32), roundId = 'b'.repeat(32);
   const deliver = () => host.evaluate(({guestId, lootId, roundId}) => {
-   window.DCKNet.sendLoot(guestId, {gold: 27}, lootId);
+   window.DCKNet.sendLoot(guestId, {gold: 27, 'dock-knife-2': 1}, lootId);
    window.DCKNet.sendRoundResult(guestId, roundId, 1, 6, 0);
   }, {guestId, lootId, roundId});
   await deliver();
   const expected = {gold: before.gold + 27, hp: before.hp - 6,
    partyLootReceipts: {[room + '/' + lootId]: true}, partyRoundReceipts: [roundId + '/1']};
   await expect.poll(readGuest).toMatchObject(expected);
+  const countKnife = async () => (await readGuest()).inventory.filter(i => i.id === 'dock-knife-2').reduce((n,i) => n+i.qty,0);
+  expect(await countKnife()).toBe(1);
 
   await guest.reload();
   const recovered = await guest.evaluate(async () => {
@@ -1260,6 +1262,7 @@ test('private party reload preserves identity, loot and combat receipts through 
    expect.arrayContaining(['loot_bundle', 'round_result'])
   );
   expect(await readGuest()).toMatchObject(expected);
+  expect(await countKnife()).toBe(1);
  } finally {
   await Promise.allSettled(contexts.map(context => context.close()));
   relay.kill();
@@ -1373,4 +1376,63 @@ test('corpse equipment compares against equipped gear and can be left or collect
  expect(collected.entities[0].looted).toBe(true);
  await page.reload({waitUntil: 'domcontentloaded'});
  expect((await readRunEndingSave(page)).state.inventory.filter(i => i.id === 'dock-knife-2').map(i => i.qty)).toEqual([1]);
+});
+
+test('equipment box shows the equipped slot directly and confirmation does not duplicate the reward', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 4,
+  player: {collapseLeft: 900, identityLocked: true,
+   equipment: {weapon:'dock-knife-1', armor:'raincoat-1', charm:'bell-ring-1'},
+   inventory: [
+    {id:'dock-knife-1',name:'Dock knife',rank:1,slot:'weapon',mods:{power:3},qty:1},
+    {id:'raincoat-1',name:'Riveted raincoat',rank:1,slot:'armor',mods:{armor:3},qty:1},
+    {id:'bell-ring-1',name:'Brass bell charm',rank:1,slot:'charm',mods:{armor:2},qty:1},
+    {id:'box-Legendary',name:'Legendary loot box',qty:1}
+   ]}
+ });
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="boxes"]').click();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).click();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button => {
+  const random=Math.random; Math.random=()=>.07;
+  try {button.click()} finally {Math.random=random}
+ });
+ const reveal=page.locator('.box-reveal');
+ const comparison=reveal.getByRole('table',{name:'Equipped versus incoming loot'});
+ await expect(comparison).toBeVisible();
+ await expect(comparison).toContainText('Rank 1');
+ await expect(comparison).toContainText('Rank 2');
+ await expect(comparison).toContainText('+2');
+ await expect(reveal.locator('select')).toHaveCount(0);
+ await reveal.getByRole('button',{name:'Inspect reward'}).click();
+ await expect(page.locator('#inspectScreen').getByRole('table',{name:'Equipped versus incoming loot'})).toBeVisible();
+ await page.locator('#inspectScreen').getByRole('button',{name:'Add to bag',exact:true}).click();
+ const check=async()=> {
+  const {state}=await readRunEndingSave(page);
+  expect(state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
+  expect(state.equipment.weapon).toBe('dock-knife-1');
+  expect(state.inventory.some(i=>i.id==='box-Legendary'&&i.qty>0)).toBe(false);
+ };
+ await check();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await check();
+});
+
+test('guest compares field loot using local equipment and stale inspection closes on host update', async ({page}) => {
+ await startRunEndingFixture(page,{
+  floor:1,player:{collapseLeft:900,equipment:{weapon:'dock-knife-1'},
+   inventory:[{id:'dock-knife-1',name:'Dock knife',rank:1,slot:'weapon',mods:{power:3},qty:1}]}
+ });
+ await page.evaluate(()=>{
+  window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,playerId:'guest',sendState:()=>{},sendIntent:action=>{window.dckLootIntent=action}};
+  const world={floor:1,loot:{owner:'guest',sessionId:'session1',name:'Nearby loot',rows:[{index:0,key:'0',name:'Fallen goblin',id:'dock-knife-2',qty:1}]}};
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world}}));
+ });
+ await page.locator('[data-take]').first().click();
+ const inspect=page.locator('#inspectScreen');
+ await expect(inspect.getByRole('table',{name:'Equipped versus incoming loot'})).toContainText('Rank 1');
+ await expect(inspect.getByRole('table',{name:'Equipped versus incoming loot'})).toContainText('Rank 2');
+ await page.evaluate(()=>window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{floor:1,loot:null}}})));
+ await expect(inspect).toBeHidden();
+ expect(await page.evaluate(()=>window.dckLootIntent)).toBeUndefined();
 });
