@@ -961,13 +961,31 @@ function sanctuaryResidentSpawn(wing,seat,occupied,walkable){
  candidates.sort((a,b)=>Math.abs(a[0]-seat[0])+Math.abs(a[1]-seat[1])-Math.abs(b[0]-seat[0])-Math.abs(b[1]-seat[1])||a[1]-b[1]||a[0]-b[0]);
  return candidates[0]||null;
 }
+function sanctuaryArrivalDue(run,index,rosterIndex){
+ if(run.chapter!=='mine'||run.guildTrained!==true||run.dead||run.collapseLeft<=120)return false;
+ const elapsed=Math.max(0,900-(Number.isFinite(run.collapseLeft)?run.collapseLeft:900));
+ const delay=(run.floor===1?180:90)+rosterIndex*(run.floor===1?75:60)+Math.min(60,index*15);
+ return elapsed>=delay;
+}
+function stageSanctuaryArrivals(q,h,run,roster,walkable,moving=null){
+ if(!q||!h)return 0;
+ q.residents??=[];let added=0;
+ for(const [i,p] of roster.entries()){
+  if(q.residents.some(v=>v.name===p.name)||!sanctuaryArrivalDue(run,h.index,i))continue;
+  const wing=residentDestination(p,run.collapseLeft);
+  if(wing==='departed')continue;
+  const occupied=(x,y,w)=>q.residents.some(v=>!v.recruited&&v.wing===w&&v.x===x&&v.y===y)||(h.wing===w&&(h.x===x&&h.y===y||moving?.nx===x&&moving?.ny===y));
+  // Prefer the entry side of the room and never spawn on the crawler or its destination.
+  const spot=sanctuaryResidentSpawn(wing,[i%2?7:5,7],occupied,walkable);
+  if(!spot)continue;
+  q.residents.push({name:p.name,wing,x:spot[0],y:spot[1],wait:1.8,arrivedAt:Math.max(0,900-run.collapseLeft)});
+  added++;
+ }
+ return added;
+}
 function sanctuaryResidents(h=state.hall){
  if(!h?.wing)return [];const q=state.sanctuaries?.[h.index];if(!q)return [];
- if(!q.residents){q.residents=[];for(const [i,p] of residentRoster.entries()){
-  const wing=residentDestination(p,state.collapseLeft),occupied=(x,y,w)=>q.residents.some(v=>v.wing===w&&v.x===x&&v.y===y)||(h.wing===w&&h.x===x&&h.y===y);
-  const spot=sanctuaryResidentSpawn(wing,residentSeats[i],occupied,residentTile);if(spot)q.residents.push({name:p.name,wing,x:spot[0],y:spot[1],wait:0});
- }}
- return q.residents.filter(p=>p.wing===h.wing&&!p.recruited).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:residentContextLine(base,p,state.collapseLeft)}});
+ return (q.residents||[]).filter(p=>p.wing===h.wing&&!p.recruited&&residentRoster.some(b=>b.name===p.name)).map(p=>{const base=residentRoster.find(b=>b.name===p.name);return {...base,...p,kind:'resident',label:'Talk to '+p.name,line:residentContextLine(base,p,state.collapseLeft)}});
 }
 function residentTile(wing,x,y){return x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6)&&!sanctuaryWingLayout(wing,state.sanctuaries?.[state.hall?.index]?.interiorLayout)?.furniture.some(([a,b])=>a===x&&b===y)}
 // Route residents around furniture instead of greedily walking into corners.
@@ -981,9 +999,10 @@ function residentRoute(wing,x,y,goal,occupied){
 }
 function advanceSanctuaryResidents(dt){
  const h=state.hall,q=h&&state.sanctuaries?.[h.index];if(!q||modalOpen()||state.dead)return;
- if(!q.residents){sanctuaryResidents({...h,wing:'dorm'});if(!q.residents)return}
- for(const [i,p] of q.residents.entries()){
- const base=residentRoster.find(b=>b.name===p.name);if(!base||p.recruited)continue;
+ const arrivals=stageSanctuaryArrivals(q,h,state,residentRoster,residentTile,step);
+ if(arrivals){persistCampaign();miniDrawTime=-Infinity;}
+ for(const p of q.residents||[]){
+ const i=residentRoster.findIndex(b=>b.name===p.name),base=residentRoster[i];if(!base||p.recruited)continue;
  p.wait=(p.wait||0)-dt;if(p.wait>0)continue;p.wait=1.8+i*.25;
  const target=residentDestination(base,state.collapseLeft);
  if(target==='departed'){p.wing=target;continue}
@@ -1022,7 +1041,7 @@ function enterHall(q){
   state.x=q.x;state.y=q.y;state.facing='up';step=null;clearMovement();cameraX=null;
   visualX=6;visualY=7;
   if(!q.visitedGuild){q.visitedGuild=true;ridiculous('Even Cowards Need a Break')}
-  caption('Guild sanctuary','Approach Guild Master Rowan to speak with him.',true);
+  caption('Guild sanctuary',state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
   persistCampaign();render();
 }
 function leaveHall(){
@@ -1334,6 +1353,13 @@ function paintInteriorThreshold(g,x,y,opening=0){
  for(let i=4;i<leaf;i+=5)R(5+i,5,1,21,'#46352c');
  if(leaf>9)R(leaf,15,2,3,'#d7b775');R(3,28,26,3,'#a58b66');
 }
+function paintSanctuaryWelcome(g,wing){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ // Recessed amber sconces, timber wainscoting and a low-pile entry mat.
+ R(16,43,384,5,'#71594b');R(16,48,384,2,'#a48a6d');
+ for(const x of [39,365]){R(x-5,26,12,14,'#211e23');R(x-3,28,8,9,'#bb8654');R(x-1,29,4,6,'#f6d29b');R(x-7,40,16,2,'#9b7859');}
+ R(181,238,54,23,'#403b38');R(183,240,50,19,wing==='wash'?'#71817c':'#80674e');R(185,242,46,15,'#574d40');for(let i=0;i<7;i++)R(188+i*6,245,3,8,'#a98e6c');
+}
 function drawSanctuaryWing(g,wing,h,x,y){
  const depth=interiorDepthQueue();
  const R=(a,b,w,j,c)=>{g.fillStyle=c;g.fillRect(a,b,w,j)};
@@ -1349,7 +1375,7 @@ function drawSanctuaryWing(g,wing,h,x,y){
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}sanctuaryFurnitureDetail(g,h.wing,a,b)})}
- sanctuaryInteriorDetails(g,h);paintSanctuaryDecor(g,sanctuaryDecorVariant(state.floor,h.index,h.wing));for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;depth.add(v.y+.84,()=>{R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
+ sanctuaryInteriorDetails(g,h);paintSanctuaryDecor(g,sanctuaryDecorVariant(state.floor,h.index,h.wing));paintSanctuaryWelcome(g,h.wing);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;depth.add(v.y+.84,()=>{R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
  if(v.activity!=='walking'){const phase=ambientMotion.matches?0:Math.sin(performance.now()/340+p.seed);if(v.activity==='eating'){g.fillStyle='#c5a778';g.fillRect(6,16+phase,5,4);}else if(v.activity==='sorting'){g.fillStyle='#b49d76';g.fillRect(6,18+phase,5,4)}else if(v.activity==='washing'){g.fillStyle='#a5d2d5';g.fillRect(8,17+phase,2,2)}}
  g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)})}
  depth.add(y+.84,()=>drawHero(x,y));for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)depth.add(ally.hall.y+.84,()=>g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32));depth.flush();
