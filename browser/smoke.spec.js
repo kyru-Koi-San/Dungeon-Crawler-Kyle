@@ -654,12 +654,21 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
   {id: 'dock-knife-1', qty: 1}, {id: 'tonic', qty: 1}
  ])});
  await page.locator('[data-action="loot"]').click();
+ // Opening a corpse can add randomized materials; count the actual saved contents
+ // and any earlier rewards instead of assuming the guaranteed tonic is the only one.
+ const opened = await readRunEndingSave(page);
+ const count = (items, id) => items.filter(item => item.id === id).reduce((n, item) => n + item.qty, 0);
+ const expected = Object.fromEntries(['dock-knife-1', 'tonic'].map(id => [
+  id, count(opened.state.inventory, id) + count(opened.entities[0].contents, id)
+ ]));
+ expect(expected['dock-knife-1']).toBe(1);
+ expect(expected.tonic).toBeGreaterThanOrEqual(1);
  await page.locator('#takeAll').click();
  const inventory = (await readRunEndingSave(page)).state.inventory;
  expect(inventory).toEqual(expect.arrayContaining([
-  expect.objectContaining({id: 'dock-knife-1', qty: 1, slot: 'weapon'}),
-  expect.objectContaining({id: 'tonic', qty: 1})
+  expect.objectContaining({id: 'dock-knife-1', qty: 1, slot: 'weapon'})
  ]));
+ for (const [id, qty] of Object.entries(expected)) expect(count(inventory, id)).toBe(qty);
  await page.reload({waitUntil: 'domcontentloaded'});
  const restored = await readRunEndingSave(page);
  expect(restored.state.inventory).toEqual(inventory);
