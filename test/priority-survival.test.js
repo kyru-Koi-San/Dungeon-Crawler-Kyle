@@ -1,0 +1,392 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const engine=require('./engine');
+test('floor one mobs are dangerous to an unequipped human',()=>{
+ const e=engine();for(let i=0;i<20;i++){const mob=e.floorEnemy(1,i,0,0);assert.ok(mob.hp>=16);assert.ok(mob.atk>=5);}
+});
+test('physical attacks depend on weapon type',()=>{
+ const e=engine();e.setup(1);
+ const ids=w=>Array.from(e.physicalAttackChoices(w),m=>m[0]);
+ assert.deepEqual(ids(null),['punch','kick','stomp']);
+ assert.deepEqual(ids('knife'),['stab','cut']);
+ assert.deepEqual(ids('hammer'),['smash','overhead']);
+ assert.deepEqual(ids('bow'),['quickshot','aimedshot']);
+ assert.deepEqual(ids('contractblade'),['slash','thrust']);
+});
+test('unusual rewards have dedicated artwork',()=>{
+ const e=engine(),svg=fs.readFileSync('item-art.svg','utf8');
+ for(const id of ['odd-underwear','odd-toe-ring','odd-button']){
+  assert.equal(e.itemArt({id}),id);assert.ok(svg.includes('id="'+id+'"'));
+ }
+});
+test('enchantments require ownership and compatible clothing',()=>{
+ const e=engine();e.setup(1);const s=e.snapshot().state;
+ s.character={shirt:'None',pants:'Underwear',shoes:'Barefoot'};
+ assert.equal(e.oddEquipmentFlags().toe,false);assert.equal(e.oddEquipmentFlags().shield,false);
+ s.inventory.push({id:'odd-toe-ring',qty:1},{id:'odd-underwear',qty:1});
+ assert.equal(e.oddEquipmentFlags().toe,true);assert.equal(e.oddEquipmentFlags().shield,true);
+ s.character.shoes='Boots';assert.equal(e.oddEquipmentFlags().toe,false);assert.equal(e.oddEquipmentFlags().shield,false);
+ s.character.shoes='Barefoot';s.equipment={armor:'test'};assert.equal(e.oddEquipmentFlags().shield,false);
+});
+
+test('physical damage grants toe-ring bonus only to a valid unarmed kick',()=>{
+ const e=engine(),d=e.physicalStrikeDamage;
+ for(const small of [true,false]){
+  const target={small};
+  for(const move of ['punch','kick','stomp']){
+   const plain=d(move,null,10,target,{toe:false});
+   assert.equal(d(move,null,10,target,{toe:true})-plain,move==='kick'?3:0);
+  }
+  for(const weapon of ['knife','hammer','sword','contractblade','bow','staff']){
+   assert.equal(d('kick',weapon,10,target,{toe:true}),null);
+   for(const [move] of e.physicalAttackChoices(weapon)){
+    assert.equal(d(move,weapon,10,target,{toe:true}),d(move,weapon,10,target,{toe:false}));
+   }
+  }
+ }
+ assert.equal(d('stomp',null,10,{small:true}),11);
+ assert.equal(d('stomp',null,10,{small:false}),7);
+ assert.equal(d('kick',null,10,{small:true},{toe:true}),15);
+ assert.equal(d('slash',null,10,{small:true}),null);
+});
+
+test('underwear shield absorbs at most eight damage once and preserves spent status after reload',()=>{
+ const e=engine(),protect=e.underwearProtection;
+ for(const hit of [0,1,7,8,9,20]){
+  for(const eligible of [true,false]){
+   const result=protect(hit,eligible,false),absorbed=eligible?Math.min(hit,8):0;
+   assert.equal(result.hit,hit-absorbed);
+   assert.equal(result.absorbed,absorbed);
+   assert.equal(result.spent,absorbed>0);
+   const restored=JSON.parse(JSON.stringify(result));
+   const next=protect(10,true,restored.spent);
+   assert.equal(next.hit,absorbed>0?10:2);
+  }
+ }
+ e.setup(1);e.generate();
+ const s=e.snapshot(),mob=s.entities.find(v=>v.type==='enemy'&&v.alive);
+ assert.ok(mob);
+ e.battle(mob);
+ e.encounter().underwearShieldUsed=true;
+ e.encounter().partyUnderwearUsed={guestA:true,guestB:false};
+ e.writeCampaign();assert.equal(e.load(),true);
+ assert.equal(e.encounter().underwearShieldUsed,true);
+ assert.equal(e.encounter().partyUnderwearUsed.guestA,true);
+ assert.equal(e.encounter().partyUnderwearUsed.guestB,false);
+ assert.equal(protect(10,true,e.encounter().underwearShieldUsed).hit,10);
+ assert.equal(protect(10,true,e.encounter().partyUnderwearUsed.guestB).hit,2);
+});
+test('field ambush closes nested item inspection without executing inventory actions',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function exposedBackpack()'),end=source.indexOf('function advanceEnemySimulation(',start);
+ assert.ok(start>=0&&end>start);
+ let open=true,bag=true,safe=false,closed=0,resumed=0,removed=0;
+ const screen={open:true,close(){this.open=false}},confirm={onclick:()=>assert.fail('stale action executed')};
+ const context={state:{chapter:'mine',x:5,y:5},modalOpen:()=>open,sanctuaryAt:()=>safe,
+  $:id=>id==='#inspectScreen'?screen:id==='#inspectAction'?confirm:bag,
+  document:{getElementById:()=>({remove(){removed++}})},
+  resumeInspectionClock:()=>{resumed++},closeModal:()=>{open=false;closed++}};
+ const api=vm.runInNewContext(source.slice(start,end)+';({exposedBackpack,interruptBackpack})',context);
+ safe=true;assert.equal(api.interruptBackpack(),false);assert.equal(screen.open,true);
+ safe=false;context.state.hall={};assert.equal(api.interruptBackpack(),false);
+ context.state.hall=null;bag=false;assert.equal(api.interruptBackpack(),false);
+ bag=true;assert.equal(api.exposedBackpack(),true);assert.equal(api.interruptBackpack(),true);
+ assert.equal(screen.open,false);assert.equal(confirm.onclick,null);
+ assert.equal(closed,1);assert.equal(resumed,1);assert.equal(removed,1);
+ assert.equal(api.interruptBackpack(),false);
+});
+
+test('descent tread animation is bounded and landings use ordinary movement',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function entranceFlight('),end=source.indexOf('function entranceTile(',start);
+ const {entranceFlight,stairMotion}=vm.runInNewContext(source.slice(start,end)+';({entranceFlight,stairMotion})');
+ for(let y=0;y<42;y++){
+  const expected=y>=3&&y<=12?1:y>=15&&y<=24?2:y>=27&&y<=36?3:0;
+  assert.equal(entranceFlight(y),expected);
+ }
+ for(const [from,to] of [[5,6],[6,5],[18,19],[31,30]])for(let i=0;i<=32;i++){
+  const pose=stairMotion(from,to,i/32);
+  assert.equal(pose.active,true);assert.ok(pose.lift>=0&&pose.lift<=1.8);assert.ok(pose.frame>=0&&pose.frame<16);
+ }
+ for(const p of [0,.25,.5,.75,1])assert.equal(stairMotion(5,6,p).lift,0);
+ assert.equal(stairMotion(13,14,.5).active,false);
+ assert.equal(stairMotion(5,5,.5).active,false);
+});
+test('physical moves use distinct bounded strike and contact timings',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function crawlerStrikeTiming('),end=source.indexOf('function playDuelStrike(',start);
+ const timing=vm.runInNewContext(source.slice(start,end)+';crawlerStrikeTiming');
+ const e=engine();
+ for(const weapon of [null,'knife','sword','hammer','staff','contractblade'])for(const [action] of e.physicalAttackChoices(weapon)){
+  const t=timing(weapon,action);assert.ok(t.duration>=300&&t.duration<=800);assert.ok(t.contact>0&&t.contact<1);
+ }
+ assert.ok(timing(null,'punch').duration<timing(null,'kick').duration);
+ assert.ok(timing(null,'kick').duration<timing(null,'stomp').duration);
+ assert.ok(timing('hammer','smash').contact<timing('hammer','overhead').contact);
+});
+
+test('floor one enemy species have distinct meaningful danger levels',()=>{
+ const e=engine(),mobs=Array.from({length:7},(_,i)=>e.floorEnemy(1,i,0,0));
+ const rat=mobs.find(m=>m.sprite==='sewer-rat'),goblin=mobs.find(m=>m.sprite==='goblin');
+ assert.equal(rat.hp,23);assert.equal(rat.atk,8);
+ assert.equal(goblin.hp,34);assert.equal(goblin.atk,11);
+ assert.ok(mobs.every(m=>m.hp>=20&&m.atk>=7));
+});
+test('first ordinary floor one kill earns exactly one recoverable weapon cache',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function seedFirstFloorRecovery('),end=source.indexOf('function finalizeEnemyDeaths(',start);
+ const seed=vm.runInNewContext(source.slice(start,end)+';seedFirstFloorRecovery');
+ const run={floor:1,chapter:'mine',kills:0,inventory:[]};
+ const mob={type:'enemy',hp:0,contents:[{id:'gold',qty:5}]};
+ assert.equal(seed(run,{...mob,chief:'bruiser'}),false);
+ assert.equal(seed(run,{...mob,hp:1}),false);
+ assert.equal(seed(run,mob),true);
+ assert.equal(run.inventory.length,0);
+ assert.equal(mob.contents.filter(v=>v.id==='dock-knife-1').length,1);
+ assert.equal(mob.contents.filter(v=>v.id==='tonic').length,1);
+ assert.equal(seed(JSON.parse(JSON.stringify(run)),{type:'enemy',hp:0}),false);
+ assert.equal(seed({floor:2,chapter:'mine'}, {type:'enemy',hp:0}),false);
+ const engineApi=engine();assert.equal(engineApi.canonicalDrop('dock-knife-1',1).slot,'weapon');
+});
+test('odd rewards favor new collectibles and preserve premium equipment tiers',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function oddRewardChance('),end=source.indexOf('function rollReward(',start);
+ const {oddRewardChance,chooseOddReward}=vm.runInNewContext(source.slice(start,end)+';({oddRewardChance,chooseOddReward})');
+ assert.equal(oddRewardChance('Bronze'),.4);assert.equal(oddRewardChance('Silver'),.35);
+ assert.equal(oddRewardChance('Gold'),.25);assert.equal(oddRewardChance('Legendary'),0);assert.equal(oddRewardChance('Celestial'),0);
+ const ids=['odd-underwear','odd-toe-ring','odd-button'];
+ for(let i=0;i<ids.length;i++){
+  assert.equal(chooseOddReward(ids.filter((_,j)=>j!==i),()=>0),ids[i]);
+  assert.equal(chooseOddReward(ids.filter((_,j)=>j!==i),()=>.999),ids[i]);
+ }
+ assert.ok(ids.includes(chooseOddReward(ids,()=>.5)));
+});
+
+test('early enemy attack patterns are distinct and have readable defensive windows',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function earlyEnemyIntent('),end=source.indexOf('function bossIntent(',start);
+ assert.ok(start>=0&&end>start);
+ const {earlyEnemyIntent,enemyIntentMultiplier}=vm.runInNewContext(source.slice(start,end)+';({earlyEnemyIntent,enemyIntentMultiplier})');
+ const cycles={
+  'sewer-rat':['QUICK BITE','SCRATCH','LUNGING BITE'],
+  goblin:['CLUB SWING','DEFENSIVE STANCE','HEAVY SWING'],
+  'pack-llama':['SPIT','HOOF KICK','BODY CHARGE'],
+  beetle:['MANDIBLE SNAP','DEFENSIVE STANCE','SHELL RAM'],
+  'rust-mite':['QUICK BITE','SCUTTLE STRIKE','LUNGING BITE']
+ };
+ for(const [sprite,expected] of Object.entries(cycles)){
+  for(let turn=1;turn<=9;turn++){
+   const move=earlyEnemyIntent({sprite},turn);
+   assert.equal(move,expected[(turn-1)%3]);
+   assert.ok(enemyIntentMultiplier(move)>0&&enemyIntentMultiplier(move)<=1.7);
+  }
+  assert.ok(enemyIntentMultiplier(expected[2])>enemyIntentMultiplier(expected[0]));
+ }
+ assert.equal(earlyEnemyIntent({sprite:'wraith'},1),null);
+ assert.equal(enemyIntentMultiplier('DEFENSIVE STANCE'),.5);
+ assert.equal(enemyIntentMultiplier('Standard attack'),1);
+ assert.equal(enemyIntentMultiplier('DEVASTATING STRIKE'),1.7);
+});
+
+test('wardrobe is restricted to trained living crawlers in sanctuaries and preserves identity',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function wardrobeAllowed('),end=source.indexOf('function showCreator(',start);
+ assert.ok(start>=0&&end>start);
+ const colors=['#667565','#414454'];
+ const context={shirtStyles:['T-shirt','None'],pantsStyles:['Trousers','Underwear'],shoeStyles:['Boots','Barefoot'],clothingColors:colors};
+ const {wardrobeAllowed,wardrobeSelection}=vm.runInNewContext(source.slice(start,end)+';({wardrobeAllowed,wardrobeSelection})',context);
+ const run={chapter:'mine',guildTrained:true};
+ assert.equal(wardrobeAllowed(run,false),false);
+ assert.equal(wardrobeAllowed(run,true),true);
+ assert.equal(wardrobeAllowed({...run,hall:{}},false),true);
+ for(const change of [{chapter:'descent'},{guildTrained:false},{dead:true},{cityInterior:{}}])assert.equal(wardrobeAllowed({...run,...change},true),false);
+ const current={name:'Crawler',race:'Human',gender:'Nonbinary',skin:2,hair:'Crop',shirt:'T-shirt',pants:'Trousers',shoes:'Boots',shirtColor:colors[0]};
+ const chosen={name:'Other',race:'Elf',gender:'Male',skin:5,hair:'Shaved',shirt:'None',pants:'Underwear',shoes:'Barefoot',shirtColor:colors[1]};
+ const result=wardrobeSelection(current,chosen);
+ for(const key of ['name','race','gender','skin','hair'])assert.equal(result[key],current[key]);
+ for(const key of ['shirt','pants','shoes','shirtColor'])assert.equal(result[key],chosen[key]);
+ assert.equal(wardrobeSelection(result,{shirt:'invalid'}).shirt,'None');
+ assert.equal(current.shirt,'T-shirt');
+});
+test('toe ring eligibility reflects weapon changes and prospective wardrobe',()=>{
+ const e=engine();e.setup(1);const s=e.snapshot().state;
+ s.character={shirt:'None',pants:'Underwear',shoes:'Boots'};
+ s.inventory.push({id:'odd-toe-ring',qty:1},{id:'odd-underwear',qty:1});
+ assert.equal(e.oddEquipmentFlags().toe,false);
+ const preview={...s.character,shoes:'Barefoot'};
+ assert.equal(e.oddEquipmentFlags(preview).toe,true);
+ assert.equal(e.oddEquipmentFlags(preview).shield,true);
+ assert.equal(s.character.shoes,'Boots');
+ s.equipment={weapon:'dock-knife-1'};
+ assert.equal(e.oddEquipmentFlags(preview).toe,false);
+ s.equipment.armor='raincoat-1';
+ assert.equal(e.oddEquipmentFlags(preview).shield,false);
+});
+
+test('guest field attacks require a nearby living host and a valid target range',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function partyCanStartEncounter('),end=source.indexOf('function partyIntent(',start);
+ assert.ok(start>=0&&end>start);
+ const can=vm.runInNewContext(source.slice(start,end)+';partyCanStartEncounter');
+ const host={chapter:'mine',floor:1,x:4,y:4},guest={floor:1,x:6,y:4,hp:100},enemy={x:5,y:4};
+ assert.equal(can(host,guest,enemy),true);
+ for(const change of [{dead:true},{hall:{}},{cityInterior:{}},{chapter:'descent'},{x:20},{floor:2}])assert.equal(can({...host,...change},guest,enemy),false);
+ for(const change of [{hall:{}},{hp:0},{floor:2},{x:20}])assert.equal(can(host,{...guest,...change},enemy),false);
+ assert.equal(can({...host,x:2},{...guest,x:7},enemy),true);
+ assert.equal(can({...host,x:1},guest,enemy),false);
+ assert.equal(can(host,{...guest,x:8},enemy),false);
+});
+test('guest physical strikes respect the target defensive stance',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function resolvedStrike('),end=source.indexOf('function bossTurn(',start);
+ const resolve=vm.runInNewContext(source.slice(start,end)+';resolvedStrike');
+ const enemy={sprite:'goblin',armor:2};
+ assert.equal(resolve(12,enemy,'Standard attack',false),10);
+ assert.equal(resolve(12,enemy,'DEFENSIVE STANCE',false),5);
+ assert.equal(resolve(12,enemy,'DEFENSIVE STANCE',true),12);
+ assert.equal(resolve(0,enemy,'DEFENSIVE STANCE',false),0);
+ assert.equal(resolve(1,enemy,'DEFENSIVE STANCE',false),1);
+});
+
+test('rat, llama and goblin have separate reusable attack sprite canvases',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function realisticLlamaArt('),end=source.indexOf('function realisticMireArt(',start);
+ assert.ok(start>=0&&end>start);
+ const cache=new Map(),state={floor:1};
+ let draws=0;
+ const g=new Proxy({}, {get:(o,k)=>k in o?o[k]:()=>{draws++},set:(o,k,v)=>(o[k]=v,true)});
+ const context={state,document:{createElement:()=>({getContext:()=>g})},customEnemyArt:cache,
+  cachedArt:(m,k)=>m.get(k),retainArt:(m,k,c)=>(m.set(k,c),c),
+  creatureAppearance:e=>{e.appearanceSeed??=12345},humanoidAnatomy:()=>({shape:0,accessory:0,side:0})};
+ const api=vm.runInNewContext(source.slice(start,end)+';({realisticRatArt,realisticGoblinArt,realisticLlamaArt})',context);
+ for(const fn of Object.values(api))for(let frame=0;frame<12;frame++){
+  const e={name:'Mob',appearanceSeed:12345},idle=fn(e,frame,false),attack=fn(e,frame,true);
+  assert.notEqual(idle,attack);assert.equal(fn(e,frame,true),attack);
+  assert.equal(idle.width,attack.width);assert.equal(idle.height,attack.height);
+ }
+ assert.ok(draws>0);
+ const e={name:'Mob',appearanceSeed:12345},club=api.realisticGoblinArt(e,0);
+ state.floor=4;assert.notEqual(api.realisticGoblinArt(e,0),club);
+});
+
+test('creature sight respects walls and tracking memory expires by species',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function territoryProfile('),end=source.indexOf('function territoryRival(',start);
+ assert.ok(start>=0&&end>start);
+ const {enemyLineOfSight,enemyTracking}=vm.runInNewContext(source.slice(start,end)+';({enemyLineOfSight,enemyTracking})');
+ const clear=()=>false,wall=(x,y)=>x===2&&y===1,corner=(x,y)=>(x===1&&y===0)||(x===0&&y===1);
+ assert.equal(enemyLineOfSight({x:0,y:1},{x:4,y:1},clear),true);
+ assert.equal(enemyLineOfSight({x:0,y:1},{x:4,y:1},wall),false);
+ assert.equal(enemyLineOfSight({x:4,y:1},{x:0,y:1},wall),false);
+ assert.equal(enemyLineOfSight({x:0,y:0},{x:2,y:2},corner),false);
+ assert.equal(enemyLineOfSight({x:0,y:0},{x:2,y:2},clear),true);
+ for(const [sprite,seconds] of [['dingo',6],['sewer-rat',3],['beetle',2]]){
+  const mob={sprite,x:0,y:1,den:{x:0,y:1}},hero={x:4,y:1};
+  const first=enemyTracking(mob,hero,.1,10,clear);
+  assert.equal(first.left,seconds);assert.equal(first.x,4);
+  const memory=enemyTracking(mob,{x:4,y:2},.5,10,(x,y)=>x===2);
+  assert.equal(memory.x,4);assert.equal(memory.y,1);assert.equal(memory.left,seconds-.5);
+  assert.equal(enemyTracking(mob,hero,seconds,10,wall),null);
+  assert.equal(mob.lastSeen,undefined);
+  enemyTracking(mob,hero,.1,10,clear);mob.lured=1;
+  assert.equal(enemyTracking(mob,hero,.1,10,clear),null);
+ }
+ const guard={sprite:'beetle',x:0,y:1,den:{x:0,y:1}};
+ enemyTracking(guard,{x:3,y:1},.1,10,clear);
+ assert.equal(enemyTracking(guard,{x:10,y:1},.1,10,clear),null);
+});
+
+test('bounded pursuit detours around walls, water and sanctuary doors',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function pursueCrawler('),end=source.indexOf('let enemyOccupancy=',start);
+ const state={x:5,y:2,sanctuaries:[{door:{x:3,y:2}}]},enemy={x:1,y:2};
+ const move=vm.runInNewContext(source.slice(start,end)+';pursueCrawler',{
+  state,W:8,solid:(x,y)=>x<0||x>=8||y<0||y>=6||(x===2&&y===2),
+  sanctuaryAt:()=>false,tile:()=>1,submerged:(x,y)=>x===2&&y===1,step:null,enemyOccupancy:new Map(),entities:[enemy]
+ });
+ move(enemy);assert.equal(enemy.x,1);assert.equal(enemy.y,3);
+ for(let i=0;i<10;i++)move(enemy);
+ assert.equal(Math.abs(enemy.x-state.x)+Math.abs(enemy.y-state.y),1);
+ const lost={x:1,y:4};move(lost,{x:2,y:4});assert.equal(lost.x,2);assert.equal(lost.y,4);
+});
+
+test('death clocks are local, idempotent and not persisted with corpses',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const creatureDeathClocks='),end=source.indexOf('function finalizeEnemyDeaths(',start);
+ const {clocks,mark}=vm.runInNewContext(source.slice(start,end)+';({clocks:creatureDeathClocks,mark:markCreatureDeath})');
+ const e={alive:false,deathAt:900};mark(e,100);assert.equal(clocks.get(e),100);
+ mark(e,500);assert.equal(clocks.get(e),100);
+ assert.equal(e.deathAt,undefined);
+ assert.equal(clocks.get(JSON.parse(JSON.stringify(e))),undefined);
+});
+test('injury and death animation phases remain bounded and respect reduced motion',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const a=source.indexOf('function creatureDeathPhase('),b=source.indexOf('function drawRemains(',a);
+ const c=source.indexOf('function creatureInjuryPose('),d=source.indexOf('function drawCreatureInjury(',c);
+ const {death,pose}=vm.runInNewContext(source.slice(a,b)+source.slice(c,d)+';({death:creatureDeathPhase,pose:creatureInjuryPose})');
+ for(const style of ['beast','spirit','machine','winged','shell','ooze','bones']){
+  const duration=death(style,0).duration;
+  assert.equal(death(style,0).t,0);assert.equal(death(style,duration/2).ease,.5);
+  assert.equal(death(style,duration).t,1);assert.equal(death(style,-1).t,1);
+  assert.equal(death(style,Infinity).t,1);assert.equal(death(style,0,true).t,1);
+ }
+ for(const kind of ['drift','squash','jolt','recoil'])for(let level=0;level<=3;level++)for(const phase of [0,.25,.5,.75,1]){
+  const p=pose(level,phase,kind);assert.ok(p.sx>.9&&p.sx<1.1&&p.sy>.9&&p.sy<1.1);
+  assert.ok(Math.abs(p.rotation)<=.075&&Math.abs(p.x)<=2&&Math.abs(p.y)<=2);
+  const still=pose(level,phase,kind,true);assert.equal(still.sx,1);assert.equal(still.sy,1);
+  assert.equal(still.x+still.y+still.rotation,0);
+ }
+});
+
+test('ordinary and torch vision stop at masonry, but wallglass can reveal beyond it',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const sec=(a,z)=>source.slice(source.indexOf(a),source.indexOf(z,source.indexOf(a)+a.length));
+ const sight=vm.runInNewContext(sec('function enemyLineOfSight(','function enemyTracking(')+sec('function crawlerSight(','function sightOpaque(')+';crawlerSight');
+ const from={x:0,y:0},wall=(x,y)=>x===2,corner=(x,y)=>(x===1&&y===0)||(x===0&&y===1);
+ assert.equal(sight(from,{x:2,y:0},5,false,wall),true);
+ assert.equal(sight(from,{x:3,y:0},5,false,wall),false);
+ assert.equal(sight(from,{x:3,y:0},8,true,wall),true);
+ assert.equal(sight(from,{x:9,y:0},8,true,wall),false);
+ assert.equal(sight(from,{x:2,y:2},5,false,corner),false);
+ assert.equal(sight(from,{x:6,y:0},7,false,wall),false);
+});
+test('three and four tile corridors connect every generated room center across all 18 floors',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const sec=(a,z)=>source.slice(source.indexOf(a),source.indexOf(z,source.indexOf(a)+a.length));
+ const bands=sec('function corridorWidth(','function generate(');
+ const {corridorWidth,carveCorridorBand}=vm.runInNewContext(bands+';({corridorWidth,carveCorridorBand})');
+ for(const wide of [0,1])for(const horizontal of [false,true])for(let x=2;x<10;x++){
+  const cells=[],width=corridorWidth(wide);
+  carveCorridorBand((a,b)=>cells.push([a,b]),x,5,width,horizontal);
+  assert.equal(cells.length,wide?4:3);assert.equal(new Set(cells.map(p=>p.join(','))).size,width);
+  assert.ok(cells.every(p=>horizontal?p[0]===x:p[1]===5));assert.ok(cells.some(p=>p[0]===x&&p[1]===5));
+ }
+ const generate=vm.runInNewContext('(function(floor,layoutVersion){'+source.split('\n').find(x=>x.startsWith('function rng('))+'\n'+sec('function variedRoomSpec(','function survivalEquipmentChance(')+bands+
+ 'const depth=floor-1,W=Math.ceil(2*(118-depth*4)*Math.SQRT2),H=Math.ceil(2*(80-depth*2)*Math.SQRT2),state={floor},tiles=Array.from({length:H},()=>Array(W).fill(0)),r=rng((floor*982451653+0xdecafbad)>>>0);'+sec('const layoutProfiles=[','state.regions=regionSelection')+';return {tiles,rooms,W,H,limit}})');
+ for(let floor=1;floor<=18;floor++){
+  const {tiles,rooms,W,H,limit}=generate(floor,4),start=rooms[0],queue=[[start.cx,start.cy]],visited=new Set([start.cy*W+start.cx]);
+  for(let i=0;i<queue.length;i++){const [x,y]=queue[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy,k=b*W+a;if(tiles[b]?.[a]===1&&!visited.has(k)){visited.add(k);queue.push([a,b])}}}
+  assert.ok(rooms.every(q=>visited.has(q.cy*W+q.cx)));
+  assert.ok(tiles[0].every(t=>t===0)&&tiles[H-1].every(t=>t===0));assert.ok(tiles.every(row=>row[0]===0&&row[limit-1]===0));
+ }
+});
+
+test('single masonry corner occludes diagonal combat and ordinary vision in both directions',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const sec=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)+a.length));
+ const {enemyLineOfSight,crawlerSight}=vm.runInNewContext(sec('function enemyLineOfSight(','function enemyTracking(')+sec('function crawlerSight(','function sightOpaque(')+';({enemyLineOfSight,crawlerSight})');
+ const a={x:0,y:0},b={x:2,y:2},wall=(x,y)=>x===1&&y===0;
+ for(const [from,to] of [[a,b],[b,a]]){
+  assert.equal(enemyLineOfSight(from,to,wall),false);
+  assert.equal(crawlerSight(from,to,5,false,wall),false);
+  assert.equal(crawlerSight(from,to,5,true,wall),true);
+ }
+});
+test('wallglass sight rejects invalid coordinates before cache lookup',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('let sightCache=new Map()'),end=source.indexOf('function reveal(',start);
+ const context={state:{chapter:'mine',x:0,y:0,wallglassSteps:24},tiles:[[1,1],[1,1]],W:2,H:2,performance:{now:()=>0},mapRevealRevision:0,crawlerSight:()=>true,sightOpaque:()=>false};
+ const sight=vm.runInNewContext(source.slice(start,end)+';fieldSight',context);
+ assert.equal(sight(1,0),true);
+ for(const [x,y] of [[-1,1],[2,0],[0,-1],[0,2],[.5,0]])assert.equal(sight(x,y),false);
+});

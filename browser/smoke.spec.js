@@ -113,7 +113,8 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
  await page.locator('#surfaceEnter').click();
- await page.locator('#descentContinue').click();
+ // The revised threshold enters the playable stairwell directly, without the retired cutscene button.
+ await expect(page.locator('#descentContinue')).toHaveCount(0);
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
  await page.keyboard.down('ArrowDown');
  try{await expect.poll(async()=>!!(await saved()).hall,{timeout:30000}).toBe(true)}finally{await page.keyboard.up('ArrowDown')}
@@ -346,6 +347,7 @@ test('regular combat offers Run away and saves the cleared encounter', async ({p
 });
 
 test('guardian battle controls, victory and corpse loot',async({page})=>{
+ test.setTimeout(90000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
@@ -368,7 +370,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel')).toBeVisible();
  await expect(page.getByRole('button',{name:'Run away'})).toHaveCount(0);
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
- await page.locator('[data-boss="attack"]').click();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="kick"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="stomp"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="attack"]')).toHaveCount(0);
+ await page.locator('[data-boss="punch"]').click();
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('.resolved-hit.enemy-hit')).toBeVisible();
  const battleSave=()=>page.evaluate(()=>{const o=JSON.parse(localStorage.getItem('dck-final-save-v1'));return {turn:o.encounter?.turn,enemyHp:o.entities[0].hp,hp:o.state.hp,gold:o.state.gold}});
@@ -379,12 +385,16 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
  await expect(page.locator('#bossbar')).not.toHaveClass(/hidden/);
  expect(await battleSave()).toEqual(beforeReload);
- await expect(page.locator('[data-boss="attack"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 
  for(let i=0;i<3;i++){
   if(await page.locator('#bossDone').isVisible())break;
-  await page.locator('[data-boss="attack"]').click();
-  await expect.poll(async()=>await page.locator('#bossDone').isVisible()||await page.locator('[data-boss="attack"]').isEnabled()).toBe(true);
+  await page.locator('[data-boss="punch"]').click();
+  await expect.poll(async()=>{
+   if(await page.locator('#bossDone').isVisible())return true;
+   const punch=page.locator('[data-boss="punch"]');
+   return await punch.isVisible()&&await punch.isEnabled();
+  },{timeout:15000,message:'A resolved guardian turn must restore attack controls or show victory'}).toBe(true);
  }
  await expect(page.locator('#bossDone')).toBeVisible();
  await page.locator('#bossDone').click();
@@ -509,7 +519,7 @@ test('combat death can be revived after reload on the same floor', async ({page}
   enemy: {name: 'Test sentry', hp: 100, max: 100, atk: 60}
  });
  await page.keyboard.press('Space');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  const title = page.getByRole('heading', {name: 'The dungeon claims you'});
  await expect(title).toBeVisible();
  expect((await readRunEndingSave(page)).state).toMatchObject({floor: 2, dead: true, hp: 0});
@@ -543,7 +553,7 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
  expect((await readRunEndingSave(page)).state.campaignWon).toBeFalsy();
 
  await page.keyboard.press('ArrowRight');
- await page.locator('[data-boss="attack"]').click();
+ await page.locator('[data-boss="punch"]').click();
  await page.locator('#bossDone').click();
  await page.keyboard.press('ArrowLeft');
  await expect(page.getByRole('heading', {name: 'Seattle hears the last bell'})).toBeVisible();
@@ -709,4 +719,248 @@ test('private party reload preserves identity, loot and combat receipts through 
   await Promise.allSettled(contexts.map(context => context.close()));
   relay.kill();
  }
+});
+
+
+test('safe-room wardrobe preserves identity and persists conditional enchantments',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8000/');
+ await page.locator('[name=crawlerName]').fill('Wardrobe Tester');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await page.addInitScript(()=>{
+  const fixture=sessionStorage.getItem('dck-wardrobe-fixture');
+  if(fixture){localStorage.setItem('dck-final-save-v1',fixture);sessionStorage.removeItem('dck-wardrobe-fixture')}
+ });
+ await page.evaluate(()=>{
+  const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  const guild={x:11,y:10,door:{x:11,y:8},room:{x:9,y:9,w:5,h:4}};
+  Object.assign(save.state,{floor:1,chapter:'mine',guildTrained:true,rowanIntroduced:true,x:11,y:10,collapseLeft:850,arena:null,safe:null,hall:{index:0,x:6,y:7,wing:'storage',returnX:11,returnY:7},sanctuaries:[guild],scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1,equipment:{},inventory:[{id:'odd-underwear',qty:1},{id:'odd-toe-ring',qty:1}]});
+  Object.assign(save.state.character,{shirt:'Jacket',pants:'Trousers',shoes:'Boots'});
+  save.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
+  save.seen=save.tiles.map(row=>row.map(()=>true));save.entities=[];save.encounter=null;
+  sessionStorage.setItem('dck-wardrobe-fixture',JSON.stringify(save));
+ });
+ await page.reload();
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const before=await read();
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="equipped"]').click();
+ await page.locator('#bagWardrobe').click();
+ await expect(page.getByRole('heading',{name:'Safe-room wardrobe'})).toBeVisible();
+ for(const key of ['crawlerName','race','skin','gender','hair'])await expect(page.locator('#creator [name='+key+']')).toBeDisabled();
+ await expect(page.locator('#wardrobeEffects')).toContainText('Toe ring: Inactive');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: Inactive');
+ await page.locator('#creator [name=shirt]').selectOption({label:'None'});
+ await page.locator('#creator [name=pants]').selectOption({label:'Underwear'});
+ await page.locator('#creator [name=shoes]').selectOption({label:'Barefoot'});
+ await expect(page.locator('#wardrobeEffects')).toContainText('Toe ring: ACTIVE');
+ await expect(page.locator('#wardrobeEffects')).toContainText('Underwear shield: ACTIVE');
+ await page.getByRole('button',{name:'Save clothing'}).click();
+ await expect.poll(async()=>(await read()).character.pants).toBe('Underwear');
+ const after=await read();
+ for(const key of ['name','race','skin','gender','hair'])expect(after.character[key]).toEqual(before.character[key]);
+ expect(after.character).toMatchObject({shirt:'None',pants:'Underwear',shoes:'Barefoot'});
+ // Clothing milestones legitimately grant two Bronze boxes; verify no existing stack is changed.
+ const original=after.inventory.filter(i=>before.inventory.some(b=>b.id===i.id));
+ expect(original).toEqual(before.inventory);
+ expect(after.inventory.filter(i=>!before.inventory.some(b=>b.id===i.id))).toEqual([expect.objectContaining({id:'box-Bronze',qty:2})]);
+ expect(after.achievements).toEqual(expect.arrayContaining(['Underwear Is Not Armor','No Shoes, No Service, No Survival Instinct']));
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.reload();
+ expect((await read()).character).toEqual(after.character);
+ expect((await read()).inventory).toEqual(after.inventory);
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="equipped"]').click();
+ await expect(page.getByText(/Toe ring: ACTIVE/)).toBeVisible();
+ await expect(page.getByText(/Underwear shield: ACTIVE/)).toBeVisible();
+ expect(errors).toEqual([]);
+});
+
+
+test('field backpack and nested inspection are interrupted by an enemy encounter without consuming items',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,retreatGrace:9,inventory:[{id:'tonic',name:'Health potion',qty:2}],equipment:{},achievements:['Management Has Been Terminated','Getting stronger','Scavenger']},
+  enemy:{name:'Backpack ambusher',x:6,y:5,hp:100,max:100,atk:4,cool:0}
+ });
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="general"]').click();
+ await expect(page.locator('.bag-layout')).toContainText('Enemies can attack');
+ await page.locator('.bag-slot[data-slot]').first().click();
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await expect(page.locator('.duel')).toBeVisible({timeout:25000});
+ await expect(page.locator('#inspectScreen')).toBeHidden();
+ await expect(page.locator('.bag-layout')).toHaveCount(0);
+ await expect(page.locator('.duel h2')).toHaveText('Backpack ambusher');
+ const save=await readRunEndingSave(page);
+ expect(save.state.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);
+ expect(save.encounter).not.toBeNull();
+ expect(errors).toEqual([]);
+});
+
+test('sanctuary backpack remains protected from nearby enemies',async({page})=>{
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,sanctuaries:[{x:5,y:5,room:{x:4,y:4,w:2,h:3},door:{x:4,y:5}}],inventory:[{id:'tonic',name:'Health potion',qty:2}],equipment:{}},
+  enemy:{name:'Outside sentry',x:6,y:5,hp:100,max:100,atk:4,cool:0}
+ });
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
+ await page.waitForTimeout(2200);
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(page.locator('.duel')).toHaveCount(0);
+ const save=await readRunEndingSave(page);
+ expect(save.state.hp).toBe(100);
+ expect(save.encounter).toBeNull();
+ expect(save.state.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);
+});
+
+
+test('weapon switching changes available physical attacks and persists across reload',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,retreatGrace:35,power:10,armor:0,equipment:{},inventory:[{id:'dock-knife-1',name:'Dock knife',slot:'weapon',look:'knife',rank:1,mods:{power:3},qty:1},{id:'odd-toe-ring',name:'Toe ring',qty:1}],achievements:['Management Has Been Terminated','Getting stronger','Scavenger']},
+  enemy:{name:'Weapon practice sentry',x:7,y:5,hp:150,max:150,atk:1,cool:0}
+ });
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="equipped"]').click();
+ await page.locator('[data-gear="weapon"]').click();
+ await page.getByRole('button',{name:'Dock knife'}).click();
+ await expect(page.locator('#inspectAction')).toHaveText('Equip');
+ await page.locator('#inspectAction').click();
+ await expect.poll(async()=>(await readRunEndingSave(page)).state.equipment.weapon).toBe('dock-knife-1');
+ await page.locator('[data-bag-section="equipped"]').click();
+ await expect(page.locator('[data-gear="weapon"]')).toContainText('Dock knife');
+ await page.locator('[data-gear="weapon"]').click();
+ await expect(page.locator('#inspectAction')).toHaveText('Unequip');
+ await page.locator('#inspectAction').click();
+ await expect.poll(async()=>!!(await readRunEndingSave(page)).state.equipment.weapon).toBe(false);
+ await page.locator('[data-bag-section="equipped"]').click();
+ await expect(page.locator('[data-gear="weapon"]')).toContainText('Unarmed');
+ await page.locator('[data-gear="weapon"]').click();
+ await page.getByRole('button',{name:'Dock knife'}).click();
+ await page.locator('#inspectAction').click();
+ await expect.poll(async()=>(await readRunEndingSave(page)).state.equipment.weapon).toBe('dock-knife-1');
+ await page.reload();
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('dock-knife-1');
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel')).toBeVisible({timeout:15000});
+ for(const move of ['stab','cut'])await expect(page.locator('[data-boss="'+move+'"]')).toBeEnabled();
+ for(const move of ['punch','kick','stomp'])await expect(page.locator('[data-boss="'+move+'"]')).toHaveCount(0);
+ const before=(await readRunEndingSave(page)).entities[0].hp;
+ await page.locator('[data-boss="stab"]').click();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2',{timeout:15000});
+ expect((await readRunEndingSave(page)).entities[0].hp).toBeLessThan(before);
+ await page.reload();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+ await expect(page.locator('[data-boss="stab"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="kick"]')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+
+test('kick-only toe ring and one-use underwear shield resolve actual combat turns',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,retreatGrace:25,power:10,armor:0,equipment:{},inventory:[{id:'odd-toe-ring',name:'Toe ring',qty:1},{id:'odd-underwear',name:'Underwear shield',qty:1}],achievements:['Management Has Been Terminated','Getting stronger','Scavenger','Underwear Is Not Armor','No Shoes, No Service, No Survival Instinct']},
+  enemy:{name:'Enchantment practice sentry',x:7,y:5,hp:150,max:150,atk:10,armor:0,cool:0}
+ });
+ // Set a controlled clothing fixture and a deterministic damage roll.
+ await page.evaluate(()=>{
+  const o=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+  Object.assign(o.state.character,{shirt:'None',pants:'Underwear',shoes:'Barefoot'});
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(o));
+ });
+ await page.reload();
+ await page.evaluate(()=>{Math.random=()=>.4});
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel')).toBeVisible({timeout:15000});
+ const before=await readRunEndingSave(page),base=before.state.power+2;
+ await page.locator('[data-boss="punch"]').click();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2',{timeout:15000});
+ const first=await readRunEndingSave(page);
+ expect(before.entities[0].hp-first.entities[0].hp).toBe(base);
+ expect(before.state.hp-first.state.hp).toBe(2);
+ expect(first.encounter.underwearShieldUsed).toBe(true);
+ await expect(page.locator('.duel')).toContainText('Questionable Protection absorbed 8 damage');
+ await page.reload();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+ await page.evaluate(()=>{Math.random=()=>.4});
+ await page.locator('[data-boss="kick"]').click();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 3',{timeout:15000});
+ const second=await readRunEndingSave(page);
+ expect(first.entities[0].hp-second.entities[0].hp).toBe(Math.round(base*1.15)+3);
+ expect(first.state.hp-second.state.hp).toBe(10);
+ expect(second.encounter.underwearShieldUsed).toBe(true);
+ await expect(page.locator('.duel')).not.toContainText('Questionable Protection absorbed');
+ expect(errors).toEqual([]);
+});
+
+
+test('Bronze boxes reveal distinct situational loot with activation instructions',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:2,player:{collapseLeft:850,sanctuaries:[{x:5,y:5,room:{x:4,y:4,w:2,h:3},door:{x:4,y:5}}],inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:2}],equipment:{}}
+ });
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#packBtn').click();
+ await page.locator('[data-bag-section="boxes"]').click();
+ const expected=[['Underwear of Questionable Protection','once per encounter','odd-underwear'],['Toe Ring of Brutality','No bonus to punches or stomps','odd-toe-ring']];
+ for(const [name,description,id] of expected){
+  await page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'}).click();
+  await expect(page.locator('#inspectAction')).toHaveText('Open');
+  await page.evaluate(()=>{Math.random=()=>.1});
+  await page.locator('#inspectAction').click();
+  await expect(page.locator('.box-reveal h3')).toHaveText(name);
+  await expect(page.locator('.box-reveal')).toContainText(description);
+  expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id===id)?.qty).toBe(1);
+  await page.locator('#rewardDone').click();
+ }
+ const saved=await readRunEndingSave(page);
+ expect(saved.state.inventory.find(i=>i.id==='box-Bronze')?.qty||0).toBe(0);
+ await page.reload();
+ const restored=await readRunEndingSave(page);
+ for(const [, ,id] of expected)expect(restored.state.inventory.find(i=>i.id===id)?.qty).toBe(1);
+ expect(errors).toEqual([]);
+});
+
+test('first floor unarmed victory leaves a recoverable knife and tonic in the corpse',async({page})=>{
+ test.setTimeout(90000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await startRunEndingFixture(page,{
+  floor:1,player:{collapseLeft:850,retreatGrace:25,power:10,armor:0,hp:100,maxHp:100,kills:0,firstFloorRecoveryAwarded:false,equipment:{},inventory:[],achievements:['Management Has Been Terminated','Getting stronger','Scavenger','First blood','Local Pest Control']},
+  enemy:{name:'Sewer rat',sprite:'sewer-rat',x:6,y:5,hp:23,max:23,atk:8,armor:0,small:true,cool:0,contents:[{id:'gold',qty:5}]}
+ });
+ await page.evaluate(()=>{Math.random=()=>.4});
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel')).toBeVisible();
+ await page.locator('[data-boss="punch"]').click();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2',{timeout:15000});
+ const first=await readRunEndingSave(page);
+ expect(first.state.hp).toBeLessThan(100);
+ expect(first.entities[0].hp).toBeGreaterThan(0);
+ expect(first.state.equipment.weapon).toBeFalsy();
+ await page.locator('[data-boss="punch"]').click();
+ await expect.poll(async()=>(await readRunEndingSave(page)).entities[0].alive,{timeout:15000}).toBe(false);
+ const victory=await readRunEndingSave(page);
+ expect(victory.state.firstFloorRecoveryAwarded).toBe(true);
+ expect(victory.entities[0].contents).toEqual(expect.arrayContaining([expect.objectContaining({id:'dock-knife-1',qty:1}),expect.objectContaining({id:'tonic',qty:1})]));
+ expect(victory.state.inventory.some(i=>i.id==='dock-knife-1')).toBe(false);
+ for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await page.locator('[data-action="loot"]').click();
+ await expect(page.locator('#takeAll')).toBeVisible();
+ await page.locator('#takeAll').click();
+ const recovered=await readRunEndingSave(page);
+ expect(recovered.state.inventory).toEqual(expect.arrayContaining([expect.objectContaining({id:'dock-knife-1',qty:1,slot:'weapon'}),expect.objectContaining({id:'tonic',qty:1})]));
+ expect(recovered.entities[0].looted).toBe(true);
+ expect(errors).toEqual([]);
 });
