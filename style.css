@@ -293,3 +293,10 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 #expandedMapDialog{box-sizing:border-box;width:min(96vw,1100px);max-width:none;max-height:96dvh;margin:auto;padding:12px;background:#0b1117;color:#eee4ce;border:1px solid #a99165;overflow:auto}#expandedMapDialog::backdrop{background:#030609cc}#expandedMapDialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}#expandedMapDialog h2{margin:0;font-size:clamp(16px,3vw,24px)}#expandedMapClose{min-height:44px;padding:8px 14px}#expandedMap{display:block;width:100%;height:min(72dvh,calc(96vw * .75));object-fit:contain;image-rendering:pixelated;background:#070b0f;margin:8px 0}#expandedMapDialog p,#expandedMapDialog small{font-size:12px;line-height:1.4;margin:4px 0}
 
 .bar.stamina{background:#25332e}.bar.stamina i{background:linear-gradient(90deg,#407d60,#88c99b)}.stamina-stat{color:#bce5c9}
+
+/* Shared incoming loot tables: fit mobile portrait and landscape without horizontal scrolling. */
+.loot-comparison{width:100%;min-width:0;overflow-wrap:anywhere;margin:10px 0}
+.loot-comparison table{width:100%;table-layout:fixed;border-collapse:collapse;font:12px/1.35 system-ui;color:#e3e6e1}
+.loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
+.loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
