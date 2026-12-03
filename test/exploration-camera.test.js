@@ -253,3 +253,33 @@ test('sanctuary minimaps represent the active wing, service tiles, and actual ex
   assert.equal(calls.at(-1)[0],'#eeeeee');
  }
 });
+
+
+test('new sanctuary partitions preserve legacy geometry and keep every service reachable',()=>{
+ const start=source.indexOf('const sanctuaryWings='),end=source.indexOf('function switchSanctuaryWing(',start);
+ assert.ok(start>=0&&end>start);
+ const api=vm.runInNewContext(source.slice(start,end)+';({sanctuaryWings,sanctuaryWingLayout,paintSanctuaryPartition})');
+ for(const [kind,base] of Object.entries(api.sanctuaryWings)){
+  const signatures=new Set();
+  for(let variant=0;variant<=3;variant++){
+   const wing=api.sanctuaryWingLayout(kind,variant),blocked=new Set(wing.furniture.map(p=>p.join('/')));
+   if(variant===0)assert.equal(JSON.stringify(wing.furniture),JSON.stringify(base.furniture));
+   else assert.ok(wing.partitions.length>0);
+   signatures.add(JSON.stringify(wing.furniture));
+   const queue=[[6,7]],visited=new Set(['6/7']);
+   for(let i=0;i<queue.length;i++){const [x,y]=queue[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const a=x+dx,b=y+dy,k=a+'/'+b;
+    if(a<1||a>11||b<2||b>7||blocked.has(k)||visited.has(k))continue;
+    visited.add(k);queue.push([a,b]);
+   }}
+   assert.equal(visited.size,66-blocked.size,kind+'/'+variant);
+   for(const s of wing.stations)assert.ok(queue.some(([x,y])=>Math.hypot(x-s.x,y-s.y)<=1.6),kind+'/'+variant+'/'+s.kind);
+   assert.ok(!blocked.has('6/7')&&!blocked.has('6/8'));
+   for(const [x,y] of wing.partitions){
+    let calls=0;api.paintSanctuaryPartition({fillRect(a,b,w,h){assert.ok(w>0&&h>0);calls++}},x,y,kind);assert.ok(calls>=6);
+   }
+  }
+  assert.equal(signatures.size,4);
+ }
+ assert.equal(api.sanctuaryWingLayout('missing',1),null);
+});
