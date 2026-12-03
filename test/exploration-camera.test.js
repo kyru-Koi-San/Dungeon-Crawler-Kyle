@@ -283,3 +283,30 @@ test('new sanctuary partitions preserve legacy geometry and keep every service r
  }
  assert.equal(api.sanctuaryWingLayout('missing',1),null);
 });
+
+
+test('neutral held joystick suppresses keyboard and movement stays cardinal',()=>{
+ assert.deepEqual(Array.from(movementVector(0,0,{d:true},true)),[0,0]);
+ assert.deepEqual(Array.from(movementVector(0,0,{d:true},false)),[1,0]);
+ assert.deepEqual(Array.from(movementVector(1,1,{},true)),[1,0]);
+ assert.deepEqual(Array.from(movementVector(-.2,.8,{},true)),[0,1]);
+});
+test('reversing a walking step preserves interpolated position and toggles commitment',()=>{
+ const start=source.indexOf('function reverseWalkStep('),end=source.indexOf('function resetFollowerTrail(',start);
+ assert.ok(start>=0&&end>start);
+ const reverse=vm.runInNewContext(source.slice(start,end)+';reverseWalkStep');
+ const point=(m,now)=>{const p=Math.max(0,Math.min(1,(now-m.start)/m.duration));return [m.x+(m.nx-m.x)*p,m.y+(m.ny-m.y)*p]};
+ for(const duration of [160,275,340])for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])for(const frac of [.05,.3,.75,.95]){
+  const m={x:5,y:5,nx:5+dx,ny:5+dy,start:100,duration},now=100+duration*frac;
+  const before=point(m,now);
+  assert.equal(reverse(m,dx,dy,now),false);
+  assert.equal(reverse(m,-dx,-dy,now),true);
+  assert.equal(m.returning,true);assert.equal(m.nx,5);assert.equal(m.ny,5);
+  assert.ok(point(m,now).every((v,i)=>Math.abs(v-before[i])<1e-8));
+  const later=now+duration*frac*.5,mid=point(m,later);
+  assert.equal(reverse(m,dx,dy,later),true);
+  assert.equal(m.returning,false);assert.equal(m.nx,5+dx);assert.equal(m.ny,5+dy);
+  assert.ok(point(m,later).every((v,i)=>Math.abs(v-mid[i])<1e-8));
+ }
+ assert.equal(reverse(null,1,0,0),false);
+});
