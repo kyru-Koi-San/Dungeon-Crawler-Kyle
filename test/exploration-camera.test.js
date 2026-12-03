@@ -410,3 +410,28 @@ test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>
  const reloaded=JSON.parse(JSON.stringify(q));assert.equal(stageSanctuaryArrivals(reloaded,h,run,roster,open),0);
  assert.equal(reloaded.residents[0].trust,3);
 });
+
+
+test('original destruction cues and descent composition have bounded audio envelopes',()=>{
+ const music=fs.readFileSync('music.js','utf8');
+ const end=music.indexOf('window.startDungeonAudio');
+ const {disasterSoundPlan,descentMusicCell}=vm.runInNewContext(music.slice(0,end)+';({disasterSoundPlan,descentMusicCell})');
+ for(const kind of ['collapse','aftershock','stair']){
+  const plan=disasterSoundPlan(kind);assert.ok(plan.length>=2&&plan.length<=8);
+  for(const [type,delay,length,from,to,volume] of plan){
+   assert.ok(['rumble','crash','glass','debris','siren'].includes(type));
+   assert.ok(delay>=0&&length>0&&delay+length<=4);
+   assert.ok(from>0&&to>0&&volume>0&&volume<=.2);
+  }
+ }
+ assert.equal(disasterSoundPlan('unknown').length,0);
+ assert.ok(disasterSoundPlan('collapse').some(n=>n[0]==='siren'));
+ const signatures=new Set();
+ for(let p=0;p<24;p++){
+  const c=descentMusicCell(p);assert.equal(c.beat,.52);
+  assert.ok(c.notes.length<=3);
+  for(const [pitch,length,volume,type,offset] of c.notes){assert.ok(pitch>=20&&pitch<=84&&length>0&&volume>0&&volume<=.1&&offset>=0&&offset<.52);assert.ok(['triangle','sine'].includes(type));}
+  signatures.add(JSON.stringify(c.notes));assert.deepEqual(c,descentMusicCell(p+24));
+ }
+ assert.ok(signatures.size>=12);
+});
