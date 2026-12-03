@@ -881,9 +881,10 @@ test('wallglass reveals live markers without bypassing masonry and expires after
  // Spend one walking step, reload, and verify the remaining duration and marker.
  await page.keyboard.press('ArrowLeft');
  await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
- await expect.poll(async () => (await saved()).state).toMatchObject({x: 4, y: 5, wallglassSteps: 23});
+ // Field movement saves periodically; actual reload checkpoints via pagehide.
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect(hud).toContainText('WALLGLASS · 23 steps remaining');
+ await expect.poll(async () => (await saved()).state).toMatchObject({x: 4, y: 5, wallglassSteps: 23});
  await expect.poll(marker).toEqual(red);
  expect((await saved()).state.inventory.find(item => item.id === 'wallglass').qty).toBe(1);
 
@@ -893,6 +894,9 @@ test('wallglass reveals live markers without bypassing masonry and expires after
   if (remaining > 0) await expect(hud).toContainText('WALLGLASS · ' + remaining + ' steps remaining');
   else await expect(hud).not.toContainText('WALLGLASS');
  }
+ await expect.poll(marker).not.toEqual(red);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(hud).not.toContainText('WALLGLASS');
  await expect.poll(marker).not.toEqual(red);
  await expect.poll(async () => (await saved()).state.wallglassSteps).toBe(0);
  expect((await saved()).seen[5][7]).toBe(true);
