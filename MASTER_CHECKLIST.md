@@ -9,6 +9,20 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
+## Build roadmap and ownership
+
+The integration lead maintains this roadmap and the candidate branch. Feature owners use focused branches and record the checklist IDs and test evidence with their PRs. Coordinate edits to shared runtime files through the integration lead.
+
+| Build | Gameplay owner | World and presentation owner | iPhone playtest |
+| --- | --- | --- | --- |
+| **0.48.7: Exploration and safe rooms** | Run, jump, stamina, noise-driven pursuit, sanctuary protection and resident arrival timing (04.03–04.04, 04.08, 06.12, 10.06, 10.08). | Expandable map, readable explored paths, wall occlusion and Wallglass, sanctuary rooms and visuals (09.07–09.09, 10.03, 23.02). | From a floor-one test save, open and close the map, revisit an explored path, run and jump, watch stamina drain and recover, lead a pursuer to a sanctuary, then reload and check discovery and room state. |
+| **Seattle opening and audio** | Surface-to-stair transition, save continuity and mobile audio controls. | Seattle landmarks and collapse presentation, destruction sound, stair-descent music and captioned game-show commentary (01, 03, 14, 21, 23). | Start a fresh run and walk from the Seattle street to Rowan’s guild. Check sound, mute and captions. |
+| **Survival and enemy variety** | Early difficulty, weapon and unarmed moves, loot and inventory ambushes, enemies and guardian encounters (05–07, 16–17). | Distinct creature silhouettes, attack animations, effects and readable guardian warnings (03, 06–07). | Earn first gear, try a conditional item and use a supplied checkpoint to fight the Floor 3 guardian. |
+| **Campaign chapters** | Guild choices, objectives, floor progression, crafting, vehicles, companions, and economy (08, 11–13, 15, 18–20, 22). | Floor identity, cities, recap presentation and dialogue (08–09, 12–14, 22). | Use a chapter checkpoint to verify objectives, rewards, recap timing, descent gates and reload. Ship chapters as Floors 4–6, 7–12, and 13–18. |
+| **Private co-op and release readiness** | Hosted party flow, shared combat and loot, reconnect, save handling and load testing (24–25). | Mobile party UX and performance review on hardware (23–25). | Invite a friend, clear a fight, reconnect and verify shared progress. Check Home Screen and offline launch. |
+
+For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
+
 ## Candidate counts (0.48.7 development)
 - 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 25
