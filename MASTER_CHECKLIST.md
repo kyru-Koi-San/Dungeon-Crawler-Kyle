@@ -10,9 +10,9 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - This is a public repository: do not record personal or secret information.
 
 ## Candidate counts (0.48.7 development)
-- 🔵 Implemented — verification outstanding: 77
+- 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 8
+- ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 21
 - Verified with recorded evidence: 30
 - Total tracked requirements: 161
@@ -125,7 +125,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
-- [ ] 10.08 ⚪ Pending / not confirmed — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
+- [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -522,3 +522,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 16.06 / 17.08 verified for solo play. On `aad7b69`, [mobile CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47059449193) passed 48/48 on iPhone WebKit and Pixel 7 Chromium. The browser cases cover odd reward reveal, clothing-dependent activation and reload, a field ambush that closes item inspection without consuming the tonic, and protection inside a physical sanctuary. Four focused Node tests passed for reward odds, kick-only damage, one-use shield absorption and preservation through reload, and cancellation of stale inventory actions. Hosted co-op is tracked separately.
 - 06.11 / 09.07 browser test reliability: The Floor 1 fixture now guarantees a second nearby tonic source and verifies that Take all transfers the exact contents of every opened container, including any additional randomized cache. The Wallglass expiry test sends each discrete keydown and keyup within one browser task so slow input dispatch cannot hold a direction over a second movement frame. It still checks every charge, reload persistence and wall restrictions. Both scenarios passed twice on each mobile profile (8/8 locally). These test changes apply to the development branch only. Hosted co-op geometry for 09.07 remains open.
 - 01.07 verified on development commit `94c100d`: [mobile browser CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47060830382) passed 48/48 across iPhone WebKit and Pixel 7 Chromium. The surface-to-guild scenario checks player-controlled entry, the stairwell's blocking sidewall, travel across all three flights, an exact mid-flight save and reload, the bottom landing and seamless entry into Rowan's guild. The focused `descent tread animation is bounded and landings use ordinary movement` Node case passed independently and covers stair-step lift, planted landings and bounded interpolation. This evidence verifies the automated mobile-browser scope; physical iPhone acceptance remains under 25.05.
+
+- 10.08: `bb11181` stages new resident arrivals after induction, beginning at 180 elapsed floor seconds on floor 1, 90 on subsequent floors, then staggered by roster index and sanctuary index. No arrivals in the entrance tutorial or final two minutes. Saved resident relationships and recruitment retained; spawn avoids furniture, crawler and pending step; arrival state persisted. Added warm sconces, timber trim, and entry mat to sanctuary wings without collision changes. `1367097` adds exact-source tests for timing, occupied tiles, repeat/reload and legacy relationship preservation. Timing and decorative choices provisional; new CI, actual visual/mobile acceptance and shared guest arrival behavior pending. Previous `aad7b69` Node and mobile 48/48 passed. No production deployment.
