@@ -390,3 +390,40 @@ test('wallglass sight rejects invalid coordinates before cache lookup',()=>{
  assert.equal(sight(1,0),true);
  for(const [x,y] of [[-1,1],[2,0],[0,-1],[0,2],[.5,0]])assert.equal(sight(x,y),false);
 });
+
+
+test('field interaction prompts respect masonry even when Wallglass is active',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const section=(a,b)=>{const start=source.indexOf(a),end=source.indexOf(b,start);assert.ok(start>=0&&end>start);return source.slice(start,end)};
+ const state={chapter:'mine',floor:1,x:5,y:5,wallglassSteps:24};
+ const entities=[],blocked=new Set(['6/5','6/4']);
+ const context={state,entities,window:{DCKNet:{inRoom:true}},tile:()=>1,
+  recruitedCrawlers:()=>[],activeCourier:()=>null,courierHideout:()=>null,
+  animalNames:{cat:'Cat'},sanctuaryAt:()=>false,inArena:()=>false,
+  sightOpaque:(x,y)=>blocked.has(x+'/'+y)};
+ const target=vm.runInNewContext(
+  section('function enemyLineOfSight(','function enemyTracking(')+
+  section('function crawlerSight(','function sightOpaque(')+
+  section('function crawlerLineClear(','let sightCache=')+
+  section('function near(','function relayName(')+
+  section('function interactionTarget(','function interact(')+';interactionTarget',context);
+ state.wildAnimal={x:6,y:4,species:'cat'};
+ assert.equal(target(),undefined);
+ blocked.clear();assert.equal(target().kind,'animal');
+ delete state.wildAnimal;blocked.add('6/5');
+ state.scenery=[{x:6,y:6,art:3}];
+ assert.equal(target(),undefined);
+ blocked.clear();assert.equal(target().kind,'site');
+ delete state.scenery;
+ entities.push({type:'enemy',alive:true,x:7,y:5});
+ blocked.add('6/5');assert.equal(target(),undefined);
+ blocked.clear();assert.equal(target().kind,'combat');
+ entities[0].passiveGrub=true;assert.equal(target(),undefined);
+ entities[0].passiveGrub=false;entities[0].boss=true;state.arena={};
+ assert.equal(target(),undefined);
+ delete state.arena;assert.equal(target().kind,'combat');
+ state.chapter='surface';
+ // Surface interaction logic is separate; the combat prompt must not appear there.
+ context.availableSurfaceEvidence=()=>[];context.surfaceEncounters=()=>[];
+ assert.equal(target(),undefined);
+});
