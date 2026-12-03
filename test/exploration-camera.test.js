@@ -381,3 +381,32 @@ test('running noise travels around open corners, not through sealed walls or to 
  const sealed=runningNoiseDistances(2,2,10,(x,y)=>x>=0&&x<3&&y>=0&&y<9);
  assert.equal(hearRunningNoise(enemy,origin,sealed),false);
 });
+
+
+test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>{
+ const a=source.indexOf('function sanctuaryResidentSpawn('),b=source.indexOf('function sanctuaryResidents(',a);
+ assert.ok(a>=0&&b>a);
+ const context={residentDestination:(p,seconds)=>seconds<=120?'departed':p.rooms[0]};
+ const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
+ const roster=Array.from({length:5},(_,i)=>({name:'Resident '+i,rooms:['dorm']}));
+ const run={floor:1,chapter:'descent',guildTrained:false,collapseLeft:900},h={index:0,wing:'dorm',x:5,y:7},q={};
+ const open=(w,x,y)=>x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6);
+ const stage=()=>stageSanctuaryArrivals(q,h,run,roster,open,{nx:7,ny:7});
+ assert.equal(stage(),0);assert.equal(q.residents.length,0);
+ Object.assign(run,{chapter:'mine',guildTrained:true,collapseLeft:721});
+ assert.equal(stage(),0);
+ run.collapseLeft=720;assert.equal(stage(),1);assert.equal(q.residents.length,1);
+ assert.notDeepEqual([q.residents[0].x,q.residents[0].y],[5,7]);
+ assert.notDeepEqual([q.residents[0].x,q.residents[0].y],[7,7]);
+ q.residents[0].trust=3;q.residents[0].recruited=true;
+ assert.equal(stage(),0);
+ run.collapseLeft=645;assert.equal(stage(),1);
+ assert.equal(q.residents[0].trust,3);assert.equal(q.residents[0].recruited,true);
+ assert.equal(stage(),0);
+ run.collapseLeft=120;assert.equal(stage(),0);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:810,floor:2},0,0),true);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:810,floor:2},1,0),false);
+ assert.equal(sanctuaryArrivalDue({...run,collapseLeft:600,guildTrained:false},0,0),false);
+ const reloaded=JSON.parse(JSON.stringify(q));assert.equal(stageSanctuaryArrivals(reloaded,h,run,roster,open),0);
+ assert.equal(reloaded.residents[0].trust,3);
+});
