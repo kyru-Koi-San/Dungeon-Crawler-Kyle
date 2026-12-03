@@ -4352,6 +4352,7 @@ function creatureCounterPoses(motion,travel){
 }
 const counterSpriteRenderers={
  'sewer-rat':realisticRatArt,goblin:realisticGoblinArt,'pack-llama':(e,f,a)=>realisticLlamaArt(e,f,a),
+ 'flood-grub':realisticGrubArt,spider:realisticSpiderArt,
  archer:realisticArcherArt,shaman:realisticShamanArt,bat:realisticBatArt,eel:realisticEelArt,scorpion:realisticScorpionArt,beetle:realisticBeetleArt,
  'mire-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'blackwater-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'rail-hound':(e,f,a)=>realisticBeastArt(e.sprite,f,a),
  'signal-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),'beacon-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),
@@ -5999,18 +6000,18 @@ function realisticGoblinArt(e,frame=0,attack=false){
 
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticGrubArt(e,frame=0){
+function realisticGrubArt(e,frame=0,attack=false){
  // Twelve cached poses form a traveling peristaltic wave, not independent bouncing blocks.
  creatureAppearance(e);
  const variant=(e.appearanceSeed>>>23)%3;
- const phase=((frame%12)+12)%12,passive=!!e.passiveGrub,key='grub-real/'+Number(passive)+'/'+variant+'/'+phase;
+ const phase=((frame%12)+12)%12,passive=!!e.passiveGrub,strike=attack&&!passive,key='grub-real/'+Number(passive)+'/'+variant+'/'+phase+'/'+Number(strike);
  const old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=80;c.height=64;const g=c.getContext('2d');
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  const dark='#1b2525',shadow='#48594c',skin=passive?'#a8b18c':'#87946e',light=passive?'#d9d8b2':'#bbc59a',t=phase*Math.PI/6;
  const seg=[];
- for(let i=0;i<7;i++){const wave=Math.sin(t-i*.83),x=6+i*8+Math.round(Math.cos(t-i*.83)*2),y=40-Math.round(wave*3),h=11+Math.round(Math.sin(i*Math.PI/7)*(3+variant*2));seg.push({x,y,h,wave})}
+ for(let i=0;i<7;i++){const wave=Math.sin(t-i*.83),x=6+i*8+Math.round(Math.cos(t-i*.83)*2),y=40-Math.round(wave*3)-(strike?Math.max(0,i-3)*3:0),h=11+Math.round(Math.sin(i*Math.PI/7)*(3+variant*2));seg.push({x,y,h,wave})}
  // First paint the soft belly and overlapping prolegs; the cuticle occludes their roots.
  for(const {x,y,wave} of seg){const foot=54-Math.round(Math.max(0,wave)*4);P([[x+2,y],[x+8,y],[x+8,foot-2],[x+10,foot],[x+3,foot],[x+1,foot-3]],dark);R(x+3,foot-3,5,2,'#8e7770')}
  for(let i=0;i<seg.length;i++){const {x,y,h}=seg[i],top=y-h,bottom=y+8;
@@ -6020,7 +6021,7 @@ function realisticGrubArt(e,frame=0){
   R(x+3,top+4,6,2,light);R(x+2,top+7,3,1,'#e4ddba');R(x+8,y-3,2,3,'#475e50');R(x+9,y-2,1,1,'#a6b18b');
   if(i>0){R(x,top+6,1,8,'#60705b');R(x+1,top+8,1,5,'#9fae85')}
  }
- const y=seg[6].y,open=passive?0:Math.max(0,Math.round(Math.sin(t)*2));
+ const y=seg[6].y,open=passive?0:strike?4:Math.max(0,Math.round(Math.sin(t)*2));
  P([[57,y-12],[66,y-16],[73,y-10],[75,y-1],[71,y+7],[62,y+9],[55,y+2]],dark);
  P([[58,y-10],[66,y-13],[71,y-8],[72,y],[68,y+5],[62,y+6],[57,y]],'#766a50');
  P([[59,y-9],[66,y-11],[70,y-7],[65,y-6],[60,y-3]],'#a69b71');
@@ -6131,17 +6132,17 @@ function realisticSkeletonArt(e,frame=0){
  const sy=47+step;R(56,sy-2,3,12,'#725b43');P([[55,sy-3],[54,sy-23],[58,sy-28],[62,sy-23],[60,sy-3]],d);P([[56,sy-5],[56,sy-22],[58,sy-25],[60,sy-22],[58,sy-5]],'#a5a69a');R(56,sy-20,1,12,'#ded6ba');R(53,sy-3,11,3,'#8c7856');
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticSpiderArt(e,frame=0){
+function realisticSpiderArt(e,frame=0,attack=false){
  creatureAppearance(e);
  const variant=(e.appearanceSeed>>>23)%3;
- const phase=((frame%12)+12)%12,floor=state.floor,key='spider-real/'+floor+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+ const phase=((frame%12)+12)%12,floor=state.floor,key='spider-real/'+floor+'/'+variant+'/'+phase+'/'+Number(attack),old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#171b21',col=floorArtColors[floor-1]||'#687463',hi='#a9a18a';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  const L=(a,b,w,v)=>{g.strokeStyle=v;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke()};
  // Alternating tetrapod gait; each leg has its own hip, knee and tarsus.
  for(const side of [-1,1])for(let i=0;i<4;i++){
-  const wave=Math.sin(t+((i+(side===1?1:0))%2)*Math.PI),lift=Math.max(0,Math.cos(t+i*Math.PI+(side===1?Math.PI:0))),root=[48+side*11,44+i*5],knee=[48+side*(25+i%2*4),22+i*14+Math.round(wave*4)],ankle=[48+side*(37-i%2*2),32+i*14+Math.round(wave*6-lift*4)],tip=[48+side*(43-i%2*3),36+i*14+Math.round(wave*6-lift*4)];
+  const wave=Math.sin(t+((i+(side===1?1:0))%2)*Math.PI),lift=Math.max(0,Math.cos(t+i*Math.PI+(side===1?Math.PI:0))),root=[48+side*11,44+i*5],knee=[48+side*(25+i%2*4),22+i*14+Math.round(wave*4)-(attack&&i===3?10:0)],ankle=[48+side*(37-i%2*2),32+i*14+Math.round(wave*6-lift*4)-(attack&&i===3?12:0)],tip=[48+side*(43-i%2*3),36+i*14+Math.round(wave*6-lift*4)-(attack&&i===3?18:0)];
   for(const [a,b,w] of [[root,knee,6],[knee,ankle,4],[ankle,tip,2]]){L(a,b,w+2,d);L(a,b,w,col);L([a[0],a[1]-1],[b[0],b[1]-1],1,hi)}
   R(knee[0]-2,knee[1]-2,4,4,'#343b3e');R(knee[0]-1,knee[1]-1,2,1,hi);
  }
@@ -6160,7 +6161,7 @@ function realisticSpiderArt(e,frame=0){
  for(const [x,y,n] of [[39,58,2],[44,56,3],[49,56,3],[55,58,2],[42,62,1],[46,61,2],[51,61,2],[55,62,1]]){R(x-1,y-1,n+2,n+2,d);R(x,y,n,n,'#e5a65f')}
  if(variant===1){for(const x of [36,56]){R(x,27,4,8,d);R(x+1,28,2,5,hi)}}
  if(variant===2){P([[37,15],[40,6],[44,15]],d);P([[52,15],[56,6],[59,15]],d);R(40,10,1,4,hi);R(56,10,1,4,hi)}
- const bite=Math.round(Math.sin(t)*2),fang=variant*2;
+ const bite=attack?6:Math.round(Math.sin(t)*2),fang=variant*2;
  for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);P([[4,67],[12,65],[16,71+bite],[10,81+bite+fang],[5,84+bite+fang],[8,75+bite]],d);P([[7,68],[11,68],[13,72+bite],[8,80+bite+fang],[10,73+bite]],'#d6c7a5');g.restore()}
  return retainArt(customEnemyArt,key,c,96);
 }
