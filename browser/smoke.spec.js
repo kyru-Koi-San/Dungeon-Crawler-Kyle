@@ -558,7 +558,7 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.getByRole('button',{name:'Return to backpack',exact:true}).click();
  await page.locator('[data-bag-section="boxes"]').click();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'}).click();
- await page.getByRole('button',{name:/Drop .* in a bag/}).click();
+ await page.getByRole('button',{name:/Leave your shit in the dungeon/}).click();
  const readWorld=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
  const dropped=await readWorld();
  const bag=dropped.entities.find(e=>e.droppedBag&&e.alive);
@@ -810,7 +810,7 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
   const reveal = page.locator('.box-reveal');
   await expect(reveal.getByRole('heading', {name, exact: true})).toBeVisible();
   await expect(reveal.locator('img')).toHaveAttribute('src', 'item-art.svg#'+id);
-  await reveal.getByRole('button', {name: 'Back to backpack'}).click();
+  await reveal.getByRole('button', {name: 'Add to bag'}).click();
  }
  await expect(bronze).toHaveCount(0);
  await page.reload({waitUntil: 'domcontentloaded'});
@@ -1345,4 +1345,32 @@ test('an empty sanctuary stages new resident arrivals and preserves them after r
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect.poll(async () => (await residents()).map(r => r.name), {timeout: 10_000}).toEqual(['Niko', 'Sera']);
  expect(errors).toEqual([]);
+});
+
+test('corpse equipment compares against equipped gear and can be left or collected once', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, achievements: ['Scavenger'], equipment: {weapon: 'dock-knife-1'},
+   inventory: [{id: 'dock-knife-1', name: 'Dock knife', slot: 'weapon', rank: 1, mods: {power: 2}, qty: 1}]},
+  enemy: {name: 'Fallen goblin', hp: 0, max: 20, alive: false, rareMaterialRolled: true, specimenRolled: true, wholeCreatureRolled: true,
+   contents: [{id: 'dock-knife-2', qty: 1}]}
+ });
+ await page.locator('[data-action="loot"]').click();
+ const row = page.locator('[data-take]').first();
+ await row.click();
+ const inspect = page.locator('#inspectScreen');
+ await expect(inspect.getByRole('table', {name: 'Equipped versus incoming loot'})).toBeVisible();
+ await expect(inspect.locator('#itemCompare')).toContainText('Rank 1');
+ await expect(inspect.locator('#itemCompare')).toContainText('Rank 2');
+ await expect(inspect.locator('#itemCompare select')).toHaveCount(0);
+ await inspect.getByRole('button', {name: 'Leave your shit in the dungeon'}).click();
+ expect((await readRunEndingSave(page)).entities[0].contents).toEqual([{id: 'dock-knife-2', qty: 1}]);
+ await row.click();
+ await inspect.getByRole('button', {name: 'Add to bag ×1'}).click();
+ const collected = await readRunEndingSave(page);
+ expect(collected.state.inventory.filter(i => i.id === 'dock-knife-2').map(i => i.qty)).toEqual([1]);
+ expect(collected.state.equipment.weapon).toBe('dock-knife-1');
+ expect(collected.entities[0].looted).toBe(true);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.filter(i => i.id === 'dock-knife-2').map(i => i.qty)).toEqual([1]);
 });
