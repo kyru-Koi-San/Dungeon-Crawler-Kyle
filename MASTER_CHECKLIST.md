@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (0.48.8 development)
-- 🔵 Implemented — verification outstanding: 80
+- 🔵 Implemented — verification outstanding: 81
 - 🟡 In development: 25
 - ⚪ Pending / not confirmed: 5
 - 🟠 Testing required: 21
 - Verified with recorded evidence: 30
-- Total tracked requirements: 161
+- Total tracked requirements: 162
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -200,6 +200,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [ ] 17.09 🔵 Implemented — verification outstanding — Loot box reveals show currently equipped and new gear side by side with stat deltas, no dropdown; explicit Add to bag, Equip now when valid, and Leave your shit in the dungeon for field discards; preserve equipped copies and existing stacks.
 
 ## 18. Crafting and resource gathering
 
@@ -552,3 +553,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### 0.48.7 release and 0.48.8 audio development — December 3, 2026
 - PR #21 exact head `918bfd5` passed all four required workflows, including [mobile PR 54/54](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47146516301). Runtime files match prior private playtest. Merged as `4f82e3a93ab0d22984d9dda35fcfa80a0554ffd1`; [Pages deployment](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150458108), [post-merge Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150461034) and [post-merge mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150460864) passed. Direct public HTTP verification and physical-device/co-op acceptance remain open. No requirement promotion solely on release.
 - 01.08 / 01.09: `f46c72b` adds original synthesized multi-layer collapse/aftershock effects (rumble, crash, glass, debris, siren), bounded stereo-independent Web Audio scheduling and distinct six-pulse descent score with delayed bell echoes. `7c6f87f` hooks collapse film, walking aftershocks and stair footsteps, cancels scene effects on cinematic continue/skip, and retains the existing independent effects/music switches. `6d760ec` tests audio plan bounds and score repetition. Listening quality, Safari audio activation, cancellation and runtime browser tests remain open. No external audio samples; original composition. The 0.48.8 branch is not deployed and the build label/cache remain 0.48.7 until candidate versioning. 21.05 spoken announcer is next.
+
+- 17.09: `658c6ed` replaces the loot box inspection dropdown with a direct equipped-slot comparison (images, rank, power/armor/spell modifier deltas, empty-slot labels), explicit Equip now and Add to bag, and field-only Leave your shit in the dungeon. Rewards are credited once when rolled, so dismissal and reload preserve items; dropping a reward transfers only the new quantity to a recoverable bag, not the equipped copy or prior stack. Pet boxes share the reveal. Normal backpack inspection retains its optional peer selector; inventory drop label updated. `c34b6c9` adds mobile comparison styling; `3dfcb31` updates prior reward/drop tests and adds keep/equip/discard quantity and reload coverage. Automated results and physical-device visual acceptance pending; no deployment.
