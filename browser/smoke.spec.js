@@ -621,6 +621,108 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'no-preference'});
+ const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {collapseLeft: 900, rowanIntroduced: true,
+   sanctuaries: [{x: 8, y: 3, door: {x: 8, y: 4}, room: {x: 7, y: 1, w: 3, h: 3},
+    residents: [], visitedGuild: true}]},
+  walls: [[5, 4], [9, 5], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6],
+   [10, 2], [12, 2], [11, 1], [11, 3]],
+  enemy: {...rat, name: 'Open-path rat', x: 6, y: 8},
+  extraEntities: [{...rat, type: 'enemy', name: 'Sealed rat', x: 11, y: 2, alive: true, rosterVersion: 2}]
+ });
+ const run = page.getByRole('button', {name: 'Hold to run'});
+ const stamina = page.locator('.stamina-stat');
+ const coords = page.locator('#coords');
+ const setTouches = (control, type, active, direction = 'right') => page.evaluate(({control, type, active, direction}) => {
+  const stick = document.querySelector('#joystick');
+  const run = document.querySelector('#runButton');
+  const box = stick.getBoundingClientRect();
+  const touches = {
+   stick: {identifier: 17, target: stick, clientX: box.left + box.width * (direction === 'right' ? .92 : .5),
+    clientY: box.top + box.height * (direction === 'up' ? .08 : .5)},
+   run: {identifier: 23, target: run}
+  };
+  const event = new Event(type, {bubbles: true, cancelable: true});
+  Object.defineProperties(event, {
+   touches: {value: active.map(name => touches[name])},
+   changedTouches: {value: [touches[control]]}
+  });
+  touches[control].target.dispatchEvent(event);
+ }, {control, type, active, direction});
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await expect(stamina).toHaveText('STA 100/100');
+ await expect(run).toBeVisible();
+ await page.evaluate(() => {
+  const canvas = document.querySelector('#game').getContext('2d');
+  const drawImage = canvas.drawImage;
+  canvas.drawImage = function (image, ...coordinates) {
+   // The tucked jump pose uses a nine-pixel lower-body crop. Restore the renderer once seen.
+   if (coordinates.length === 8 && coordinates[7] === 9 &&
+       coordinates.join(',') === '0,40,48,24,-12,-12,24,9') {
+    window.dckJumpPoseDrawn = true;
+    this.drawImage = drawImage;
+   }
+   return drawImage.call(this, image, ...coordinates);
+  };
+  const hud = document.querySelector('#fieldHud');
+  const observer = new MutationObserver(() => {
+   const stamina = hud.querySelector('.stamina-stat');
+   if (!stamina || stamina.textContent === 'STA 100/100') return;
+   window.dckStaminaDrained = true;
+   observer.disconnect();
+  });
+  observer.observe(hud, {childList: true});
+ });
+ await page.getByRole('button', {name: 'Jump', exact: true}).tap();
+ await setTouches('stick', 'touchstart', ['stick'], 'up');
+ try {
+  await expect.poll(() => page.evaluate(() => window.dckJumpPoseDrawn)).toBe(true);
+  // Hold the stick through a normal walking interval while the crawler jumps against the wall.
+  await page.waitForTimeout(320);
+  expect(await coords.textContent()).toBe('X: 05 / Y: 05');
+ } finally {
+  await setTouches('stick', 'touchend', []);
+ }
+
+ await setTouches('run', 'touchstart', ['run']);
+ await expect(run).toHaveAttribute('aria-pressed', 'true');
+ await expect(stamina).toHaveText('STA 100/100');
+ await setTouches('stick', 'touchstart', ['run', 'stick']);
+ try {
+  await expect(coords).toHaveText('X: 08 / Y: 05');
+  expect(await page.evaluate(() => window.dckStaminaDrained)).toBe(true);
+ } finally {
+  await setTouches('stick', 'touchend', ['run']);
+  await setTouches('run', 'touchend', []);
+ }
+ await expect(run).toHaveAttribute('aria-pressed', 'false');
+ // The page's normal navigation save captures pursuit before crossing the sanctuary threshold.
+ await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+ const pursuing = await readRunEndingSave(page);
+ expect(pursuing.entities[0].pursuit).toBeGreaterThan(0);
+ expect(pursuing.entities[0].lastSeen).toMatchObject({y: 5});
+ expect(pursuing.entities[1]).toMatchObject({x: 11, y: 2});
+ expect(pursuing.entities[1].lastSeen).toBeUndefined();
+ await expect(stamina).toHaveText('STA 100/100');
+
+ await setTouches('stick', 'touchstart', ['stick'], 'up');
+ try {
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ } finally {
+  await setTouches('stick', 'touchend', []);
+ }
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ const sheltered = await readRunEndingSave(page);
+ expect(sheltered.state.hp).toBe(100);
+ expect(sheltered.entities[0].pursuit).toBe(0);
+ expect(sheltered.entities[0].lastSeen).toBeUndefined();
+});
+
 test('an unequipped Floor 1 crawler earns recovery gear through combat and looting', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
@@ -1156,4 +1258,85 @@ test('private party reload preserves identity, loot and combat receipts through 
   await Promise.allSettled(contexts.map(context => context.close()));
   relay.kill();
  }
+});
+
+test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', e => errors.push(e.message));
+ const walls = Array.from({length: 14}, (_, i) => [8, i + 1]);
+ walls.push([2, 4], [2, 6], [1, 5], [3, 5]);
+ await startRunEndingFixture(page, {
+  floor: 2, walls, player: {collapseLeft: 870, rowanIntroduced: true, identityLocked: true, layoutVersion: 4},
+  enemy: {name: 'Pinned rat', x: 2, y: 5, sprite: 'sewer-rat', small: true, hp: 20, max: 20, atk: 1}
+ });
+ // This is a previously visited tile, an undiscovered tile behind the dividing wall,
+ // a live enemy behind a separate wall, and a visible crawler marker on a darker floor.
+ await page.evaluate(key => {
+  const fixture = JSON.parse(localStorage.getItem(key));
+  fixture.seen[5][12] = false;
+  sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(fixture));
+ }, runEndingSaveKey);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const expanded = page.locator('#expandedMapDialog');
+ const pixel = (id, x, y) => page.locator(id).evaluate((canvas, {x,y}) => {
+  const s = Math.min(canvas.width / 16, canvas.height / 16);
+  const atX = Math.floor((canvas.width - 16 * s) / 2 + (x + .5) * s);
+  const atY = Math.floor((canvas.height - 16 * s) / 2 + (y + .5) * s);
+  return Array.from(canvas.getContext('2d').getImageData(atX, atY, 1, 1).data);
+ }, {x,y});
+ const terrain = [101,94,80,255], fog = [7,11,15,255], player = [242,211,110,255];
+ await page.locator('.field-map').tap();
+ await expect(expanded).toBeVisible();
+ await expect(expanded.getByRole('heading')).toHaveText('FLOOR 2 MAP');
+ const box = await expanded.boundingBox();
+ expect(box.width / page.viewportSize().width).toBeGreaterThan(.9);
+ await expect.poll(() => pixel('#expandedMap',12,5)).toEqual(fog);
+ await expect.poll(() => pixel('#expandedMap',2,5)).toEqual(terrain);
+ await expect.poll(() => pixel('#expandedMap',5,5)).toEqual(player);
+ await expect.poll(() => pixel('#expandedMap',1,11)).toEqual(terrain);
+ await expanded.getByRole('button', {name: 'Close expanded map'}).tap();
+ await expect(expanded).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#coords')).toContainText('Y: 06');
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await page.locator('#mobileStatus').tap();
+ await page.locator('.minimap-frame').tap();
+ await expect(expanded).toBeVisible();
+ await expect.poll(() => pixel('#expandedMap',5,6)).toEqual(player);
+ await expect.poll(() => pixel('#expandedMap',1,11)).toEqual(terrain);
+ await expect.poll(() => pixel('#expandedMap',12,5)).toEqual(fog);
+ await expanded.getByRole('button', {name: 'Close expanded map'}).tap();
+ await expect(expanded).toBeHidden();
+ expect(errors).toEqual([]);
+});
+
+test('an empty sanctuary stages new resident arrivals and preserves them after reload', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', e => errors.push(e.message));
+ const room = {x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+   residents: [], visitedGuild: true, interiorLayout: 2};
+ await startRunEndingFixture(page, {floor: 1, player: {collapseLeft: 721.8, rowanIntroduced: true, identityLocked: true,
+  hall: {index: 0, x: 6, y: 7, returnX: 7, returnY: 9, wing: 'wash'}, sanctuaries: [room]}});
+ const residents = async () => (await readRunEndingSave(page)).state.sanctuaries[0].residents;
+ expect(await residents()).toEqual([]);
+ await expect(page.locator('#roomName')).toHaveText('Washrooms and showers');
+ await expect.poll(residents, {timeout: 10_000}).toMatchObject([{name: 'Niko', wing: 'wash', arrivedAt: expect.any(Number)}]);
+ const first = (await residents())[0];
+ expect(first.arrivedAt).toBeGreaterThanOrEqual(180);
+ expect([first.x,first.y]).not.toEqual([6,7]);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(async () => (await residents()).map(r => r.name)).toEqual(['Niko']);
+ await page.evaluate(key => {
+  const fixture = JSON.parse(localStorage.getItem(key));
+  fixture.state.collapseLeft = 646.2;
+  fixture.state.sanctuaries[0].residents[0].trust = 2;
+  sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(fixture));
+ }, runEndingSaveKey);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(async () => (await residents()).map(r => r.name), {timeout: 10_000}).toEqual(['Niko', 'Sera']);
+ expect((await residents())[0]).toMatchObject({name:'Niko', arrivedAt:first.arrivedAt, trust:2});
+ expect((await residents())[1].arrivedAt).toBeGreaterThanOrEqual(255);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(async () => (await residents()).map(r => r.name), {timeout: 10_000}).toEqual(['Niko', 'Sera']);
+ expect(errors).toEqual([]);
 });
