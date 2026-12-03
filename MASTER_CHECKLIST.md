@@ -9,13 +9,13 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - Prioritize the seven P0 user requests added December 2, 2026 before routine graphics and animation work. Suggested implementation order: 06.11, 05.08, 17.08, 10.07, 16.06, 01.07, 09.07. Preserve all existing requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, detailed modern pixel art, eventual commercial release. Do not distribute incremental release builds as final; release after acceptance.
 - This is a public repository: do not record personal or secret information.
 
-## Candidate counts (0.48.6)
-- 🔵 Implemented — verification outstanding: 76
+## Candidate counts (0.48.7 development)
+- 🔵 Implemented — verification outstanding: 78
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 4
+- ⚪ Pending / not confirmed: 10
 - 🟠 Testing required: 21
 - Verified with recorded evidence: 27
-- Total tracked requirements: 153
+- Total tracked requirements: 161
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -26,6 +26,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
 - [ ] 01.07 🔵 Implemented — verification outstanding — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
+- [ ] 01.08 ⚪ Pending / not confirmed — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
+- [ ] 01.09 ⚪ Pending / not confirmed — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
 
 ## 02. Character creation and customization
 
@@ -53,6 +55,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
+- [ ] 04.08 ⚪ Pending / not confirmed — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
 
 ## 05. Combat mechanics
 
@@ -78,6 +81,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
+- [ ] 06.12 ⚪ Pending / not confirmed — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 
 ## 07. Boss encounters and guardians
 
@@ -109,6 +113,8 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
+- [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
+- [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -119,6 +125,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
+- [ ] 10.08 ⚪ Pending / not confirmed — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -208,6 +215,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
+- [ ] 21.05 ⚪ Pending / not confirmed — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback.
 
 ## 22. Cities, merchants, factions and economy
 
@@ -502,3 +510,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - Exact candidate `b49bc6f555e7ae38473892c7d2f421de8dd925ea`: Node 22/24 [PR CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039312220), [push CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039304813) and [mobile WebKit/Chromium smoke tests](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47039304888) all passed. PR #20 merged as `ba5640a55ada3ce0707e7d1ec5f8747a9362d5c5`. GitHub [Pages build and deployment](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040482652) completed successfully, including deploy and report-build-status jobs. Main HTML and service-worker cache identify 0.48.6. Public HTTP verification was blocked by network access/DNS in this run; do not claim direct live asset byte parity or physical device acceptance. Post-merge Node/mobile runs were in progress at inspection. Existing save key preserved. Keep further development on this separate branch and do not change production until the next tested preview. No verified-count promotion based solely on deployment.
 
 - 06.11 / 05.07 / 25.04 (post-release QA): [first main mobile run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040484578) and [main Node run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040484428) passed on release merge `ba5640a`. A repeat [mobile run 47040747222](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47040747222) failed one Android recovery-loot assertion: expected one tonic, received two. The guaranteed knife and tonic were present. `7e3bb33` replaces fixed tonic quantity with exact inventory-before plus saved corpse contents after opening, checks one knife, at least one tonic, and preserves reload equality checks. This addresses suspected test flakiness without changing gameplay. New CI pending; duplicate-item defect not established and cannot be ruled out until rerun. Production 0.48.6 unchanged; no counts promoted.
+
+### Additional user priorities (December 2, 2026)
+- Added 01.08–09, 04.08, 06.12, 09.08–09, 10.08, 21.05. Reprioritize these before routine art. Existing run/jump buttons and mechanics (04.03–04.04) remain open for acceptance; running noise/stamina are new. Early sanctuary redesign retains Rowan induction, but not ordinary residents. Initial lighting choices (floors 2, 10, 13, 16 darker) are provisional. Expanded map displays the existing map at larger scale, not new undiscovered terrain. Timer and enemy simulation continue while viewing; combat closes the overlay. Physical mobile acceptance pending. No production change.
