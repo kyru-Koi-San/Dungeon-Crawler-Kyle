@@ -287,3 +287,7 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .angled-field-duel[data-move=attack] .crawler{animation-name:angledMeleeAdvance}
 @keyframes angledMeleeAdvance{0%,100%{transform:none}20%{transform:translateX(-2cqw) rotate(-4deg)}48%,55%{transform:translate(37cqw,-18%) rotate(5deg)}76%{transform:translate(14cqw,-6%)}}
 @media(prefers-reduced-motion:reduce){.field-encounter-intro,.angled-field-duel[data-move=attack] .crawler{animation:none!important}}
+
+/* Expand either minimap without pausing dungeon simulation. */
+.field-map,.minimap-frame{cursor:pointer;touch-action:manipulation}.field-map:focus-visible,.minimap-frame:focus-visible{outline:2px solid #f2d36e;outline-offset:2px}
+#expandedMapDialog{box-sizing:border-box;width:min(96vw,1100px);max-width:none;max-height:96dvh;margin:auto;padding:12px;background:#0b1117;color:#eee4ce;border:1px solid #a99165;overflow:auto}#expandedMapDialog::backdrop{background:#030609cc}#expandedMapDialog header{display:flex;justify-content:space-between;align-items:center;gap:12px}#expandedMapDialog h2{margin:0;font-size:clamp(16px,3vw,24px)}#expandedMapClose{min-height:44px;padding:8px 14px}#expandedMap{display:block;width:100%;height:min(72dvh,calc(96vw * .75));object-fit:contain;image-rendering:pixelated;background:#070b0f;margin:8px 0}#expandedMapDialog p,#expandedMapDialog small{font-size:12px;line-height:1.4;margin:4px 0}
