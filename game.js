@@ -5654,14 +5654,21 @@ function followerTrailPose(trail,index,leader,progress,walkable){
  const dx=to.x-from.x,dy=to.y-from.y;
  return {x:from.x+dx*p,y:from.y+dy*p,dir:dy<0?'up':dy>0?'down':'side',left:dx<0,walking:p>0&&p<1,progress:p};
 }
-function movementVector(jx,jy,pressed){
- // An engaged thumbstick owns both axes; keyboard cannot introduce a diagonal.
- if(jx||jy)return [Math.sign(jx),Math.sign(jy)];
+function movementVector(jx,jy,pressed,stickHeld=false){
+ // A held thumbstick owns both axes, including its neutral dead zone.
+ if(stickHeld||jx||jy)return Math.abs(jx)>=Math.abs(jy)?[Math.sign(jx),0]:[0,Math.sign(jy)];
  const x=(pressed.d||pressed.arrowright?1:0)-(pressed.a||pressed.arrowleft?1:0);
  const y=(pressed.s||pressed.arrowdown?1:0)-(pressed.w||pressed.arrowup?1:0);
  return y?[0,y]:[x,0];
 }
 
+function reverseWalkStep(m,dx,dy,now){
+ if(!m||Math.abs(dx)+Math.abs(dy)!==1||dx!==m.x-m.nx||dy!==m.y-m.ny||m.duration<=0)return false;
+ const p=Math.min(1,Math.max(0,(now-m.start)/m.duration));
+ [m.x,m.nx]=[m.nx,m.x];[m.y,m.ny]=[m.ny,m.y];
+ m.start=now-(1-p)*m.duration;m.returning=!m.returning;
+ return true;
+}
 function resetFollowerTrail(){allyTrail=[];allyTrailFloor=state.floor;allyTrailTiles=tiles;petVisual=null}
 function rememberAllyStep(x,y){if(allyTrailFloor!==state.floor||allyTrailTiles!==tiles)resetFollowerTrail();allyTrail.unshift({x,y});allyTrail=allyTrail.slice(0,8)}
 function drawCrawlerFollowers(x,y,enqueue=null){
@@ -5694,7 +5701,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   const airborne=mounted?0:jumpHeight(now-jumpStarted),jumpLift=ambientMotion.matches?0:airborne;
   const stair=state.chapter==='descent'&&!state.hall&&step?stairMotion(step.y,step.ny,p):null;
   const bob=step&&!ambientMotion.matches&&!mounted&&!airborne?(stair?.active?stair.lift:Math.sin(p*Math.PI)*(running?2.5:1.15)):0;
-  const frame=step?(stair?.active&&!ambientMotion.matches?stair.frame:Math.round(phase*16)%16):0;
+  const frame=step&&!ambientMotion.matches?(stair?.active?stair.frame:Math.round(phase*16)%16):0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
   ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0)-jumpLift*.22,3-jumpLift*.1,0,0,Math.PI*2);ctx.fill();
@@ -7095,10 +7102,7 @@ function bindMovementControls(){
     else if(!joystickAxis)joystickAxis=horizontal>=vertical?'x':'y';
     joyX=joystickAxis==='x'?Math.sign(x):0;joyY=joystickAxis==='y'?Math.sign(y):0;
     const now=performance.now();
-    if(step&&joyX===step.x-step.nx&&joyY===step.y-step.ny){
-      const p=Math.min(1,Math.max(0,(now-step.start)/step.duration));
-      [step.x,step.nx]=[step.nx,step.x];[step.y,step.ny]=[step.ny,step.y];
-      step.start=now-(1-p)*step.duration;step.returning=!step.returning;
+    if(reverseWalkStep(step,joyX,joyY,now)){
       state.facing=joyX<0?'left':joyX>0?'right':joyY<0?'up':'down';
     }
     if(!step)move(joyX,joyY,now);
@@ -7192,7 +7196,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendSolo
 document.addEventListener('keydown',e=>{
 if($('#audioPanel').open||pauseStarted!==null||modalOpen()||document.body.classList.contains('status-open')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
 if(e.target instanceof Element&&e.target.closest('button')&&[' ','Enter'].includes(e.key))return;
-let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='q'&&!e.repeat)jump();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){const [dx,dy]=movementVector(joyX,joyY,keys);if(dx||dy)move(dx,dy);}});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
+let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='q'&&!e.repeat)jump();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){const [dx,dy]=movementVector(joyX,joyY,keys,stickPointer!==null);if(dx||dy){if(!state.dead&&!bossFight&&!window.DCKNet?.recovering&&stickPointer===null&&reverseWalkStep(step,dx,dy,performance.now()))state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';else move(dx,dy);}}});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
   context:()=>audio??=new(window.AudioContext||window.webkitAudioContext)(),
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
@@ -7635,7 +7639,7 @@ if(document.hidden){last=0;requestAnimationFrame(tick);return}
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
 if(bossFight&&!window.DCKNet?.inRoom){last=ts;requestAnimationFrame(tick);return}
-if(activeLoot||remoteLoot){last=ts;requestAnimationFrame(tick);return}let elapsed=last?Math.max(0,(ts-last)/1000||0):0,dt=Math.min(.05,elapsed);let nextStepStart=ts;last=ts;collapseTick(Math.min(elapsed,1));if(step){let p=Math.min(1,(ts-step.start)/step.duration);p=Math.max(0,p);visualX=step.x+(step.nx-step.x)*p;visualY=step.y+(step.ny-step.y)*p;if(p>=1){let done=step;nextStepStart=Math.max(ts-32,done.start+done.duration);if(!done.returning)finishStep(done.nx,done.ny);step=null;visualX=(state.cityInterior||state.hall||state).x;visualY=(state.cityInterior||state.hall||state).y}}else{visualX=(state.cityInterior||state.hall||state).x;visualY=(state.cityInterior||state.hall||state).y}if(!state.dead){if(!step){let [x,y]=movementVector(joyX,joyY,keys);if(x||y){if(Math.abs(x)>Math.abs(y))move(Math.sign(x),0,nextStepStart);else move(0,Math.sign(y),nextStepStart);
+if(activeLoot||remoteLoot){last=ts;requestAnimationFrame(tick);return}let elapsed=last?Math.max(0,(ts-last)/1000||0):0,dt=Math.min(.05,elapsed);let nextStepStart=ts;last=ts;collapseTick(Math.min(elapsed,1));if(step){let p=Math.min(1,(ts-step.start)/step.duration);p=Math.max(0,p);visualX=step.x+(step.nx-step.x)*p;visualY=step.y+(step.ny-step.y)*p;if(p>=1){let done=step;nextStepStart=Math.max(ts-32,done.start+done.duration);if(!done.returning)finishStep(done.nx,done.ny);step=null;visualX=(state.cityInterior||state.hall||state).x;visualY=(state.cityInterior||state.hall||state).y}}else{visualX=(state.cityInterior||state.hall||state).x;visualY=(state.cityInterior||state.hall||state).y}if(!state.dead){if(!step){let [x,y]=movementVector(joyX,joyY,keys,stickPointer!==null);if(x||y){if(Math.abs(x)>Math.abs(y))move(Math.sign(x),0,nextStepStart);else move(0,Math.sign(y),nextStepStart);
 if(step){
   const progress=(ts-step.start)/step.duration;
   visualX=step.x+(step.nx-step.x)*progress;
