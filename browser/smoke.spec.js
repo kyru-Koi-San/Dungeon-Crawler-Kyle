@@ -693,6 +693,67 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+for (const weapon of [
+ {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
+ {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}
+]) {
+test(`equipping and removing ${weapon.name} updates combat moves and survives reload`, async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {
+   collapseLeft: 850, retreatGrace: 120, power: 10, equipment: {},
+   inventory: [{id: weapon.id, name: weapon.name, slot: 'weapon', look: weapon.look, rank: 1, mods: {power: 3}, qty: 1}]
+  },
+  enemy: {name: 'Weapon practice sentry', x: 7, y: 5, hp: 150, max: 150, atk: 1, cool: 0}
+ });
+ const weaponSlot = page.locator('[data-gear="weapon"]');
+ const action = page.locator('#inspectAction');
+ const equippedWeapon = async () => (await readRunEndingSave(page)).state.equipment.weapon ?? null;
+ const showEquipped = () => page.locator('[data-bag-section="equipped"]').click();
+ const equipWeapon = async () => {
+  await weaponSlot.click();
+  await page.getByRole('button', {name: weapon.name, exact: true}).click();
+  await expect(action).toHaveText('Equip');
+  await action.click();
+  await expect.poll(equippedWeapon).toBe(weapon.id);
+ };
+
+ await page.locator('#packBtn').click();
+ await showEquipped();
+ await expect(weaponSlot).toContainText('Unarmed');
+ await equipWeapon();
+ await showEquipped();
+ await expect(weaponSlot).toContainText(weapon.name);
+ await weaponSlot.click();
+ await expect(action).toHaveText('Unequip');
+ await action.click();
+ await expect.poll(equippedWeapon).toBeNull();
+ await showEquipped();
+ await expect(weaponSlot).toContainText('Unarmed');
+ await equipWeapon();
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(equippedWeapon).toBe(weapon.id);
+ await page.keyboard.press('Space');
+ const turn = page.locator('.duel small').first();
+ await expect(turn).toContainText('TURN 1');
+ const moveButton = move => page.locator(`[data-boss="${move}"]`);
+ for (const move of weapon.moves) await expect(moveButton(move)).toBeEnabled();
+ for (const move of ['punch', 'kick', 'stomp', ...weapon.otherMoves]) await expect(moveButton(move)).toHaveCount(0);
+ const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
+ const before = await enemyHp();
+ await moveButton(weapon.moves[0]).click();
+ await expect(turn).toContainText('TURN 2');
+ await expect.poll(enemyHp).toBeLessThan(before);
+ const after = await enemyHp();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(turn).toContainText('TURN 2');
+ await expect(moveButton(weapon.moves[0])).toBeEnabled();
+ await expect(moveButton('kick')).toHaveCount(0);
+ expect(await enemyHp()).toBe(after);
+});
+}
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
@@ -893,21 +954,30 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
  expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
 });
 
-test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
+test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
  await startRunEndingFixture(page, {
   floor: 1,
   player: {
-   character, collapseLeft: 900,
-   hall: {index: 0, x: 6, y: 7, returnX: 5, returnY: 6, wing: 'lounge'},
-   sanctuaries: [{door: {x: 5, y: 5}, room: {x: 4, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
+   character, collapseLeft: 900, rowanIntroduced: true, steps: 0,
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
    inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
-   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct']
+   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct', 'Suspiciously Competent Wandering']
   }
  });
  const pack = page.locator('#packBtn');
  const wardrobe = page.locator('#bagWardrobe');
+ const closePack = page.locator('#modalClose');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(wardrobe).toHaveCount(0);
+ await closePack.click();
+
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall?.index).toBe(0);
  await pack.click();
  await wardrobe.click();
  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
@@ -926,8 +996,80 @@ test('safe-room clothing persists and activates the odd-item effects', async ({p
  await expect(wardrobe).toBeVisible();
  await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+ await closePack.click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: ACTIVE');
+ await expect(wardrobe).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await closePack.click();
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await pack.click();
+ await wardrobe.click();
+ await page.locator('[name="shirt"]').selectOption({label: character.shirt});
+ await page.locator('[name="pants"]').selectOption({label: character.pants});
+ await page.locator('[name="shoes"]').selectOption({label: character.shoes});
+ await page.getByRole('button', {name: 'Save clothing'}).click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('Toe ring: Inactive');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: Inactive');
+ const restored = (await readRunEndingSave(page)).state;
+ expect(restored.character).toMatchObject(character);
+ expect(restored.inventory).toEqual(expect.arrayContaining([
+  expect.objectContaining({id: 'odd-underwear', qty: 1}),
+  expect.objectContaining({id: 'odd-toe-ring', qty: 1})
+ ]));
 });
 
+
+test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
+ const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
+  gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', shirtColor: '#667565',
+  pants: 'Trousers', shoes: 'Boots'};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {character, identityLocked: true, rowanIntroduced: true, collapseLeft: 900,
+   hall: {index: 0, x: 4, y: 3, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}]
+  }
+ });
+ const portrait = () => page.locator('#portrait').evaluate(canvas => canvas.toDataURL());
+ const openLockerWardrobe = async () => {
+  await page.getByRole('button', {name: 'Interact: Locker', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room locker'})).toBeVisible();
+  await page.getByRole('button', {name: 'Change clothing', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
+ };
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ const before = await portrait();
+ await openLockerWardrobe();
+ await page.locator('[name="shirtcolor"]').selectOption({label: 'Red'});
+ await page.getByRole('button', {name: 'Save clothing'}).tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await expect.poll(portrait).not.toEqual(before);
+ const changed = await portrait();
+ const expected = {...character, shirtColor: '#a64b49'};
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(portrait).toEqual(changed);
+ await openLockerWardrobe();
+ await expect(page.locator('[name="shirtcolor"] option:checked')).toHaveText('Red');
+ await expect(page.locator('[name="crawlerName"]')).toBeDisabled();
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
 
 for (const variant of [0, 1]) {
  test(`sanctuary partition geometry survives reload (layout ${variant})`, async ({page}) => {
@@ -1161,7 +1303,8 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
   player: {
    identityLocked: true, power: 100, collapseLeft: 240,
    arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
-   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger']
+   // Keep random movement awards from interrupting the victory flow under test.
+   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger', 'Suspiciously Competent Wandering']
   },
   enemy: {name: 'The final guardian', x: 9, hp: 1, max: 1, atk: 1, boss: true}
  });
@@ -1254,8 +1397,7 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  await expect(encounterNotice).toHaveCount(0);
 });
 
-test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
- test.setTimeout(90000);
+async function withLocalParty({browser, request, browserName}, run) {
  const {spawn} = require('node:child_process');
  const {createServer} = require('node:net');
  const reservation = createServer();
@@ -1285,23 +1427,37 @@ test('private party reload preserves identity, loot and combat receipts through 
   const device = devices[browserName === 'webkit' ? 'iPhone 13' : 'Pixel 7'];
   for (let i = 0; i < 2; i++) contexts.push(await browser.newContext(device));
   const [host, guest] = await Promise.all(contexts.map(context => context.newPage()));
+  await run(host, guest, 'ws://127.0.0.1:' + port);
+ } finally {
+  await Promise.allSettled(contexts.map(context => context.close()));
+  relay.kill();
+ }
+}
+
+async function connectLocalParty(host, guest, endpoint) {
+ const room = await host.evaluate(async url => {
+  await window.DCKNet.connect(url, 'Host');
+  return window.DCKNet.createRoom();
+ }, endpoint);
+ const guestId = await guest.evaluate(async ({endpoint, room}) => {
+  await window.DCKNet.connect(endpoint, 'Guest');
+  await window.DCKNet.joinRoom(room);
+  return window.DCKNet.playerId;
+ }, {endpoint, room});
+ expect(guestId).toBeTruthy();
+ return {room, guestId};
+}
+
+test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
+ test.setTimeout(90000);
+ await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
   for (const page of [host, guest]) {
    await page.goto('http://127.0.0.1:8000/');
    await page.getByRole('button', {name: 'Begin on the surface'}).click();
    await page.locator('#filmSkip').click();
   }
 
-  const endpoint = 'ws://127.0.0.1:' + port;
-  const room = await host.evaluate(async url => {
-   await window.DCKNet.connect(url, 'Host');
-   return window.DCKNet.createRoom();
-  }, endpoint);
-  const guestId = await guest.evaluate(async ({endpoint, room}) => {
-   await window.DCKNet.connect(endpoint, 'Guest');
-   await window.DCKNet.joinRoom(room);
-   return window.DCKNet.playerId;
-  }, {endpoint, room});
-  expect(guestId).toBeTruthy();
+  const {room, guestId} = await connectLocalParty(host, guest, endpoint);
 
   const readGuest = () => guest.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const before = await readGuest();
@@ -1336,10 +1492,96 @@ test('private party reload preserves identity, loot and combat receipts through 
   );
   expect(await readGuest()).toMatchObject(expected);
   expect(await countKnife()).toBe(1);
- } finally {
-  await Promise.allSettled(contexts.map(context => context.close()));
-  relay.kill();
- }
+ });
+});
+
+test('guest compares a host chest, leaves it intact and collects the gear once through the relay', async ({browser, request, browserName}) => {
+ test.setTimeout(90000);
+ await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
+  const chest = {
+   type: 'loot', name: 'Dock supply chest', x: 7, y: 5, alive: true,
+   rareMaterialRolled: true, specimenRolled: true, wholeCreatureRolled: true,
+   contents: [{id: 'dock-knife-2', qty: 1}]
+  };
+  await Promise.all([
+   startRunEndingFixture(host, {floor: 1, player: {collapseLeft: 900}, extraEntities: [chest]}),
+   startRunEndingFixture(guest, {floor: 1, player: {collapseLeft: 900,
+    equipment: {weapon: 'dock-knife-1'},
+    inventory: [{id: 'dock-knife-1', name: 'Dock knife', slot: 'weapon', rank: 1, mods: {power: 3}, qty: 1}]
+   }})
+  ]);
+  await Promise.all([
+   host.evaluate(() => window.addEventListener('dcknet', ({detail}) => {
+    if (detail.type === 'player_state') window.dckGuestPosition = detail.player;
+   })),
+   guest.evaluate(() => window.addEventListener('dcknet', ({detail}) => {
+    if (detail.type === 'world') window.dckHostWorld = detail.world;
+   }))
+  ]);
+  const {room, guestId} = await connectLocalParty(host, guest, endpoint);
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition)).toMatchObject({floor: 1, x: 5, y: 5});
+  await expect.poll(() => guest.evaluate(() => window.dckHostWorld?.enemies?.[0])).toMatchObject({name: chest.name, alive: true});
+  const hostChest = async () => (await readRunEndingSave(host)).entities[0];
+  const guestState = async () => (await readRunEndingSave(guest)).state;
+  const knives = async () => (await guestState()).inventory.filter(i => i.id === 'dock-knife-2').map(i => i.qty);
+  const inspect = guest.locator('#inspectScreen');
+  const loot = guest.locator('[data-action="loot"]');
+  const row = guest.locator('[data-take]').filter({hasText: 'Dock knife'});
+  const openChest = async () => {
+   await loot.tap();
+   await expect(guest.getByRole('heading', {name: chest.name})).toBeVisible();
+   await row.tap();
+  };
+
+  await guest.setViewportSize({width: 320, height: 568});
+  await openChest();
+  const comparison = inspect.getByRole('table', {name: 'Equipped versus incoming loot'});
+  await expect(comparison).toContainText('Rank 1');
+  await expect(comparison).toContainText('Rank 2');
+  const power = comparison.getByRole('row', {name: /^Power/});
+  await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
+  await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const art = inspect.locator('#inspectArt img');
+  await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
+  await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const fits = () => comparison.evaluate(table => {
+   const dialog = table.closest('dialog');
+   const box = table.getBoundingClientRect();
+   const bounds = dialog.getBoundingClientRect();
+   return bounds.left >= 0 && bounds.right <= innerWidth &&
+    box.left >= bounds.left && box.right <= bounds.right && table.scrollWidth <= table.clientWidth;
+  });
+  await expect.poll(fits).toBe(true);
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await inspect.getByRole('button', {name: 'Leave your shit in the dungeon'}).tap();
+  await expect(inspect).toBeHidden();
+  await guest.locator('#leaveLoot').tap();
+  await expect(row).toBeHidden();
+  expect(await hostChest()).toMatchObject({alive: true, contents: chest.contents});
+  expect(await knives()).toEqual([]);
+
+  await guest.keyboard.press('ArrowLeft');
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition?.x)).toBe(4);
+  await guest.keyboard.press('ArrowRight');
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition?.x)).toBe(5);
+  await openChest();
+  await inspect.getByRole('button', {name: 'Add to bag ×1'}).tap();
+  await expect.poll(hostChest).toMatchObject({alive: false, looted: true, contents: []});
+  await expect.poll(knives).toEqual([1]);
+  const receipts = (await guestState()).partyLootReceipts;
+  const receipt = Object.keys(receipts).find(key => key.startsWith(room + '/'));
+  expect(receipt).toBeTruthy();
+  expect(receipts[receipt]).toBe(true);
+  expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
+
+  await guest.reload({waitUntil: 'domcontentloaded'});
+  await guest.evaluate(() => window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(() => window.DCKNet.playerId)).toBe(guestId);
+  expect(await knives()).toEqual([1]);
+  expect((await guestState()).partyLootReceipts[receipt]).toBe(true);
+  expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
+  expect(await hostChest()).toMatchObject({alive: false, looted: true, contents: []});
+ });
 });
 
 test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
