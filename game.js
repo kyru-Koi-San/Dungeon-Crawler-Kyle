@@ -1051,7 +1051,7 @@ function enterHall(q){
   visualX=6;visualY=7;
   if(!q.visitedGuild){q.visitedGuild=true;ridiculous('Even Cowards Need a Break')}
   caption('Guild sanctuary',state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
-  persistCampaign();render();
+  captureSafeCheckpoint();persistCampaign();render();
 }
 function leaveHall(){
   if(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked)){
@@ -5051,7 +5051,7 @@ if(state.floor>=FINAL_FLOOR){
   $('#campaignDone').onclick=closeModal;return;
 }
 if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved'){s.crew='lost';highlight('Nell reached the cage alone. Tess missed the last boat.',8)}}
-allyReaction('descent');ridiculous('Elevator Out of Service','Silver');state.floor++;if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;unlock('Deeper down');feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
+allyReaction('descent');ridiculous('Elevator Out of Service','Silver');safeCheckpoint=null;state.floor++;if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;unlock('Deeper down');feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
 const reports={
 2:['Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.'],
 3:['Rescue frequency','The SoDo lift is drawing power again. Something is holding the cage below the platform.'],
@@ -5065,14 +5065,37 @@ if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register yo
 if(reports[state.floor])caption(...reports[state.floor],true);
 if(state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
 delete state.pendingRivalRecap;save();persistCampaign()}
+function checkpointEligible(checkpoint,current){
+ const s=checkpoint?.state;
+ return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter;
+}
+function checkpointPartyBlocked(){return !!(window.DCKNet?.inRoom||window.DCKNet?.recovering||state.pendingTrade||state.pendingPartyDrop||Object.keys(state.pendingLootDeliveries||{}).length||Object.keys(state.pendingPartyRounds||{}).length)}
+function captureSafeCheckpoint(){
+ if(state.chapter!=='mine'||state.dead||state.collapsed||!state.hall||bossFight||checkpointPartyBlocked())return false;
+ const previous=safeCheckpoint;
+ try{
+  const candidate=JSON.parse(JSON.stringify({state,tiles,seen,entities,encounter:null,savedAt:Date.now()}));
+  if(!checkpointEligible(candidate,state))return false;
+  safeCheckpoint=candidate;writeCampaign();return true;
+ }catch{safeCheckpoint=previous;notify('Safe-room checkpoint could not be saved.');return false}
+}
+function canRestoreSafeCheckpoint(){return !!(state.dead&&!state.collapsed&&!checkpointPartyBlocked()&&checkpointEligible(safeCheckpoint,state))}
+function restoreSafeCheckpoint(){
+ if(!canRestoreSafeCheckpoint())return;
+ try{
+  const raw=JSON.stringify({...safeCheckpoint,safeCheckpoint,savedAt:Date.now()});
+  if(!readCampaign(raw))throw Error('Invalid checkpoint');
+  localStorage.setItem(saveKey,raw);switchingCampaign=true;location.reload();
+ }catch{notify('Checkpoint restore failed. Your current save was retained.')}
+}
 function openDeath(){
  if(state.collapsed){
   showModal('<h2>FLOOR COLLAPSED</h2><p>You failed to reach the stairs in time.</p><button class="widebtn" id="collapseRestart">NEW RUN</button>');
   $('#collapseRestart').onclick=campaignMenu;
   return;
  }
- showModal(`<h2>THE DUNGEON CLAIMS YOU</h2><p>You reached floor ${state.floor}, defeated ${state.kills} enemies, and reached level ${state.level}.</p><p>Your run can continue, but the dungeon will take a toll.</p><button class="widebtn" id="reviveBtn">REVIVE AT ENTRANCE</button><button class="widebtn danger" id="resetBtn">START A NEW RUN</button>`);$('#reviveBtn').onclick=()=>{state.dead=false;state.wounds={};state.hp=Math.min(state.maxHp,Math.max(30,Math.floor(state.maxHp*.5)));bossFight=null;step=null;state.hall=null;state.x=state.safe?.x??state.x;state.y=state.safe?.y??state.y;if(state.chapter==='mine')chooseLanding();visualX=state.x;visualY=state.y;cameraX=null;state.retreatGrace=6;clearMovement();reveal();feed('You claw your way back from the brink.');render();save();closeModal()};$('#resetBtn').onclick=campaignMenu}
-let switchingCampaign=false;
+ showModal(`<h2>THE DUNGEON CLAIMS YOU</h2><p>You reached floor ${state.floor}, defeated ${state.kills} enemies, and reached level ${state.level}.</p><p>Your run can continue, but the dungeon will take a toll.</p>${canRestoreSafeCheckpoint()?'<p>Restore your last safe-room entry? All progress and loot after that entry will be rolled back.</p><button class="widebtn" id="checkpointRestore">RESTART FROM LAST SAFE ROOM</button>':''}<button class="widebtn" id="reviveBtn">REVIVE AT ENTRANCE</button><button class="widebtn danger" id="resetBtn">START A NEW RUN</button>`);$('#reviveBtn').onclick=()=>{state.dead=false;state.wounds={};state.hp=Math.min(state.maxHp,Math.max(30,Math.floor(state.maxHp*.5)));bossFight=null;step=null;state.hall=null;state.x=state.safe?.x??state.x;state.y=state.safe?.y??state.y;if(state.chapter==='mine')chooseLanding();visualX=state.x;visualY=state.y;cameraX=null;state.retreatGrace=6;clearMovement();reveal();feed('You claw your way back from the brink.');render();save();closeModal()};$('#resetBtn').onclick=campaignMenu;if($('#checkpointRestore'))$('#checkpointRestore').onclick=restoreSafeCheckpoint}
+let switchingCampaign=false,safeCheckpoint=null;
 const slotKey=i=>saveKey+'-slot-'+i;
 function campaignSummary(data){
   const run=data.state;
@@ -5149,14 +5172,15 @@ function companionMenu(){
 function writeCampaign(key=saveKey){
 if(switchingCampaign)throw Error('Campaign is switching');
 const encounter=bossFight?{...bossFight,e:entities.indexOf(bossFight.e)}:null;
-const snapshot={state,tiles,seen,entities,encounter,savedAt:Date.now()};
+if(checkpointPartyBlocked())safeCheckpoint=null;
+const snapshot={state,tiles,seen,entities,encounter,savedAt:Date.now(),...(checkpointEligible(safeCheckpoint,state)?{safeCheckpoint}:{})};
 if(!validCampaign(snapshot))throw Error('Invalid campaign snapshot');
 localStorage.setItem(key,JSON.stringify(snapshot));
 }
 function persistCampaign(){try{writeCampaign();flushPartyRounds()}catch{}}
 function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>227||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>334||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
 function readCampaign(raw){try{const data=JSON.parse(raw);return validCampaign(data)?data:null}catch{return null}}
-function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
+function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;safeCheckpoint=checkpointEligible(o.safeCheckpoint,state)?o.safeCheckpoint:null;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
 if(state.floor<4){
  if(state.character)state.character.race='Human';
  if(state.specialization)removeClass();
@@ -7835,7 +7859,7 @@ function updatePartyRoster(){const el=$('#netRoster');if(el){el.textContent='Par
 window.addEventListener('dcknet',e=>{const d=e.detail||{};if(remoteLoot&&!partyGuest())syncLoot(null);if(!partyGuest())partyEncounter=null;
 if(activeLoot?.owner&&d.type==='player_left'&&activeLoot.owner===d.id)finishLoot();
 if(activeLoot?.owner&&!window.DCKNet?.inRoom)finishLoot();
-if(d.type==='trade_recovery_unknown'){if(state.pendingTrade?.id===d.id)notify('Trade receipt unavailable; reserved items remain protected.')}else if(d.type==='round_stored'){storePartyRound(d.key)}else if(d.type==='round_result'){if(partyGuest())receivePartyRound(d)}else if(d.type==='trade_state'){if(partyTrade?.id!==d.trade.id)tradeDraft=[];partyTrade=d.trade;if(!bossFight&&!activeLoot&&!remoteLoot&&!state.dead)tradeMenu();else window.DCKNet.trade('trade_cancel',{id:d.trade.id})}else if(d.type==='trade_end'){endTrade(d)}else if(d.type==='drop_request'){processGuestDrop(d)}else if(d.type==='drop_result'){resolveGuestDrop(d)}else if(d.type==='loot_stored'){storePartyLootReceipt(d.delivery)}else if(d.type==='loot_bundle'){receivePartyLoot(d)}else if(d.type==='reward'){if(partyGuest()){petVictory();if(d.guardian)recordGuardian(d.guardian.floor,d.guardian.name);state.gold+=d.gold||0;state.xp+=d.xp||0;if(d.item)giveItem(d.item,1);checkLevel();save();render();notify('PARTY REWARD RECEIVED')}}else if(d.type==='world'){applyPartyWorld(d.world)}else if(d.type==='combat_intent'){partyIntent(d)}else if(d.type==='players'){netPlayers=d.players||{};render();updatePartyRoster()}else if(d.type==='player_state'){netPlayers[d.id]=d.player;}else if(d.type==='player_left'){delete netPlayers[d.id];if(bossFight?.hostChoice&&!animatingTurn&&!pendingRoundGuests(bossFight).length){const action=bossFight.hostChoice;bossFight.hostChoice=null;bossScreen();animateTurn(action)}render();updatePartyRoster()}else if(d.type==='room'){flushPartyLoot();flushPartyRounds();notify('PRIVATE ROOM '+d.code);if($('#netResume'))openTab('party');const p=state.pendingPartyDrop;if(p&&p.room===d.code&&partyGuest())window.DCKNet.sendDrop({nonce:p.nonce,id:p.held[0].id,qty:p.held[0].qty});render()}else if(d.type==='status'){if(window.DCKNet?.connected&&state.pendingTrade?.token)window.DCKNet.recoverTrade(state.pendingTrade.id,state.pendingTrade.token);if(!window.DCKNet?.inRoom){partyTrade=null;tradeDraft=[]}const el=$('#netStatus');if(el)el.textContent=d.text;const room=$('#netRoom');if(room)room.textContent=d.code?'ROOM '+d.code:'No active room';updatePartyRoster()}else if(d.type==='error'){notify('CO-OP: '+d.message)}});
+if(d.type==='trade_recovery_unknown'){if(state.pendingTrade?.id===d.id)notify('Trade receipt unavailable; reserved items remain protected.')}else if(d.type==='round_stored'){storePartyRound(d.key)}else if(d.type==='round_result'){if(partyGuest())receivePartyRound(d)}else if(d.type==='trade_state'){if(partyTrade?.id!==d.trade.id)tradeDraft=[];partyTrade=d.trade;if(!bossFight&&!activeLoot&&!remoteLoot&&!state.dead)tradeMenu();else window.DCKNet.trade('trade_cancel',{id:d.trade.id})}else if(d.type==='trade_end'){endTrade(d)}else if(d.type==='drop_request'){processGuestDrop(d)}else if(d.type==='drop_result'){resolveGuestDrop(d)}else if(d.type==='loot_stored'){storePartyLootReceipt(d.delivery)}else if(d.type==='loot_bundle'){receivePartyLoot(d)}else if(d.type==='reward'){if(partyGuest()){petVictory();if(d.guardian)recordGuardian(d.guardian.floor,d.guardian.name);state.gold+=d.gold||0;state.xp+=d.xp||0;if(d.item)giveItem(d.item,1);checkLevel();save();render();notify('PARTY REWARD RECEIVED')}}else if(d.type==='world'){applyPartyWorld(d.world)}else if(d.type==='combat_intent'){partyIntent(d)}else if(d.type==='players'){netPlayers=d.players||{};render();updatePartyRoster()}else if(d.type==='player_state'){netPlayers[d.id]=d.player;}else if(d.type==='player_left'){delete netPlayers[d.id];if(bossFight?.hostChoice&&!animatingTurn&&!pendingRoundGuests(bossFight).length){const action=bossFight.hostChoice;bossFight.hostChoice=null;bossScreen();animateTurn(action)}render();updatePartyRoster()}else if(d.type==='room'){safeCheckpoint=null;persistCampaign();flushPartyLoot();flushPartyRounds();notify('PRIVATE ROOM '+d.code);if($('#netResume'))openTab('party');const p=state.pendingPartyDrop;if(p&&p.room===d.code&&partyGuest())window.DCKNet.sendDrop({nonce:p.nonce,id:p.held[0].id,qty:p.held[0].qty});render()}else if(d.type==='status'){if(window.DCKNet?.connected&&state.pendingTrade?.token)window.DCKNet.recoverTrade(state.pendingTrade.id,state.pendingTrade.token);if(!window.DCKNet?.inRoom){partyTrade=null;tradeDraft=[]}const el=$('#netStatus');if(el)el.textContent=d.text;const room=$('#netRoom');if(room)room.textContent=d.code?'ROOM '+d.code:'No active room';updatePartyRoster()}else if(d.type==='error'){notify('CO-OP: '+d.message)}});
 function collapseTick(dt){if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
    if(high){beep(480,.12);setTimeout(()=>beep(480,.12),220);notify('Two bells · blue crossings submerged')}else notify('Water recedes · crossings open')}}
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
