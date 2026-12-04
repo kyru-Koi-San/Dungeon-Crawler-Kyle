@@ -23,13 +23,13 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.48.8 development)
-- 🔵 Implemented — verification outstanding: 80
+## Candidate counts (0.48.9 development)
+- 🔵 Implemented — verification outstanding: 82
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 5
+- ⚪ Pending / not confirmed: 9
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 162
+- Total tracked requirements: 168
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -50,6 +50,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 02.03 🟢 Tested and verified — Enter with no dungeon equipment
 - [x] 02.04 🟢 Tested and verified — Surface NPC portraits display civilian clothes, no weapons or armor
 - [x] 02.05 🟢 Tested and verified — Verify wardrobe and portrait continuity through descent
+- [ ] 02.06 ⚪ Pending / not confirmed — Pre-collapse phone survey during the Seattle smoking/doomscrolling intro: hobbies, fitness, interests, scenario decisions, preferred attacks/weapons inform balanced starting stats and skill affinities; skippable and accessible, no personal data collection.
 
 ## 03. Graphics and pixel-art quality
 
@@ -58,13 +59,14 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 03.03 🔵 Implemented — verification outstanding — Dynamic lighting, shadows and weather
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
+- [ ] 03.06 ⚪ Pending / not confirmed — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved.
 
 ## 04. Character movement and animation
 
 - [ ] 04.01 🔵 Implemented — verification outstanding — Virtual joystick and camera follow
 - [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
-- [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
+- [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics; fix jumping while walking or sprinting with simultaneous independent joystick, run and jump touch contacts. Preserve direction, stamina, wall collision, and keyboard controls. Verify actual mobile multitouch.
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
@@ -129,6 +131,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
 - [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
 - [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
+- [ ] 09.10 ⚪ Pending / not confirmed — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -189,6 +192,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 - [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
+- [ ] 16.07 🔵 Implemented — verification outstanding — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Check legacy save migration, loot, sale, storage, co-op and mobile UI.
 
 ## 17. Inventory, looting and equipment management
 
@@ -201,6 +205,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
+- [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload.
 
 ## 18. Crafting and resource gathering
 
@@ -258,6 +263,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
+- [ ] 24.08 ⚪ Pending / not confirmed — Optional restart from last entered safe house on death, restoring progress at that checkpoint; preserve manual saves and prevent duplicate rewards; define co-op and collapsed-floor rules before implementation.
 
 ## 25. Performance, testing and commercial release readiness
 
@@ -561,3 +567,17 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.09 QA follow-up (December 3, 2026): initial `89ec9d2` passed Node push [47174384071](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174384071) and PR [47174412859](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174412859); mobile jobs were still running when checked. `afc6ca0` closes stale guest field inspection on session changes; `98f1566` adds deterministic equipment reward and guest comparison tests plus ranked-gear replay coverage over the local two-client relay; `9fcff06` styles both comparison contexts for narrow screens; `b70c7e1` asserts the guest pickup intent carries the current session and does not optimistically grant gear. Exact-head CI, actual hosted co-op, physical iPhone acceptance, and release integration remain pending. No verified-count promotion or deployment.
 
 - Integration candidate combines audio head `9fb2151` and loot head `406a289`: retain audio, box equip/discard and images; use common stat comparison for box and corpse loot; retain guest session checks and both browser test suites. Exact integrated CI and release verification pending.
+
+
+### December 4 — moving jump and visual backlog
+- 03.06 added at user request. Proposed 2.5D presentation rather than an engine rewrite; no implementation or acceptance claimed.
+- 04.04: jump now handles touchstart independently of movement owners and retains click/keyboard fallback. Added walking and sprinting concurrent-touch browser regressions. CI and physical iPhone tests pending; do not mark verified or release before integration.
+
+
+### 0.48.9 QA and inventory follow-up — December 4, 2026
+- PR #32 integrated verified Node and mobile regression coverage from #29–31 at `99cb964`; hosted relay and physical device acceptance remain open. No runtime change in that merge.
+- 17.10: reversible A–Z view ordering, ranked ties, independent general/box/sale views, persisted UI preference outside the campaign save. Browser regression added; CI pending. No release or verified-count change.
+
+- Inventory candidate `c2d209a` passed Node push/PR (47397801648, 47397813384) and mobile push/PR (47397801817, 47397813271). Combined candidate still requires regression, actual save/cache migration and preview acceptance.
+- 16.07: accessory candidate `f715651` passed Node push/PR (47398528627, 47398548235); mobile pending at integration start. 04.04: moving jump candidate `76e669e` Node push passed (47399079630); other checks pending. No item promoted to verified.
+- Combined 0.48.9 candidate integrates #33, #34 and #35 from exact common base `99cb964`; synced build labels, asset version 0489 and service worker v489. No production deployment claimed.
