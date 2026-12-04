@@ -23,13 +23,13 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.48.7 development)
-- 🔵 Implemented — verification outstanding: 78
+## Candidate counts (0.48.8 development)
+- 🔵 Implemented — verification outstanding: 80
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 7
-- 🟠 Testing required: 21
+- ⚪ Pending / not confirmed: 5
+- 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 161
+- Total tracked requirements: 162
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -40,8 +40,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
 - [x] 01.07 🟢 Tested and verified — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
-- [ ] 01.08 ⚪ Pending / not confirmed — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
-- [ ] 01.09 ⚪ Pending / not confirmed — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
+- [ ] 01.08 🔵 Implemented — verification outstanding — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
+- [ ] 01.09 🔵 Implemented — verification outstanding — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
 
 ## 02. Character creation and customization
 
@@ -200,6 +200,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
+- [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 
 ## 18. Crafting and resource gathering
 
@@ -548,3 +549,15 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 04.03 / 04.04 / 04.08 / 06.12 / 10.06: Added a mobile browser regression covering the touch jump pose and wall collision, stamina drain and recovery, pursuit on a reachable path, a sealed enemy that stays unaware, and stopping pursuit on sanctuary entry and reload. The regression passed on iPhone 13 WebKit and Pixel 7 Chromium against `eb58c86`. Node covers exhaustion and recovery thresholds. Guest sprint noise synchronization, physical-device behavior and broader animation review remain open.
 
 - 09.07 / 25.04: At draft PR #21 head `09130e9`, Node [push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118440830) and [PR](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118453377) passed, and [mobile push](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118440755) passed. [Mobile PR](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47118453022) passed 53/54; WebKit Wallglass test expected 7 charges but stayed at 8. Source inspection identifies a plausible nondeterministic interruption: the random walking achievement pauses simulation and keyboard input until dismissed. `cc1b860` initializes steps to zero and seeds only that achievement in the Wallglass fixture, checks for open award/game modals before each discrete tap, and retains exact charge, collision, inventory and reload assertions. This is a test isolation change, not a confirmed gameplay defect fix; root cause not proven from logs. Exact-head rerun required. Keep public 0.48.6 unchanged until the candidate passes. No verified-count change.
+
+### 0.48.7 release and 0.48.8 audio development — December 3, 2026
+- PR #21 exact head `918bfd5` passed all four required workflows, including [mobile PR 54/54](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47146516301). Runtime files match prior private playtest. Merged as `4f82e3a93ab0d22984d9dda35fcfa80a0554ffd1`; [Pages deployment](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150458108), [post-merge Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150461034) and [post-merge mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47150460864) passed. Direct public HTTP verification and physical-device/co-op acceptance remain open. No requirement promotion solely on release.
+- 01.08 / 01.09: `f46c72b` adds original synthesized multi-layer collapse/aftershock effects (rumble, crash, glass, debris, siren), bounded stereo-independent Web Audio scheduling and distinct six-pulse descent score with delayed bell echoes. `7c6f87f` hooks collapse film, walking aftershocks and stair footsteps, cancels scene effects on cinematic continue/skip, and retains the existing independent effects/music switches. `6d760ec` tests audio plan bounds and score repetition. Listening quality, Safari audio activation, cancellation and runtime browser tests remain open. No external audio samples; original composition. The 0.48.8 branch is not deployed and the build label/cache remain 0.48.7 until candidate versioning. 21.05 spoken announcer is next.
+
+- 17.09: `658c6ed` replaces the loot box inspection dropdown with a direct equipped-slot comparison (images, rank, power/armor/spell modifier deltas, empty-slot labels), explicit Equip now and Add to bag, and field-only Leave your shit in the dungeon. Rewards are credited once when rolled, so dismissal and reload preserve items; dropping a reward transfers only the new quantity to a recoverable bag, not the equipped copy or prior stack. Pet boxes share the reveal. Normal backpack inspection retains its optional peer selector; inventory drop label updated. `c34b6c9` adds mobile comparison styling; `3dfcb31` updates prior reward/drop tests and adds keep/equip/discard quantity and reload coverage. Automated results and physical-device visual acceptance pending; no deployment.
+
+- 17.09 (December 3, 2026): `b9d2bc8` implements shared equipped-slot comparison for reward reveals and field inspection, canonical ranked gear metadata, explicit Add to bag, and renamed field leave/drop controls. Opened boxes retain the existing immediate saved award; Add to bag acknowledges it, not a second transfer. Field leave keeps the source untouched. `33de9ce` adds corpse comparison/leave/pickup/reload browser coverage and updates existing button selectors. New CI, box gear comparison, co-op and physical iPhone validation pending; separate branch, no deployment. No existing verified status changed.
+
+- 17.09 QA follow-up (December 3, 2026): initial `89ec9d2` passed Node push [47174384071](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174384071) and PR [47174412859](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174412859); mobile jobs were still running when checked. `afc6ca0` closes stale guest field inspection on session changes; `98f1566` adds deterministic equipment reward and guest comparison tests plus ranked-gear replay coverage over the local two-client relay; `9fcff06` styles both comparison contexts for narrow screens; `b70c7e1` asserts the guest pickup intent carries the current session and does not optimistically grant gear. Exact-head CI, actual hosted co-op, physical iPhone acceptance, and release integration remain pending. No verified-count promotion or deployment.
+
+- Integration candidate combines audio head `9fb2151` and loot head `406a289`: retain audio, box equip/discard and images; use common stat comparison for box and corpse loot; retain guest session checks and both browser test suites. Exact integrated CI and release verification pending.

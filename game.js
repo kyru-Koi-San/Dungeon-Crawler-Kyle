@@ -32,12 +32,21 @@ function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
  const finish=()=>{clearInterval(dialogueTimer);dialogueTimer=null;target.textContent=line;skip.hidden=true};
  skip.onclick=finish;if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)finish();else dialogueTimer=setInterval(()=>{if(!target.isConnected){clearInterval(dialogueTimer);dialogueTimer=null;return}i+=3;target.textContent=line.slice(0,i);if(i>=line.length)finish()},22);
  $$('[data-conversation]').forEach(b=>b.onclick=()=>{clearInterval(dialogueTimer);dialogueTimer=null;const choice=choices[Number(b.dataset.conversation)];if(!choice||choice.disabled)return;choice.run()});
+ if(profile?.aiHost){
+  const audioOptions=document.createElement('button');
+  audioOptions.type='button';audioOptions.className='smallbtn';audioOptions.textContent='Audio settings';
+  audioOptions.onclick=()=>$('#audioPanel').showModal();
+  skip.after(audioOptions);
+  window.dungeonHostVoice?.speak(line);
+ }
 }
 function caption(speaker,line,story=false){
   if(!story && performance.now()<captionUntil)return;
   const strip=$('#storyCaption');
   strip.querySelector('b').textContent=speaker;strip.classList.toggle('story-emphasis',story);
   strip.querySelector('span').textContent=line;
+  if(['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker))window.dungeonHostVoice?.speak(line);
+  else if(story)window.dungeonHostVoice?.stop();
   if(story){
     captionUntil=performance.now()+8000;
     state.storyLine={speaker,line};
@@ -1473,7 +1482,7 @@ let surfaceQuakeUntil=0,surfaceQuakeStarted=0;
 function surfaceAftershock(){
  surfaceQuakeStarted=performance.now();surfaceQuakeUntil=surfaceQuakeStarted+1600;
  if(sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
- beep(42,.7,'triangle');beep(61,.4,'sawtooth');
+ if(!window.dungeonSceneEffect?.('aftershock')){beep(42,.7,'triangle');beep(61,.4,'sawtooth')}
  notify('AFTERSHOCK');
  const witness=surfaceEncounters().filter(p=>p.id!=='radio').sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(witness&&Math.hypot(witness.x-state.x,witness.y-state.y)<5)caption(witness.name,'Another one! Stay away from the buildings!',true);
 }
@@ -1481,7 +1490,8 @@ function surfaceCutscene(page,tag,line,next,skip){
  clearInterval(dialogueTimer);
  showModal('<section class="conversation"><small>PROLOGUE · THE NIGHT SEATTLE FELL · '+(page+1)+'/3</small><h2>'+safeAttr(tag)+'</h2><canvas id="surfaceFilm" width="384" height="216" aria-label="Animated Seattle disaster scene" style="width:100%;image-rendering:pixelated;display:block"></canvas><p>'+safeAttr(line)+'</p><button class="widebtn" id="filmNext">'+(page===2?'Hear the transmission':'Continue')+'</button><button class="smallbtn" id="filmSkip">Skip prologue and introduction</button></section>');
  const c=$('#surfaceFilm'),g=c.getContext('2d'),start=performance.now();
- $('#filmNext').onclick=next;$('#filmSkip').onclick=skip;
+ if(page===1)window.dungeonSceneEffect?.('collapse');
+ $('#filmNext').onclick=()=>{window.stopDungeonSceneEffects?.();next()};$('#filmSkip').onclick=()=>{window.stopDungeonSceneEffects?.();skip()};
  function film(now){
   if(!c.isConnected)return;
   const reduced=ambientMotion.matches,elapsed=now-start,t=reduced?1:Math.min(1,elapsed/4200),damage=page===0?0:page===1?Math.max(0,Math.min(1,(t-.12)/.78)):1;
@@ -3921,7 +3931,7 @@ if(state.cityInterior){state.cityInterior.x=nx;state.cityInterior.y=ny;if(ny===8
 if(state.hall){if(sanctuaryWing()&&nx===6&&ny===8){switchSanctuaryWing(null);return}const door=!sanctuaryWing()&&sanctuaryDoors.find(p=>p.x===nx&&p.y===ny);if(door){switchSanctuaryWing(door.wing);return}if(ny===8&&personalMenusLocked()){leaveHall();return}setPetTile(state.hall);state.hall.x=nx;state.hall.y=ny;if(ny===8){leaveHall();return}persistCampaign();render();return}
 
 if(entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;
-if(state.chapter==='descent'){state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
+if(state.chapter==='descent'){if(entranceFlight(ny))window.dungeonSceneEffect?.('stair');state.x=nx;state.y=ny;if(ny>=20&&!state.entranceMessage){state.entranceMessage=true;caption('The Underfloor AI','The guild master survived twelve floors. His mistakes were expensive. Listen carefully.',true)}if(tile(nx,ny)===3)enterHall(state.sanctuaries[0]);else persistCampaign();return}
 if(state.chapter==='surface'){
 setPetTile(state);state.x=nx;state.y=ny;
 state.surfaceBeats??={};
@@ -4729,7 +4739,7 @@ function resumeInspectionClock(){
 $('#awardScreen').oncancel=e=>e.preventDefault();
 $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
-  const base=item.id.replace(/-\d+$/,'');
+  const base=item.id.replace(/-gem-(ruby|sapphire|emerald)$/,'').replace(/-rune-(ember|frost|storm)$/,'').replace(/-\d+$/,'');
   const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
   const known=['wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
@@ -4768,6 +4778,18 @@ function forgeRepairMenu(site){
 function gearModifiers(piece){
   if(!piece)return {};
   return piece.mods||{[piece.slot==='weapon'?'power':'armor']:piece.bonus||0};
+}
+function lootComparisonMarkup(item){
+  if(!item?.slot)return '<p class="muted">Not equipment · No equipped slot to compare.</p>';
+  const worn=state.inventory.find(i=>i.qty>0&&i.id===state.equipment?.[item.slot]);
+  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'}[item.slot]||'Empty slot';
+  const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
+  const a=gearModifiers(item),b=gearModifiers(worn);
+  const rows=Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'}).filter(([key])=>key in a||key in b).map(([key,title])=>{
+    const delta=(a[key]||0)-(b[key]||0);
+    return '<tr><th scope="row">'+title+'</th><td>'+Number(b[key]||0)+'</td><td>'+Number(a[key]||0)+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>';
+  }).join('');
+  return '<div class="loot-comparison"><table aria-label="Equipped versus incoming loot" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+safeAttr(worn?label(worn):empty)+'</th><th>Found<br>'+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
 }
 function showComparison(item){
   const panel=$('#itemCompare');panel.replaceChildren();
@@ -4811,9 +4833,9 @@ function showComparison(item){
   select.onchange=draw;draw();
 }
 
-function inspectItem(item,label,action){
+function inspectItem(item,label,action,lootOptions=null){
   if(!item||awardShowing)return;
-  const screen=$('#inspectScreen');document.getElementById('inventoryActions')?.remove();
+  const screen=$('#inspectScreen');screen.dataset.fieldLoot=lootOptions?.allowLeave?'yes':'';document.getElementById('inventoryActions')?.remove();
   const display=$('#inspectArt');display.replaceChildren();
   if(item.art!==undefined){
     const c=document.createElement('canvas');c.width=c.height=32;
@@ -4826,11 +4848,12 @@ function inspectItem(item,label,action){
   }
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
-  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(item.slot&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');showComparison(item);
+  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(item.slot&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
   const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
   confirm.onclick=()=>{if(!screen.open)return;dismiss();action?.()};
+  if(lootOptions?.allowLeave){const leave=document.createElement('button');leave.id='inventoryActions';leave.className='widebtn';leave.textContent='Leave your shit in the dungeon';leave.onclick=dismiss;confirm.after(leave)}
   if(!exposedBackpack())pauseInspectionClock();else clearMovement();if(!screen.open)screen.showModal();
 }
 function moveStack(from,to,item,qty){
@@ -4838,6 +4861,35 @@ function moveStack(from,to,item,qty){
   const existing=to.find(i=>i.id===item.id);
   if(existing)existing.qty+=qty;else to.push({...item,qty});
   item.qty-=qty;if(item.qty===0)from.splice(from.indexOf(item),1);return true;
+}
+function canLeaveDungeonItem(){return state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!state.dead&&!bossFight}
+function leaveDungeonItem(item,qty){
+ if(!canLeaveDungeonItem()||!state.inventory.includes(item)||!Number.isSafeInteger(qty)||qty<1||qty>item.qty-(state.equipment?.[item.slot]===item.id?1:0))return false;
+ if(partyGuest()){requestGuestDrop(item,qty);return true}
+ const dropped=[];if(!moveStack(state.inventory,dropped,item,qty))return false;
+ entities.push({type:'loot',name:'Dropped backpack',x:state.x,y:state.y,alive:true,droppedBag:true,contents:dropped});persistCampaign();sendPartyWorld();render();backpack();return true;
+}
+function rewardComparison(reward){
+ if(!reward.slot)return lootComparisonMarkup(reward);
+ const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
+ const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
+ const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
+ return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward)+'</section>';
+}
+function revealBoxReward(tier,reward,received){
+ if(!reward||received<1)return;
+ const alreadyEquipped=reward.slot&&state.equipment?.[reward.slot]===reward.id;
+ // Credit once at roll time so closing/reloading the reveal never destroys a reward.
+ persistCampaign();
+ showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
+ const done=$('#rewardDone');
+ const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
+ const bag=()=>{bagSection='general';bagPage=0;persistCampaign();render();backpack()};
+ done.onclick=()=>{if(active())bag()};
+ $('#inspectReward').onclick=()=>{if(active())inspectItem({...reward,qty:received},'Add to bag',()=>{if(active())bag()},{loot:true})};
+ const equip=$('#rewardEquip');if(equip)equip.onclick=()=>{if(active()&&state.equipment?.[reward.slot]!==reward.id){equipItem(reward);bag()}};
+ const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active()){bagSection='general';bagPage=0;leaveDungeonItem(reward,received)}};
+ feed('Unboxed '+reward.name+'.');persistCampaign();
 }
 function inspectOwned(item,duplicate=false){
   if(!item)return;
@@ -4851,7 +4903,7 @@ function inspectOwned(item,duplicate=false){
   if(available>0&&state.inventory.includes(item)){
     const add=(label,fn)=>{const b=document.createElement('button');b.className='widebtn';b.textContent=label;b.onclick=()=>{if(!$('#inspectScreen').open)return;$('#inspectBack').click();fn()};controls.appendChild(b)};
     add('Move '+available+' to For sale',()=>{moveStack(state.inventory,state.tradeInventory??=[],item,available);persistCampaign();render();backpack()});
-    if(!state.hall&&state.chapter==='mine')add('Drop '+available+' in a bag',()=>{if(partyGuest()){requestGuestDrop(item,available);return}const dropped=[];if(!moveStack(state.inventory,dropped,item,available))return;entities.push({type:'loot',name:'Dropped backpack',x:state.x,y:state.y,alive:true,droppedBag:true,contents:dropped});persistCampaign();sendPartyWorld();render();backpack()});
+    if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>leaveDungeonItem(item,available));
   }
   $('#inspectAction').after(controls);
 }
@@ -4959,7 +5011,7 @@ if(id==='field-kit'){useFieldKit(it);return}
 if(['trauma-kit','mana-cell'].includes(id)){if(state.dead||bossFight||state.chapter!=='mine'||window.DCKNet?.inRoom)return;const hp=id==='trauma-kit',gain=Math.min(hp?80:50,hp?state.maxHp-state.hp:state.maxMp-state.mp);if(gain<=0&&(!hp||!conditionText())){notify('Nothing to restore.');return}if(hp)restoreHealth(gain);else state.mp+=gain;it.qty--;persistCampaign();render();notify((hp?'Health':'Mana')+' restored: '+gain);if(!quick)openTab('inventory');return}
 if(id==='box-Pet'){
   const reward=Math.random()<.08?'biscuit':'food';it.qty--;giveItem(reward,1);
-  persistCampaign();render();backpack();inspectOwned(state.inventory.find(i=>i.id===reward&&i.qty>0));return
+  revealBoxReward('Pet',state.inventory.find(i=>i.id===reward&&i.qty>0),1);render();return
 }
 if(id==='biscuit'){
   if(!state.pet||state.pet.crawler){notify('An untransformed pet must be with you.');return}
@@ -4970,7 +5022,7 @@ if(it.slot){equipItem(it);save();render();openTab('inventory');return}
 if(it.effect==='boon'&&state.floor<4){notify('Spell boons unlock on Floor 4.');return}
 if(it.effect==='buff'){state.power-=state.teaPower||0;state.teaPower=2+it.rank;state.power+=state.teaPower;it.qty--;notify('Ember tea active on this floor.')}
 else if(it.effect==='boon'){if(state.mp<5){notify('Requires 5 MP.');return}state.mp-=5;state.spellBonus=(state.spellBonus||0)+it.rank;it.qty--;notify('Spell boon learned.')}
-else if(id.startsWith('box-')){it.qty--;const tier=id.slice(4),reward=rollReward(tier);showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2><div class="reward-chest"><img alt="" width="96" height="96" style="image-rendering:pixelated;object-fit:contain" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div><h3>'+safeAttr(reward.name)+'</h3><p>'+safeAttr(reward.desc)+'</p><button class="widebtn" id="inspectReward">Inspect reward</button><button class="widebtn" id="rewardDone">Back to backpack</button></div>');$('#inspectReward').onclick=()=>inspectOwned(reward);$('#rewardDone').onclick=backpack;feed('Unboxed '+reward.name+'.')}else if(id==='tonic'){let v=Math.min(tonicHealing(),state.maxHp-state.hp);if(!v&&!conditionText()){notify('Health already full.');return}restoreHealth(v);it.qty--;feed('Health potion restores '+v+' HP and treats injuries.')}else if(id==='shard'){let v=Math.min(20,state.maxMp-state.mp);if(!v){notify('Mana already full.');return}state.mp+=v;it.qty--;feed('Mana shard restores '+v+' MP.')}else if(id==='torch'){state.torchTurns=40;it.qty--;reveal();feed('You light a torch. The shadows retreat.')}save();render();if(!quick&&!id.startsWith('box-'))openTab('inventory')}
+else if(id.startsWith('box-')){const before=new Map(state.inventory.map(i=>[i.id,i.qty]));it.qty--;const tier=id.slice(4),reward=rollReward(tier);revealBoxReward(tier,reward,reward.qty-(before.get(reward.id)||0));}else if(id==='tonic'){let v=Math.min(tonicHealing(),state.maxHp-state.hp);if(!v&&!conditionText()){notify('Health already full.');return}restoreHealth(v);it.qty--;feed('Health potion restores '+v+' HP and treats injuries.')}else if(id==='shard'){let v=Math.min(20,state.maxMp-state.mp);if(!v){notify('Mana already full.');return}state.mp+=v;it.qty--;feed('Mana shard restores '+v+' MP.')}else if(id==='torch'){state.torchTurns=40;it.qty--;reveal();feed('You light a torch. The shadows retreat.')}save();render();if(!quick&&!id.startsWith('box-'))openTab('inventory')}
 function nextFloor(){if(state.chapter==='surface'){buildEntranceHallway();return}
 if(partyGuest()){notify('Wait for the party host to descend.');return}if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}if(state.floor>=4&&!state.identityLocked){notify('Register your race and class at the guild before descending.');return}if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
 if(!evacuationOpen(state.collapseLeft)){notify('Stairs sealed until five minutes remain.');return}
@@ -7211,7 +7263,7 @@ function bindMovementControls(){
     control.addEventListener('contextmenu',e=>e.preventDefault());
   }
 }
-function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
+function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
 clearInterval(dialogueTimer);dialogueTimer=null;
 if(activeLoot){if(!activeLoot.owner)finishLoot();return}
 if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}
@@ -7442,12 +7494,20 @@ function startLoot(containers,owner){
   activeLoot={owner,name:'Nearby loot',rows,sessionId:Math.random().toString(36).slice(2,10)};
   persistCampaign();drawLoot(activeLoot,!owner);sendPartyWorld();
 }
+function incomingLootItem(row){
+  const qty=Number(row.qty);
+  const canonical=canonicalDrop(row.id,qty)||socketedGear(row.id,qty)||enchantedGear(row.id,qty)||{};
+  const {name:sourceName,itemName,index,key,...metadata}=row;
+  const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
+  const effect=canonical.effect==='buff'?'Gain '+(2+canonical.rank)+' power until you leave this floor. Replaces any active tea.':canonical.effect==='boon'?'Spend 5 mana to learn a permanent +'+canonical.rank+' spell damage.':'';
+  return {...canonical,...metadata,id:row.id,name:itemName||canonical.name||lootNames[row.id]||supplies[row.id]?.name||row.id,desc:row.desc||canonical.desc||supplies[row.id]?.desc||desc[row.id]||effect||'Dungeon loot.'};
+}
 function drawLoot(session,canTake){
   let lastIndex=null;
   const rows=session.rows.map(row=>{
     let heading=lastIndex===row.index?'':'<h3>'+safeAttr(row.name||session.name)+'</h3>';
     lastIndex=row.index;
-    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(row.icon||lootIcons[row.id]||supplies[row.id]?.icon||'✦')+'</b><span>'+safeAttr(lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id)+'</span><span>×'+Number(row.qty)+'</span></button>';
+    return heading+'<button class="loot-row" data-take="'+safeAttr(row.key??row.id)+'" '+(canTake?'':'disabled')+'><b>'+safeAttr(incomingLootItem(row).icon||lootIcons[row.id]||'✦')+'</b><span>'+safeAttr(incomingLootItem(row).name)+'</span><span>×'+Number(row.qty)+'</span></button>';
   }).join('');
   showModal('<small>GAME PAUSED</small><h2>Nearby loot</h2><p>'+(canTake?'Choose items from bodies and chests within three tiles.':'A party member is searching nearby containers.')+'</p><div class="loot-pocket">'+rows+'</div>'+(canTake?'<div class="bag-nav"><button id="takeAll">Take all</button><button id="leaveLoot">Leave</button></div>':''));
   if(!canTake)return;
@@ -7455,8 +7515,7 @@ function drawLoot(session,canTake){
   $$('[data-take]').forEach(b=>b.onclick=()=>{
     const row=session.rows.find(r=>String(r.key??r.id)===b.dataset.take);
     if(!row)return;
-    const desc={gold:'Currency accepted by sanctuary merchants.',tonic:'Drink to recover health.',torch:'Lights nearby dungeon tiles.',shard:'Restores mana.','box-Bronze':'Open from your backpack for a random reward.'};
-    inspectItem({id:row.id,name:lootNames[row.id]||row.itemName||supplies[row.id]?.name||row.id,desc:row.desc||supplies[row.id]?.desc||desc[row.id]},'Take ×'+row.qty,()=>take(b.dataset.take));
+    inspectItem(incomingLootItem(row),(row.id==='gold'?'Collect gold':'Add to bag')+' ×'+row.qty,()=>take(b.dataset.take),{loot:true,allowLeave:true});
   });
   $('#takeAll').onclick=()=>take('all');$('#leaveLoot').onclick=closeModal;
 }
@@ -7561,9 +7620,11 @@ function transferLoot(key){
   drawLoot(activeLoot,!owner);sendPartyWorld();
 }
 function syncLoot(session){
-  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
-  const signature=JSON.stringify(session);
+  const signature=session?JSON.stringify(session):'';
   if(signature===lootSignature)return;
+  const inspect=$('#inspectScreen');
+  if(remoteLoot&&inspect?.open&&inspect.dataset.fieldLoot==='yes'){inspect.close();resumeInspectionClock();}
+  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
   lootSignature=signature;remoteLoot=session;drawLoot(session,session.owner===window.DCKNet.playerId);
 }
 
