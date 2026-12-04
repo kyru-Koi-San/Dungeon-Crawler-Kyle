@@ -693,12 +693,16 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
-test('equipping and removing a knife updates combat moves and survives reload', async ({page}) => {
+for (const weapon of [
+ {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
+ {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}
+]) {
+test(`equipping and removing ${weapon.name} updates combat moves and survives reload`, async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 2,
   player: {
    collapseLeft: 850, retreatGrace: 120, power: 10, equipment: {},
-   inventory: [{id: 'dock-knife-1', name: 'Dock knife', slot: 'weapon', look: 'knife', rank: 1, mods: {power: 3}, qty: 1}]
+   inventory: [{id: weapon.id, name: weapon.name, slot: 'weapon', look: weapon.look, rank: 1, mods: {power: 3}, qty: 1}]
   },
   enemy: {name: 'Weapon practice sentry', x: 7, y: 5, hp: 150, max: 150, atk: 1, cool: 0}
  });
@@ -706,47 +710,49 @@ test('equipping and removing a knife updates combat moves and survives reload', 
  const action = page.locator('#inspectAction');
  const equippedWeapon = async () => (await readRunEndingSave(page)).state.equipment.weapon ?? null;
  const showEquipped = () => page.locator('[data-bag-section="equipped"]').click();
- const equipKnife = async () => {
+ const equipWeapon = async () => {
   await weaponSlot.click();
-  await page.getByRole('button', {name: 'Dock knife'}).click();
+  await page.getByRole('button', {name: weapon.name, exact: true}).click();
   await expect(action).toHaveText('Equip');
   await action.click();
-  await expect.poll(equippedWeapon).toBe('dock-knife-1');
+  await expect.poll(equippedWeapon).toBe(weapon.id);
  };
 
  await page.locator('#packBtn').click();
  await showEquipped();
  await expect(weaponSlot).toContainText('Unarmed');
- await equipKnife();
+ await equipWeapon();
  await showEquipped();
- await expect(weaponSlot).toContainText('Dock knife');
+ await expect(weaponSlot).toContainText(weapon.name);
  await weaponSlot.click();
  await expect(action).toHaveText('Unequip');
  await action.click();
  await expect.poll(equippedWeapon).toBeNull();
  await showEquipped();
  await expect(weaponSlot).toContainText('Unarmed');
- await equipKnife();
+ await equipWeapon();
 
  await page.reload({waitUntil: 'domcontentloaded'});
- await expect.poll(equippedWeapon).toBe('dock-knife-1');
+ await expect.poll(equippedWeapon).toBe(weapon.id);
  await page.keyboard.press('Space');
  const turn = page.locator('.duel small').first();
  await expect(turn).toContainText('TURN 1');
- for (const move of ['stab', 'cut']) await expect(page.locator(`[data-boss="${move}"]`)).toBeEnabled();
- for (const move of ['punch', 'kick', 'stomp']) await expect(page.locator(`[data-boss="${move}"]`)).toHaveCount(0);
+ const moveButton = move => page.locator(`[data-boss="${move}"]`);
+ for (const move of weapon.moves) await expect(moveButton(move)).toBeEnabled();
+ for (const move of ['punch', 'kick', 'stomp', ...weapon.otherMoves]) await expect(moveButton(move)).toHaveCount(0);
  const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
  const before = await enemyHp();
- await page.locator('[data-boss="stab"]').click();
+ await moveButton(weapon.moves[0]).click();
  await expect(turn).toContainText('TURN 2');
  await expect.poll(enemyHp).toBeLessThan(before);
  const after = await enemyHp();
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect(turn).toContainText('TURN 2');
- await expect(page.locator('[data-boss="stab"]')).toBeEnabled();
- await expect(page.locator('[data-boss="kick"]')).toHaveCount(0);
+ await expect(moveButton(weapon.moves[0])).toBeEnabled();
+ await expect(moveButton('kick')).toHaveCount(0);
  expect(await enemyHp()).toBe(after);
 });
+}
 
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
