@@ -954,6 +954,34 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
  expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
 });
 
+test('legacy odd accessories require explicit equip and persist in independent slots',async ({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,character:{name:'Accessory Crawler',race:'Human',skin:2,gender:'Nonbinary',hair:'Crop',shirt:'T-shirt',pants:'Trousers',shoes:'Barefoot'},inventory:[{id:'odd-toe-ring',qty:2},{id:'odd-button',qty:1}],equipment:{}}});
+ const pack=page.locator('#packBtn'),action=page.locator('#inspectAction');
+ const state=async()=> (await readRunEndingSave(page)).state;
+ await pack.tap();
+ await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+ const equip=async name=>{
+  await page.locator('[data-bag-section="general"]').tap();
+  await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+  await expect(action).toHaveText('Equip');await action.tap();
+ };
+ await equip('Toe Ring of Brutality');
+ await equip('Unremarkable Button');
+ await expect.poll(async()=> (await state()).equipment).toMatchObject({toe:'odd-toe-ring',pin:'odd-button'});
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ await page.reload({waitUntil:'domcontentloaded'});
+ await pack.tap();
+ await page.locator('[data-bag-section="equipped"]').tap();
+ await expect(page.locator('[data-gear="toe"]')).toContainText('Toe Ring of Brutality');
+ await expect(page.locator('[data-gear="pin"]')).toContainText('Unremarkable Button');
+ await page.locator('[data-gear="toe"]').tap();
+ await expect(action).toHaveText('Unequip');await action.tap();
+ await expect.poll(async()=> (await state()).equipment.toe??null).toBeNull();
+ expect((await state()).equipment.pin).toBe('odd-button');
+ expect((await state()).inventory.find(i=>i.id==='odd-toe-ring').qty).toBe(2);
+ await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+});
+
 test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
@@ -962,7 +990,7 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
   player: {
    character, collapseLeft: 900, rowanIntroduced: true, steps: 0,
    sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
-   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
+   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {toe:'odd-toe-ring'},
    achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct', 'Suspiciously Competent Wandering']
   }
  });
