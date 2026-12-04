@@ -38,11 +38,25 @@ test('enchantments require ownership and compatible clothing',()=>{
  s.character={shirt:'None',pants:'Underwear',shoes:'Barefoot'};
  assert.equal(e.oddEquipmentFlags().toe,false);assert.equal(e.oddEquipmentFlags().shield,false);
  s.inventory.push({id:'odd-toe-ring',qty:1},{id:'odd-underwear',qty:1});
+ assert.equal(e.oddEquipmentFlags().toe,false);
+ const power=s.power,armor=s.armor;
+ e.equipItem(s.inventory[0]);
+ assert.equal(s.equipment.toe,'odd-toe-ring');assert.equal(s.power,power);assert.equal(s.armor,armor);
  assert.equal(e.oddEquipmentFlags().toe,true);assert.equal(e.oddEquipmentFlags().shield,true);
  s.character.shoes='Boots';assert.equal(e.oddEquipmentFlags().toe,false);assert.equal(e.oddEquipmentFlags().shield,false);
  s.character.shoes='Barefoot';s.equipment={armor:'test'};assert.equal(e.oddEquipmentFlags().shield,false);
 });
 
+test('odd accessories use independent slots and do not change base stats',()=>{
+ const e=engine();e.setup(1);const s=e.snapshot().state;
+ const toe={id:'odd-toe-ring',qty:2},pin={id:'odd-button',qty:1};
+ s.inventory.push(toe,pin);const before=[s.power,s.armor,s.spellBonus];
+ e.equipItem(toe);e.equipItem(pin);
+ assert.equal(s.equipment.toe,toe.id);assert.equal(s.equipment.pin,pin.id);
+ assert.deepEqual([s.power,s.armor,s.spellBonus],before);
+ assert.equal(toe.qty,2);assert.equal(pin.qty,1);
+ e.equipItem(toe);assert.equal(s.equipment.toe,undefined);assert.equal(s.equipment.pin,pin.id);
+});
 test('physical damage grants toe-ring bonus only to a valid unarmed kick',()=>{
  const e=engine(),d=e.physicalStrikeDamage;
  for(const small of [true,false]){
@@ -228,11 +242,14 @@ test('toe ring eligibility reflects weapon changes and prospective wardrobe',()=
  s.inventory.push({id:'odd-toe-ring',qty:1},{id:'odd-underwear',qty:1});
  assert.equal(e.oddEquipmentFlags().toe,false);
  const preview={...s.character,shoes:'Barefoot'};
+ assert.equal(e.oddEquipmentFlags(preview).toe,false);
+ e.equipItem(s.inventory[0]);
  assert.equal(e.oddEquipmentFlags(preview).toe,true);
  assert.equal(e.oddEquipmentFlags(preview).shield,true);
  assert.equal(s.character.shoes,'Boots');
- s.equipment={weapon:'dock-knife-1'};
+ s.equipment.weapon='dock-knife-1';
  assert.equal(e.oddEquipmentFlags(preview).toe,false);
+ delete s.equipment.weapon;e.equipItem(s.inventory[0]);assert.equal(e.oddEquipmentFlags(preview).toe,false);
  s.equipment.armor='raincoat-1';
  assert.equal(e.oddEquipmentFlags(preview).shield,false);
 });
