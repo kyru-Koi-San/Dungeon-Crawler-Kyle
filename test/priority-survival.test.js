@@ -4,14 +4,28 @@ const engine=require('./engine');
 test('floor one mobs are dangerous to an unequipped human',()=>{
  const e=engine();for(let i=0;i<20;i++){const mob=e.floorEnemy(1,i,0,0);assert.ok(mob.hp>=16);assert.ok(mob.atk>=5);}
 });
-test('physical attacks depend on weapon type',()=>{
- const e=engine();e.setup(1);
- const ids=w=>Array.from(e.physicalAttackChoices(w),m=>m[0]);
- assert.deepEqual(ids(null),['punch','kick','stomp']);
- assert.deepEqual(ids('knife'),['stab','cut']);
- assert.deepEqual(ids('hammer'),['smash','overhead']);
- assert.deepEqual(ids('bow'),['quickshot','aimedshot']);
- assert.deepEqual(ids('contractblade'),['slash','thrust']);
+test('physical attack menus and damage match each weapon family',()=>{
+ const e=engine();
+ const cases=[
+  [null,[['punch','Punch',100],['kick','Kick',115],['stomp','Stomp',68]]],
+  ['knife',[['stab','Quick stab',100],['cut','Deep cut',115]]],
+  ['sword',[['slash','Slash',100],['thrust','Thrust',110]]],
+  ['contractblade',[['slash','Contract slash',100],['thrust','Piercing thrust',110]]],
+  ['hammer',[['smash','Smash',100],['overhead','Overhead strike',115]]],
+  ['bow',[['quickshot','Quick shot',100],['aimedshot','Aimed shot',110]]],
+  ['staff',[['staffstrike','Staff strike',100],['staffsweep','Staff sweep',95]]],
+  ['unknown-weapon',[['attack','Strike',100]]]
+ ];
+ const allMoves=new Set(cases.flatMap(([,moves])=>moves.map(([id])=>id)));
+ for(const [weapon,moves] of cases){
+  const label=weapon??'unarmed';
+  const menu=Array.from(e.physicalAttackChoices(weapon),([id,title])=>[id,title]);
+  assert.deepEqual(menu,moves.map(([id,title])=>[id,title]),label);
+  const damage=new Map(moves.map(([id,,hit])=>[id,hit]));
+  for(const id of allMoves){
+   assert.equal(e.physicalStrikeDamage(id,weapon,100,{small:false}),damage.get(id)??null,label+' / '+id);
+  }
+ }
 });
 test('unusual rewards have dedicated artwork',()=>{
  const e=engine(),svg=fs.readFileSync('item-art.svg','utf8');
@@ -117,7 +131,7 @@ test('physical moves use distinct bounded strike and contact timings',()=>{
  const start=source.indexOf('function crawlerStrikeTiming('),end=source.indexOf('function playDuelStrike(',start);
  const timing=vm.runInNewContext(source.slice(start,end)+';crawlerStrikeTiming');
  const e=engine();
- for(const weapon of [null,'knife','sword','hammer','staff','contractblade'])for(const [action] of e.physicalAttackChoices(weapon)){
+ for(const weapon of [null,'knife','sword','hammer','bow','staff','contractblade'])for(const [action] of e.physicalAttackChoices(weapon)){
   const t=timing(weapon,action);assert.ok(t.duration>=300&&t.duration<=800);assert.ok(t.contact>0&&t.contact<1);
  }
  assert.ok(timing(null,'punch').duration<timing(null,'kick').duration);
