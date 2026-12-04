@@ -693,6 +693,61 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('equipping and removing a knife updates combat moves and survives reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {
+   collapseLeft: 850, retreatGrace: 120, power: 10, equipment: {},
+   inventory: [{id: 'dock-knife-1', name: 'Dock knife', slot: 'weapon', look: 'knife', rank: 1, mods: {power: 3}, qty: 1}]
+  },
+  enemy: {name: 'Weapon practice sentry', x: 7, y: 5, hp: 150, max: 150, atk: 1, cool: 0}
+ });
+ const weaponSlot = page.locator('[data-gear="weapon"]');
+ const action = page.locator('#inspectAction');
+ const equippedWeapon = async () => (await readRunEndingSave(page)).state.equipment.weapon ?? null;
+ const showEquipped = () => page.locator('[data-bag-section="equipped"]').click();
+ const equipKnife = async () => {
+  await weaponSlot.click();
+  await page.getByRole('button', {name: 'Dock knife'}).click();
+  await expect(action).toHaveText('Equip');
+  await action.click();
+  await expect.poll(equippedWeapon).toBe('dock-knife-1');
+ };
+
+ await page.locator('#packBtn').click();
+ await showEquipped();
+ await expect(weaponSlot).toContainText('Unarmed');
+ await equipKnife();
+ await showEquipped();
+ await expect(weaponSlot).toContainText('Dock knife');
+ await weaponSlot.click();
+ await expect(action).toHaveText('Unequip');
+ await action.click();
+ await expect.poll(equippedWeapon).toBeNull();
+ await showEquipped();
+ await expect(weaponSlot).toContainText('Unarmed');
+ await equipKnife();
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(equippedWeapon).toBe('dock-knife-1');
+ await page.keyboard.press('Space');
+ const turn = page.locator('.duel small').first();
+ await expect(turn).toContainText('TURN 1');
+ for (const move of ['stab', 'cut']) await expect(page.locator(`[data-boss="${move}"]`)).toBeEnabled();
+ for (const move of ['punch', 'kick', 'stomp']) await expect(page.locator(`[data-boss="${move}"]`)).toHaveCount(0);
+ const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
+ const before = await enemyHp();
+ await page.locator('[data-boss="stab"]').click();
+ await expect(turn).toContainText('TURN 2');
+ await expect.poll(enemyHp).toBeLessThan(before);
+ const after = await enemyHp();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(turn).toContainText('TURN 2');
+ await expect(page.locator('[data-boss="stab"]')).toBeEnabled();
+ await expect(page.locator('[data-boss="kick"]')).toHaveCount(0);
+ expect(await enemyHp()).toBe(after);
+});
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
