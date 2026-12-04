@@ -1219,7 +1219,8 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
   player: {
    identityLocked: true, power: 100, collapseLeft: 240,
    arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
-   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger']
+   // Keep random movement awards from interrupting the victory flow under test.
+   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger', 'Suspiciously Competent Wandering']
   },
   enemy: {name: 'The final guardian', x: 9, hp: 1, max: 1, atk: 1, boss: true}
  });
