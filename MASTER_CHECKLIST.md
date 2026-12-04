@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.48.9 development)
 - 🔵 Implemented — verification outstanding: 82
-- 🟡 In development: 25
-- ⚪ Pending / not confirmed: 9
+- 🟡 In development: 26
+- ⚪ Pending / not confirmed: 8
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
 - Total tracked requirements: 168
@@ -131,7 +131,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
 - [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
 - [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
-- [ ] 09.10 ⚪ Pending / not confirmed — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility.
+- [ ] 09.10 🟡 In development — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -585,3 +585,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 0.48.9 stabilization (December 4): #33 and #34 exact heads passed all four individual Node/mobile workflows. #35 and original combined `40c6f17` passed Node but failed both mobile suites; combined push had 76 failed / 6 passed. Source review found single-element selector incorrectly used as an iterable in `bindMovementControls`, aborting startup. `f58ec1b` replaces it with document.querySelectorAll. `bbd939b` gates the full mobile suite on existing WebKit/Chromium startup tests. Corrected integrated head requires fresh CI, moving-jump acceptance, prior-version save/cache migration and preview. No production merge or verified-count promotion.
 
 - 0.48.9 retest: corrected `e9dd6c9` passed both startup preflights (2/2 each) and both Node workflows. Mobile push 47410546605 and PR 47410554304 each passed 80/82; both failures were the sorting fixture comparing legacy button metadata before save against canonical accessory metadata after reload. `3489a4b` uses canonical sorting fixtures and strengthens independent legacy migration assertions. `75d659e` and `57e0124` add same-origin upgrade testing from the exact 0.48.8 base checkout on WebKit and Chromium, checking character, coordinates, stats, inventory quantities, equipment, legacy accessory metadata, replacement service-worker cache and offline relaunch. Fresh combined CI and upgrade evidence required; no runtime changes, production merge, or verified-count promotion in this follow-up.
+
+- 09.10 initial overlay: separate branch from frozen 0.48.9 candidate. Visited sanctuaries reuse visitedGuild; city visits record per floor on entry/service interaction; live annotations require seen terrain and field sight; groups use 3×3 buckets and count visible hostile mobs only. Unlooted fallen crawlers have a distinct glyph. No cache/version change or release claim. Node and browser validation pending.

@@ -3816,10 +3816,16 @@ function cityTavern(site){
 const cityInteriorFurniture={market:[[2,3],[3,3],[9,3],[10,3]],guild:[[2,3],[10,3],[3,5],[9,5]],tavern:[[2,4],[3,4],[9,4],[10,4],[3,6],[9,6]],supplies:[[2,3],[2,4],[10,3],[10,4]],forge:[[2,3],[3,3],[9,3],[10,3],[10,4]],shadow:[[2,3],[3,3],[9,3],[10,3]],pit:[[2,3],[10,3],[2,5],[10,5]]};
 function interiorSite(){return state.cityInterior?.floor===state.floor?(state.cityServices||[]).find(p=>p.id===state.cityInterior.id):null}
 function cityInteriorWalkable(id,x,y){return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y===2)&&!(cityInteriorFurniture[id]||[]).some(([a,b])=>a===x&&b===y)}
+function recordMapCityVisit(s,site){
+ if(!site||!Object.hasOwn(cityServices,site.id))return;
+ const visits=(s.mapCityVisits??={});
+ (visits[s.floor]??={})[site.id]=true;
+}
 function enterCityInterior(site){
  if(partyGuest()||state.dead||bossFight||state.hall||state.cityInterior||!near(site,1.6)||!(state.cityServices||[]).includes(site))return;
  if(activeCourier()){notify('Escort the courier to Jun before entering a building.');return}
  if(window.DCKNet?.inRoom){cityServiceInteract(site);return}
+ recordMapCityVisit(state,site);
  state.cityInterior={id:site.id,floor:state.floor,x:6,y:7};step=null;clearMovement();visualX=6;visualY=7;persistCampaign();render();
 }
 function leaveCityInterior(update=true){
@@ -3886,6 +3892,7 @@ function drawCityInterior(){
 function cityServiceInteract(site,skipInterview=false){
  if(!skipInterview&&site.id!=='tavern'&&state.cityInvestigations?.[state.floor]?.started&&!state.cityInvestigations[state.floor].outcome&&courierEvidence[site.id]&&!state.cityInvestigations[state.floor].evidence.includes(site.id)){courierInterview(site);return}
  if(partyGuest()){notify('The host handles city services.');return}
+ recordMapCityVisit(state,site);persistCampaign();
  if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);else if(site.id==='pit')cityPitMenu(site);
 }
 function drawCityServices(visible){
@@ -7137,10 +7144,50 @@ if(state.relay?.pinned){mini.fillStyle='#83dcef';mini.fillRect(ox+state.relay.x*
 mini.fillStyle='#f2d36e';mini.beginPath();mini.arc(ox+(state.x+.5)*s,oy+(state.y+.5)*s,3.5,0,Math.PI*2);mini.fill();for(const p of Object.values(netPlayers)){if(p.floor!==state.floor||p.hall||!fieldSight(p.x,p.y))continue;mini.fillStyle='#65c9d5';mini.beginPath();mini.arc(ox+(p.x+.5)*s,oy+(p.y+.5)*s,3,0,Math.PI*2);mini.fill()}}
 let fieldMiniStamp=-Infinity;
 let fieldMiniNode=null;
-function paintExpandedMap(){const dialog=$('#expandedMapDialog'),m=$('#expandedMap');if(!dialog?.open||!m)return;const source=$('#minimap'),c=m.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,m.width,m.height);c.drawImage(source,0,0,m.width,m.height);$('#expandedMapTitle').textContent=state.hall?'SANCTUARY MAP':state.chapter==='surface'?'SEATTLE MAP':'FLOOR '+state.floor+' MAP';}
+// Expanded-map annotations are derived from remembered static landmarks and
+// current visible actors. Never use hidden live positions or mutate discovery.
+function expandedMapMarkers(s,world,remembered,visible,party=[]){
+ const known=p=>Number.isInteger(p?.x)&&Number.isInteger(p?.y)&&!!remembered[p.y]?.[p.x];
+ const live=p=>known(p)&&visible(p.x,p.y);
+ const markers=[],groups=new Map();
+ const add=(p,kind,count=1)=>markers.push({x:p.x,y:p.y,kind,count});
+ for(const q of s.sanctuaries||[s.safe].filter(Boolean)){
+  if(q.visitedGuild&&known(q.door||q))add(q.door||q,'sanctuary');
+ }
+ for(const p of s.cityServices||[]){
+  if(s.cityServiceFloor===s.floor&&s.mapCityVisits?.[s.floor]?.[p.id]===true&&known(p))add(p,'city');
+ }
+ for(const p of s.rivals||[])if(!p.gone&&live(p))add(p,'crawler');
+ for(const p of party)if(p.floor===s.floor&&!p.hall&&live(p))add(p,'ally');
+ for(const e of world){
+  if(e.type!=='enemy'||!live(e))continue;
+  if(!e.alive){if(!e.looted)add(e,e.hostileCrawler?'deadCrawler':'body');continue}
+  if(e.hostileCrawler){add(e,'crawler');continue}
+  if(e.boss||e.passiveGrub)continue;
+  const k=Math.floor(e.x/3)+'/'+Math.floor(e.y/3),group=groups.get(k);
+  if(group)group.count++;else groups.set(k,{x:e.x,y:e.y,kind:'mobs',count:1});
+ }
+ for(const group of groups.values())if(group.count>1)markers.push(group);
+ return markers;
+}
+const mapAnnotationStyles={sanctuary:['#71cfa2','S'],city:['#c4a7f0','C'],crawler:['#79cfff','N'],ally:['#65c9d5','A'],body:['#eeeeee','×'],deadCrawler:['#eeeeee','†'],mobs:['#ff756e','']};
+function paintExpandedAnnotations(c,w,h,markers,sourceWidth,sourceHeight,columns,rows){
+ // Match the letterboxed source minimap, including its independent output scales.
+ const scale=Math.min(sourceWidth/columns,sourceHeight/rows),ox=(sourceWidth-columns*scale)/2,oy=(sourceHeight-rows*scale)/2;
+ c.save();c.font='bold 11px monospace';c.textAlign='center';c.textBaseline='middle';
+ for(const p of markers){
+  const [color,glyph]=mapAnnotationStyles[p.kind],label=p.kind==='mobs'?String(p.count):glyph;
+  const x=(ox+(p.x+.5)*scale)*w/sourceWidth,y=(oy+(p.y+.5)*scale)*h/sourceHeight;
+  const radius=Math.max(7,Math.min(13,5+label.length*3));
+  c.fillStyle='#10151e';c.beginPath();c.arc(x,y,radius,0,Math.PI*2);c.fill();
+  c.strokeStyle=color;c.lineWidth=1.5;c.stroke();c.fillStyle=color;c.fillText(label,x,y);
+ }
+ c.restore();
+}
+function paintExpandedMap(){const dialog=$('#expandedMapDialog'),m=$('#expandedMap');if(!dialog?.open||!m)return;const source=$('#minimap'),c=m.getContext('2d');c.imageSmoothingEnabled=false;c.clearRect(0,0,m.width,m.height);c.drawImage(source,0,0,m.width,m.height);if(state.chapter==='mine'&&!state.hall&&!state.cityInterior){const marks=expandedMapMarkers(state,entities,seen,fieldSight,Object.values(netPlayers));paintExpandedAnnotations(c,m.width,m.height,marks.filter(p=>p.x!==state.x||p.y!==state.y),source.width,source.height,W,H)}$('#expandedMapTitle').textContent=state.hall?'SANCTUARY MAP':state.chapter==='surface'?'SEATTLE MAP':'FLOOR '+state.floor+' MAP';}
 function drawFieldMap(){let m=$('#fieldMini');if(m&&(fieldMiniNode!==m||fieldMiniStamp!==miniDrawTime)){fieldMiniNode=m;fieldMiniStamp=miniDrawTime;let c=m.getContext('2d');c.clearRect(0,0,m.width,m.height);c.drawImage($('#minimap'),0,0,m.width,m.height);paintExpandedMap()}}
 function bindExpandedMap(){
- const dialog=document.createElement('dialog');dialog.id='expandedMapDialog';dialog.setAttribute('aria-labelledby','expandedMapTitle');dialog.innerHTML='<header><h2 id="expandedMapTitle">DUNGEON MAP</h2><button id="expandedMapClose" type="button" aria-label="Close expanded map">Close ×</button></header><canvas id="expandedMap" width="720" height="540" aria-label="Discovered dungeon map"></canvas><p>Gold: you · Red: visible enemy · White: remains or passive grub · Green: sanctuary · Cyan: ally</p><small>Time continues outside sanctuaries. Undiscovered terrain and hidden enemies remain hidden.</small>';document.body.append(dialog);
+ const dialog=document.createElement('dialog');dialog.id='expandedMapDialog';dialog.setAttribute('aria-labelledby','expandedMapTitle');dialog.innerHTML='<header><h2 id="expandedMapTitle">DUNGEON MAP</h2><button id="expandedMapClose" type="button" aria-label="Close expanded map">Close ×</button></header><canvas id="expandedMap" width="720" height="540" aria-label="Discovered dungeon map"></canvas><p>Gold: you · Red: visible enemy / group count · White: remains or passive grub · Green S: visited sanctuary · Purple C: visited city service · Blue N: crawler · Cyan A: ally · ×: unlooted body · †: fallen crawler</p><small>Time continues outside sanctuaries. Undiscovered terrain and hidden enemies remain hidden.</small>';document.body.append(dialog);
  const open=()=>{if(dialog.open||state.dead||bossFight||modalOpen()||pauseStarted!==null||$('#audioPanel').open)return;clearMovement();dialog.showModal();paintExpandedMap()};
  const frame=$('.minimap-frame');for(const el of [$('.field-map'),frame]){if(!el)continue;el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label','Expand dungeon map');el.addEventListener('click',open);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();open()}})}
  $('#expandedMapClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',clearMovement);
