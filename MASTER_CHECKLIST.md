@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (0.48.8 development)
-- 🔵 Implemented — verification outstanding: 80
+- 🔵 Implemented — verification outstanding: 81
 - 🟡 In development: 25
 - ⚪ Pending / not confirmed: 5
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 162
+- Total tracked requirements: 163
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -201,6 +201,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
+- [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload.
 
 ## 18. Crafting and resource gathering
 
@@ -561,3 +562,8 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.09 QA follow-up (December 3, 2026): initial `89ec9d2` passed Node push [47174384071](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174384071) and PR [47174412859](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174412859); mobile jobs were still running when checked. `afc6ca0` closes stale guest field inspection on session changes; `98f1566` adds deterministic equipment reward and guest comparison tests plus ranked-gear replay coverage over the local two-client relay; `9fcff06` styles both comparison contexts for narrow screens; `b70c7e1` asserts the guest pickup intent carries the current session and does not optimistically grant gear. Exact-head CI, actual hosted co-op, physical iPhone acceptance, and release integration remain pending. No verified-count promotion or deployment.
 
 - Integration candidate combines audio head `9fb2151` and loot head `406a289`: retain audio, box equip/discard and images; use common stat comparison for box and corpse loot; retain guest session checks and both browser test suites. Exact integrated CI and release verification pending.
+
+
+### 0.48.9 QA and inventory follow-up — December 4, 2026
+- PR #32 integrated verified Node and mobile regression coverage from #29–31 at `99cb964`; hosted relay and physical device acceptance remain open. No runtime change in that merge.
+- 17.10: reversible A–Z view ordering, ranked ties, independent general/box/sale views, persisted UI preference outside the campaign save. Browser regression added; CI pending. No release or verified-count change.
