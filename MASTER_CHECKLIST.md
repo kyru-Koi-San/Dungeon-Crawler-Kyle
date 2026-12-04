@@ -23,7 +23,7 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.48.9 development)
+## Candidate counts (0.49.0 development)
 - 🔵 Implemented — verification outstanding: 82
 - 🟡 In development: 27
 - ⚪ Pending / not confirmed: 7
@@ -589,3 +589,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 09.10 initial overlay: separate branch from frozen 0.48.9 candidate. Visited sanctuaries reuse visitedGuild; city visits record per floor on entry/service interaction; live annotations require seen terrain and field sight; groups use 3×3 buckets and count visible hostile mobs only. Unlooted fallen crawlers have a distinct glyph. No cache/version change or release claim. Node and browser validation pending.
 
 - 24.08 initial implementation: snapshot on sanctuary entry; root-level checkpoint stored atomically with campaign/manual slots, no recursive copies. Restore replaces autosave and reloads with full pre-death world. Same-floor solo combat death only; clear on descent/party join, block pending party transactions; collapse terminal. Existing entrance revive retained. New browser regression uses physical sanctuary entry and a simulated death/save fixture to verify rollback. CI, quota and co-op edge cases remain open. 0.48.9 deployment succeeded (47445010462); this stacked branch is not part of it.
+
+- 0.49.0 integrated candidate: 0.48.9 merge `30c4627` Pages deployment and post-merge Node/mobile passed (47445010462, 47445011515, 47445011366). Map #37 and checkpoint #38 exact-head four workflows passed; checkpoint mobile PR 84/84 + startup 2/2 + previous upgrade 2/2 (47445334244). Candidate includes both stacked branches; adds actual expanded canvas marker check and advances HTML/cache versions to 0.49.0 / 0490 / v490. Migration test now targets the deployed 0.48.9 merge. No new verification promotion or deployment until combined tests pass. Physical mobile review and hosted co-op remain open.
