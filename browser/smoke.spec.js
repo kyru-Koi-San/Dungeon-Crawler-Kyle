@@ -948,6 +948,45 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
 });
 
 
+test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
+ const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
+  gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', shirtColor: '#667565',
+  pants: 'Trousers', shoes: 'Boots'};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {character, identityLocked: true, rowanIntroduced: true, collapseLeft: 900,
+   hall: {index: 0, x: 4, y: 3, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}]
+  }
+ });
+ const portrait = () => page.locator('#portrait').evaluate(canvas => canvas.toDataURL());
+ const openLockerWardrobe = async () => {
+  await page.getByRole('button', {name: 'Interact: Locker', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room locker'})).toBeVisible();
+  await page.getByRole('button', {name: 'Change clothing', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
+ };
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ const before = await portrait();
+ await openLockerWardrobe();
+ await page.locator('[name="shirtcolor"]').selectOption({label: 'Red'});
+ await page.getByRole('button', {name: 'Save clothing'}).tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await expect.poll(portrait).not.toEqual(before);
+ const changed = await portrait();
+ const expected = {...character, shirtColor: '#a64b49'};
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(portrait).toEqual(changed);
+ await openLockerWardrobe();
+ await expect(page.locator('[name="shirtcolor"] option:checked')).toHaveText('Red');
+ await expect(page.locator('[name="crawlerName"]')).toBeDisabled();
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
+
 for (const variant of [0, 1]) {
  test(`sanctuary partition geometry survives reload (layout ${variant})`, async ({page}) => {
   const room = {x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
