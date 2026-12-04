@@ -7229,7 +7229,7 @@ function bindMovementControls(){
   const nativeTouch='ontouchstart' in window;
   // Jump is a one-shot action, not a movement owner. A third finger must not
   // release or replace the joystick/run contacts, even when Safari suppresses click.
-  for(const control of $('[data-action="jump"]')){
+  for(const control of document.querySelectorAll('[data-action="jump"]')){
     control.addEventListener('touchstart',e=>{
       e.preventDefault();
       if(e.changedTouches.length&&!blocked())jump();
