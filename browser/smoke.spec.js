@@ -1390,10 +1390,25 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
    await row.tap();
   };
 
+  await guest.setViewportSize({width: 320, height: 568});
   await openChest();
   const comparison = inspect.getByRole('table', {name: 'Equipped versus incoming loot'});
   await expect(comparison).toContainText('Rank 1');
   await expect(comparison).toContainText('Rank 2');
+  const power = comparison.getByRole('row', {name: /^Power/});
+  await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
+  await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const art = inspect.locator('#inspectArt img');
+  await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
+  await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  const fits = () => comparison.evaluate(table => {
+   const dialog = table.closest('dialog');
+   const box = table.getBoundingClientRect();
+   const bounds = dialog.getBoundingClientRect();
+   return bounds.left >= 0 && bounds.right <= innerWidth &&
+    box.left >= bounds.left && box.right <= bounds.right && table.scrollWidth <= table.clientWidth;
+  });
+  await expect.poll(fits).toBe(true);
   await expect(inspect.locator('select')).toHaveCount(0);
   await inspect.getByRole('button', {name: 'Leave your shit in the dungeon'}).tap();
   await expect(inspect).toBeHidden();
