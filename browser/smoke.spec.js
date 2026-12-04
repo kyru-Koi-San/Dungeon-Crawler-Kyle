@@ -893,21 +893,30 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
  expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
 });
 
-test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
+test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
  await startRunEndingFixture(page, {
   floor: 1,
   player: {
-   character, collapseLeft: 900,
-   hall: {index: 0, x: 6, y: 7, returnX: 5, returnY: 6, wing: 'lounge'},
-   sanctuaries: [{door: {x: 5, y: 5}, room: {x: 4, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
+   character, collapseLeft: 900, rowanIntroduced: true, steps: 0,
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
    inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
-   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct']
+   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct', 'Suspiciously Competent Wandering']
   }
  });
  const pack = page.locator('#packBtn');
  const wardrobe = page.locator('#bagWardrobe');
+ const closePack = page.locator('#modalClose');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(wardrobe).toHaveCount(0);
+ await closePack.click();
+
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall?.index).toBe(0);
  await pack.click();
  await wardrobe.click();
  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
@@ -925,6 +934,16 @@ test('safe-room clothing persists and activates the odd-item effects', async ({p
  await pack.click();
  await expect(wardrobe).toBeVisible();
  await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+ await closePack.click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: ACTIVE');
+ await expect(wardrobe).toHaveCount(0);
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
 });
 
