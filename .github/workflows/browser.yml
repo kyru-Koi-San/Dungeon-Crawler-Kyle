@@ -18,6 +18,8 @@ jobs:
       - run: npx playwright install --with-deps webkit chromium
       - run: |
           python3 -m http.server 8000 --bind 127.0.0.1 &
+          # Stop early on startup/binding errors instead of timing out the full suite.
+          npx playwright test browser/smoke.spec.js --workers=1 --grep 'startup, creator, movement and save menu' || exit 1
           npx playwright test browser/smoke.spec.js --workers=1
       - uses: actions/upload-artifact@v4
         if: failure()
