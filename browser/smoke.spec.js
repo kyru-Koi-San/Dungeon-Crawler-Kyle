@@ -945,6 +945,29 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
  await expect(page.locator('.bag-layout')).toContainText('Underwear shield: ACTIVE');
  await expect(wardrobe).toHaveCount(0);
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await closePack.click();
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await pack.click();
+ await wardrobe.click();
+ await page.locator('[name="shirt"]').selectOption({label: character.shirt});
+ await page.locator('[name="pants"]').selectOption({label: character.pants});
+ await page.locator('[name="shoes"]').selectOption({label: character.shoes});
+ await page.getByRole('button', {name: 'Save clothing'}).click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('Toe ring: Inactive');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: Inactive');
+ const restored = (await readRunEndingSave(page)).state;
+ expect(restored.character).toMatchObject(character);
+ expect(restored.inventory).toEqual(expect.arrayContaining([
+  expect.objectContaining({id: 'odd-underwear', qty: 1}),
+  expect.objectContaining({id: 'odd-toe-ring', qty: 1})
+ ]));
 });
 
 
