@@ -7217,6 +7217,19 @@ function bindMovementControls(){
     if(!step)move(joyX,joyY,now);
   }
   const nativeTouch='ontouchstart' in window;
+  // Jump is a one-shot action, not a movement owner. A third finger must not
+  // release or replace the joystick/run contacts, even when Safari suppresses click.
+  for(const control of $('[data-action="jump"]')){
+    control.addEventListener('touchstart',e=>{
+      e.preventDefault();
+      if(e.changedTouches.length&&!blocked())jump();
+    },{passive:false});
+    control.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch'||nativeTouch||e.button!==0)return;
+      e.preventDefault();if(!blocked())jump();
+    });
+    control.addEventListener('contextmenu',e=>e.preventDefault());
+  }
   for(const control of [joy,run]){
     const isStick=control===joy;
     const owner=()=>isStick?stickPointer:runPointer;
