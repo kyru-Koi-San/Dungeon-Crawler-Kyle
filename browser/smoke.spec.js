@@ -693,6 +693,48 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
+ const inventory=[
+  {id:'torch',name:'Torch',qty:2},
+  {id:'odd-button',name:'Unremarkable Button',icon:'◉',slot:'pin',mods:{},desc:'Pin it to your outfit. Its future purpose is unknown.',qty:1},
+  {id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:2,mods:{power:3}},
+  {id:'dock-knife-2',name:'Dock knife',slot:'weapon',rank:2,qty:1,mods:{power:5}},
+  {id:'tonic',name:'Health tonic',qty:3},
+  {id:'box-Gold',name:'Gold loot box',qty:1},
+  {id:'box-Bronze',name:'Bronze loot box',qty:1}
+ ];
+ const tradeInventory=[{id:'torch',name:'Torch',qty:1},{id:'tonic',name:'Health tonic',qty:1}];
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,inventory,tradeInventory,equipment:{weapon:'dock-knife-1'}}});
+ const saved=async()=>{const {inventory,equipment,tradeInventory}= (await readRunEndingSave(page)).state;return {inventory,equipment,tradeInventory}};
+ const before=await saved();
+ const names=()=>page.locator('.bag-slot[data-slot] span');
+ const organize=page.getByRole('button',{name:'Organize A–Z'});
+ const general=page.locator('[data-bag-section="general"]');
+ await page.locator('#packBtn').tap();
+ await general.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','false');
+ await expect(names()).toHaveText(['Torch','Unremarkable Button','Dock knife','Dock knife','Health tonic']);
+ await organize.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');
+ await expect(names()).toHaveText(['Dock knife','Dock knife','Health tonic','Torch','Unremarkable Button']);
+ await expect(page.locator('.bag-slot[data-slot]').first()).toHaveClass(/rank-2/);
+ await expect(page.locator('.bag-slot[data-slot]').nth(1).locator('small')).toHaveText('×1');
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await expect(names()).toHaveText(['Bronze loot box','Gold loot box']);
+ await page.locator('[data-bag-section="trade"]').tap();
+ await expect(names()).toHaveText(['Health tonic','Torch']);
+ expect(await saved()).toEqual(before);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ await general.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');
+ await expect(names()).toHaveText(['Dock knife','Dock knife','Health tonic','Torch','Unremarkable Button']);
+ await organize.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','false');
+ await expect(names()).toHaveText(['Torch','Unremarkable Button','Dock knife','Dock knife','Health tonic']);
+ expect(await saved()).toEqual(before);
+});
+
 for (const weapon of [
  {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
  {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}
@@ -752,6 +794,47 @@ test(`equipping and removing ${weapon.name} updates combat moves and survives re
  await expect(moveButton('kick')).toHaveCount(0);
  expect(await enemyHp()).toBe(after);
 });
+}
+
+for (const sprint of [false,true]) {
+ test('jump starts without releasing '+(sprint?'sprint and joystick':'walking joystick')+' touches',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,achievements:['Suspiciously Competent Wandering']}});
+  const coords=page.locator('#coords'),run=page.locator('#runButton');
+  const x=async()=>Number((await coords.textContent()).match(/X:\s*(\d+)/)[1]);
+  await page.evaluate(()=>{
+   const ctx=document.querySelector('#game').getContext('2d'),draw=ctx.drawImage;
+   ctx.drawImage=function(image,...args){
+    if(args.join(',')==='0,40,48,24,-12,-12,24,9')window.dckMovingJump=true;
+    return draw.call(this,image,...args);
+   };
+   const stick=document.querySelector('#joystick'),run=document.querySelector('#runButton'),jump=document.querySelector('[data-action="jump"]');
+   const rect=stick.getBoundingClientRect();
+   const points={stick:{identifier:17,target:stick,clientX:rect.right-3,clientY:rect.top+rect.height/2},run:{identifier:23,target:run},jump:{identifier:41,target:jump}};
+   window.dckControlTouch=(name,type,active)=>{
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(event,{touches:{value:active.map(n=>points[n])},changedTouches:{value:[points[name]]}});
+    points[name].target.dispatchEvent(event);
+   };
+  });
+  const touch=(name,type,active)=>page.evaluate(({name,type,active})=>window.dckControlTouch(name,type,active),{name,type,active});
+  const held=sprint?['run','stick']:['stick'];
+  if(sprint)await touch('run','touchstart',['run']);
+  await touch('stick','touchstart',held);
+  try {
+   await expect.poll(x).toBeGreaterThan(5);
+   const before=await x();
+   await touch('jump','touchstart',[...held,'jump']);
+   await expect.poll(()=>page.evaluate(()=>window.dckMovingJump===true)).toBe(true);
+   await touch('jump','touchend',held);
+   await expect.poll(x).toBeGreaterThan(before);
+   if(sprint)await expect(run).toHaveAttribute('aria-pressed','true');
+  } finally {
+   await touch('stick','touchend',sprint?['run']:[]);
+   if(sprint)await touch('run','touchend',[]);
+  }
+  await expect(run).toHaveAttribute('aria-pressed','false');
+ });
 }
 
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
@@ -954,6 +1037,36 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
  expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
 });
 
+test('legacy odd accessories require explicit equip and persist in independent slots',async ({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,character:{name:'Accessory Crawler',race:'Human',skin:2,gender:'Nonbinary',hair:'Crop',shirt:'T-shirt',pants:'Trousers',shoes:'Barefoot'},inventory:[{id:'odd-toe-ring',qty:2},{id:'odd-button',qty:1}],equipment:{}}});
+ const pack=page.locator('#packBtn'),action=page.locator('#inspectAction');
+ const state=async()=> (await readRunEndingSave(page)).state;
+ await pack.tap();
+ await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+ const equip=async name=>{
+  await page.locator('[data-bag-section="general"]').tap();
+  await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+  await expect(action).toHaveText('Equip');await action.tap();
+ };
+ await equip('Toe Ring of Brutality');
+ await equip('Unremarkable Button');
+ await expect.poll(async()=> (await state()).equipment).toMatchObject({toe:'odd-toe-ring',pin:'odd-button'});
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ await page.reload({waitUntil:'domcontentloaded'});
+ await pack.tap();
+ await page.locator('[data-bag-section="equipped"]').tap();
+ await expect(page.locator('[data-gear="toe"]')).toContainText('Toe Ring of Brutality');
+ await expect(page.locator('[data-gear="pin"]')).toContainText('Unremarkable Button');
+ await page.locator('[data-gear="toe"]').tap();
+ await expect(action).toHaveText('Unequip');await action.tap();
+ await expect.poll(async()=> (await state()).equipment.toe??null).toBeNull();
+ expect((await state()).equipment.pin).toBe('odd-button');
+ expect((await state()).inventory.find(i=>i.id==='odd-toe-ring').qty).toBe(2);
+ expect((await state()).inventory.find(i=>i.id==='odd-button')).toMatchObject({id:'odd-button',slot:'pin',qty:1,mods:{}});
+ expect((await state()).inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({id:'odd-toe-ring',slot:'toe',qty:2,mods:{}});
+ await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+});
+
 test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
@@ -962,7 +1075,7 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
   player: {
    character, collapseLeft: 900, rowanIntroduced: true, steps: 0,
    sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
-   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
+   inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {toe:'odd-toe-ring'},
    achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct', 'Suspiciously Competent Wandering']
   }
  });
