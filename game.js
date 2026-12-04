@@ -1880,8 +1880,8 @@ function drawGuildEntrance(q){
 }
 const supplies={
  'odd-underwear':{name:'Underwear of Questionable Protection',icon:'◇',desc:'While wearing only underwear and no armor or shoes, absorbs up to 8 damage once per encounter. Keep in backpack.'},
- 'odd-toe-ring':{name:'Toe Ring of Brutality',icon:'○',desc:'Keep in backpack for +3 damage on unarmed kick attacks while barefoot. No bonus to punches or stomps.'},
- 'odd-button':{name:'Unremarkable Button',icon:'◉',desc:'A strange collectible. Its future purpose is unknown.'},
+ 'odd-toe-ring':{name:'Toe Ring of Brutality',icon:'○',slot:'toe',mods:{},ability:'Barefoot unarmed kicks +3 damage when equipped.',desc:'Equip on a bare toe for +3 damage on unarmed kick attacks. No bonus to punches or stomps.'},
+ 'odd-button':{name:'Unremarkable Button',icon:'◉',slot:'pin',mods:{},desc:'Pin it to your outfit. Its future purpose is unknown.'},
  'wallglass':{name:'Cracked Wallglass Lens',icon:'◈',desc:'Consume to reveal through dungeon walls within eight tiles for 24 walking steps. Does not permit attacks through walls.'},
  'specimen-fang':{name:'Creature fang',icon:'†',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
  'specimen-shell':{name:'Carapace fragment',icon:'▧',desc:'Unusual creature collectible. Store it, drop it or reserve it for sale.'},
@@ -1912,6 +1912,15 @@ const supplies={
   biscuit:{name:'Enchanted biscuit',icon:'✧',desc:'Feed this to your pet to register it as a crawler. It will gain levels and assist your strikes.'}
 };
 const hotItems=['torch','food','tonic'];
+function normalizeOddAccessory(item){
+ if(!item||!['odd-toe-ring','odd-button'].includes(item.id))return item;
+ return Object.assign(item,supplies[item.id],{mods:{}});
+}
+function normalizeOddAccessories(){
+ for(const list of [state.inventory,state.tradeInventory,state.storage,state.pet?.pack,state.pendingPartyDrop?.held,...entities.map(e=>e.contents)])
+  if(Array.isArray(list))for(const item of list)normalizeOddAccessory(item);
+}
+function oddAccessoryEquipped(slot,id){return state.equipment?.[slot]===id&&quantity(id)>0}
 function giveItem(id,qty){
  const owned=state.inventory.find(it=>it.id===id);
  if(owned)owned.qty+=qty;else state.inventory.push({id,...(supplies[id]||{name:id==='shard'?'Mana shard':id,icon:'✦'}),qty});
@@ -4140,8 +4149,8 @@ function presentBossEntrance(stage,battle,enemy,theme){
  if(!reduced&&overlay.animate)overlay.animate([{opacity:0},{opacity:1,offset:.18},{opacity:1,offset:.72},{opacity:0}],{duration:1800,easing:'ease-in-out'});
  setTimeout(()=>overlay.remove(),reduced?1100:1800);
 }
-function oddEquipmentFlags(character=state.character){return {toe:quantity('odd-toe-ring')>0&&character?.shoes==='Barefoot'&&!state.equipment?.weapon,shield:quantity('odd-underwear')>0&&character?.shirt==='None'&&character?.pants==='Underwear'&&character?.shoes==='Barefoot'&&!state.equipment?.armor};}
-function oddEquipmentReadout(character=state.character){const flags=oddEquipmentFlags(character),lines=[];if(quantity('odd-toe-ring')>0)lines.push('Toe ring: '+(flags.toe?'ACTIVE · unarmed kicks +3 damage':'Inactive · bare feet and no weapon required'));if(quantity('odd-underwear')>0)lines.push('Underwear shield: '+(flags.shield?'ACTIVE · up to 8 damage once per encounter':'Inactive · underwear only, bare feet, no armor'));return lines.join(' | ')||'No clothing-dependent enchantments owned.';}
+function oddEquipmentFlags(character=state.character){return {toe:oddAccessoryEquipped('toe','odd-toe-ring')&&character?.shoes==='Barefoot'&&!state.equipment?.weapon,shield:quantity('odd-underwear')>0&&character?.shirt==='None'&&character?.pants==='Underwear'&&character?.shoes==='Barefoot'&&!state.equipment?.armor};}
+function oddEquipmentReadout(character=state.character){const flags=oddEquipmentFlags(character),lines=[];if(quantity('odd-toe-ring')>0)lines.push('Toe ring: '+(flags.toe?'ACTIVE · unarmed kicks +3 damage':oddAccessoryEquipped('toe','odd-toe-ring')?'Inactive · bare feet and no weapon required':'Inactive · equip toe ring first'));if(quantity('odd-button')>0)lines.push('Button: '+(oddAccessoryEquipped('pin','odd-button')?'Equipped · purpose unknown':'Not equipped'));if(quantity('odd-underwear')>0)lines.push('Underwear shield: '+(flags.shield?'ACTIVE · up to 8 damage once per encounter':'Inactive · underwear only, bare feet, no armor'));return lines.join(' | ')||'No clothing-dependent enchantments owned.';}
 // Persist the spent bit with the encounter; zero damage must not spend the shield.
 function underwearProtection(hit,eligible,spent){
  const absorbed=eligible===true&&!spent&&hit>0?Math.min(8,hit):0;
@@ -4802,7 +4811,7 @@ function showComparison(item){
   const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
   const select=document.createElement('select');select.setAttribute('aria-label','Compare with');
   choices.forEach((other,i)=>{
-    const name=other?label(other)+(gear&&other.id===worn?' (equipped)':''):({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[item.slot];
+    const name=other?label(other)+(gear&&other.id===worn?' (equipped)':''):(({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'})[item.slot]||'Empty slot');
     select.add(new Option(name,String(i)));
   });
   select.selectedIndex=gear?Math.max(0,choices.findIndex(i=>i&&i.id===worn)):0;
@@ -4848,7 +4857,7 @@ function inspectItem(item,label,action,lootOptions=null){
   }
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
-  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(item.slot&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
+  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(['weapon','armor','charm'].includes(item.slot)&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
   const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
@@ -4994,6 +5003,7 @@ function rollReward(tier){
   return reward;
 }
 function equipItem(item){
+  normalizeOddAccessory(item);
   state.equipment??={};
   const previous=state.inventory.find(i=>i.id===state.equipment[item.slot]);
   function apply(piece,sign){
@@ -5139,7 +5149,7 @@ localStorage.setItem(key,JSON.stringify(snapshot));
 function persistCampaign(){try{writeCampaign();flushPartyRounds()}catch{}}
 function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>227||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>334||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
 function readCampaign(raw){try{const data=JSON.parse(raw);return validCampaign(data)?data:null}catch{return null}}
-function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];
+function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
 if(state.floor<4){
  if(state.character)state.character.race='Human';
  if(state.specialization)removeClass();
@@ -7217,6 +7227,19 @@ function bindMovementControls(){
     if(!step)move(joyX,joyY,now);
   }
   const nativeTouch='ontouchstart' in window;
+  // Jump is a one-shot action, not a movement owner. A third finger must not
+  // release or replace the joystick/run contacts, even when Safari suppresses click.
+  for(const control of $('[data-action="jump"]')){
+    control.addEventListener('touchstart',e=>{
+      e.preventDefault();
+      if(e.changedTouches.length&&!blocked())jump();
+    },{passive:false});
+    control.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch'||nativeTouch||e.button!==0)return;
+      e.preventDefault();if(!blocked())jump();
+    });
+    control.addEventListener('contextmenu',e=>e.preventDefault());
+  }
   for(const control of [joy,run]){
     const isStick=control===joy;
     const owner=()=>isStick?stickPointer:runPointer;
@@ -7310,12 +7333,12 @@ let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
 });$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});window.addEventListener('beforeunload',save);}
-function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i)i.qty+=n;else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'})}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
+function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
 const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
 let outfitAngle=0;
 function outfitPanel(){
-  const slots=[['weapon','Weapon','Unarmed'],['armor','Armor','Everyday clothes'],['charm','Charm','None']];
+  const slots=[['weapon','Weapon','Unarmed'],['armor','Armor','Everyday clothes'],['charm','Charm','None'],['toe','Toe ring','None'],['pin','Button','None']];
   const rows=slots.map(([slot,label,empty])=>{
     const item=state.inventory.find(i=>i.id===state.equipment?.[slot]);
     return '<dt>'+label+'</dt><dd>'+safeAttr(item?.name||empty)+'</dd>';
@@ -7398,15 +7421,27 @@ function skillsPanel(){
   if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3','+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+' per rank'+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
   return html+spellLoadoutPanel()+'</div>';
 }
-let bagSection='general';
+let bagSection='general', bagOrganized=null;
+const BAG_ORDER_KEY='dck-pack-organized';
+function organizeBag(items){
+  return [...items].sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'en',{sensitivity:'base'})||
+    (Number(b.rank)||1)-(Number(a.rank)||1)||String(a.id).localeCompare(String(b.id),'en'));
+}
+function organizedBagEnabled(){
+  if(bagOrganized===null){try{bagOrganized=localStorage.getItem(BAG_ORDER_KEY)==='1'}catch{bagOrganized=false}}
+  return bagOrganized;
+}
 const POCKET_SIZE=12;
 function backpack(){
   if(personalMenusLocked()){lockHint();return}
   if(state.dead||bossFight||activeLoot||remoteLoot||state.chapter==='create')return;
+  normalizeOddAccessories();
   const count=item=>item.qty-(bagSection!=='trade'&&state.equipment?.[item.slot]===item.id?1:0);
   const boxes=bagSection==='boxes';
   const trading=bagSection==='trade';
-  const items=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const organized=organizedBagEnabled();
+  const items=organized?organizeBag(available):available;
   const pages=Math.max(1,Math.ceil(items.length/POCKET_SIZE));
   bagPage=Math.min(bagPage,pages-1);
   const entries=items.slice(bagPage*POCKET_SIZE,(bagPage+1)*POCKET_SIZE);
@@ -7419,14 +7454,14 @@ function backpack(){
   let body;
   if(bagSection==='skills')body=skillsPanel()+(canMend()?'<button class="widebtn" id="bagMend">Mend · 8 MP</button>':'');
   else if(bagSection==='equipped'){
-    body='<div class="gear-board">'+outfitPanel()+'<div class="gear-sockets">'+['weapon','armor','charm'].map(slot=>{
+    body='<div class="gear-board">'+outfitPanel()+'<div class="gear-sockets">'+['weapon','armor','charm','toe','pin'].map(slot=>{
       const item=state.inventory.find(i=>i.id===state.equipment?.[slot]);
-      const fallback={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty'};
-      const symbol={weapon:'⚔',armor:'⬟',charm:'◇'};
-      return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>'+slot+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
+      const fallback={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty',toe:'Empty',pin:'Empty'};
+      const symbol={weapon:'⚔',armor:'⬟',charm:'◇',toe:'○',pin:'◉'};const slotLabel={toe:'Toe ring',pin:'Button'}[slot]||slot;
+      return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>' +slotLabel+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
     }).join('')+'</div></div>';
   }else{
-    body='<div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
+    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
   drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=showCreator;
@@ -7457,6 +7492,11 @@ function backpack(){
     }});
   }
   if(bagSection!=='general'&&!boxes&&!trading)return;
+  $('#bagOrganize').onclick=()=>{
+    bagOrganized=!organized;bagPage=0;
+    try{localStorage.setItem(BAG_ORDER_KEY,bagOrganized?'1':'0')}catch{}
+    backpack();
+  };
   if(!boxes)$('#bagHot').onclick=chooseHot;
   $('#bagPrev').onclick=()=>{bagPage--;backpack()};
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
