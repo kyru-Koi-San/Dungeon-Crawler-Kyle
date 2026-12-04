@@ -21,10 +21,10 @@ jobs:
           # Stop early on startup/binding errors instead of timing out the full suite.
           npx playwright test browser/smoke.spec.js --workers=1 --grep 'startup, creator, movement and save menu' || exit 1
           npx playwright test browser/smoke.spec.js --workers=1
-      - name: Verify upgrade from 0.48.8
+      - name: Verify upgrade from 0.48.9
         run: |
           previous=$(mktemp -d)
-          git fetch --no-tags --depth=1 origin 99cb9649bf228a140c9397f8d8e764be3ac4f87d
+          git fetch --no-tags --depth=1 origin 30c462748b627d11f107d0a6a499a2d0865af100
           git archive FETCH_HEAD | tar -x -C "$previous"
           DCK_PREVIOUS_ROOT="$previous" npx playwright test browser/upgrade-0489.spec.js --workers=1
       - uses: actions/upload-artifact@v4
