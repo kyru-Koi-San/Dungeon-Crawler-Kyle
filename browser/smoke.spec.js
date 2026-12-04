@@ -754,6 +754,47 @@ test(`equipping and removing ${weapon.name} updates combat moves and survives re
 });
 }
 
+for (const sprint of [false,true]) {
+ test('jump starts without releasing '+(sprint?'sprint and joystick':'walking joystick')+' touches',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,achievements:['Suspiciously Competent Wandering']}});
+  const coords=page.locator('#coords'),run=page.locator('#runButton');
+  const x=async()=>Number((await coords.textContent()).match(/X:\s*(\d+)/)[1]);
+  await page.evaluate(()=>{
+   const ctx=document.querySelector('#game').getContext('2d'),draw=ctx.drawImage;
+   ctx.drawImage=function(image,...args){
+    if(args.join(',')==='0,40,48,24,-12,-12,24,9')window.dckMovingJump=true;
+    return draw.call(this,image,...args);
+   };
+   const stick=document.querySelector('#joystick'),run=document.querySelector('#runButton'),jump=document.querySelector('[data-action="jump"]');
+   const rect=stick.getBoundingClientRect();
+   const points={stick:{identifier:17,target:stick,clientX:rect.right-3,clientY:rect.top+rect.height/2},run:{identifier:23,target:run},jump:{identifier:41,target:jump}};
+   window.dckControlTouch=(name,type,active)=>{
+    const event=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(event,{touches:{value:active.map(n=>points[n])},changedTouches:{value:[points[name]]}});
+    points[name].target.dispatchEvent(event);
+   };
+  });
+  const touch=(name,type,active)=>page.evaluate(({name,type,active})=>window.dckControlTouch(name,type,active),{name,type,active});
+  const held=sprint?['run','stick']:['stick'];
+  if(sprint)await touch('run','touchstart',['run']);
+  await touch('stick','touchstart',held);
+  try {
+   await expect.poll(x).toBeGreaterThan(5);
+   const before=await x();
+   await touch('jump','touchstart',[...held,'jump']);
+   await expect.poll(()=>page.evaluate(()=>window.dckMovingJump===true)).toBe(true);
+   await touch('jump','touchend',held);
+   await expect.poll(x).toBeGreaterThan(before);
+   if(sprint)await expect(run).toHaveAttribute('aria-pressed','true');
+  } finally {
+   await touch('stick','touchend',sprint?['run']:[]);
+   if(sprint)await touch('run','touchend',[]);
+  }
+  await expect(run).toHaveAttribute('aria-pressed','false');
+ });
+}
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
