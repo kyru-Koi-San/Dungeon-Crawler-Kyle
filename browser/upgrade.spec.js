@@ -7,8 +7,14 @@ test('actual 0.48.7 to 0.48.8 service worker and saved crawler upgrade',async({p
  test.setTimeout(90000);
  if(!root)throw Error('DCK_UPGRADE_ROOT required');
  const live=path.join(root,'live'),old=path.join(root,'old'),candidate=path.join(root,'candidate');
- const publish=source=>{fs.rmSync(live,{recursive:true,force:true});fs.cpSync(source,live,{recursive:true});};
- publish(old);
+ const publish=(source,workerModifiedAt)=>{
+  fs.rmSync(live,{recursive:true,force:true});
+  fs.cpSync(source,live,{recursive:true});
+  // The two fixture releases may be copied in the same second. Give the
+  // worker distinct Last-Modified values so the HTTP server can revalidate it.
+  fs.utimesSync(path.join(live,'sw.js'),workerModifiedAt,workerModifiedAt);
+ };
+ publish(old, new Date("2026-12-02T00:00:00Z"));
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const cacheKeys=()=>page.evaluate(()=>caches.keys());
  const snapshot=()=>page.evaluate(key=>{const s=JSON.parse(localStorage.getItem(key)).state;return {name:s.character.name,chapter:s.chapter,floor:s.floor,x:s.x,y:s.y,inventory:s.inventory.map(i=>[i.id,i.qty]),equipment:s.equipment};},saveKey);
@@ -33,7 +39,7 @@ test('actual 0.48.7 to 0.48.8 service worker and saved crawler upgrade',async({p
  const before=await snapshot();
  expect(before).toMatchObject({name:'Upgrade Crawler',chapter:'mine',floor:1,x:5,y:5,equipment:{weapon:'dock-knife-1'}});
  expect(before.inventory).toEqual(expect.arrayContaining([['dock-knife-1',1],['tonic',2]]));
- publish(candidate);
+ publish(candidate, new Date("2026-12-03T00:00:00Z"));
  await page.evaluate(async()=>{const registration=await navigator.serviceWorker.ready;await registration.update();});
  await expect.poll(cacheKeys,{timeout:20000}).toContain('dck-shell-v488');
  await expect.poll(cacheKeys,{timeout:20000}).not.toContain('dck-shell-v487');
