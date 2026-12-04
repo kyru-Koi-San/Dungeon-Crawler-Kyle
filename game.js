@@ -1911,7 +1911,16 @@ const supplies={
   tonic:{name:'Health potion',short:'Potion',icon:'⚗',desc:'Restores 35 health and treats wounds, poison, and sickness.'},
   biscuit:{name:'Enchanted biscuit',icon:'✧',desc:'Feed this to your pet to register it as a crawler. It will gain levels and assist your strikes.'}
 };
-const hotItems=['torch','food','tonic'];
+const hotLabels=Object.freeze({torch:'Torch',food:'Food',tonic:'Potion',shard:'Mana shard',wallglass:'Wallglass','trauma-kit':'Trauma kit','mana-cell':'Mana cell'});
+const hotItems=Object.keys(hotLabels);
+function hotEligible(item){return !!item&&!item.slot&&hotItems.includes(item.id)&&item.qty>0&&state.inventory.includes(item)}
+function hotName(id){return hotItems.includes(id)?hotLabels[id]:null}
+function assignHot(item){
+ if(personalMenusLocked()||state.dead||bossFight||!hotEligible(item))return false;
+ const previous=state.hotItem;state.hotItem=item.id;
+ try{writeCampaign()}catch{state.hotItem=previous;notify('Could not save your Hot List selection.');return false}
+ render();notify(hotName(item.id)+' assigned to Hot List');return true;
+}
 function normalizeOddAccessory(item){
  if(!item||!['odd-toe-ring','odd-button'].includes(item.id))return item;
  return Object.assign(item,supplies[item.id],{mods:{}});
@@ -1928,13 +1937,16 @@ function giveItem(id,qty){
 function quantity(id){return state.inventory.find(i=>i.id===id)?.qty||0}
 function chooseHot(){
   if(personalMenusLocked()){lockHint();return}
-  showModal('<h2>X · Hot list</h2>'+hotItems.map(id=>'<button class="widebtn" data-hot="'+id+'">'+supplies[id].name+' ×'+quantity(id)+(state.hotItem===id?' ✓':'')+'</button>').join(''));
-  for(const btn of $$('[data-hot]'))btn.onclick=()=>{state.hotItem=btn.dataset.hot;closeModal();persistCampaign();render()};
+  if(state.dead||bossFight)return;
+  const choices=state.inventory.filter(hotEligible);
+  showModal('<h2>X · Hot list</h2><p>Choose a usable item from your backpack. Assigning an item does not consume it.</p>'+choices.map((item,i)=>'<button class="widebtn" data-hot="'+i+'">'+safeAttr(item.name)+' ×'+item.qty+(state.hotItem===item.id?' ✓':'')+'</button>').join('')+(choices.length?'':'<p>No eligible items in your backpack.</p>')+'<button class="widebtn" id="hotBack">Back to backpack</button>');
+  for(const btn of $('[data-hot]'))btn.onclick=()=>{if(assignHot(choices[Number(btn.dataset.hot)]))closeModal()};
+  $('#hotBack').onclick=backpack;
 }
 function hotUse(){
   if(personalMenusLocked()){lockHint();return}
   if(state.dead||bossFight||modalOpen())return;
-  if(!hotItems.includes(state.hotItem)||!quantity(state.hotItem)){chooseHot();return}
+  if(!state.inventory.some(item=>item.id===state.hotItem&&hotEligible(item))){chooseHot();return}
   useItem(state.hotItem,true);
 }
 const animalNames={cat:'Alley cat',dog:'Lost terrier',rabbit:'Cottontail'};
@@ -4918,6 +4930,10 @@ function inspectOwned(item,duplicate=false){
   const controls=document.createElement('div');controls.id='inventoryActions';
   if(available>0&&state.inventory.includes(item)){
     const add=(label,fn)=>{const b=document.createElement('button');b.className='widebtn';b.textContent=label;b.onclick=()=>{if(!$('#inspectScreen').open)return;$('#inspectBack').click();fn()};controls.appendChild(b)};
+    if(hotEligible(item)){
+      if(state.hotItem===item.id){const label=document.createElement('p');label.textContent='Assigned to Hot List (X)';controls.appendChild(label)}
+      else add('Assign to Hot List (X)',()=>{assignHot(item);backpack()});
+    }
     add('Move '+available+' to For sale',()=>{moveStack(state.inventory,state.tradeInventory??=[],item,available);persistCampaign();render();backpack()});
     if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>leaveDungeonItem(item,available));
   }
@@ -7217,7 +7233,7 @@ function bindExpandedMap(){
  $('#expandedMapClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',clearMovement);
 }function drawPortrait(){portrait.fillStyle='#0b1117';portrait.fillRect(0,0,96,96);if(state.character){portrait.imageSmoothingEnabled=false;portrait.drawImage(crawlerPose('down',0),12,0,72,96);return}const im=sprites['hero-front'];if(im?.complete&&im.naturalWidth){let h=88,w=h*im.naturalWidth/im.naturalHeight;portrait.drawImage(im,(96-w)/2,4,w,h)}else{portrait.fillStyle='#1c2b36';portrait.fillRect(18,16,60,65)}portrait.strokeStyle='#a98852';portrait.strokeRect(1,1,94,94)}
 function renderFeed(){let el=$('#feed');if(!el)return;const sig=JSON.stringify((state.feed||[]).slice(0,9));if(el.dataset.signature===sig)return;el.dataset.signature=sig;el.innerHTML=(state.feed||[]).slice(0,9).map(x=>`<div class="feed-line"><span class="time">${x.tm}</span>${x.s}</div>`).join('')||'<div class="feed-line">The dungeon is quiet. For now.</div>'}
-function render(){if(!state)return;const hotLabel=$('[data-action="hot"] small');if(hotLabel)hotLabel.textContent=supplies[state.hotItem]?.short||'Hot list';let hud=$('#fieldHud');const hudSignature=JSON.stringify([crawlerTitle(),state.hp,state.maxHp,state.mp,state.maxMp,state.level,state.xp,state.nextXp,conditionText(),state.wallglassSteps||0,Math.floor(staminaAmount(state)),!!state.runExhausted]);if(hud&&hud.dataset.signature!==hudSignature){hud.dataset.signature=hudSignature;hud.innerHTML=`<div class="field-stat crawler-hud-name">${safeAttr(crawlerTitle())}</div><div class="field-stat">HP ${state.hp}/${state.maxHp} ${conditionText()}<div class="bar hp"><i style="width:${100*state.hp/state.maxHp}%"></i></div></div><div class="field-stat">MP ${state.mp}/${state.maxMp}<div class="bar mp"><i style="width:${100*state.mp/Math.max(1,state.maxMp)}%"></i></div></div><div class="field-stat stamina-stat">STA ${Math.floor(staminaAmount(state))}/100${state.runExhausted?' · EXHAUSTED':''}<div class="bar stamina"><i style="width:${staminaAmount(state)}%"></i></div></div><div class="field-stat">LV ${state.level} · XP ${state.xp}/${state.nextXp}</div>${state.wallglassSteps>0?'<div class="field-stat" role="status">WALLGLASS · '+state.wallglassSteps+' steps remaining</div>':''}`;}$('#hpBar').style.width=100*state.hp/state.maxHp+'%';$('#mpBar').style.width=100*state.mp/Math.max(1,state.maxMp)+'%';$('#xpBar').style.width=100*state.xp/state.nextXp+'%';$('#hpText').textContent=`${state.hp}/${state.maxHp}`;$('#mpText').textContent=`${state.mp}/${state.maxMp}`;$('#xpText').textContent=`${state.xp}/${state.nextXp}`;$('#heroLevel').textContent=`LEVEL ${state.level} • ${state.level<4?'NOVICE':state.level<8?'DELVER':'VETERAN'}`;$('#powerStat').textContent=state.power;$('#armorStat').textContent=state.armor;$('#goldStat').textContent=state.gold;$('#depthStat').textContent=state.floor;$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();$('#coords').textContent=`X: ${String(state.x).padStart(2,'0')} / Y: ${String(state.y).padStart(2,'0')}`;const quick=$('#quickItems'),quickStock=state.inventory.filter(i=>i.qty>0).slice(0,4),quickSignature=JSON.stringify(quickStock.map(i=>[i.id,i.name,i.icon,i.qty]));if(quick.dataset.signature!==quickSignature){quick.dataset.signature=quickSignature;quick.innerHTML=quickStock.map(i=>`<button class="quick-slot" data-item="${safeAttr(i.id)}" title="${safeAttr(i.name)}">${safeAttr(i.icon)}<small>${i.qty}</small></button>`).join('')}const awardList=$('#achievements'),signature=JSON.stringify([state.achievements,state.achievementPrizes]);if(awardList.dataset.signature!==signature){awardList.dataset.signature=signature;awardList.innerHTML=state.achievements.map(achievementEntry).join('')||'<span class="muted">No accolades yet.</span>';}$('#goals').innerHTML=`<div class="goal"><em>◈</em> Explore the chamber and find the gold stairs.</div><div class="goal"><em>⚔</em> Enemies defeated: ${state.kills}</div><div class="goal"><em>✧</em> ${expeditionGoal(state.floor,entities.some(e=>e.boss&&e.alive),state.campaignWon,state.identityLocked)}</div>`;syncGuardianHud();const target=interactionTarget();
+function render(){if(!state)return;for(const hot of $('[data-action="hot"]')){const label=hotName(state.hotItem),stock=state.inventory.some(i=>i.id===state.hotItem&&hotEligible(i));const small=hot.querySelector('small');if(small)small.textContent=label||'Hot list';hot.setAttribute('aria-label',label?(stock?'Use '+label:'Choose Hot List item — '+label+' depleted'):'Choose Hot List item');}let hud=$('#fieldHud');const hudSignature=JSON.stringify([crawlerTitle(),state.hp,state.maxHp,state.mp,state.maxMp,state.level,state.xp,state.nextXp,conditionText(),state.wallglassSteps||0,Math.floor(staminaAmount(state)),!!state.runExhausted]);if(hud&&hud.dataset.signature!==hudSignature){hud.dataset.signature=hudSignature;hud.innerHTML=`<div class="field-stat crawler-hud-name">${safeAttr(crawlerTitle())}</div><div class="field-stat">HP ${state.hp}/${state.maxHp} ${conditionText()}<div class="bar hp"><i style="width:${100*state.hp/state.maxHp}%"></i></div></div><div class="field-stat">MP ${state.mp}/${state.maxMp}<div class="bar mp"><i style="width:${100*state.mp/Math.max(1,state.maxMp)}%"></i></div></div><div class="field-stat stamina-stat">STA ${Math.floor(staminaAmount(state))}/100${state.runExhausted?' · EXHAUSTED':''}<div class="bar stamina"><i style="width:${staminaAmount(state)}%"></i></div></div><div class="field-stat">LV ${state.level} · XP ${state.xp}/${state.nextXp}</div>${state.wallglassSteps>0?'<div class="field-stat" role="status">WALLGLASS · '+state.wallglassSteps+' steps remaining</div>':''}`;}$('#hpBar').style.width=100*state.hp/state.maxHp+'%';$('#mpBar').style.width=100*state.mp/Math.max(1,state.maxMp)+'%';$('#xpBar').style.width=100*state.xp/state.nextXp+'%';$('#hpText').textContent=`${state.hp}/${state.maxHp}`;$('#mpText').textContent=`${state.mp}/${state.maxMp}`;$('#xpText').textContent=`${state.xp}/${state.nextXp}`;$('#heroLevel').textContent=`LEVEL ${state.level} • ${state.level<4?'NOVICE':state.level<8?'DELVER':'VETERAN'}`;$('#powerStat').textContent=state.power;$('#armorStat').textContent=state.armor;$('#goldStat').textContent=state.gold;$('#depthStat').textContent=state.floor;$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();$('#coords').textContent=`X: ${String(state.x).padStart(2,'0')} / Y: ${String(state.y).padStart(2,'0')}`;const quick=$('#quickItems'),quickStock=state.inventory.filter(i=>i.qty>0).slice(0,4),quickSignature=JSON.stringify(quickStock.map(i=>[i.id,i.name,i.icon,i.qty]));if(quick.dataset.signature!==quickSignature){quick.dataset.signature=quickSignature;quick.innerHTML=quickStock.map(i=>`<button class="quick-slot" data-item="${safeAttr(i.id)}" title="${safeAttr(i.name)}">${safeAttr(i.icon)}<small>${i.qty}</small></button>`).join('')}const awardList=$('#achievements'),signature=JSON.stringify([state.achievements,state.achievementPrizes]);if(awardList.dataset.signature!==signature){awardList.dataset.signature=signature;awardList.innerHTML=state.achievements.map(achievementEntry).join('')||'<span class="muted">No accolades yet.</span>';}$('#goals').innerHTML=`<div class="goal"><em>◈</em> Explore the chamber and find the gold stairs.</div><div class="goal"><em>⚔</em> Enemies defeated: ${state.kills}</div><div class="goal"><em>✧</em> ${expeditionGoal(state.floor,entities.some(e=>e.boss&&e.alive),state.campaignWon,state.identityLocked)}</div>`;syncGuardianHud();const target=interactionTarget();
 hud?.querySelector('[data-party-hud]')?.remove();
 const encounter=partyGuest()?partyEncounter:null;
 if(hud&&(state.pendingPartyDrop||encounter)){
@@ -7516,7 +7532,7 @@ function backpack(){
   const pages=Math.max(1,Math.ceil(items.length/POCKET_SIZE));
   bagPage=Math.min(bagPage,pages-1);
   const entries=items.slice(bagPage*POCKET_SIZE,(bagPage+1)*POCKET_SIZE);
-  const hotName=supplies[state.hotItem]?.short||'Choose item';
+  const selectedHot=hotName(state.hotItem)||'Choose item';
   const picture=item=>'<img class="pack-icon" alt="" src="item-art.svg#'+itemArt(item)+'">';
   const slots=entries.map((item,i)=>'<button class="bag-slot rank-'+Math.min(5,item.rank||1)+'" data-slot="'+i+'" title="'+safeAttr(item.name)+'">'+picture(item)+'<span>'+safeAttr(item.name)+'</span><small>×'+count(item)+'</small></button>');
   while(slots.length<POCKET_SIZE)slots.push('<div class="bag-slot empty" aria-hidden="true"></div>');
@@ -7532,7 +7548,7 @@ function backpack(){
       return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>' +slotLabel+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
     }).join('')+'</div></div>';
   }else{
-    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
+    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
   drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=showCreator;
