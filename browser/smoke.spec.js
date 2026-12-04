@@ -693,6 +693,48 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
+ const inventory=[
+  {id:'torch',name:'Torch',qty:2},
+  {id:'odd-button',name:'Unremarkable Button',qty:1},
+  {id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:2,mods:{power:3}},
+  {id:'dock-knife-2',name:'Dock knife',slot:'weapon',rank:2,qty:1,mods:{power:5}},
+  {id:'tonic',name:'Health tonic',qty:3},
+  {id:'box-Gold',name:'Gold loot box',qty:1},
+  {id:'box-Bronze',name:'Bronze loot box',qty:1}
+ ];
+ const tradeInventory=[{id:'torch',name:'Torch',qty:1},{id:'tonic',name:'Health tonic',qty:1}];
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,inventory,tradeInventory,equipment:{weapon:'dock-knife-1'}}});
+ const saved=async()=>{const {inventory,equipment,tradeInventory}= (await readRunEndingSave(page)).state;return {inventory,equipment,tradeInventory}};
+ const before=await saved();
+ const names=()=>page.locator('.bag-slot[data-slot] span');
+ const organize=page.getByRole('button',{name:'Organize A–Z'});
+ const general=page.locator('[data-bag-section="general"]');
+ await page.locator('#packBtn').tap();
+ await general.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','false');
+ await expect(names()).toHaveText(['Torch','Unremarkable Button','Dock knife','Dock knife','Health tonic']);
+ await organize.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');
+ await expect(names()).toHaveText(['Dock knife','Dock knife','Health tonic','Torch','Unremarkable Button']);
+ await expect(page.locator('.bag-slot[data-slot]').first()).toHaveClass(/rank-2/);
+ await expect(page.locator('.bag-slot[data-slot]').nth(1).locator('small')).toHaveText('×1');
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await expect(names()).toHaveText(['Bronze loot box','Gold loot box']);
+ await page.locator('[data-bag-section="trade"]').tap();
+ await expect(names()).toHaveText(['Health tonic','Torch']);
+ expect(await saved()).toEqual(before);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ await general.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');
+ await expect(names()).toHaveText(['Dock knife','Dock knife','Health tonic','Torch','Unremarkable Button']);
+ await organize.tap();
+ await expect(organize).toHaveAttribute('aria-pressed','false');
+ await expect(names()).toHaveText(['Torch','Unremarkable Button','Dock knife','Dock knife','Health tonic']);
+ expect(await saved()).toEqual(before);
+});
+
 for (const weapon of [
  {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
  {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}

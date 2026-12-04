@@ -7398,7 +7398,16 @@ function skillsPanel(){
   if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3','+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+' per rank'+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
   return html+spellLoadoutPanel()+'</div>';
 }
-let bagSection='general';
+let bagSection='general', bagOrganized=null;
+const BAG_ORDER_KEY='dck-pack-organized';
+function organizeBag(items){
+  return [...items].sort((a,b)=>String(a.name||a.id).localeCompare(String(b.name||b.id),'en',{sensitivity:'base'})||
+    (Number(b.rank)||1)-(Number(a.rank)||1)||String(a.id).localeCompare(String(b.id),'en'));
+}
+function organizedBagEnabled(){
+  if(bagOrganized===null){try{bagOrganized=localStorage.getItem(BAG_ORDER_KEY)==='1'}catch{bagOrganized=false}}
+  return bagOrganized;
+}
 const POCKET_SIZE=12;
 function backpack(){
   if(personalMenusLocked()){lockHint();return}
@@ -7406,7 +7415,9 @@ function backpack(){
   const count=item=>item.qty-(bagSection!=='trade'&&state.equipment?.[item.slot]===item.id?1:0);
   const boxes=bagSection==='boxes';
   const trading=bagSection==='trade';
-  const items=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const organized=organizedBagEnabled();
+  const items=organized?organizeBag(available):available;
   const pages=Math.max(1,Math.ceil(items.length/POCKET_SIZE));
   bagPage=Math.min(bagPage,pages-1);
   const entries=items.slice(bagPage*POCKET_SIZE,(bagPage+1)*POCKET_SIZE);
@@ -7426,7 +7437,7 @@ function backpack(){
       return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>'+slot+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
     }).join('')+'</div></div>';
   }else{
-    body='<div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
+    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+hotName+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
   drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=showCreator;
@@ -7457,6 +7468,11 @@ function backpack(){
     }});
   }
   if(bagSection!=='general'&&!boxes&&!trading)return;
+  $('#bagOrganize').onclick=()=>{
+    bagOrganized=!organized;bagPage=0;
+    try{localStorage.setItem(BAG_ORDER_KEY,bagOrganized?'1':'0')}catch{}
+    backpack();
+  };
   if(!boxes)$('#bagHot').onclick=chooseHot;
   $('#bagPrev').onclick=()=>{bagPage--;backpack()};
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
