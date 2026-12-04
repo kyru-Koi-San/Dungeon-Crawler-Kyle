@@ -893,21 +893,30 @@ test('bronze loot boxes reveal different odd rewards and preserve them after rel
  expect(state.inventory.some(item => item.id === 'box-Bronze' && item.qty > 0)).toBe(false);
 });
 
-test('safe-room clothing persists and activates the odd-item effects', async ({page}) => {
+test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};
  await startRunEndingFixture(page, {
   floor: 1,
   player: {
-   character, collapseLeft: 900,
-   hall: {index: 0, x: 6, y: 7, returnX: 5, returnY: 6, wing: 'lounge'},
-   sanctuaries: [{door: {x: 5, y: 5}, room: {x: 4, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
+   character, collapseLeft: 900, rowanIntroduced: true, steps: 0,
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4}, residents: [], visitedGuild: true}],
    inventory: [{id: 'odd-underwear', qty: 1}, {id: 'odd-toe-ring', qty: 1}], equipment: {},
-   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct']
+   achievements: ['Underwear Is Not Armor', 'No Shoes, No Service, No Survival Instinct', 'Suspiciously Competent Wandering']
   }
  });
  const pack = page.locator('#packBtn');
  const wardrobe = page.locator('#bagWardrobe');
+ const closePack = page.locator('#modalClose');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await expect(wardrobe).toHaveCount(0);
+ await closePack.click();
+
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall?.index).toBe(0);
  await pack.click();
  await wardrobe.click();
  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
@@ -926,8 +935,80 @@ test('safe-room clothing persists and activates the odd-item effects', async ({p
  await expect(wardrobe).toBeVisible();
  await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
  expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+ await closePack.click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('unarmed kicks +3 damage');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: ACTIVE');
+ await expect(wardrobe).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await closePack.click();
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await pack.click();
+ await wardrobe.click();
+ await page.locator('[name="shirt"]').selectOption({label: character.shirt});
+ await page.locator('[name="pants"]').selectOption({label: character.pants});
+ await page.locator('[name="shoes"]').selectOption({label: character.shoes});
+ await page.getByRole('button', {name: 'Save clothing'}).click();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall).toBeNull();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await pack.click();
+ await expect(page.locator('.bag-layout')).toContainText('Toe ring: Inactive');
+ await expect(page.locator('.bag-layout')).toContainText('Underwear shield: Inactive');
+ const restored = (await readRunEndingSave(page)).state;
+ expect(restored.character).toMatchObject(character);
+ expect(restored.inventory).toEqual(expect.arrayContaining([
+  expect.objectContaining({id: 'odd-underwear', qty: 1}),
+  expect.objectContaining({id: 'odd-toe-ring', qty: 1})
+ ]));
 });
 
+
+test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
+ const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
+  gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', shirtColor: '#667565',
+  pants: 'Trousers', shoes: 'Boots'};
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {character, identityLocked: true, rowanIntroduced: true, collapseLeft: 900,
+   hall: {index: 0, x: 4, y: 3, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}]
+  }
+ });
+ const portrait = () => page.locator('#portrait').evaluate(canvas => canvas.toDataURL());
+ const openLockerWardrobe = async () => {
+  await page.getByRole('button', {name: 'Interact: Locker', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room locker'})).toBeVisible();
+  await page.getByRole('button', {name: 'Change clothing', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Safe-room wardrobe'})).toBeVisible();
+ };
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ const before = await portrait();
+ await openLockerWardrobe();
+ await page.locator('[name="shirtcolor"]').selectOption({label: 'Red'});
+ await page.getByRole('button', {name: 'Save clothing'}).tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await expect.poll(portrait).not.toEqual(before);
+ const changed = await portrait();
+ const expected = {...character, shirtColor: '#a64b49'};
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(portrait).toEqual(changed);
+ await openLockerWardrobe();
+ await expect(page.locator('[name="shirtcolor"] option:checked')).toHaveText('Red');
+ await expect(page.locator('[name="crawlerName"]')).toBeDisabled();
+ expect((await readRunEndingSave(page)).state.character).toMatchObject(expected);
+});
 
 for (const variant of [0, 1]) {
  test(`sanctuary partition geometry survives reload (layout ${variant})`, async ({page}) => {
@@ -1161,7 +1242,8 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
   player: {
    identityLocked: true, power: 100, collapseLeft: 240,
    arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
-   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger']
+   // Keep random movement awards from interrupting the victory flow under test.
+   achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger', 'Suspiciously Competent Wandering']
   },
   enemy: {name: 'The final guardian', x: 9, hp: 1, max: 1, atk: 1, boss: true}
  });
