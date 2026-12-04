@@ -26,10 +26,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.48.8 development)
 - 🔵 Implemented — verification outstanding: 80
 - 🟡 In development: 25
-- ⚪ Pending / not confirmed: 5
+- ⚪ Pending / not confirmed: 6
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 162
+- Total tracked requirements: 163
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -58,13 +58,14 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 03.03 🔵 Implemented — verification outstanding — Dynamic lighting, shadows and weather
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
+- [ ] 03.06 ⚪ Pending / not confirmed — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved.
 
 ## 04. Character movement and animation
 
 - [ ] 04.01 🔵 Implemented — verification outstanding — Virtual joystick and camera follow
 - [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
-- [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics
+- [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics; fix jumping while walking or sprinting with simultaneous independent joystick, run and jump touch contacts. Preserve direction, stamina, wall collision, and keyboard controls. Verify actual mobile multitouch.
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 
@@ -561,3 +562,8 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.09 QA follow-up (December 3, 2026): initial `89ec9d2` passed Node push [47174384071](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174384071) and PR [47174412859](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/47174412859); mobile jobs were still running when checked. `afc6ca0` closes stale guest field inspection on session changes; `98f1566` adds deterministic equipment reward and guest comparison tests plus ranked-gear replay coverage over the local two-client relay; `9fcff06` styles both comparison contexts for narrow screens; `b70c7e1` asserts the guest pickup intent carries the current session and does not optimistically grant gear. Exact-head CI, actual hosted co-op, physical iPhone acceptance, and release integration remain pending. No verified-count promotion or deployment.
 
 - Integration candidate combines audio head `9fb2151` and loot head `406a289`: retain audio, box equip/discard and images; use common stat comparison for box and corpse loot; retain guest session checks and both browser test suites. Exact integrated CI and release verification pending.
+
+
+### December 4 — moving jump and visual backlog
+- 03.06 added at user request. Proposed 2.5D presentation rather than an engine rewrite; no implementation or acceptance claimed.
+- 04.04: jump now handles touchstart independently of movement owners and retains click/keyboard fallback. Added walking and sprinting concurrent-touch browser regressions. CI and physical iPhone tests pending; do not mark verified or release before integration.
