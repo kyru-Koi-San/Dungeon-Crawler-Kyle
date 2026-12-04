@@ -1254,8 +1254,7 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  await expect(encounterNotice).toHaveCount(0);
 });
 
-test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
- test.setTimeout(90000);
+async function withLocalParty({browser, request, browserName}, run) {
  const {spawn} = require('node:child_process');
  const {createServer} = require('node:net');
  const reservation = createServer();
@@ -1285,23 +1284,37 @@ test('private party reload preserves identity, loot and combat receipts through 
   const device = devices[browserName === 'webkit' ? 'iPhone 13' : 'Pixel 7'];
   for (let i = 0; i < 2; i++) contexts.push(await browser.newContext(device));
   const [host, guest] = await Promise.all(contexts.map(context => context.newPage()));
+  await run(host, guest, 'ws://127.0.0.1:' + port);
+ } finally {
+  await Promise.allSettled(contexts.map(context => context.close()));
+  relay.kill();
+ }
+}
+
+async function connectLocalParty(host, guest, endpoint) {
+ const room = await host.evaluate(async url => {
+  await window.DCKNet.connect(url, 'Host');
+  return window.DCKNet.createRoom();
+ }, endpoint);
+ const guestId = await guest.evaluate(async ({endpoint, room}) => {
+  await window.DCKNet.connect(endpoint, 'Guest');
+  await window.DCKNet.joinRoom(room);
+  return window.DCKNet.playerId;
+ }, {endpoint, room});
+ expect(guestId).toBeTruthy();
+ return {room, guestId};
+}
+
+test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
+ test.setTimeout(90000);
+ await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
   for (const page of [host, guest]) {
    await page.goto('http://127.0.0.1:8000/');
    await page.getByRole('button', {name: 'Begin on the surface'}).click();
    await page.locator('#filmSkip').click();
   }
 
-  const endpoint = 'ws://127.0.0.1:' + port;
-  const room = await host.evaluate(async url => {
-   await window.DCKNet.connect(url, 'Host');
-   return window.DCKNet.createRoom();
-  }, endpoint);
-  const guestId = await guest.evaluate(async ({endpoint, room}) => {
-   await window.DCKNet.connect(endpoint, 'Guest');
-   await window.DCKNet.joinRoom(room);
-   return window.DCKNet.playerId;
-  }, {endpoint, room});
-  expect(guestId).toBeTruthy();
+  const {room, guestId} = await connectLocalParty(host, guest, endpoint);
 
   const readGuest = () => guest.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const before = await readGuest();
@@ -1336,10 +1349,81 @@ test('private party reload preserves identity, loot and combat receipts through 
   );
   expect(await readGuest()).toMatchObject(expected);
   expect(await countKnife()).toBe(1);
- } finally {
-  await Promise.allSettled(contexts.map(context => context.close()));
-  relay.kill();
- }
+ });
+});
+
+test('guest compares a host chest, leaves it intact and collects the gear once through the relay', async ({browser, request, browserName}) => {
+ test.setTimeout(90000);
+ await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
+  const chest = {
+   type: 'loot', name: 'Dock supply chest', x: 7, y: 5, alive: true,
+   rareMaterialRolled: true, specimenRolled: true, wholeCreatureRolled: true,
+   contents: [{id: 'dock-knife-2', qty: 1}]
+  };
+  await Promise.all([
+   startRunEndingFixture(host, {floor: 1, player: {collapseLeft: 900}, extraEntities: [chest]}),
+   startRunEndingFixture(guest, {floor: 1, player: {collapseLeft: 900,
+    equipment: {weapon: 'dock-knife-1'},
+    inventory: [{id: 'dock-knife-1', name: 'Dock knife', slot: 'weapon', rank: 1, mods: {power: 3}, qty: 1}]
+   }})
+  ]);
+  await Promise.all([
+   host.evaluate(() => window.addEventListener('dcknet', ({detail}) => {
+    if (detail.type === 'player_state') window.dckGuestPosition = detail.player;
+   })),
+   guest.evaluate(() => window.addEventListener('dcknet', ({detail}) => {
+    if (detail.type === 'world') window.dckHostWorld = detail.world;
+   }))
+  ]);
+  const {room, guestId} = await connectLocalParty(host, guest, endpoint);
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition)).toMatchObject({floor: 1, x: 5, y: 5});
+  await expect.poll(() => guest.evaluate(() => window.dckHostWorld?.enemies?.[0])).toMatchObject({name: chest.name, alive: true});
+  const hostChest = async () => (await readRunEndingSave(host)).entities[0];
+  const guestState = async () => (await readRunEndingSave(guest)).state;
+  const knives = async () => (await guestState()).inventory.filter(i => i.id === 'dock-knife-2').map(i => i.qty);
+  const inspect = guest.locator('#inspectScreen');
+  const loot = guest.locator('[data-action="loot"]');
+  const row = guest.locator('[data-take]').filter({hasText: 'Dock knife'});
+  const openChest = async () => {
+   await loot.tap();
+   await expect(guest.getByRole('heading', {name: chest.name})).toBeVisible();
+   await row.tap();
+  };
+
+  await openChest();
+  const comparison = inspect.getByRole('table', {name: 'Equipped versus incoming loot'});
+  await expect(comparison).toContainText('Rank 1');
+  await expect(comparison).toContainText('Rank 2');
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await inspect.getByRole('button', {name: 'Leave your shit in the dungeon'}).tap();
+  await expect(inspect).toBeHidden();
+  await guest.locator('#leaveLoot').tap();
+  await expect(row).toBeHidden();
+  expect(await hostChest()).toMatchObject({alive: true, contents: chest.contents});
+  expect(await knives()).toEqual([]);
+
+  await guest.keyboard.press('ArrowLeft');
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition?.x)).toBe(4);
+  await guest.keyboard.press('ArrowRight');
+  await expect.poll(() => host.evaluate(() => window.dckGuestPosition?.x)).toBe(5);
+  await openChest();
+  await inspect.getByRole('button', {name: 'Add to bag ×1'}).tap();
+  await expect.poll(hostChest).toMatchObject({alive: false, looted: true, contents: []});
+  await expect.poll(knives).toEqual([1]);
+  const receipts = (await guestState()).partyLootReceipts;
+  const receipt = Object.keys(receipts).find(key => key.startsWith(room + '/'));
+  expect(receipt).toBeTruthy();
+  expect(receipts[receipt]).toBe(true);
+  expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
+
+  await guest.reload({waitUntil: 'domcontentloaded'});
+  await guest.evaluate(() => window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(() => window.DCKNet.playerId)).toBe(guestId);
+  expect(await knives()).toEqual([1]);
+  expect((await guestState()).partyLootReceipts[receipt]).toBe(true);
+  expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
+  expect(await hostChest()).toMatchObject({alive: false, looted: true, contents: []});
+ });
 });
 
 test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
