@@ -696,7 +696,7 @@ function readRunEndingSave(page) {
 test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
  const inventory=[
   {id:'torch',name:'Torch',qty:2},
-  {id:'odd-button',name:'Unremarkable Button',qty:1},
+  {id:'odd-button',name:'Unremarkable Button',icon:'◉',slot:'pin',mods:{},desc:'Pin it to your outfit. Its future purpose is unknown.',qty:1},
   {id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:2,mods:{power:3}},
   {id:'dock-knife-2',name:'Dock knife',slot:'weapon',rank:2,qty:1,mods:{power:5}},
   {id:'tonic',name:'Health tonic',qty:3},
@@ -1062,6 +1062,8 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect.poll(async()=> (await state()).equipment.toe??null).toBeNull();
  expect((await state()).equipment.pin).toBe('odd-button');
  expect((await state()).inventory.find(i=>i.id==='odd-toe-ring').qty).toBe(2);
+ expect((await state()).inventory.find(i=>i.id==='odd-button')).toMatchObject({id:'odd-button',slot:'pin',qty:1,mods:{}});
+ expect((await state()).inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({id:'odd-toe-ring',slot:'toe',qty:2,mods:{}});
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
