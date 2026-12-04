@@ -1776,6 +1776,31 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+test('expanded map paints remembered visited landmarks and only visible unlooted bodies',async ({page})=>{
+ await startRunEndingFixture(page,{floor:2,walls:Array.from({length:14},(_,i)=>[8,i+1]),
+ player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
+  sanctuaries:[{x:10,y:10,door:{x:10,y:9},room:{x:9,y:10,w:3,h:3},visitedGuild:true,residents:[]}],
+  cityServiceFloor:2,cityServiceVersion:3,cityServices:[{id:'market',x:12,y:9},{id:'forge',x:12,y:11}],mapCityVisits:{2:{market:true}}},
+ extraEntities:[
+  {type:'enemy',x:4,y:5,alive:false,looted:false,sprite:'sewer-rat',hp:0,max:10},
+  {type:'enemy',x:5,y:4,alive:false,hostileCrawler:true,looted:false,sprite:'goblin',hp:0,max:10},
+  {type:'enemy',x:12,y:5,alive:false,looted:false,sprite:'sewer-rat',hp:0,max:10},
+  {type:'enemy',x:4,y:6,alive:false,looted:true,sprite:'sewer-rat',hp:0,max:10}
+ ]});
+ await page.evaluate(()=>{
+  const c=document.querySelector('#expandedMap').getContext('2d'),fill=c.fillText,clear=c.clearRect;
+  window.dckMapLabels=[];
+  c.clearRect=function(...args){window.dckMapLabels=[];return clear.apply(this,args)};
+  c.fillText=function(label,...args){window.dckMapLabels.push(String(label));return fill.call(this,label,...args)};
+ });
+ await page.locator('.field-map').tap();
+ const expanded=page.locator('#expandedMapDialog');
+ await expect(expanded).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.dckMapLabels.slice().sort())).toEqual(['C','S','×','†'].sort());
+ await expanded.getByRole('button',{name:'Close expanded map'}).tap();
+ await expect(expanded).toBeHidden();
+});
+
 test('an empty sanctuary stages new resident arrivals and preserves them after reload', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
