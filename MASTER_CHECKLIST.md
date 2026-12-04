@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.48.9 development)
 - 🔵 Implemented — verification outstanding: 82
-- 🟡 In development: 26
-- ⚪ Pending / not confirmed: 8
+- 🟡 In development: 27
+- ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
 - Total tracked requirements: 168
@@ -263,7 +263,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
-- [ ] 24.08 ⚪ Pending / not confirmed — Optional restart from last entered safe house on death, restoring progress at that checkpoint; preserve manual saves and prevent duplicate rewards; define co-op and collapsed-floor rules before implementation.
+- [ ] 24.08 🟡 In development — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI.
 
 ## 25. Performance, testing and commercial release readiness
 
@@ -587,3 +587,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 0.48.9 retest: corrected `e9dd6c9` passed both startup preflights (2/2 each) and both Node workflows. Mobile push 47410546605 and PR 47410554304 each passed 80/82; both failures were the sorting fixture comparing legacy button metadata before save against canonical accessory metadata after reload. `3489a4b` uses canonical sorting fixtures and strengthens independent legacy migration assertions. `75d659e` and `57e0124` add same-origin upgrade testing from the exact 0.48.8 base checkout on WebKit and Chromium, checking character, coordinates, stats, inventory quantities, equipment, legacy accessory metadata, replacement service-worker cache and offline relaunch. Fresh combined CI and upgrade evidence required; no runtime changes, production merge, or verified-count promotion in this follow-up.
 
 - 09.10 initial overlay: separate branch from frozen 0.48.9 candidate. Visited sanctuaries reuse visitedGuild; city visits record per floor on entry/service interaction; live annotations require seen terrain and field sight; groups use 3×3 buckets and count visible hostile mobs only. Unlooted fallen crawlers have a distinct glyph. No cache/version change or release claim. Node and browser validation pending.
+
+- 24.08 initial implementation: snapshot on sanctuary entry; root-level checkpoint stored atomically with campaign/manual slots, no recursive copies. Restore replaces autosave and reloads with full pre-death world. Same-floor solo combat death only; clear on descent/party join, block pending party transactions; collapse terminal. Existing entrance revive retained. New browser regression uses physical sanctuary entry and a simulated death/save fixture to verify rollback. CI, quota and co-op edge cases remain open. 0.48.9 deployment succeeded (47445010462); this stacked branch is not part of it.

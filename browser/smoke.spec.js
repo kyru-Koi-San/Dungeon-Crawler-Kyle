@@ -1386,6 +1386,35 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
  expect(errors).toEqual([]);
 });
 
+test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
+ const checkpoint=(await readRunEndingSave(page)).safeCheckpoint;
+ expect(checkpoint.state.inventory).toMatchObject([{id:'torch',qty:2}]);
+ expect(checkpoint.state.gold).toBe(17);
+ expect(checkpoint.safeCheckpoint).toBeUndefined();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await page.evaluate(key=>{
+  const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'The dungeon claims you'})).toBeVisible();
+ await page.getByRole('button',{name:'Restart from last safe room'}).tap();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.dead).toBe(false);
+ const restored=await readRunEndingSave(page);
+ for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
+ expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.safeCheckpoint.state.gold).toBe(17);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ expect((await readRunEndingSave(page)).state.gold).toBe(17);
+});
+
 test('combat death can be revived after reload on the same floor', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 2, player: {hp: 1, power: 1, armor: 0, collapseLeft: 600},
