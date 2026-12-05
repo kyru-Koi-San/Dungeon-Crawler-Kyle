@@ -758,7 +758,7 @@ test('status-origin backpack exits to field after nested inspection and long scr
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
  const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
  await status.tap();await expect(page.locator('body')).toHaveClass(/status-open/);
- await page.locator('.status-panels .tab[data-tab="inventory"]').tap();await expect(modal).toBeVisible();
+ await page.locator('.status-panels button[data-tab="inventory"]').tap();await expect(modal).toBeVisible();
  await page.locator('.bag-slot[title="Torch"]').tap();
  await expect(page.locator('#inspectScreen')).toBeVisible();
  await page.locator('#inspectBack').tap();await expect(page.locator('#inspectScreen')).toBeHidden();
