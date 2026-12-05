@@ -4,7 +4,10 @@ async function openUnderfloorIntroduction(page) {
  await page.emulateMedia({reducedMotion: 'reduce'});
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
- for (let scene = 0; scene < 3; scene++) await page.locator('#filmNext').click();
+ await page.locator('#filmNext').click();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.locator('#skipSurvey').click();
+ for (let scene = 1; scene < 3; scene++) await page.locator('#filmNext').click();
  await expect(page.locator('#conversationLine')).toContainText('survival broadcast');
 }
 
@@ -753,6 +756,34 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ for(let i=0;i<5;i++)await page.locator('[name="survey'+i+'"]').selectOption('0');
+ await page.locator('[name="survey3"]').selectOption('3');
+ await page.locator('[name="survey5"]').selectOption('1');
+ await page.getByRole('button',{name:'Submit survey'}).tap();
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ let run=(await readRunEndingSave(page)).state;
+ expect(run.introSurvey).toMatchObject({trait:'endurance',affinity:'kick',hp:8,power:0,armor:0});
+ expect(run).toMatchObject({maxHp:108,hp:108,power:8,armor:0,gold:0,inventory:[]});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ await page.locator('#filmSkip').tap();
+ run=(await readRunEndingSave(page)).state;expect(run.maxHp).toBe(108);expect(run.introComplete).toBe(true);
+});
+test('skipping phone survey retains default human starting stats',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();await page.locator('#skipSurvey').tap();
+ await page.locator('#filmSkip').tap();
+ expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
+});
 
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
