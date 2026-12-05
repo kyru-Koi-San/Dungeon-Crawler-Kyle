@@ -43,6 +43,12 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
  const secondLine = await page.locator('#conversationLine').textContent();
  expect(secondLine).toContain('reward boxes');
  expect((await events()).slice(-2)).toEqual(['cancel', [secondLine, 'Device English', .65]]);
+ const duringIntro=await events();
+ await page.evaluate(() => {
+  window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
+  window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
+ });
+ expect(await events()).toEqual(duringIntro);
  await settings.click();
  await voice.uncheck();
  const muted = await events();
@@ -95,7 +101,7 @@ test('Underfloor captions work when browser speech is unavailable', async ({page
    expect(errors).toEqual([]);
   });
 
-test('stairs open at the recap and stale party updates cannot undo descent', async ({page}) => {
+test('stairs optionally descend into a sanctuary until the source recap ends', async ({page}) => {
  test.setTimeout(90000);
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
@@ -105,6 +111,7 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
    hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
   });
@@ -125,7 +132,8 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
  });
  await page.reload();
 
- const readFloor = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor);
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const readFloor = async () => (await readState()).floor;
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
@@ -134,9 +142,19 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
  await expect(descend).toBeVisible({timeout: 15000});
  await descend.click();
  await expect.poll(readFloor, {timeout: 30000}).toBe(2);
+ const arrival=await readState();
+ expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
+ expect(arrival.recapHold.fromFloor).toBe(1);
+ expect(arrival.collapseLeft).toBe(900);
  await page.reload();
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
- expect(await readFloor()).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
+ await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
+ await expect(page.locator('#goals')).toContainText('Watching is optional');
+ expect((await readState()).recapHold).toEqual(arrival.recapHold);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
+ expect((await readState()).collapseLeft).toBe(900);
 
  await page.evaluate(() => {
   window.DCKNet = {
@@ -148,6 +166,48 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
   }));
  });
  await expect.poll(() => page.evaluate(() => window.dckEvacuationGuestFloor)).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.evaluate(endsAt => {
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },arrival.recapHold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ await expect(page.locator('#collapseClock')).toHaveText(/^COLLAPSE /);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await expect.poll(async () => (await readState()).hall).toBeNull();
+ expect((await readState()).recapHold).toBeUndefined();
+});
+
+test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
+ test.setTimeout(90_000);
+ await startRunEndingFixture(page,{floor:1,player:{
+  rowanIntroduced:true,guildTrained:true,layoutVersion:4,
+  achievements:['Even Cowards Need a Break']
+ }});
+ const announce=({floor,hold,collapse=900})=>window.dispatchEvent(new CustomEvent('dcknet',{
+  detail:{type:'world',world:{floor,layoutVersion:4,collapse,recapHold:hold,enemies:[]}}
+ }));
+ const hold=await page.evaluate(() => {
+  window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){}};
+  return {fromFloor:1,endsAt:Date.now()+90_000};
+ });
+ await page.evaluate(announce,{floor:2,hold});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
+ const arrived=await readRunEndingSave(page);
+ expect(arrived.state.recapHold).toEqual(hold);
+ await page.evaluate(announce,{floor:2,hold:{...hold,endsAt:hold.endsAt+20_000}});
+ await page.evaluate(announce,{floor:1,hold:null,collapse:0});
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
+ expect((await readRunEndingSave(page)).state).toMatchObject({floor:2,recapHold:hold});
+ await page.evaluate(endsAt => {
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },hold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
 });
 
@@ -694,6 +754,56 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+for (const landscape of [false,true]) {
+ test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,
+   inventory:[{id:'torch',name:'Torch',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1}],equipment:{}}});
+  const read=async()=> (await readRunEndingSave(page)).state;
+  const before=await read();
+  const modal=page.locator('#modal'),arrow=page.locator('#modalClose');
+  await page.locator('#packBtn').tap();
+  await expect(arrow).toHaveAccessibleName('Back');
+  await expect(arrow.locator('svg path')).toBeVisible();
+  const hitBox=await arrow.boundingBox();
+  expect(hitBox.width).toBeGreaterThanOrEqual(44);
+  expect(hitBox.height).toBeGreaterThanOrEqual(44);
+  await page.locator('.bag-slot[title="Torch"]').tap();
+  const inspect=page.locator('#inspectScreen');
+  await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
+  await inspect.getByRole('button',{name:'Back'}).tap();
+  await expect(inspect).toBeHidden();
+  await expect(page.locator('.bag-layout')).toBeVisible();
+
+  await page.locator('#bagHot').tap();
+  await expect(modal.getByRole('heading',{name:'X · Hot list'})).toBeVisible();
+  await arrow.tap();
+  await expect(page.locator('.bag-layout')).toBeVisible();
+  await page.locator('[data-bag-section="equipped"]').tap();
+  await page.locator('[data-gear="weapon"]').tap();
+  await expect(modal.getByRole('heading',{name:'Equip weapon'})).toBeVisible();
+  await arrow.tap();
+  await expect(page.locator('.bag-layout[data-section="equipped"]')).toBeVisible();
+  await arrow.tap();
+  await expect(modal).toBeHidden();
+  const clock=page.locator('#collapseClock'),time=await clock.innerText();
+  await expect(clock).not.toHaveText(time);
+
+  const joy=page.locator('#joystick'),coords=page.locator('#coords');
+  const origin=await coords.innerText();
+  const bounds=await joy.boundingBox();
+  await page.touchscreen.tap(bounds.x+bounds.width*.8,bounds.y+bounds.height*.5);
+  await expect(coords).not.toHaveText(origin);
+  const after=await read();
+  expect(after.inventory).toEqual(before.inventory);
+  expect(after.equipment).toEqual(before.equipment);
+  expect(after.floor).toBe(before.floor);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#creator')).toHaveCount(0);
+  expect((await read()).inventory).toEqual(before.inventory);
+ });
+}
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
@@ -1099,6 +1209,35 @@ test('legacy odd accessories require explicit equip and persist in independent s
  expect((await state()).inventory.find(i=>i.id==='odd-button')).toMatchObject({id:'odd-button',slot:'pin',qty:1,mods:{}});
  expect((await state()).inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({id:'odd-toe-ring',slot:'toe',qty:2,mods:{}});
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+});
+
+test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
+ const world=require('../test/engine')();
+ world.setup(1);world.generate();
+ const {state,tiles,seen}=world.snapshot(),index=12,shelter=state.sanctuaries[index];
+ expect(state.layoutVersion).toBe(5);
+ const {door,room}=shelter;
+ const dx=door.x<room.x?-1:door.x>=room.x+room.w?1:0;
+ const dy=door.y<room.y?-1:door.y>=room.y+room.h?1:0;
+ const entrance={x:door.x+dx,y:door.y+dy};
+ Object.assign(state,entrance,{guildTrained:true,rowanIntroduced:true,identityLocked:true,rivals:[],
+  achievements:['Even Cowards Need a Break','Suspiciously Competent Wandering']});
+ const fixture=JSON.stringify({state,tiles,seen,entities:[],encounter:null});
+ await page.addInitScript(({key,fixture})=>{
+  if(sessionStorage.getItem('dck-extra-refuge'))return;
+  localStorage.setItem(key,fixture);sessionStorage.setItem('dck-extra-refuge','1');
+ },{key:runEndingSaveKey,fixture});
+ await page.goto('http://127.0.0.1:8000/');
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.keyboard.press(dx<0?'ArrowRight':dx>0?'ArrowLeft':dy<0?'ArrowDown':'ArrowUp');
+ await expect.poll(async()=>(await read()).hall?.index).toBe(index);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async()=>(await read()).hall).toBe(null);
+ expect(await read()).toMatchObject(entrance);
+ expect((await read()).sanctuaries[index].visitedGuild).toBe(true);
 });
 
 test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {

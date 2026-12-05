@@ -40,12 +40,16 @@ function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
   window.dungeonHostVoice?.speak(line);
  }
 }
-function caption(speaker,line,story=false){
-  if(!story && performance.now()<captionUntil)return;
+function caption(speaker,line,story=false,voiceKind=story?'priority':'ambient'){
+  const voiced=['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker);
+  if(!story && performance.now()<captionUntil){
+    if(voiced&&voiceKind==='priority')window.dungeonHostVoice?.speak(line,voiceKind);
+    return;
+  }
   const strip=$('#storyCaption');
   strip.querySelector('b').textContent=speaker;strip.classList.toggle('story-emphasis',story);
   strip.querySelector('span').textContent=line;
-  if(['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker))window.dungeonHostVoice?.speak(line);
+  if(voiced)window.dungeonHostVoice?.speak(line,voiceKind);
   else if(story)window.dungeonHostVoice?.stop();
   if(story){
     captionUntil=performance.now()+8000;
@@ -107,15 +111,15 @@ function wardrobeSelection(current,chosen){
  for(const [key,allowed] of Object.entries({shirt:shirtStyles,pants:pantsStyles,shoes:shoeStyles,shirtColor:clothingColors,pantsColor:clothingColors,shoeColor:clothingColors}))if(allowed.includes(chosen[key]))next[key]=chosen[key];
  return next;
 }
-function showCreator(){if(state.chapter!=='create'&&personalMenusLocked()){lockHint();return}
+function showCreator(returnTo=backpack){if(state.chapter!=='create'&&personalMenusLocked()){lockHint();return}
   const wardrobe=state.chapter==='mine';if(wardrobe&&(!wardrobeAllowed(state,sanctuaryAt(state.x,state.y))||bossFight)){notify('Change clothing inside a safe room.');return}
   const current=state.character||{race:'Human',skin:2,gender:'Nonbinary'};
   const choices=(list,value)=>list.map((name,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+name+'</option>').join('');
   const outfitChoices=(name,list,value)=>'<label>'+name+'<select name="'+name.toLowerCase().replace(' ','')+'">'+choices(list,value)+'</select></label>';
   const colorChoices=(name,value)=>outfitChoices(name,['Olive','Slate','Blue','Red','Tan','White','Black','Purple','Teal'],Math.max(0,clothingColors.indexOf(value)));
-  showModal('<h2>Your crawler</h2><form id="creator"><label>Crawler name<input name="crawlerName" maxlength="24" placeholder="Crawler" autocomplete="off"></label><canvas id="look" width="192" height="84" aria-label="Front, side, and back hairstyle preview"></canvas><label>Race<select name="race" '+('disabled')+'>'+choices(ancestries,Math.max(0,ancestries.indexOf(current.race)))+'</select></label><label>Skin tone<select name="skin">'+choices(['Porcelain','Sand','Amber','Copper','Umber','Deep brown'],current.skin)+'</select></label><label>Gender<select name="gender" aria-label="Gender">'+choices(genders,genders.indexOf(current.gender))+'</select></label><label>Hairstyle<select name="hair" aria-label="Hairstyle">'+choices(hairStyles,Math.max(0,hairStyles.indexOf(current.hair)))+'</select></label>'+outfitChoices('Shirt',shirtStyles,Math.max(0,shirtStyles.indexOf(current.shirt)))+colorChoices('Shirt color',current.shirtColor)+outfitChoices('Pants',pantsStyles,Math.max(0,pantsStyles.indexOf(current.pants)))+colorChoices('Pants color',current.pantsColor||clothingColors[1])+outfitChoices('Shoes',shoeStyles,Math.max(0,shoeStyles.indexOf(current.shoes)))+colorChoices('Shoe color',current.shoeColor||clothingColors[6])+(state.chapter==='create'?'<p>Starting location: Pioneer Square, Seattle. Begin with clothing only. No gold, weapons or supplies.</p>':'')+'<button class="widebtn">'+(state.chapter==='create'?'Begin on the surface':'Save character')+'</button></form><button class="widebtn" data-campaign-menu>Campaign saves</button>');
+  showModal('<h2>Your crawler</h2><form id="creator"><label>Crawler name<input name="crawlerName" maxlength="24" placeholder="Crawler" autocomplete="off"></label><canvas id="look" width="192" height="84" aria-label="Front, side, and back hairstyle preview"></canvas><label>Race<select name="race" '+('disabled')+'>'+choices(ancestries,Math.max(0,ancestries.indexOf(current.race)))+'</select></label><label>Skin tone<select name="skin">'+choices(['Porcelain','Sand','Amber','Copper','Umber','Deep brown'],current.skin)+'</select></label><label>Gender<select name="gender" aria-label="Gender">'+choices(genders,genders.indexOf(current.gender))+'</select></label><label>Hairstyle<select name="hair" aria-label="Hairstyle">'+choices(hairStyles,Math.max(0,hairStyles.indexOf(current.hair)))+'</select></label>'+outfitChoices('Shirt',shirtStyles,Math.max(0,shirtStyles.indexOf(current.shirt)))+colorChoices('Shirt color',current.shirtColor)+outfitChoices('Pants',pantsStyles,Math.max(0,pantsStyles.indexOf(current.pants)))+colorChoices('Pants color',current.pantsColor||clothingColors[1])+outfitChoices('Shoes',shoeStyles,Math.max(0,shoeStyles.indexOf(current.shoes)))+colorChoices('Shoe color',current.shoeColor||clothingColors[6])+(state.chapter==='create'?'<p>Starting location: Pioneer Square, Seattle. Begin with clothing only. No gold, weapons or supplies.</p>':'')+'<button class="widebtn">'+(state.chapter==='create'?'Begin on the surface':'Save character')+'</button></form><button class="widebtn" data-campaign-menu>Campaign saves</button>',wardrobe?returnTo:null);
   const form=$('#creator');
-  if(wardrobe){for(const key of ['crawlerName','skin','gender','hair'])form.elements[key].disabled=true;$('#modalBody h2').textContent='Safe-room wardrobe';form.querySelector('button').textContent='Save clothing';form.insertAdjacentHTML('beforeend','<p id="wardrobeEffects" aria-live="polite"></p><button type="button" class="widebtn" id="wardrobeBack">Back to backpack</button>');$('#wardrobeBack').onclick=backpack;}
+  if(wardrobe){for(const key of ['crawlerName','skin','gender','hair'])form.elements[key].disabled=true;$('#modalBody h2').textContent='Safe-room wardrobe';form.querySelector('button').textContent='Save clothing';form.insertAdjacentHTML('beforeend','<p id="wardrobeEffects" aria-live="polite"></p><button type="button" class="widebtn" id="wardrobeBack">Back</button>');$('#wardrobeBack').onclick=returnTo;}
   form.elements.crawlerName.value=current.name||'';
   const selection=()=>({name:form.elements.crawlerName.value.trim().slice(0,24)||'Crawler',race:state.identityLocked?state.character.race:state.floor<4?'Human':current.race,skin:Number(form.elements.skin.value),gender:genders[form.elements.gender.value],hair:hairStyles[form.elements.hair.value],shirt:shirtStyles[form.elements.shirt.value],shirtColor:clothingColors[form.elements.shirtcolor.value],pants:pantsStyles[form.elements.pants.value],pantsColor:clothingColors[form.elements.pantscolor.value],shoes:shoeStyles[form.elements.shoes.value],shoeColor:clothingColors[form.elements.shoecolor.value]});
   function preview(){
@@ -767,20 +771,54 @@ function recapScene(g,team,frame){
  for(let i=0;i<team.dogs;i++){const x=135+i*40+Math.sin(frame*.11+i)*8,y=110+i%2*7;g.save();g.translate(x,y);g.scale(1.5,1.5);g.fillStyle=['#b28363','#8c817a','#d0bda5'][i];g.fillRect(-9,-12,20,10);g.fillRect(6,-17,11,12);g.fillRect(12,-13,8,6);g.fillRect(7,-21,4,7);g.fillRect(-7,-3,4,7);g.fillRect(7,-3,4,7);g.fillStyle='#1a1b24';g.fillRect(14,-15,2,2);g.fillStyle='#b64548';g.fillRect(5,-10,4,3);g.restore()}
  g.fillStyle='#ffda8a';g.fillRect(7,7,5,5);g.font='bold 9px monospace';g.fillText('REC / UNDERFLOOR NETWORK',17,12);
 }
-function evacuationOpen(seconds){return Number.isFinite(seconds)&&seconds>0&&seconds<=300}
-function recapAvailable(){return state.chapter==='mine'&&!state.dead&&!bossFight&&!!state.hall&&evacuationOpen(state.collapseLeft)}
+const EVACUATION_SECONDS=300;
+function evacuationOpen(seconds){return Number.isFinite(seconds)&&seconds>0&&seconds<=EVACUATION_SECONDS}
+function arrivalRecapRemaining(hold=state.recapHold,floor=state.floor,now=Date.now()){
+ if(!hold||floor<2||hold.fromFloor!==floor-1||!Number.isFinite(hold.endsAt))return 0;
+ const remaining=hold.endsAt-now;
+ return remaining>0&&remaining<=(EVACUATION_SECONDS+5)*1000?remaining:0;
+}
+function holdForArrivalRecap(hold){
+ if(!arrivalRecapRemaining(hold))return false;
+ const q=state.sanctuaries?.[0];
+ if(!q?.door)return false;
+ state.recapHold={fromFloor:hold.fromFloor,endsAt:hold.endsAt};
+ if(!state.hall)enterHall(q);
+ return !!state.hall;
+}
+function updateArrivalRecap(){
+ if(!state.recapHold)return;
+ const remaining=arrivalRecapRemaining();
+ if(remaining){
+   const seconds=Math.ceil(remaining/1000),clock=$('#collapseClock');
+   clock.textContent='RECAP '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+   clock.style.color='#e6c47d';
+   return;
+ }
+ const previousFloor=state.recapHold.fromFloor;
+ delete state.recapHold;
+ if($('#rivalScene')?.dataset.recapFloor===String(previousFloor))closeModal();
+ render();persistCampaign();notify('RECAP ENDED · SANCTUARY EXIT OPEN');
+}
+function recapFloor(){
+ if(state.chapter!=='mine'||state.dead||bossFight||!state.hall)return null;
+ if(arrivalRecapRemaining())return state.recapHold.fromFloor;
+ return evacuationOpen(state.collapseLeft)?state.floor:null;
+}
+function recapAvailable(){return recapFloor()!==null}
 function safeRoomTV(){
  if(!state.hall)return;
- if(recapAvailable()){rivalBroadcast(state.floor,closeModal);return}
+ const floor=recapFloor();
+ if(floor!==null){rivalBroadcast(floor,closeModal);return}
  notify('TV standby · broadcast begins at five minutes remaining.');
 }
 function rivalBroadcast(f,back=closeModal){
- if(!recapAvailable()||f!==state.floor){notify('Recaps are available on safe-room TVs during the final five minutes.');return;}
+ if(f!==recapFloor()){notify('Recaps are available on safe-room TVs during the final five minutes.');return;}
  const s=season();s.episodes??={};const key=String(f);
  const ep=s.episodes[key]??={team:(f-1)%broadcastTeams.length,part:Math.min(2,Math.floor((f-1)/6)),fans:120+f*90+Math.floor(Math.random()*150)};
  const team=broadcastTeams[ep.team];if(state.pendingRivalRecap===f)delete state.pendingRivalRecap;persistCampaign();
  showModal('<section class="tv-recap"><small>UNDERFLOOR NETWORK · FLOOR '+f+' · AUDIENCE RECAP</small><h2>'+safeAttr(team.name)+'</h2><canvas id="rivalScene" width="320" height="144" aria-label="Animated rival crawler broadcast"></canvas><div class="tv-lower"><b>'+team.tag+'</b><span>'+ep.fans.toLocaleString()+' viewers</span></div><p>'+safeAttr(team.story[ep.part])+'</p><p class="tv-commentary">AI: And that, viewers, is how you make the sponsorship department pay attention.</p>'+button('recapExit','Return to your crawl')+'</section>');
- const canvas=$('#rivalScene'),g=canvas.getContext('2d');g.imageSmoothingEnabled=false;let frame=0;
+ const canvas=$('#rivalScene'),g=canvas.getContext('2d');canvas.dataset.recapFloor=String(f);g.imageSmoothingEnabled=false;let frame=0;
  const advance=()=>{if(!canvas.isConnected||!modalOpen())return;recapScene(g,team,frame++);if(!ambientMotion.matches)setTimeout(advance,85)};advance();$('#recapExit').onclick=back;
 }
 function replayHighlights(){
@@ -1054,6 +1092,10 @@ function enterHall(q){
   captureSafeCheckpoint();persistCampaign();render();
 }
 function leaveHall(){
+  if(arrivalRecapRemaining()){
+    state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;
+    notify('The safe-room exit opens when the episode recap ends.');return;
+  }
   if(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked)){
     state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;notify('Approach Rowan and complete your registration before leaving.');return;
   }
@@ -1306,7 +1348,7 @@ function hallInteract(){
     }
     showModal('<small>'+t.name+'</small><h2>'+t.object+'</h2><p>'+t.lore+'</p><p>'+detail+'</p>');return
   }
-  if(station.kind==='locker'){showModal('<h2>Safe-room locker</h2>'+button('lockerStorage','Store or retrieve items')+(wardrobeAllowed(state,sanctuaryAt(state.x,state.y))?button('lockerWardrobe','Change clothing'):'')+button('lockerBack','Leave'));$('#lockerStorage').onclick=()=>storageMenu(q);if($('#lockerWardrobe'))$('#lockerWardrobe').onclick=showCreator;$('#lockerBack').onclick=closeModal;return}
+  if(station.kind==='locker'){showModal('<h2>Safe-room locker</h2>'+button('lockerStorage','Store or retrieve items')+(wardrobeAllowed(state,sanctuaryAt(state.x,state.y))?button('lockerWardrobe','Change clothing'):'')+button('lockerBack','Leave'));$('#lockerStorage').onclick=()=>storageMenu(q);if($('#lockerWardrobe'))$('#lockerWardrobe').onclick=()=>showCreator(hallInteract);$('#lockerBack').onclick=closeModal;return}
   sanctuaryMenu(q);
 }
 function sanctuaryResidentVisual(p,now,reduced){
@@ -1787,6 +1829,10 @@ function chapterHUD(){
         wing?'Return south to the main hall to watch the recap.':'Use the television at the upper right or enter the north lounge.';
       goal='TV RECAP LIVE · '+direction;
     }
+    if(arrivalRecapRemaining()){
+      $('#objective').textContent='FLOOR '+String(state.floor).padStart(2,'0')+' SAFE ROOM · EXIT OPENS AFTER RECAP';
+      goal='FLOOR '+state.recapHold.fromFloor+' RECAP LIVE · Watching is optional. '+goal.replace('TV RECAP LIVE · ','');
+    }
     $('#goals').textContent=goal;
     return;
   }
@@ -1935,13 +1981,13 @@ function giveItem(id,qty){
  if(owned)owned.qty+=qty;else state.inventory.push({id,...(supplies[id]||{name:id==='shard'?'Mana shard':id,icon:'✦'}),qty});
 }
 function quantity(id){return state.inventory.find(i=>i.id===id)?.qty||0}
-function chooseHot(){
+function chooseHot(returnTo=null){
   if(personalMenusLocked()){lockHint();return}
   if(state.dead||bossFight)return;
   const choices=state.inventory.filter(hotEligible);
-  showModal('<h2>X · Hot list</h2><p>Choose a usable item from your backpack. Assigning an item does not consume it.</p>'+choices.map((item,i)=>'<button class="widebtn" data-hot="'+i+'">'+safeAttr(item.name)+' ×'+item.qty+(state.hotItem===item.id?' ✓':'')+'</button>').join('')+(choices.length?'':'<p>No eligible items in your backpack.</p>')+'<button class="widebtn" id="hotBack">Back to backpack</button>');
+  showModal('<h2>X · Hot list</h2><p>Choose a usable item from your backpack. Assigning an item does not consume it.</p>'+choices.map((item,i)=>'<button class="widebtn" data-hot="'+i+'">'+safeAttr(item.name)+' ×'+item.qty+(state.hotItem===item.id?' ✓':'')+'</button>').join('')+(choices.length?'':'<p>No eligible items in your backpack.</p>')+'<button class="widebtn" id="hotBack">Back</button>',returnTo);
   for(const btn of document.querySelectorAll('[data-hot]'))btn.onclick=()=>{if(assignHot(choices[Number(btn.dataset.hot)]))closeModal()};
-  $('#hotBack').onclick=backpack;
+  $('#hotBack').onclick=()=>closeModal(true);
 }
 function hotUse(){
   if(personalMenusLocked()){lockHint();return}
@@ -2690,12 +2736,12 @@ function carveGuardianArena(grid,a){
 }
 function corridorWidth(wide){return wide?4:3}
 function carveCorridorBand(carve,x,y,width,horizontal){for(let offset=-Math.floor((width-1)/2);offset<=Math.floor(width/2);offset++)carve(x+(horizontal?0:offset),y+(horizontal?offset:0));}
-function generate(layoutVersion=4){state.wallglassSteps=0;state.shortcuts=[];state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
+function generate(layoutVersion=5){state.wallglassSteps=0;state.shortcuts=[];state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
 ];
-const [layout,bw,bh,vw,vh,wide,shape]=layoutProfiles[depth];state.layoutTheme=layout;state.layoutVersion=layoutVersion===3?3:4;
+const [layout,bw,bh,vw,vh,wide,shape]=layoutProfiles[depth];state.layoutTheme=layout;state.layoutVersion=layoutVersion===3?3:layoutVersion===4?4:5;
 const limit=state.floor%3===0?W-12:W;
 let rooms=[];
 function carve(x,y){if(x>0&&x<limit-1&&y>0&&y<H-1)tiles[y][x]=1}
@@ -2717,7 +2763,7 @@ for(let i=0;i<8*(54-depth*2);i++){
 state.regions=regionSelection(rooms,state.floor);
 // walls around corridors
 for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(tiles[y][x]===0){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(tiles[y+dy]?.[x+dx]===1){tiles[y][x]=2;break}}
-state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[0];state.safe={x:safe.cx,y:safe.cy};state.sanctuaries=[{...state.safe,rested:false}];for(let room of rooms.slice(2,-1)){if(state.sanctuaries.length>=12)break;if(r()<.28&&state.sanctuaries.every(q=>Math.hypot(q.x-room.cx,q.y-room.cy)>8))state.sanctuaries.push({x:room.cx,y:room.cy,rested:false})}buildSanctuaries();chooseLanding();let npc=rooms[1];state.npc={x:npc.cx,y:npc.cy,met:false};state.rested=false;
+state.x=rooms[0].cx;state.y=rooms[0].cy;state.rooms=rooms.length;let safe=rooms[0];state.safe={x:safe.cx,y:safe.cy};state.sanctuaries=[{...state.safe,rested:false}];for(let room of rooms.slice(2,-1)){if(state.sanctuaries.length>=12)break;if(r()<.28&&state.sanctuaries.every(q=>Math.hypot(q.x-room.cx,q.y-room.cy)>8))state.sanctuaries.push({x:room.cx,y:room.cy,rested:false})}buildSanctuaries(rooms,limit);chooseLanding();let npc=rooms[1];state.npc={x:npc.cx,y:npc.cy,met:false};state.rested=false;
 if(state.floor===1)for(let i=0;i<110;i++){let room=rooms[1+Math.floor(r()*(rooms.length-1))],ex=room.cx+Math.floor(r()*3)-1,ey=room.cy+Math.floor(r()*3)-1;if(!sanctuaryAt(ex,ey)&&!solid(ex,ey)&&!entities.some(e=>e.x===ex&&e.y===ey)&&Math.abs(ex-state.x)+Math.abs(ey-state.y)>5)spawnEnemy(ex,ey,r)}
 let dist=Array.from({length:H},()=>Array(W).fill(-1)),queue=[[state.x,state.y]];dist[state.y][state.x]=0;for(let i=0;i<queue.length;i++){let [x,y]=queue[i];for(let [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(tile(a,b)===1&&!sanctuaryAt(a,b)&&!state.sanctuaries.some(q=>q.door?.x===a&&q.door?.y===b)&&dist[b][a]<0){dist[b][a]=dist[y][x]+1;queue.push([a,b])}}}let end=rooms.slice(1).sort((a,b)=>dist[b.cy][b.cx]-dist[a.cy][a.cx])[0];const far=queue[queue.length-1];if(dist[end.cy][end.cx]<1||sanctuaryAt(end.cx,end.cy))end={...end,cx:far[0],cy:far[1]};tiles[end.cy][end.cx]=3;state.stairs=true;
 if(state.floor%3===0){
@@ -3952,7 +3998,7 @@ function reveal(){
  for(const [x,y] of pending)markMapSeen(x,y);
 }
 function feed(s){let d=new Date(),tm=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});state.feed.unshift({tm,s});state.feed=state.feed.slice(0,30);renderFeed()}
-function ai(s){caption("Underfloor",s);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
+function ai(s,voiceKind='ambient'){caption("Underfloor",s,false,voiceKind);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
 function beep(f=180,d=.07,type='square'){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
 function move(dx,dy,start=performance.now()){if(Math.abs(dx)+Math.abs(dy)!==1||!Number.isInteger(dx)||!Number.isInteger(dy)||window.DCKNet?.recovering)return;if(pauseStarted!==null||bossFight||state.dead||step||modalOpen())return;state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';const pos=state.cityInterior||state.hall||state;let nx=pos.x+dx,ny=pos.y+dy;if(state.cityInterior){if(!cityInteriorWalkable(state.cityInterior.id,nx,ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return}if(state.hall&&!sanctuaryWing()&&nx===6&&ny===8&&personalMenusLocked()){leaveHall();return}if(!state.hall&&submerged(nx,ny)){notify('High water · use the dry ledge or wait for low tide.');return}if(state.hall?!hallWalkable(nx,ny):solid(nx,ny)||entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return;}function finishStep(nx,ny,running=false){
 if(state.cityInterior){state.cityInterior.x=nx;state.cityInterior.y=ny;if(ny===8){leaveCityInterior();return}persistCampaign();render();return}
@@ -3997,7 +4043,7 @@ function syncGuardianHud(){
  $('#bossHpText').textContent=`${Math.max(0,boss.hp)} / ${boss.max}`;
  bar.classList.remove('hidden');
 }
-function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss){ai('BOSS BATTLE! Please make your inevitable suffering entertaining.');guardianWarning()}syncGuardianHud();bossScreen();persistCampaign();sendPartyWorld()}
+function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss)guardianWarning();syncGuardianHud();bossScreen();if(e.boss||e.localBoss)ai('Boss battle. Get ready.', 'priority');persistCampaign();sendPartyWorld()}
 function guardianWarning(){
  const old=document.getElementById('guardianWarning');if(old)old.remove();
  const banner=document.createElement('div');banner.id='guardianWarning';banner.setAttribute('role','alert');
@@ -4597,9 +4643,28 @@ if(intent==='MANA DRAIN'&&!guard){state.mp=Math.max(0,state.mp-8);hit+=4}if(inte
 function attack(){if(state.cityInterior){notify('Leave the establishment to attack.');return}if(window.DCKNet?.recovering)return;if(state.chapter==='create'||state.chapter==='surface'||state.chapter==='descent')return;if(state.dead||bossFight||sanctuaryAt(state.x,state.y))return;if(partyGuest()){if(!state.dead&&attackCooldown<=0){attackCooldown=.48;attackStarted=performance.now();if(partyEncounter?.roundId){notify('Choose a weapon move in the party combat controls.');render()}else {window.DCKNet.sendIntent('attack');notify('Shared combat requires the host near your target.')}}return}let guardian=entities.find(e=>e.boss&&e.alive&&(!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15&&crawlerLineClear(e.x,e.y));if(guardian){beginBoss(guardian);return}if(state.dead||attackCooldown>0)return;attackCooldown=.48;attackStarted=performance.now();let targets=entities.filter(e=>e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15&&crawlerLineClear(e.x,e.y));targets=targets.filter(e=>e.type==='enemy'&&!e.boss&&!e.passiveGrub);if(!targets.length){if(!strikeBreakable())beep(110,.06);return}targets.sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y));let e=targets[0];if(!partyGuest()){beginBoss(e);return}let dmg=state.power+(state.pet?.crawler&&!orphanedPet()?state.pet.level+1:0)+Math.floor(Math.random()*5);e.hp-=dmg;particles.push({x:e.x,y:e.y,t:0,kind:'hit',text:'-'+dmg});beep(230,.08,'sawtooth');feed('You strike '+e.name+' for <b>'+dmg+'</b> damage.');if(e.hp<=0){finalizeEnemyDeaths([e]);state.kills++;petVictory();if(state.kills===1)ridiculous('Local Pest Control');if(state.kills===10)ridiculous('Unlicensed Exterminator','Silver');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===100)ridiculous('Population Control Department','Celestial');if(state.kills===30)ridiculous('The Neighborhood Is Quiet Now','Gold');if(Math.random()<.08)awardBox('Bronze');if(e.boss)ridiculous('Management Has Been Terminated','Gold');state.xp+=e.xp;state.gold+=Math.floor(5+Math.random()*12);feed('<b>'+e.name+'</b> falls. Remains left behind. +'+e.xp+' XP.');particles.push({x:e.x,y:e.y,t:0,kind:'death'});checkLevel();if(state.kills>=1)unlock('First blood');if(e.boss){state.gold+=100;state.xp+=100;unlock('Warden breaker');ai('The Warden is down. The audience is… cautiously impressed.');$('#bossbar').classList.add('hidden')}if(Math.random()<.4)entities.push({type:'loot',x:e.x,y:e.y,icon:'✦',name:'Dropped cache',alive:true})}render();}
 
 function takeDamage(n,e){if(state.dead)return;if(sanctuaryAt(state.x,state.y))return;hurtAt=performance.now();let d=Math.max(1,n-state.armor+wornPenalty('armor'));state.hp=Math.max(0,state.hp-d);wearEquipped('armor',2);registerHit(e,d);particles.push({x:state.x,y:state.y,t:0,kind:'hurt',text:'-'+d});feed('<b>'+e.name+'</b> hits you for '+d+' damage.');beep(90,.12,'sawtooth');if(state.hp<=0){state.dead=true;feed('<b>You have fallen.</b> The dungeon claims another crawler.');unlock('Down but not out');notify('CRAWLER DOWN — TAP REVIVE');save();setTimeout(()=>openDeath(),600)}}
-function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean)).find(q=>q.room?x>=q.room.x&&x<q.room.x+q.room.w&&y>=q.room.y&&y<q.room.y+q.room.h:Math.hypot(x-q.x,y-q.y)<=2)}function buildSanctuaries(){
+function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean)).find(q=>q.room?x>=q.room.x&&x<q.room.x+q.room.w&&y>=q.room.y&&y<q.room.y+q.room.h:Math.hypot(x-q.x,y-q.y)<=2)}function buildSanctuaries(rooms=[],limit=W){
+ const originalCount=state.sanctuaries.length;
+ const additional=state.layoutVersion===5&&rooms.length>3;
+ const exterior=additional?tiles.map(row=>Uint8Array.from(row,t=>t===1?1:0)):null;
+ const targets=additional?rooms.slice(2,-1):[];
+ const targetCount=Math.min(24,Math.max(15,Math.ceil(W*H/3200)));
  const approaches=[[0,-2],[0,5],[-2,0],[6,0]];
- for(const shelter of state.sanctuaries){
+ for(let index=0,placed=0;index<state.sanctuaries.length||(additional&&placed<targetCount&&targets.length);index++){
+  const extra=index>=originalCount;
+  if(extra){
+   // Spread new doors to gaps between existing shelters, using deterministic room order for ties.
+   let bestIndex=-1,bestGap=0;
+   for(const [i,room] of targets.entries()){
+    let gap=Infinity;
+    for(const q of state.sanctuaries)if(q.room)gap=Math.min(gap,(q.x-room.cx)**2+(q.y-room.cy)**2);
+    if(gap>bestGap){bestIndex=i;bestGap=gap}
+   }
+   if(bestIndex<0||bestGap<64)break;
+   const [room]=targets.splice(bestIndex,1);
+   state.sanctuaries.push({x:room.cx,y:room.cy,rested:false});
+  }
+  const shelter=state.sanctuaries[index];
   // The footprint and its one-tile border must be free of floor and stairs.
   // Rebuild the summed area after each shelter because carving changes the grid.
   const occupied=Array.from({length:H+1},()=>new Uint32Array(W+1));
@@ -4612,12 +4677,16 @@ function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean
    }
   }
   let best=null,bestDistance=Infinity;
-  for(let y=2;y<H-6;y++)for(let x=2;x<W-8;x++){
+  for(let y=2;y<H-6;y++)for(let x=2;x<(extra?limit:W)-8;x++){
    const covered=occupied[y+5][x+6]-occupied[y-1][x+6]-occupied[y+5][x-1]+occupied[y-1][x-1];
    if(covered)continue;
    const distance=(x-shelter.x)**2+(y-shelter.y)**2;
    if(distance>=bestDistance)continue;
-   const approach=approaches.find(([dx,dy])=>tiles[y+(dy===0?1:dy)][x+(dx===0?2:dx)]===1);
+   const approach=approaches.find(([dx,dy])=>{
+    const ay=y+(dy===0?1:dy),ax=x+(dx===0?2:dx);
+    // Every new-layout doorway must open onto the exterior network, not another refuge.
+    return tiles[ay][ax]===1&&(!exterior||exterior[ay][ax]===1);
+   });
    if(approach){best={x,y,approach};bestDistance=distance;}
   }
   if(!best)continue;
@@ -4625,7 +4694,7 @@ function sanctuaryAt(x,y){return (state.sanctuaries||[state.safe].filter(Boolean
   for(let j=y-1;j<=y+4;j++)for(let i=x-1;i<=x+5;i++)tiles[j][i]=(i>=x&&i<x+5&&j>=y&&j<y+4)?1:2;
   const door={x:dx<0?x-1:dx>0?x+5:x+2,y:dy<0?y-1:dy>0?y+4:y+1};
   tiles[door.y][door.x]=1;
-  Object.assign(shelter,{x:x+2,y:y+2,room:{x,y,w:5,h:4},door});
+  Object.assign(shelter,{x:x+2,y:y+2,room:{x,y,w:5,h:4},door});placed++;
  }
  state.sanctuaries=state.sanctuaries.filter(shelter=>shelter.room);
  for(const [i,q] of state.sanctuaries.entries())q.interiorLayout=1+(state.floor+i-1)%3;
@@ -5066,6 +5135,7 @@ if(state.floor>=FINAL_FLOOR){
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
   $('#campaignDone').onclick=closeModal;return;
 }
+const arrivalHold={fromFloor:state.floor,endsAt:Date.now()+state.collapseLeft*1000};
 if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved'){s.crew='lost';highlight('Nell reached the cage alone. Tess missed the last boat.',8)}}
 allyReaction('descent');ridiculous('Elevator Out of Service','Silver');safeCheckpoint=null;state.floor++;if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;unlock('Deeper down');feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
 const reports={
@@ -5079,8 +5149,8 @@ if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us 
 if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
 if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
 if(reports[state.floor])caption(...reports[state.floor],true);
-if(state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
-delete state.pendingRivalRecap;save();persistCampaign()}
+if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+delete state.pendingRivalRecap;save();persistCampaign();sendPartyWorld()}
 function checkpointEligible(checkpoint,current){
  const s=checkpoint?.state;
  return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter;
@@ -7373,11 +7443,16 @@ function bindMovementControls(){
     control.addEventListener('contextmenu',e=>e.preventDefault());
   }
 }
-function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
-clearInterval(dialogueTimer);dialogueTimer=null;
+let modalBack=null;
+function showModal(html,back=null){modalBack=back;if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(navigateBack=false){
 if(activeLoot){if(!activeLoot.owner)finishLoot();return}
 if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}
-if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;$('#modal').classList.add('hidden');$('#modalBody').replaceChildren()}
+if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;
+ const previous=modalBack;modalBack=null;
+ if(navigateBack===true&&typeof previous==='function'){previous();return}
+ clearInterval(dialogueTimer);dialogueTimer=null;
+ $('#modal').classList.add('hidden');$('#modalBody').replaceChildren()
+}
 let fieldZoom=2;
 function sizePlayfield(){
   if(window.matchMedia('(max-width:1100px)').matches){
@@ -7413,13 +7488,14 @@ window.addEventListener('pagehide',suspendSoloSession);
 $('#soundBtn').addEventListener('click',clearMovement);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendSoloSession();else last=0});window.addEventListener('pageshow',()=>{last=0});
 document.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&modalOpen()&&!document.querySelector('dialog[open]')){e.preventDefault();closeModal(true);return}
 if($('#expandedMapDialog')?.open||$('#audioPanel').open||pauseStarted!==null||modalOpen()||document.body.classList.contains('status-open')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
 if(e.target instanceof Element&&e.target.closest('button')&&[' ','Enter'].includes(e.key))return;
 let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='q'&&!e.repeat)jump();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){const [dx,dy]=movementVector(joyX,joyY,keys,stickPointer!==null);if(dx||dy){if(!state.dead&&!bossFight&&!window.DCKNet?.recovering&&stickPointer===null&&reverseWalkStep(step,dx,dy,performance.now()))state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';else move(dx,dy);}}});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
   context:()=>audio??=new(window.AudioContext||window.webkitAudioContext)(),
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
-});$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});window.addEventListener('beforeunload',save);}
+});$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=()=>closeModal(true);$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal(true)});window.addEventListener('beforeunload',save);}
 function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
 const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
@@ -7551,13 +7627,13 @@ function backpack(){
     body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span>Pocket '+(bagPage+1)+' / '+pages+'</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
-  drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=showCreator;
+  drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=()=>showCreator(backpack);
   $$('[data-bag-section]').forEach(button=>button.onclick=()=>{bagSection=button.dataset.bagSection;bagPage=0;backpack()});
   $$('[data-gear]').forEach(button=>button.onclick=()=>{
     const slot=button.dataset.gear,current=state.inventory.find(i=>i.id===state.equipment?.[slot]);
     if(current){inspectOwned(current);return}
     const choices=state.inventory.filter(i=>i.slot===slot&&i.qty>0);
-    showModal('<div class="bag-layout"><h2>Equip '+slot+'</h2>'+choices.map((item,i)=>'<button class="widebtn" data-choice="'+i+'">'+picture(item)+safeAttr(item.name)+'</button>').join('')+(choices.length?'':'<p>No '+slot+' items in your backpack.</p>')+'<button id="gearBack" class="widebtn">Back to equipment</button></div>');
+    showModal('<div class="bag-layout"><h2>Equip '+slot+'</h2>'+choices.map((item,i)=>'<button class="widebtn" data-choice="'+i+'">'+picture(item)+safeAttr(item.name)+'</button>').join('')+(choices.length?'':'<p>No '+slot+' items in your backpack.</p>')+'<button id="gearBack" class="widebtn">Back to equipment</button></div>',backpack);
     $('#gearBack').onclick=backpack;
     $$('[data-choice]').forEach(b=>b.onclick=()=>inspectOwned(choices[Number(b.dataset.choice)]));
   });
@@ -7584,7 +7660,7 @@ function backpack(){
     try{localStorage.setItem(BAG_ORDER_KEY,bagOrganized?'1':'0')}catch{}
     backpack();
   };
-  if(!boxes)$('#bagHot').onclick=chooseHot;
+  if(!boxes)$('#bagHot').onclick=()=>chooseHot(backpack);
   $('#bagPrev').onclick=()=>{bagPage--;backpack()};
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
   $$('[data-slot]').forEach(button=>button.onclick=()=>{
@@ -7762,11 +7838,14 @@ let worldClock=0;const remoteCooldown=new Map();
 function partyGuest(){return !!window.DCKNet?.inRoom&&!window.DCKNet.isHost}
 let partyEncounter=null,partySelectedTarget=null;
 let lastLootRetry=0;
-function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLootRetry>5000){lastLootRetry=Date.now();flushPartyLoot();flushPartyRounds()}window.DCKNet.sendWorld({floor:state.floor,layoutVersion:state.layoutVersion||3,npc:state.npc,rivals:state.rivals,hazards:state.hazards,discoveries:state.discoveries,secrets:state.secrets,breakables:state.breakables,relay:state.relay,crew:state.season?.crew,campaignWon:!!state.campaignWon,loot:activeLoot,encounter:bossFight?{index:entities.indexOf(bossFight.e),name:bossFight.e.name,hp:bossFight.e.hp,max:bossFight.e.max,turn:bossFight.turn,assist:bossFight.assist||0,roundId:bossFight.roundId,actions:bossFight.partyActions||{},intent:bossIntent(bossFight),busy:animatingTurn,hostReady:!!bossFight.hostChoice,targets:[bossFight.e,...(bossFight.group||[]).map(i=>entities[i]).filter(e=>e?.alive&&e!==bossFight.e)].map(e=>({index:entities.indexOf(e),name:e.name,hp:e.hp,max:e.max,x:e.x,y:e.y}))}:null,scenery:state.scenery,chests:(state.sanctuaries||[]).map(q=>!!q.cache),sanctuaryLayouts:(state.sanctuaries||[]).map(q=>q.interiorLayout||0),enemies:entities.map((e,i)=>({i,x:e.x,y:e.y,hp:e.hp,max:e.max,type:e.type,name:e.name,sprite:e.sprite,boss:!!e.boss,chief:e.chief,localBoss:!!e.localBoss,alive:e.alive,looted:!!e.looted,hatchling:!!e.hatchling,corpseHatched:!!e.corpseHatched,passiveGrub:!!e.passiveGrub,hostileCrawler:!!e.hostileCrawler,profile:e.profile,droppedBag:!!e.droppedBag})),collapse:Math.ceil(state.collapseLeft)})}
-function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}const sharedLayout=w.layoutVersion===4?4:3;if(w.floor!==state.floor||state.chapter==='mine'&&(state.layoutVersion||3)!==sharedLayout){const changedFloor=w.floor!==state.floor;bossFight=null;if(changedFloor){state.dead=false;state.hp=Math.max(1,state.hp)}state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate(sharedLayout);$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
+function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLootRetry>5000){lastLootRetry=Date.now();flushPartyLoot();flushPartyRounds()}window.DCKNet.sendWorld({floor:state.floor,recapHold:arrivalRecapRemaining()?state.recapHold:null,layoutVersion:state.layoutVersion||3,npc:state.npc,rivals:state.rivals,hazards:state.hazards,discoveries:state.discoveries,secrets:state.secrets,breakables:state.breakables,relay:state.relay,crew:state.season?.crew,campaignWon:!!state.campaignWon,loot:activeLoot,encounter:bossFight?{index:entities.indexOf(bossFight.e),name:bossFight.e.name,hp:bossFight.e.hp,max:bossFight.e.max,turn:bossFight.turn,assist:bossFight.assist||0,roundId:bossFight.roundId,actions:bossFight.partyActions||{},intent:bossIntent(bossFight),busy:animatingTurn,hostReady:!!bossFight.hostChoice,targets:[bossFight.e,...(bossFight.group||[]).map(i=>entities[i]).filter(e=>e?.alive&&e!==bossFight.e)].map(e=>({index:entities.indexOf(e),name:e.name,hp:e.hp,max:e.max,x:e.x,y:e.y}))}:null,scenery:state.scenery,chests:(state.sanctuaries||[]).map(q=>!!q.cache),sanctuaryLayouts:(state.sanctuaries||[]).map(q=>q.interiorLayout||0),enemies:entities.map((e,i)=>({i,x:e.x,y:e.y,hp:e.hp,max:e.max,type:e.type,name:e.name,sprite:e.sprite,boss:!!e.boss,chief:e.chief,localBoss:!!e.localBoss,alive:e.alive,looted:!!e.looted,hatchling:!!e.hatchling,corpseHatched:!!e.corpseHatched,passiveGrub:!!e.passiveGrub,hostileCrawler:!!e.hostileCrawler,profile:e.profile,droppedBag:!!e.droppedBag})),collapse:Math.ceil(state.collapseLeft)})}
+function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}const sharedLayout=w.layoutVersion===5?5:w.layoutVersion===4?4:3;const changedFloor=w.floor!==state.floor;if(changedFloor||state.chapter==='mine'&&(state.layoutVersion||3)!==sharedLayout){bossFight=null;if(changedFloor){state.dead=false;state.hp=Math.max(1,state.hp)}state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate(sharedLayout);$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
  const old=state.npc,moved=old&&(old.x!==w.npc.x||old.y!==w.npc.y);
  state.npc={...w.npc,fromX:moved?old.x:old?.fromX,fromY:moved?old.y:old?.fromY,walkAt:moved?performance.now():old?.walkAt};
- }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);if(Array.isArray(w.sanctuaryLayouts)&&w.sanctuaryLayouts.length===state.sanctuaries?.length){for(const [i,q] of state.sanctuaries.entries()){const v=w.sanctuaryLayouts[i];if(!Number.isInteger(v)||v<0||v>3||(q.interiorLayout||0)===v)continue;q.interiorLayout=v;const h=state.hall;if(h?.index===i&&sanctuaryWingLayout(h.wing,v)?.partitions.some(([x,y])=>x===h.x&&y===h.y||x===step?.nx&&y===step?.ny)){h.x=6;h.y=7;step=null;clearMovement();visualX=h.x;visualY=h.y;}for(const r of q.residents||[]){if(!sanctuaryWingLayout(r.wing,v)?.partitions.some(([x,y])=>x===r.x&&y===r.y))continue;const spot=sanctuaryResidentSpawn(r.wing,[5,7],(x,y,wing)=>q.residents.some(other=>other!==r&&other.wing===wing&&other.x===x&&other.y===y)||(h?.index===i&&h.wing===wing&&h.x===x&&h.y===y),(wing,x,y)=>!sanctuaryWingLayout(wing,v)?.furniture.some(([a,b])=>a===x&&b===y)&&x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6));if(spot){[r.x,r.y]=spot;delete r.walkVisual}}}}for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));if(e.type==='enemy'&&e.alive===true&&!v.alive)markCreatureDeath(e);e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
+ }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);if(Array.isArray(w.sanctuaryLayouts)&&w.sanctuaryLayouts.length===state.sanctuaries?.length){for(const [i,q] of state.sanctuaries.entries()){const v=w.sanctuaryLayouts[i];if(!Number.isInteger(v)||v<0||v>3||(q.interiorLayout||0)===v)continue;q.interiorLayout=v;const h=state.hall;if(h?.index===i&&sanctuaryWingLayout(h.wing,v)?.partitions.some(([x,y])=>x===h.x&&y===h.y||x===step?.nx&&y===step?.ny)){h.x=6;h.y=7;step=null;clearMovement();visualX=h.x;visualY=h.y;}for(const r of q.residents||[]){if(!sanctuaryWingLayout(r.wing,v)?.partitions.some(([x,y])=>x===r.x&&y===r.y))continue;const spot=sanctuaryResidentSpawn(r.wing,[5,7],(x,y,wing)=>q.residents.some(other=>other!==r&&other.wing===wing&&other.x===x&&other.y===y)||(h?.index===i&&h.wing===wing&&h.x===x&&h.y===y),(wing,x,y)=>!sanctuaryWingLayout(wing,v)?.furniture.some(([a,b])=>a===x&&b===y)&&x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6));if(spot){[r.x,r.y]=spot;delete r.walkVisual}}}}for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));if(e.type==='enemy'&&e.alive===true&&!v.alive)markCreatureDeath(e);e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);if(arrivalRecapRemaining(w.recapHold)&&(!state.hall||!arrivalRecapRemaining()))holdForArrivalRecap(w.recapHold);
+ if(changedFloor&&state.floor===4&&!state.identityLocked&&!state.hall&&state.sanctuaries?.[0])enterHall(state.sanctuaries[0]);
+ if(changedFloor)persistCampaign();
+ const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
 // The current private-party architecture resolves encounters around the host.
 function partyCanStartEncounter(host,guest,enemy,range=2.15){
  return host.chapter==='mine'&&!host.dead&&!host.hall&&!host.cityInterior&&!guest.hall&&guest.hp>0&&host.floor===guest.floor&&Math.hypot(host.x-enemy.x,host.y-enemy.y)<=3&&Math.hypot(guest.x-enemy.x,guest.y-enemy.y)<=range;
@@ -7876,11 +7955,14 @@ window.addEventListener('dcknet',e=>{const d=e.detail||{};if(remoteLoot&&!partyG
 if(activeLoot?.owner&&d.type==='player_left'&&activeLoot.owner===d.id)finishLoot();
 if(activeLoot?.owner&&!window.DCKNet?.inRoom)finishLoot();
 if(d.type==='trade_recovery_unknown'){if(state.pendingTrade?.id===d.id)notify('Trade receipt unavailable; reserved items remain protected.')}else if(d.type==='round_stored'){storePartyRound(d.key)}else if(d.type==='round_result'){if(partyGuest())receivePartyRound(d)}else if(d.type==='trade_state'){if(partyTrade?.id!==d.trade.id)tradeDraft=[];partyTrade=d.trade;if(!bossFight&&!activeLoot&&!remoteLoot&&!state.dead)tradeMenu();else window.DCKNet.trade('trade_cancel',{id:d.trade.id})}else if(d.type==='trade_end'){endTrade(d)}else if(d.type==='drop_request'){processGuestDrop(d)}else if(d.type==='drop_result'){resolveGuestDrop(d)}else if(d.type==='loot_stored'){storePartyLootReceipt(d.delivery)}else if(d.type==='loot_bundle'){receivePartyLoot(d)}else if(d.type==='reward'){if(partyGuest()){petVictory();if(d.guardian)recordGuardian(d.guardian.floor,d.guardian.name);state.gold+=d.gold||0;state.xp+=d.xp||0;if(d.item)giveItem(d.item,1);checkLevel();save();render();notify('PARTY REWARD RECEIVED')}}else if(d.type==='world'){applyPartyWorld(d.world)}else if(d.type==='combat_intent'){partyIntent(d)}else if(d.type==='players'){netPlayers=d.players||{};render();updatePartyRoster()}else if(d.type==='player_state'){netPlayers[d.id]=d.player;}else if(d.type==='player_left'){delete netPlayers[d.id];if(bossFight?.hostChoice&&!animatingTurn&&!pendingRoundGuests(bossFight).length){const action=bossFight.hostChoice;bossFight.hostChoice=null;bossScreen();animateTurn(action)}render();updatePartyRoster()}else if(d.type==='room'){safeCheckpoint=null;persistCampaign();flushPartyLoot();flushPartyRounds();notify('PRIVATE ROOM '+d.code);if($('#netResume'))openTab('party');const p=state.pendingPartyDrop;if(p&&p.room===d.code&&partyGuest())window.DCKNet.sendDrop({nonce:p.nonce,id:p.held[0].id,qty:p.held[0].qty});render()}else if(d.type==='status'){if(window.DCKNet?.connected&&state.pendingTrade?.token)window.DCKNet.recoverTrade(state.pendingTrade.id,state.pendingTrade.token);if(!window.DCKNet?.inRoom){partyTrade=null;tradeDraft=[]}const el=$('#netStatus');if(el)el.textContent=d.text;const room=$('#netRoom');if(room)room.textContent=d.code?'ROOM '+d.code:'No active room';updatePartyRoster()}else if(d.type==='error'){notify('CO-OP: '+d.message)}});
-function collapseTick(dt){if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
+function collapseTick(dt){
+ if(arrivalRecapRemaining())return;
+ if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
    if(high){beep(480,.12);setTimeout(()=>beep(480,.12),220);notify('Two bells · blue crossings submerged')}else notify('Water recedes · crossings open')}}
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
- let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
+ let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.','priority');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
 if(document.hidden){last=0;requestAnimationFrame(tick);return}
+updateArrivalRecap();
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
 if(bossFight&&!window.DCKNet?.inRoom){last=ts;requestAnimationFrame(tick);return}
