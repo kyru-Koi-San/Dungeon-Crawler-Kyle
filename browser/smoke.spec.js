@@ -1101,6 +1101,35 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
+test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
+ const world=require('../test/engine')();
+ world.setup(1);world.generate();
+ const {state,tiles,seen}=world.snapshot(),index=12,shelter=state.sanctuaries[index];
+ expect(state.layoutVersion).toBe(5);
+ const {door,room}=shelter;
+ const dx=door.x<room.x?-1:door.x>=room.x+room.w?1:0;
+ const dy=door.y<room.y?-1:door.y>=room.y+room.h?1:0;
+ const entrance={x:door.x+dx,y:door.y+dy};
+ Object.assign(state,entrance,{guildTrained:true,rowanIntroduced:true,identityLocked:true,rivals:[],
+  achievements:['Even Cowards Need a Break','Suspiciously Competent Wandering']});
+ const fixture=JSON.stringify({state,tiles,seen,entities:[],encounter:null});
+ await page.addInitScript(({key,fixture})=>{
+  if(sessionStorage.getItem('dck-extra-refuge'))return;
+  localStorage.setItem(key,fixture);sessionStorage.setItem('dck-extra-refuge','1');
+ },{key:runEndingSaveKey,fixture});
+ await page.goto('http://127.0.0.1:8000/');
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.keyboard.press(dx<0?'ArrowRight':dx>0?'ArrowLeft':dy<0?'ArrowDown':'ArrowUp');
+ await expect.poll(async()=>(await read()).hall?.index).toBe(index);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.reload();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async()=>(await read()).hall).toBe(null);
+ expect(await read()).toMatchObject(entrance);
+ expect((await read()).sanctuaries[index].visitedGuild).toBe(true);
+});
+
 test('safe-room clothing requires entering a sanctuary and persists after leaving', async ({page}) => {
  const character = {name: 'Wardrobe Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'};

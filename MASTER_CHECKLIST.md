@@ -143,6 +143,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 - [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
+- [ ] 10.09 🟠 Testing required — Increase safe-room access on newly generated floors by adding entrances in gaps between existing refuges. Keep existing floors, the first guild, protection, and entry/return behavior unchanged. Verify on a physical iPhone and in hosted co-op.
 
 ## 11. Collapse timers and dungeon rules
 

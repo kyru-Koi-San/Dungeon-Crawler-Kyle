@@ -68,14 +68,18 @@ test('18 floor exits, guardian fight positions and the Floor 4 guild are reachab
   const route = reachableOutdoorTiles(game, floor, blocked);
   assert.ok(route.tiles.some(([x, y]) => tiles[y][x] === 3), 'Floor ' + number + ' exit');
 
-  if (number === 4) {
-   const guild = state.sanctuaries[0];
-   assert.ok(guild?.door && guild.room, 'Floor 4 identity guild');
-   const {door, room} = guild;
+  const shelters = state.sanctuaries;
+  assert.equal(state.layoutVersion, 5);
+  assert.ok(shelters.length >= 15 && shelters.length <= 24, 'Floor ' + number + ' denser sanctuary coverage');
+  assert.equal(new Set(shelters.map(({door}) => door.x + ',' + door.y)).size, shelters.length);
+  assert.deepEqual([state.safe.x,state.safe.y], [shelters[0].x,shelters[0].y], 'The original primary guild stays first');
+  for (const q of shelters) {
+   const {door, room} = q;
    const dx = door.x < room.x ? -1 : door.x >= room.x + room.w ? 1 : 0;
    const dy = door.y < room.y ? -1 : door.y >= room.y + room.h ? 1 : 0;
-   assert.ok(!game.solid(door.x, door.y), 'Floor 4 guild entrance is walkable');
-   assert.ok(route.has(door.x + dx, door.y + dy), 'Floor 4 guild entrance and return connect to the exit');
+   assert.ok(!game.solid(door.x, door.y), 'Floor ' + number + ' refuge entrance is walkable');
+   assert.ok(route.has(door.x + dx, door.y + dy), 'Floor ' + number + ' refuge can be entered from and return to the connected dungeon');
+   assert.equal(game.sanctuaryAt(door.x - dx, door.y - dy),q, 'Interior remains protected');
   }
 
   if (guardian) {
@@ -96,6 +100,19 @@ test('18 floor exits, guardian fight positions and the Floor 4 guild are reachab
  }
 });
 
+
+test('saved legacy sanctuary layouts keep their original entrances and resume unchanged',()=>{
+ const game=engine();game.setup(4);game.generate(4);
+ const {state}=game.snapshot();
+ assert.equal(state.layoutVersion,4);assert.equal(state.sanctuaries.length,12);
+ const before=JSON.stringify(state.sanctuaries.map(q=>q.door));
+ game.writeCampaign();game.setup(1);assert.equal(game.load(),true);
+ assert.equal(game.snapshot().state.layoutVersion,4);
+ assert.equal(JSON.stringify(game.snapshot().state.sanctuaries.map(q=>q.door)),before);
+ game.setup(4);game.generate(5);
+ assert.equal(JSON.stringify(game.snapshot().state.sanctuaries[0].door),JSON.stringify(JSON.parse(before)[0]));
+ assert.ok(game.snapshot().state.sanctuaries.length>12);
+});
 
 test('campaign descent, guardian gates, class training and victory survive all 18 floors',()=>{
  const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,character:{race:'Human'},skillPoints:30});
