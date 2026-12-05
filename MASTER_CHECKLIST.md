@@ -26,10 +26,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.1 development)
 - 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 5
+- ⚪ Pending / not confirmed: 6
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 169
+- Total tracked requirements: 170
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -237,6 +237,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
 - [ ] 21.05 ⚪ Pending / not confirmed — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback.
+- [ ] 21.06 ⚪ Pending / not confirmed — Action-specific sound effects: loot box open/latch and rarity reveal, body looting/item pickup, punch/kick/stomp, weapon swings and hit/miss/block, spell cast/impact by element, guard/dodge, movement/jump/landing, equipment/clothing, doors/stairs, level-up and achievement rewards. Original audio, independent effects volume/mute, no repeated effects on replay/load, reduced clutter alongside music and announcer, Safari activation and local/hosted co-op validation. Future enhancement; does not gate current survey/graphics release.
 
 ## 22. Cities, merchants, factions and economy
 
@@ -602,3 +603,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 02.06 initial survey: pre-collapse smoking/phone pixel animation, optional five-question local fictional survey, deterministic dominant trait (+8 HP OR +1 power OR +1 armor) and +1 matching physical attack/weapon in solo combat. No answers stored, only profile; skip retains defaults and existing saves unchanged. Pending survey resumes after reload; applies once. Existing skip-prologue shortcut remains. Co-op affinity deliberately excluded pending protocol review. Tests added; separate branch from frozen 0.49.1, no deployment.
 
 - 03.06 first-floor HD-2D prototype: directional wall edge relief with a lit top, bevel, shadowed brick courses and darker right face; strictly within 32px wall tile, only discovered neighboring walkable surfaces qualify. No new collision, world geometry, fog, camera, save, or co-op changes. Pure geometry and canvas regression added. Floor 1 only; visual/device performance comparison and other environments outstanding. Survey voice helper now navigates optional survey (202f757); new survey tests passed initial mobile run but four older voice/caption tests timed out before this fix. 0.49.1 merged 799c8e7; publishing pending at inspection.
+
+- 21.06 added at user request as future work; action-specific sound effects with distinct loot rarity, combat, spell and traversal cues. No runtime audio changes in this commit. 0.49.1 Pages deployment 47492854812 succeeded; post-merge Node 47492855679 passed; mobile 47492855691 in progress at inspection. No verification promotion.
