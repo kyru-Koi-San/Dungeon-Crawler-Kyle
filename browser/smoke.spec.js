@@ -74,6 +74,7 @@ test('Underfloor captions work when browser speech is unavailable', async ({page
   test('startup, creator, movement and save menu',async({page})=>{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:8000/');
+   expect(errors,'Startup JavaScript errors').toEqual([]);
    await expect(page.locator('#creator')).toBeVisible();
    await page.locator('[name=crawlerName]').fill('Test Crawler');
    await page.locator('[name=hair]').selectOption({index:2});
@@ -692,6 +693,39 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const pack=page.locator('#packBtn'),inspect=page.locator('#inspectScreen'),assign=inspect.getByRole('button',{name:'Assign to Hot List (X)',exact:true});
+ const select=async name=>{
+  await page.locator('[data-bag-section="general"]').tap();
+  await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+ };
+ await pack.tap();await select('Metal scrap');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
+ await select('Dock knife');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
+ const before=(await read()).inventory;
+ await select('Trail ration');await assign.tap();
+ await expect(page.locator('#bagHot')).toHaveText('X · Food');
+ expect((await read()).hotItem).toBe('food');expect((await read()).inventory).toEqual(before);
+ await select('Trail ration');await expect(inspect).toContainText('Assigned to Hot List (X)');await page.locator('#inspectBack').tap();
+ await select('Cracked Wallglass Lens');await assign.tap();
+ await expect(page.locator('#bagHot')).toHaveText('X · Wallglass');
+ expect((await read()).inventory).toEqual(before);
+ await select('Trail ration');await assign.tap();
+ await page.locator('#modalClose').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const hot=page.locator('[data-action="hot"]');
+ await expect(hot).toHaveAccessibleName('Use Food');
+ await hot.tap();await expect.poll(async()=> (await read()).inventory.find(i=>i.id==='food').qty).toBe(0);
+ expect((await read()).hp).toBe(55);
+ await hot.tap();await expect(page.getByRole('heading',{name:'X · Hot list'})).toBeVisible();
+ await expect(page.locator('[data-hot]').filter({hasText:'Trail ration'})).toHaveCount(0);
+ await expect(page.locator('[data-hot]').filter({hasText:'Metal scrap'})).toHaveCount(0);
+ await page.locator('[data-hot]').filter({hasText:'Torch'}).tap();
+ expect((await read()).hotItem).toBe('torch');
+ expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(2);
+});
 
 test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
  const inventory=[
