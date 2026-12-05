@@ -754,6 +754,42 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
+ const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
+ await status.tap();await expect(page.locator('body')).toHaveClass(/status-open/);
+ await page.locator('.status-panels button[data-tab="inventory"]').tap();await expect(modal).toBeVisible();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await page.locator('#inspectBack').tap();await expect(page.locator('#inspectScreen')).toBeHidden();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await page.locator('.modal-card').evaluate(el=>{const spacer=document.createElement('div');spacer.style.height='1600px';el.querySelector('#modalBody').append(spacer);el.scrollTop=el.scrollHeight});
+ const rect=await arrow.boundingBox();expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.y+rect.height).toBeLessThanOrEqual(page.viewportSize().height);
+ await arrow.tap();await expect(modal).toBeHidden();await expect(page.locator('body')).not.toHaveClass(/status-open/);
+ const coords=page.locator('#coords'),before=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.8,joy.y+joy.height*.5);await expect(coords).not.toHaveText(before);
+ expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='torch').qty).toBe(2);
+});
+test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true});
+ await expect(turn).toContainText('TURN 1');await expect(punch).toBeEnabled();
+ const before=(await readRunEndingSave(page)).entities[0].hp;
+ await punch.tap();await expect(turn).toContainText('TURN 2');
+ await expect.poll(async()=> (await readRunEndingSave(page)).entities[0].hp).toBeLessThan(before);
+ const damaged=(await readRunEndingSave(page)).entities[0].hp;
+ await page.reload({waitUntil:'domcontentloaded'});await expect(turn).toContainText('TURN 2');await expect(punch).toBeEnabled();
+ expect((await readRunEndingSave(page)).entities[0].hp).toBe(damaged);
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();await expect(page.locator('.duel')).toBeHidden();
+ const escaped=await readRunEndingSave(page);expect(escaped.encounter).toBeNull();expect(escaped.entities[0].alive).toBe(true);expect(escaped.entities[0].pursuit).toBeGreaterThan(0);
+ expect(escaped.state.retreatGrace).toBeGreaterThan(0);
+ await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('.duel')).toBeHidden();
+ const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
+});
+
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
@@ -1137,6 +1173,37 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
  const restored = await readRunEndingSave(page);
  expect(restored.state.inventory).toEqual(inventory);
  expect(restored.entities[0].looted).toBe(true);
+});
+
+test('loot action sound schedules once, respects mute and is not replayed on reload',async({page})=>{
+ await page.addInitScript(()=>{localStorage.setItem('dck-music','off');});
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:900,inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:2}]}});
+ const installObserver=()=>page.evaluate(()=>{
+  window.dckActionCues=[];
+  const effect=window.dungeonActionEffect;
+  window.dungeonActionEffect=kind=>{const played=effect(kind);window.dckActionCues.push({kind,played});return played};
+ });
+ const events=()=>page.evaluate(()=>window.dckActionCues);
+ await installObserver();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="boxes"]').tap();
+ const box=page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'});
+ await box.tap();await page.getByRole('button',{name:'Open',exact:true}).tap();
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ expect(await events()).toEqual([{kind:'box-open',played:true}]);
+ await page.getByRole('button',{name:'Add to bag',exact:true}).tap();
+ await page.locator('#modalClose').tap();
+ await page.locator('#soundBtn').tap();await page.locator('#effectsOn').uncheck();
+ await page.locator('#audioPanel').getByRole('button',{name:'Done'}).tap();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="boxes"]').tap();
+ await box.tap();await page.getByRole('button',{name:'Open',exact:true}).tap();
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ expect(await events()).toEqual([{kind:'box-open',played:true},{kind:'box-open',played:false}]);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await installObserver();await page.locator('#packBtn').tap();
+ expect(await events()).toEqual([]);
+ await page.locator('#modalClose').tap();await page.locator('#soundBtn').tap();
+ await expect(page.locator('#effectsOn')).not.toBeChecked();
+ expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='box-Bronze'&&i.qty>0)).toBe(false);
 });
 
 test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
