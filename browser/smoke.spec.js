@@ -1700,6 +1700,24 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  expect((await readRunEndingSave(page)).state.gold).toBe(17);
 });
 
+test('checkpoint restore storage failure preserves dead run and permits retry',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await page.keyboard.press('ArrowRight');await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
+ await page.keyboard.press('ArrowDown');await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await page.evaluate(key=>{const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold=117;sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run))},runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ const restore=page.getByRole('button',{name:'Restart from last safe room'});await expect(restore).toBeVisible();
+ await page.evaluate(key=>{window.dckOriginalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException('Test quota failure','QuotaExceededError');return window.dckOriginalSetItem.call(this,k,v)}},runEndingSaveKey);
+ const before=await readRunEndingSave(page);
+ await restore.tap();await expect(page.locator('#toast')).toHaveText('Checkpoint restore failed. Your current save was retained.');
+ await expect(restore).toBeVisible();expect(await readRunEndingSave(page)).toEqual(before);
+ await page.evaluate(()=>{Storage.prototype.setItem=window.dckOriginalSetItem;delete window.dckOriginalSetItem});
+ await restore.tap();await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.dead).toBe(false);
+ expect((await readRunEndingSave(page)).state.gold).toBe(17);
+});
+
 test('combat death can be revived after reload on the same floor', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 2, player: {hp: 1, power: 1, armor: 0, collapseLeft: 600},
