@@ -74,6 +74,7 @@ test('Underfloor captions work when browser speech is unavailable', async ({page
   test('startup, creator, movement and save menu',async({page})=>{
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:8000/');
+   expect(errors,'Startup JavaScript errors').toEqual([]);
    await expect(page.locator('#creator')).toBeVisible();
    await page.locator('[name=crawlerName]').fill('Test Crawler');
    await page.locator('[name=hair]').selectOption({index:2});
