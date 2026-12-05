@@ -4372,6 +4372,8 @@ async function animateTurn(action){
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
     const theme=combatFxTheme(action),target=['shield','heal'].includes(theme[1])?'hero':'enemy';
+    const cue=['heal','shield','arrow','impact','slash'].includes(theme[1])?theme[1]:'spell';
+    window.dungeonActionEffect?.(action==='attack'&&!gearLook().weapon?'impact':cue);
     if(melee){const timing=crawlerStrikeTiming(gearLook().weapon,action);const hitTheme=action==='attack'&&!gearLook().weapon?['#e1b994','impact']:theme;await Promise.all([playDuelStrike(stage,battle,action),(async()=>{if(!ambientMotion.matches)await wait(Math.round(timing.duration*timing.contact));if(bossFight===battle&&stage.isConnected)await combatEffect(stage,hitTheme,target,battle,ambientMotion.matches?1:Math.round(timing.duration*(1-timing.contact)))})()]);}
     else if(target==='enemy'&&!ambientMotion.matches&&crawlerProjectileKind(theme)){
       const kind=crawlerProjectileKind(theme),valid=()=>bossFight===battle&&stage.isConnected;
@@ -4978,6 +4980,7 @@ function revealBoxReward(tier,reward,received){
  const alreadyEquipped=reward.slot&&state.equipment?.[reward.slot]===reward.id;
  // Credit once at roll time so closing/reloading the reveal never destroys a reward.
  persistCampaign();
+ window.dungeonActionEffect?.('box-open');
  showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
  const done=$('#rewardDone');
  const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
@@ -7695,7 +7698,7 @@ function startLoot(containers,owner){
   }
   if(!rows.length)return;
   activeLoot={owner,name:'Nearby loot',rows,sessionId:Math.random().toString(36).slice(2,10)};
-  persistCampaign();drawLoot(activeLoot,!owner);sendPartyWorld();
+  persistCampaign();if(!owner)window.dungeonActionEffect?.('field-loot');drawLoot(activeLoot,!owner);sendPartyWorld();
 }
 function incomingLootItem(row){
   const qty=Number(row.qty);
