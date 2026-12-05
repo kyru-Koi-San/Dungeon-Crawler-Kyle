@@ -14,3 +14,9 @@ test('expanded markers distinguish visits and never reveal hidden actors or corp
  const restored=JSON.parse(JSON.stringify(s));restored.floor=7;
  assert.equal(e.expandedMapMarkers(restored,[],remembered,visible).some(m=>m.kind==='city'),false);
 });
+
+test('city visits are personal, idempotent and limited to valid current-floor coordinates',()=>{
+ const e=engine(),site={id:'market',x:6,y:5},a={floor:6,cityServiceFloor:6,cityServices:[site]},b=JSON.parse(JSON.stringify(a));
+ assert.equal(e.recordMapCityVisit(a,{...site,x:7}),false);assert.equal(e.recordMapCityVisit(a,site),true);assert.equal(e.recordMapCityVisit(a,site),false);assert.equal(b.mapCityVisits,undefined);
+ a.floor=7;assert.equal(e.recordMapCityVisit(a,site),false);assert.deepEqual(JSON.parse(JSON.stringify(a.mapCityVisits)),{'6':{market:true}});
+});

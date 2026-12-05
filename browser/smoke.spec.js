@@ -2016,6 +2016,20 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
+ await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
+ await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
+ await page.keyboard.press('e');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.mapCityVisits?.[6]).toEqual({market:true});
+ await expect(page.locator('#modal')).toBeHidden();
+ const state=(await readRunEndingSave(page)).state;expect(state.gold).toBe(17);expect(state.inventory).toEqual([]);expect(state.cityInterior??null).toBeNull();
+ expect(await page.evaluate(()=>window.dckCityIntent===true)).toBe(false);
+ await page.evaluate(()=>{const c=document.querySelector('#expandedMap').getContext('2d'),fill=c.fillText;window.dckGuestMapLabels=[];c.fillText=function(label,...args){window.dckGuestMapLabels.push(String(label));return fill.call(this,label,...args)}});
+ await page.locator('.field-map').tap();await expect.poll(()=>page.evaluate(()=>window.dckGuestMapLabels.includes('C'))).toBe(true);
+ await page.getByRole('button',{name:'Close expanded map'}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});expect((await readRunEndingSave(page)).state.mapCityVisits[6]).toEqual({market:true});
+});
+
 test('expanded map paints remembered visited landmarks and only visible unlooted bodies',async ({page})=>{
  await startRunEndingFixture(page,{floor:2,walls:Array.from({length:14},(_,i)=>[8,i+1]),
  player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
