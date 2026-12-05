@@ -237,6 +237,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
 - [ ] 21.05 ⚪ Pending / not confirmed — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback.
+- [ ] 21.07 🟠 Testing required — Make the Underfloor announcer less frequent and repetitive. Optional spoken chatter (including routine achievements) must not interrupt a line, must be at least 60 seconds apart, and must skip recently spoken lines. Preserve dialogue, boss and collapse alerts, captions, and the voice toggle. Verify in mobile browsers and listen on a physical iPhone.
 
 ## 22. Cities, merchants, factions and economy
 

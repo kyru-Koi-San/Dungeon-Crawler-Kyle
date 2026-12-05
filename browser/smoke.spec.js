@@ -43,6 +43,12 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
  const secondLine = await page.locator('#conversationLine').textContent();
  expect(secondLine).toContain('reward boxes');
  expect((await events()).slice(-2)).toEqual(['cancel', [secondLine, 'Device English', .65]]);
+ const duringIntro=await events();
+ await page.evaluate(() => {
+  window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
+  window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
+ });
+ expect(await events()).toEqual(duringIntro);
  await settings.click();
  await voice.uncheck();
  const muted = await events();
