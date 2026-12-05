@@ -95,7 +95,7 @@ test('Underfloor captions work when browser speech is unavailable', async ({page
    expect(errors).toEqual([]);
   });
 
-test('stairs open at the recap and stale party updates cannot undo descent', async ({page}) => {
+test('stairs optionally descend into a sanctuary until the source recap ends', async ({page}) => {
  test.setTimeout(90000);
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
@@ -105,6 +105,7 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
    hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
   });
@@ -125,7 +126,8 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
  });
  await page.reload();
 
- const readFloor = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state.floor);
+ const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const readFloor = async () => (await readState()).floor;
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
@@ -134,9 +136,19 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
  await expect(descend).toBeVisible({timeout: 15000});
  await descend.click();
  await expect.poll(readFloor, {timeout: 30000}).toBe(2);
+ const arrival=await readState();
+ expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
+ expect(arrival.recapHold.fromFloor).toBe(1);
+ expect(arrival.collapseLeft).toBe(900);
  await page.reload();
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
- expect(await readFloor()).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
+ await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
+ await expect(page.locator('#goals')).toContainText('Watching is optional');
+ expect((await readState()).recapHold).toEqual(arrival.recapHold);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
+ expect((await readState()).collapseLeft).toBe(900);
 
  await page.evaluate(() => {
   window.DCKNet = {
@@ -148,6 +160,48 @@ test('stairs open at the recap and stale party updates cannot undo descent', asy
   }));
  });
  await expect.poll(() => page.evaluate(() => window.dckEvacuationGuestFloor)).toBe(2);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await page.evaluate(endsAt => {
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },arrival.recapHold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ await expect(page.locator('#collapseClock')).toHaveText(/^COLLAPSE /);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await expect.poll(async () => (await readState()).hall).toBeNull();
+ expect((await readState()).recapHold).toBeUndefined();
+});
+
+test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
+ test.setTimeout(90_000);
+ await startRunEndingFixture(page,{floor:1,player:{
+  rowanIntroduced:true,guildTrained:true,layoutVersion:4,
+  achievements:['Even Cowards Need a Break']
+ }});
+ const announce=({floor,hold,collapse=900})=>window.dispatchEvent(new CustomEvent('dcknet',{
+  detail:{type:'world',world:{floor,layoutVersion:4,collapse,recapHold:hold,enemies:[]}}
+ }));
+ const hold=await page.evaluate(() => {
+  window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){}};
+  return {fromFloor:1,endsAt:Date.now()+90_000};
+ });
+ await page.evaluate(announce,{floor:2,hold});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
+ const arrived=await readRunEndingSave(page);
+ expect(arrived.state.recapHold).toEqual(hold);
+ await page.evaluate(announce,{floor:2,hold:{...hold,endsAt:hold.endsAt+20_000}});
+ await page.evaluate(announce,{floor:1,hold:null,collapse:0});
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
+ expect((await readRunEndingSave(page)).state).toMatchObject({floor:2,recapHold:hold});
+ await page.evaluate(endsAt => {
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },hold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
 });
 

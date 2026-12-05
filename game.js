@@ -767,20 +767,54 @@ function recapScene(g,team,frame){
  for(let i=0;i<team.dogs;i++){const x=135+i*40+Math.sin(frame*.11+i)*8,y=110+i%2*7;g.save();g.translate(x,y);g.scale(1.5,1.5);g.fillStyle=['#b28363','#8c817a','#d0bda5'][i];g.fillRect(-9,-12,20,10);g.fillRect(6,-17,11,12);g.fillRect(12,-13,8,6);g.fillRect(7,-21,4,7);g.fillRect(-7,-3,4,7);g.fillRect(7,-3,4,7);g.fillStyle='#1a1b24';g.fillRect(14,-15,2,2);g.fillStyle='#b64548';g.fillRect(5,-10,4,3);g.restore()}
  g.fillStyle='#ffda8a';g.fillRect(7,7,5,5);g.font='bold 9px monospace';g.fillText('REC / UNDERFLOOR NETWORK',17,12);
 }
-function evacuationOpen(seconds){return Number.isFinite(seconds)&&seconds>0&&seconds<=300}
-function recapAvailable(){return state.chapter==='mine'&&!state.dead&&!bossFight&&!!state.hall&&evacuationOpen(state.collapseLeft)}
+const EVACUATION_SECONDS=300;
+function evacuationOpen(seconds){return Number.isFinite(seconds)&&seconds>0&&seconds<=EVACUATION_SECONDS}
+function arrivalRecapRemaining(hold=state.recapHold,floor=state.floor,now=Date.now()){
+ if(!hold||floor<2||hold.fromFloor!==floor-1||!Number.isFinite(hold.endsAt))return 0;
+ const remaining=hold.endsAt-now;
+ return remaining>0&&remaining<=(EVACUATION_SECONDS+5)*1000?remaining:0;
+}
+function holdForArrivalRecap(hold){
+ if(!arrivalRecapRemaining(hold))return false;
+ const q=state.sanctuaries?.[0];
+ if(!q?.door)return false;
+ state.recapHold={fromFloor:hold.fromFloor,endsAt:hold.endsAt};
+ if(!state.hall)enterHall(q);
+ return !!state.hall;
+}
+function updateArrivalRecap(){
+ if(!state.recapHold)return;
+ const remaining=arrivalRecapRemaining();
+ if(remaining){
+   const seconds=Math.ceil(remaining/1000),clock=$('#collapseClock');
+   clock.textContent='RECAP '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+   clock.style.color='#e6c47d';
+   return;
+ }
+ const previousFloor=state.recapHold.fromFloor;
+ delete state.recapHold;
+ if($('#rivalScene')?.dataset.recapFloor===String(previousFloor))closeModal();
+ render();persistCampaign();notify('RECAP ENDED · SANCTUARY EXIT OPEN');
+}
+function recapFloor(){
+ if(state.chapter!=='mine'||state.dead||bossFight||!state.hall)return null;
+ if(arrivalRecapRemaining())return state.recapHold.fromFloor;
+ return evacuationOpen(state.collapseLeft)?state.floor:null;
+}
+function recapAvailable(){return recapFloor()!==null}
 function safeRoomTV(){
  if(!state.hall)return;
- if(recapAvailable()){rivalBroadcast(state.floor,closeModal);return}
+ const floor=recapFloor();
+ if(floor!==null){rivalBroadcast(floor,closeModal);return}
  notify('TV standby · broadcast begins at five minutes remaining.');
 }
 function rivalBroadcast(f,back=closeModal){
- if(!recapAvailable()||f!==state.floor){notify('Recaps are available on safe-room TVs during the final five minutes.');return;}
+ if(f!==recapFloor()){notify('Recaps are available on safe-room TVs during the final five minutes.');return;}
  const s=season();s.episodes??={};const key=String(f);
  const ep=s.episodes[key]??={team:(f-1)%broadcastTeams.length,part:Math.min(2,Math.floor((f-1)/6)),fans:120+f*90+Math.floor(Math.random()*150)};
  const team=broadcastTeams[ep.team];if(state.pendingRivalRecap===f)delete state.pendingRivalRecap;persistCampaign();
  showModal('<section class="tv-recap"><small>UNDERFLOOR NETWORK · FLOOR '+f+' · AUDIENCE RECAP</small><h2>'+safeAttr(team.name)+'</h2><canvas id="rivalScene" width="320" height="144" aria-label="Animated rival crawler broadcast"></canvas><div class="tv-lower"><b>'+team.tag+'</b><span>'+ep.fans.toLocaleString()+' viewers</span></div><p>'+safeAttr(team.story[ep.part])+'</p><p class="tv-commentary">AI: And that, viewers, is how you make the sponsorship department pay attention.</p>'+button('recapExit','Return to your crawl')+'</section>');
- const canvas=$('#rivalScene'),g=canvas.getContext('2d');g.imageSmoothingEnabled=false;let frame=0;
+ const canvas=$('#rivalScene'),g=canvas.getContext('2d');canvas.dataset.recapFloor=String(f);g.imageSmoothingEnabled=false;let frame=0;
  const advance=()=>{if(!canvas.isConnected||!modalOpen())return;recapScene(g,team,frame++);if(!ambientMotion.matches)setTimeout(advance,85)};advance();$('#recapExit').onclick=back;
 }
 function replayHighlights(){
@@ -1054,6 +1088,10 @@ function enterHall(q){
   captureSafeCheckpoint();persistCampaign();render();
 }
 function leaveHall(){
+  if(arrivalRecapRemaining()){
+    state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;
+    notify('The safe-room exit opens when the episode recap ends.');return;
+  }
   if(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked)){
     state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;notify('Approach Rowan and complete your registration before leaving.');return;
   }
@@ -1786,6 +1824,10 @@ function chapterHUD(){
       const direction=state.hall.wing==='lounge'?'Use the television at the north wall.':
         wing?'Return south to the main hall to watch the recap.':'Use the television at the upper right or enter the north lounge.';
       goal='TV RECAP LIVE · '+direction;
+    }
+    if(arrivalRecapRemaining()){
+      $('#objective').textContent='FLOOR '+String(state.floor).padStart(2,'0')+' SAFE ROOM · EXIT OPENS AFTER RECAP';
+      goal='FLOOR '+state.recapHold.fromFloor+' RECAP LIVE · Watching is optional. '+goal.replace('TV RECAP LIVE · ','');
     }
     $('#goals').textContent=goal;
     return;
@@ -5066,6 +5108,7 @@ if(state.floor>=FINAL_FLOOR){
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
   $('#campaignDone').onclick=closeModal;return;
 }
+const arrivalHold={fromFloor:state.floor,endsAt:Date.now()+state.collapseLeft*1000};
 if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved'){s.crew='lost';highlight('Nell reached the cage alone. Tess missed the last boat.',8)}}
 allyReaction('descent');ridiculous('Elevator Out of Service','Silver');safeCheckpoint=null;state.floor++;if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;unlock('Deeper down');feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
 const reports={
@@ -5079,8 +5122,8 @@ if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us 
 if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
 if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
 if(reports[state.floor])caption(...reports[state.floor],true);
-if(state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
-delete state.pendingRivalRecap;save();persistCampaign()}
+if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+delete state.pendingRivalRecap;save();persistCampaign();sendPartyWorld()}
 function checkpointEligible(checkpoint,current){
  const s=checkpoint?.state;
  return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter;
@@ -7762,11 +7805,14 @@ let worldClock=0;const remoteCooldown=new Map();
 function partyGuest(){return !!window.DCKNet?.inRoom&&!window.DCKNet.isHost}
 let partyEncounter=null,partySelectedTarget=null;
 let lastLootRetry=0;
-function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLootRetry>5000){lastLootRetry=Date.now();flushPartyLoot();flushPartyRounds()}window.DCKNet.sendWorld({floor:state.floor,layoutVersion:state.layoutVersion||3,npc:state.npc,rivals:state.rivals,hazards:state.hazards,discoveries:state.discoveries,secrets:state.secrets,breakables:state.breakables,relay:state.relay,crew:state.season?.crew,campaignWon:!!state.campaignWon,loot:activeLoot,encounter:bossFight?{index:entities.indexOf(bossFight.e),name:bossFight.e.name,hp:bossFight.e.hp,max:bossFight.e.max,turn:bossFight.turn,assist:bossFight.assist||0,roundId:bossFight.roundId,actions:bossFight.partyActions||{},intent:bossIntent(bossFight),busy:animatingTurn,hostReady:!!bossFight.hostChoice,targets:[bossFight.e,...(bossFight.group||[]).map(i=>entities[i]).filter(e=>e?.alive&&e!==bossFight.e)].map(e=>({index:entities.indexOf(e),name:e.name,hp:e.hp,max:e.max,x:e.x,y:e.y}))}:null,scenery:state.scenery,chests:(state.sanctuaries||[]).map(q=>!!q.cache),sanctuaryLayouts:(state.sanctuaries||[]).map(q=>q.interiorLayout||0),enemies:entities.map((e,i)=>({i,x:e.x,y:e.y,hp:e.hp,max:e.max,type:e.type,name:e.name,sprite:e.sprite,boss:!!e.boss,chief:e.chief,localBoss:!!e.localBoss,alive:e.alive,looted:!!e.looted,hatchling:!!e.hatchling,corpseHatched:!!e.corpseHatched,passiveGrub:!!e.passiveGrub,hostileCrawler:!!e.hostileCrawler,profile:e.profile,droppedBag:!!e.droppedBag})),collapse:Math.ceil(state.collapseLeft)})}
-function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}const sharedLayout=w.layoutVersion===4?4:3;if(w.floor!==state.floor||state.chapter==='mine'&&(state.layoutVersion||3)!==sharedLayout){const changedFloor=w.floor!==state.floor;bossFight=null;if(changedFloor){state.dead=false;state.hp=Math.max(1,state.hp)}state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate(sharedLayout);$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
+function sendPartyWorld(){if(!window.DCKNet?.isHost)return;if(Date.now()-lastLootRetry>5000){lastLootRetry=Date.now();flushPartyLoot();flushPartyRounds()}window.DCKNet.sendWorld({floor:state.floor,recapHold:arrivalRecapRemaining()?state.recapHold:null,layoutVersion:state.layoutVersion||3,npc:state.npc,rivals:state.rivals,hazards:state.hazards,discoveries:state.discoveries,secrets:state.secrets,breakables:state.breakables,relay:state.relay,crew:state.season?.crew,campaignWon:!!state.campaignWon,loot:activeLoot,encounter:bossFight?{index:entities.indexOf(bossFight.e),name:bossFight.e.name,hp:bossFight.e.hp,max:bossFight.e.max,turn:bossFight.turn,assist:bossFight.assist||0,roundId:bossFight.roundId,actions:bossFight.partyActions||{},intent:bossIntent(bossFight),busy:animatingTurn,hostReady:!!bossFight.hostChoice,targets:[bossFight.e,...(bossFight.group||[]).map(i=>entities[i]).filter(e=>e?.alive&&e!==bossFight.e)].map(e=>({index:entities.indexOf(e),name:e.name,hp:e.hp,max:e.max,x:e.x,y:e.y}))}:null,scenery:state.scenery,chests:(state.sanctuaries||[]).map(q=>!!q.cache),sanctuaryLayouts:(state.sanctuaries||[]).map(q=>q.interiorLayout||0),enemies:entities.map((e,i)=>({i,x:e.x,y:e.y,hp:e.hp,max:e.max,type:e.type,name:e.name,sprite:e.sprite,boss:!!e.boss,chief:e.chief,localBoss:!!e.localBoss,alive:e.alive,looted:!!e.looted,hatchling:!!e.hatchling,corpseHatched:!!e.corpseHatched,passiveGrub:!!e.passiveGrub,hostileCrawler:!!e.hostileCrawler,profile:e.profile,droppedBag:!!e.droppedBag})),collapse:Math.ceil(state.collapseLeft)})}
+function applyPartyWorld(w){if(!partyGuest()||!w||!Number.isInteger(w.floor)||w.floor<state.floor||w.floor>FINAL_FLOOR)return;if(w.campaignWon&&w.floor>=FINAL_FLOOR&&!state.campaignWon){state.campaignWon=true;caption('Rescue frequency','All eighteen floors clear. Seattle hears the last bell.',true);persistCampaign()}const sharedLayout=w.layoutVersion===4?4:3;const changedFloor=w.floor!==state.floor;if(changedFloor||state.chapter==='mine'&&(state.layoutVersion||3)!==sharedLayout){bossFight=null;if(changedFloor){state.dead=false;state.hp=Math.max(1,state.hp)}state.floor=w.floor;if(state.floor>=4&&!state.maxMp)state.mp=state.maxMp=35;generate(sharedLayout);$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();closeModal();notify('PARTY FLOOR '+state.floor)}syncLoot(w.loot);partyEncounter=w.encounter||null;if(Array.isArray(w.rivals))state.rivals=w.rivals;if(Array.isArray(w.secrets)){for(const p of w.secrets){if(p.opened&&Number.isInteger(p.cx)&&Number.isInteger(p.cy)&&p.cx>=3&&p.cx<W-3&&p.cy>=3&&p.cy<H-3&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>1&&p.x<W-2&&p.y>1&&p.y<H-2&&Math.abs(p.dx)+Math.abs(p.dy)===1&&Number.isInteger(p.dx)&&Number.isInteger(p.dy))carveSecret({...p,opened:false})}state.secrets=w.secrets;state.secretFloor=state.floor}if(Array.isArray(w.breakables))state.breakables=w.breakables;if(Array.isArray(w.discoveries)){state.discoveryFloor=state.floor;state.discoveries=w.discoveries}if(w.hazards&&typeof w.hazards==='object'){state.hazardFloor=state.floor;state.hazards=w.hazards}if(w.relay?.floor===state.floor){const pinned=state.relay?.pinned;state.relay={...w.relay,pinned}}if(w.npc&&Number.isInteger(w.npc.x)&&Number.isInteger(w.npc.y)){
  const old=state.npc,moved=old&&(old.x!==w.npc.x||old.y!==w.npc.y);
  state.npc={...w.npc,fromX:moved?old.x:old?.fromX,fromY:moved?old.y:old?.fromY,walkAt:moved?performance.now():old?.walkAt};
- }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);if(Array.isArray(w.sanctuaryLayouts)&&w.sanctuaryLayouts.length===state.sanctuaries?.length){for(const [i,q] of state.sanctuaries.entries()){const v=w.sanctuaryLayouts[i];if(!Number.isInteger(v)||v<0||v>3||(q.interiorLayout||0)===v)continue;q.interiorLayout=v;const h=state.hall;if(h?.index===i&&sanctuaryWingLayout(h.wing,v)?.partitions.some(([x,y])=>x===h.x&&y===h.y||x===step?.nx&&y===step?.ny)){h.x=6;h.y=7;step=null;clearMovement();visualX=h.x;visualY=h.y;}for(const r of q.residents||[]){if(!sanctuaryWingLayout(r.wing,v)?.partitions.some(([x,y])=>x===r.x&&y===r.y))continue;const spot=sanctuaryResidentSpawn(r.wing,[5,7],(x,y,wing)=>q.residents.some(other=>other!==r&&other.wing===wing&&other.x===x&&other.y===y)||(h?.index===i&&h.wing===wing&&h.x===x&&h.y===y),(wing,x,y)=>!sanctuaryWingLayout(wing,v)?.furniture.some(([a,b])=>a===x&&b===y)&&x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6));if(spot){[r.x,r.y]=spot;delete r.walkVisual}}}}for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));if(e.type==='enemy'&&e.alive===true&&!v.alive)markCreatureDeath(e);e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
+ }if(w.crew)season().crew=w.crew;if(Array.isArray(w.scenery))state.scenery=w.scenery;if(Array.isArray(w.chests))(state.sanctuaries||[]).forEach((q,i)=>q.cache=!!w.chests[i]);if(Array.isArray(w.sanctuaryLayouts)&&w.sanctuaryLayouts.length===state.sanctuaries?.length){for(const [i,q] of state.sanctuaries.entries()){const v=w.sanctuaryLayouts[i];if(!Number.isInteger(v)||v<0||v>3||(q.interiorLayout||0)===v)continue;q.interiorLayout=v;const h=state.hall;if(h?.index===i&&sanctuaryWingLayout(h.wing,v)?.partitions.some(([x,y])=>x===h.x&&y===h.y||x===step?.nx&&y===step?.ny)){h.x=6;h.y=7;step=null;clearMovement();visualX=h.x;visualY=h.y;}for(const r of q.residents||[]){if(!sanctuaryWingLayout(r.wing,v)?.partitions.some(([x,y])=>x===r.x&&y===r.y))continue;const spot=sanctuaryResidentSpawn(r.wing,[5,7],(x,y,wing)=>q.residents.some(other=>other!==r&&other.wing===wing&&other.x===x&&other.y===y)||(h?.index===i&&h.wing===wing&&h.x===x&&h.y===y),(wing,x,y)=>!sanctuaryWingLayout(wing,v)?.furniture.some(([a,b])=>a===x&&b===y)&&x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6));if(spot){[r.x,r.y]=spot;delete r.walkVisual}}}}for(let v of w.enemies||[]){if(!Number.isInteger(v.i)||v.i<0||v.i>=100000)continue;let e=entities[v.i];if(v.type==='loot'&&(!e||e.type!=='loot')){e={type:'loot',name:v.name||'Cache',droppedBag:!!v.droppedBag};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.type==='enemy'&&!v.hatchling&&(!e||e.type!=='enemy')){e={type:'enemy',name:v.name||'Enemy',sprite:v.sprite||'skeleton',boss:!!v.boss,chief:v.chief,localBoss:!!v.localBoss,max:v.max||1};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(v.hatchling&&state.floor===2&&Number.isInteger(v.i)&&v.i>=0&&v.i<100000&&!e?.hatchling){e={...floorEnemy(2,0,v.x,v.y),hatchling:true,budded:true,name:'Grub hatchling',max:5};while(entities.length<v.i)entities.push({type:'loot',alive:false,looted:true,x:0,y:0});entities[v.i]=e}if(!e||!Number.isInteger(v.x)||!Number.isInteger(v.y)||v.x<0||v.x>=W||v.y<0||v.y>=H)continue;e.x=v.x;e.y=v.y;if(Number.isFinite(v.max)&&v.max>0)e.max=v.max;if(Number.isFinite(v.hp))e.hp=Math.max(0,Math.min(e.max||9999,v.hp));if(e.type==='enemy'&&e.alive===true&&!v.alive)markCreatureDeath(e);e.alive=!!v.alive;e.looted=!!v.looted;e.corpseHatched=!!v.corpseHatched;e.passiveGrub=!!v.passiveGrub}if(Number.isFinite(w.collapse))state.collapseLeft=Math.max(0,w.collapse);if(arrivalRecapRemaining(w.recapHold)&&(!state.hall||!arrivalRecapRemaining()))holdForArrivalRecap(w.recapHold);
+ if(changedFloor&&state.floor===4&&!state.identityLocked&&!state.hall&&state.sanctuaries?.[0])enterHall(state.sanctuaries[0]);
+ if(changedFloor)persistCampaign();
+ const threat=entities[partyEncounter?.index];if(threat?.alive&&Math.hypot(threat.x-state.x,threat.y-state.y)<=3)interruptBackpack();}
 // The current private-party architecture resolves encounters around the host.
 function partyCanStartEncounter(host,guest,enemy,range=2.15){
  return host.chapter==='mine'&&!host.dead&&!host.hall&&!host.cityInterior&&!guest.hall&&guest.hp>0&&host.floor===guest.floor&&Math.hypot(host.x-enemy.x,host.y-enemy.y)<=3&&Math.hypot(guest.x-enemy.x,guest.y-enemy.y)<=range;
@@ -7876,11 +7922,14 @@ window.addEventListener('dcknet',e=>{const d=e.detail||{};if(remoteLoot&&!partyG
 if(activeLoot?.owner&&d.type==='player_left'&&activeLoot.owner===d.id)finishLoot();
 if(activeLoot?.owner&&!window.DCKNet?.inRoom)finishLoot();
 if(d.type==='trade_recovery_unknown'){if(state.pendingTrade?.id===d.id)notify('Trade receipt unavailable; reserved items remain protected.')}else if(d.type==='round_stored'){storePartyRound(d.key)}else if(d.type==='round_result'){if(partyGuest())receivePartyRound(d)}else if(d.type==='trade_state'){if(partyTrade?.id!==d.trade.id)tradeDraft=[];partyTrade=d.trade;if(!bossFight&&!activeLoot&&!remoteLoot&&!state.dead)tradeMenu();else window.DCKNet.trade('trade_cancel',{id:d.trade.id})}else if(d.type==='trade_end'){endTrade(d)}else if(d.type==='drop_request'){processGuestDrop(d)}else if(d.type==='drop_result'){resolveGuestDrop(d)}else if(d.type==='loot_stored'){storePartyLootReceipt(d.delivery)}else if(d.type==='loot_bundle'){receivePartyLoot(d)}else if(d.type==='reward'){if(partyGuest()){petVictory();if(d.guardian)recordGuardian(d.guardian.floor,d.guardian.name);state.gold+=d.gold||0;state.xp+=d.xp||0;if(d.item)giveItem(d.item,1);checkLevel();save();render();notify('PARTY REWARD RECEIVED')}}else if(d.type==='world'){applyPartyWorld(d.world)}else if(d.type==='combat_intent'){partyIntent(d)}else if(d.type==='players'){netPlayers=d.players||{};render();updatePartyRoster()}else if(d.type==='player_state'){netPlayers[d.id]=d.player;}else if(d.type==='player_left'){delete netPlayers[d.id];if(bossFight?.hostChoice&&!animatingTurn&&!pendingRoundGuests(bossFight).length){const action=bossFight.hostChoice;bossFight.hostChoice=null;bossScreen();animateTurn(action)}render();updatePartyRoster()}else if(d.type==='room'){safeCheckpoint=null;persistCampaign();flushPartyLoot();flushPartyRounds();notify('PRIVATE ROOM '+d.code);if($('#netResume'))openTab('party');const p=state.pendingPartyDrop;if(p&&p.room===d.code&&partyGuest())window.DCKNet.sendDrop({nonce:p.nonce,id:p.held[0].id,qty:p.held[0].qty});render()}else if(d.type==='status'){if(window.DCKNet?.connected&&state.pendingTrade?.token)window.DCKNet.recoverTrade(state.pendingTrade.id,state.pendingTrade.token);if(!window.DCKNet?.inRoom){partyTrade=null;tradeDraft=[]}const el=$('#netStatus');if(el)el.textContent=d.text;const room=$('#netRoom');if(room)room.textContent=d.code?'ROOM '+d.code:'No active room';updatePartyRoster()}else if(d.type==='error'){notify('CO-OP: '+d.message)}});
-function collapseTick(dt){if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
+function collapseTick(dt){
+ if(arrivalRecapRemaining())return;
+ if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
    if(high){beep(480,.12);setTimeout(()=>beep(480,.12),220);notify('Two bells · blue crossings submerged')}else notify('Water recedes · crossings open')}}
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
  let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
 if(document.hidden){last=0;requestAnimationFrame(tick);return}
+updateArrivalRecap();
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
 if(bossFight&&!window.DCKNet?.inRoom){last=ts;requestAnimationFrame(tick);return}

@@ -9,6 +9,7 @@ test('stairs accept exactly five minutes and reject pre-window and expired timer
  game.setup(1);
  game.generate();
  const {state, tiles} = game.snapshot();
+ Object.assign(state,{rowanIntroduced:true,guildTrained:true});
  const y = tiles.findIndex(row => row.includes(3));
  assert.notEqual(y, -1);
  state.x = tiles[y].indexOf(3);
@@ -21,9 +22,24 @@ test('stairs accept exactly five minutes and reject pre-window and expired timer
  }
 
  state.collapseLeft = 300;
+ game.setNow(10_000);
  game.nextFloor();
  assert.equal(game.snapshot().state.floor, 2);
+ assert.equal(game.snapshot().state.hall?.index, 0, 'stairs deliver crawlers into shelter');
+ assert.equal(game.arrivalRecapRemaining(), 300_000);
+ assert.equal(game.recapFloor(), 1, 'destination TV carries the previous episode');
+ game.leaveHall();
+ assert.equal(game.snapshot().state.hall?.index, 0, 'exit is held before the recap ends');
  assert.ok(game.load(), 'descent saves the new floor');
  assert.equal(game.snapshot().state.floor, 2);
  assert.equal(game.snapshot().state.collapseLeft, 900);
+ assert.equal(game.arrivalRecapRemaining(), 300_000, 'reload preserves the original deadline');
+ game.setNow(309_999);
+ assert.equal(game.arrivalRecapRemaining(), 1);
+ game.setNow(310_000);
+ assert.equal(game.arrivalRecapRemaining(), 0);
+ assert.equal(game.recapFloor(), null);
+ game.leaveHall();
+ assert.equal(game.snapshot().state.hall, null, 'leaving after the recap does not require watching it');
+
 });
