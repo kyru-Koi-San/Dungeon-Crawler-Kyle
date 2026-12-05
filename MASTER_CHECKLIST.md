@@ -254,6 +254,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.04 🟡 In development — Combat menu styling and dialogue presentation
 - [ ] 23.05 🔵 Implemented — verification outstanding — Music, sound effects and settings
 - [ ] 23.06 🟠 Testing required — Touch targets, landscape/portrait and accessibility
+- [ ] 23.07 🟠 Testing required — P0 — Replace the hard-to-read menu Exit control with a visible back arrow. Return one screen at a time from item inspection, equipment choices, the Hot List picker and the safe-room wardrobe. Closing the backpack must restore joystick input without resetting position, inventory or the run. Preserve mandatory tutorial, encounter and guardian rules. Test mobile portrait and landscape, then verify on a physical iPhone.
 
 ## 24. Private multiplayer and save management
 

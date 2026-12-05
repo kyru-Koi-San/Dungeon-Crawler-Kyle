@@ -694,6 +694,56 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+for (const landscape of [false,true]) {
+ test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,
+   inventory:[{id:'torch',name:'Torch',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1}],equipment:{}}});
+  const read=async()=> (await readRunEndingSave(page)).state;
+  const before=await read();
+  const modal=page.locator('#modal'),arrow=page.locator('#modalClose');
+  await page.locator('#packBtn').tap();
+  await expect(arrow).toHaveAccessibleName('Back');
+  await expect(arrow.locator('svg path')).toBeVisible();
+  const hitBox=await arrow.boundingBox();
+  expect(hitBox.width).toBeGreaterThanOrEqual(44);
+  expect(hitBox.height).toBeGreaterThanOrEqual(44);
+  await page.locator('.bag-slot[title="Torch"]').tap();
+  const inspect=page.locator('#inspectScreen');
+  await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
+  await inspect.getByRole('button',{name:'Back'}).tap();
+  await expect(inspect).toBeHidden();
+  await expect(page.locator('.bag-layout')).toBeVisible();
+
+  await page.locator('#bagHot').tap();
+  await expect(modal.getByRole('heading',{name:'X · Hot list'})).toBeVisible();
+  await arrow.tap();
+  await expect(page.locator('.bag-layout')).toBeVisible();
+  await page.locator('[data-bag-section="equipped"]').tap();
+  await page.locator('[data-gear="weapon"]').tap();
+  await expect(modal.getByRole('heading',{name:'Equip weapon'})).toBeVisible();
+  await arrow.tap();
+  await expect(page.locator('.bag-layout[data-section="equipped"]')).toBeVisible();
+  await arrow.tap();
+  await expect(modal).toBeHidden();
+  const clock=page.locator('#collapseClock'),time=await clock.innerText();
+  await expect(clock).not.toHaveText(time);
+
+  const joy=page.locator('#joystick'),coords=page.locator('#coords');
+  const origin=await coords.innerText();
+  const bounds=await joy.boundingBox();
+  await page.touchscreen.tap(bounds.x+bounds.width*.8,bounds.y+bounds.height*.5);
+  await expect(coords).not.toHaveText(origin);
+  const after=await read();
+  expect(after.inventory).toEqual(before.inventory);
+  expect(after.equipment).toEqual(before.equipment);
+  expect(after.floor).toBe(before.floor);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#creator')).toHaveCount(0);
+  expect((await read()).inventory).toEqual(before.inventory);
+ });
+}
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
