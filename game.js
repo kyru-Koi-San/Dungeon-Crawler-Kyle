@@ -7444,14 +7444,15 @@ function bindMovementControls(){
   }
 }
 let modalBack=null;
-function showModal(html,back=null){modalBack=back;if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(navigateBack=false){
+function returnToField(){document.body.classList.remove('status-open');clearMovement();step=null;last=0;}
+function showModal(html,back=null){modalBack=back;if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('.modal-card').scrollTop=0}function closeModal(navigateBack=false){
 if(activeLoot){if(!activeLoot.owner)finishLoot();return}
 if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}
 if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;
  const previous=modalBack;modalBack=null;
  if(navigateBack===true&&typeof previous==='function'){previous();return}
  clearInterval(dialogueTimer);dialogueTimer=null;
- $('#modal').classList.add('hidden');$('#modalBody').replaceChildren()
+ $('#modal').classList.add('hidden');$('#modalBody').replaceChildren();returnToField()
 }
 let fieldZoom=2;
 function sizePlayfield(){
@@ -7476,7 +7477,7 @@ function bind(){
 sizePlayfield();let resizeFrame=0;new ResizeObserver(()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;sizePlayfield()})}).observe($('.canvas-wrap'));
 bindMovementControls();
 const status=$('#mobileStatus');status.onclick=()=>{if(personalMenusLocked()){lockHint();return}clearMovement();document.body.classList.add('status-open')};
-$('#statusClose').onclick=()=>document.body.classList.remove('status-open');
+$('#statusClose').onclick=returnToField;
 let field=document.createElement('div');field.className='field-map';field.innerHTML='<canvas width="240" height="180" id="fieldMini"></canvas>';$('.canvas-wrap').appendChild(field);bindExpandedMap();window.addEventListener('blur',clearMovement);
 function suspendSoloSession(){
  clearMovement();
@@ -7724,7 +7725,7 @@ function drawLoot(session,canTake){
 }
 function finishLoot(){
   activeLoot=null;remoteLoot=null;lootSignature='';last=0;
-  $('#modal').classList.add('hidden');persistCampaign();sendPartyWorld();render();
+  $('#modal').classList.add('hidden');modalBack=null;returnToField();persistCampaign();sendPartyWorld();render();
 }
 function canonicalDrop(id,qty){
  if(typeof id!=='string'||!Number.isSafeInteger(qty)||qty<1||qty>9999)return null;
@@ -7827,7 +7828,7 @@ function syncLoot(session){
   if(signature===lootSignature)return;
   const inspect=$('#inspectScreen');
   if(remoteLoot&&inspect?.open&&inspect.dataset.fieldLoot==='yes'){inspect.close();resumeInspectionClock();}
-  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
+  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';$('#modal').classList.add('hidden');modalBack=null;returnToField()}return}
   lootSignature=signature;remoteLoot=session;drawLoot(session,session.owner===window.DCKNet.playerId);
 }
 
