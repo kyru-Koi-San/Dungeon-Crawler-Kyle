@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 
-test('0.49.2 to 0.49.3 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
+test('0.49.3 to 0.49.4 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
  test.setTimeout(90000);
  const previous=process.env.DCK_PREVIOUS_ROOT;
  expect(previous,'checkout the exact previous release before running').toBeTruthy();
@@ -24,9 +24,9 @@ test('0.49.2 to 0.49.3 same-origin upgrade preserves campaign and replaces offli
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const save=()=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   const cacheNames=()=>page.evaluate(()=>caches.keys());
-  const oldCache='dck-shell-v492',newCache='dck-shell-v493';
+  const oldCache='dck-shell-v493',newCache='dck-shell-v494';
   await page.goto(url);
-  await expect(page.locator('.brand small')).toContainText('0.49.2');
+  await expect(page.locator('.brand small')).toContainText('0.49.3');
   await page.locator('[name=crawlerName]').fill('Upgrade Crawler');
   await page.getByRole('button',{name:'Begin on the surface'}).click();
   await page.locator('#filmSkip').click();
@@ -55,7 +55,7 @@ test('0.49.2 to 0.49.3 same-origin upgrade preserves campaign and replaces offli
   await expect.poll(cacheNames,{timeout:20000}).toContain(newCache);
   await expect.poll(cacheNames,{timeout:20000}).not.toContain(oldCache);
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.locator('.brand small')).toContainText('0.49.3');
+  await expect(page.locator('.brand small')).toContainText('0.49.4');
   await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
   await page.locator('#packBtn').tap();
   await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
@@ -66,10 +66,10 @@ test('0.49.2 to 0.49.3 same-origin upgrade preserves campaign and replaces offli
   expect(identity(after)).toEqual(identity(before));
   expect(after.inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({slot:'toe',qty:2,mods:{}});
   expect(after.inventory.find(i=>i.id==='odd-button')).toMatchObject({slot:'pin',qty:1,mods:{}});
-  await expect.poll(()=>page.evaluate(async()=>!!(await (await caches.open('dck-shell-v493')).match('./game.js?v=0493')))).toBe(true);
+  await expect.poll(()=>page.evaluate(async()=>!!(await (await caches.open('dck-shell-v494')).match('./game.js?v=0494')))).toBe(true);
   await context.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.locator('.brand small')).toContainText('0.49.3');
+  await expect(page.locator('.brand small')).toContainText('0.49.4');
   await page.locator('#packBtn').tap();
   await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
   expect(identity(await read())).toEqual(identity(after));
