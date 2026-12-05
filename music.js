@@ -23,6 +23,9 @@ function descentMusicCell(pulse){
  if(i===5)notes.push([cell[2]+12,beat*.8,.019,'sine',0]);
  return {beat,notes};
 }
+const HOST_CHATTER_GAP_MS=60_000;
+const HOST_STORY_QUIET_MS=15_000;
+const HOST_CHATTER_HISTORY=128;
 function bindDungeonHostVoice(panel,isActivated,store){
   const enabled=panel.querySelector('#hostVoiceOn'), unavailable=panel.querySelector('#hostVoiceUnavailable');
   const preference='dck-host-voice', speech=window.speechSynthesis;
@@ -39,14 +42,20 @@ function bindDungeonHostVoice(panel,isActivated,store){
   enabled.disabled=!supported;
   const showAvailability=()=>{unavailable.hidden=Boolean(localVoice())};
   showAvailability();speech?.addEventListener?.('voiceschanged',showAvailability);
-  let current=null;
+  let current=null,lastChatter=-Infinity,lastPriority=-Infinity;
+  const recentChatter=new Set();
   function stop(){
     if(!current)return;
     current=null;
     try{speech.cancel()}catch{}
   }
-  function speak(line){
+  function speak(line,kind='priority'){
     if(!enabled.checked||!isActivated()||document.hidden)return;
+    const ambient=kind==='ambient',now=performance.now();
+    const key=ambient?line.trim().replace(/\s+/g,' ').toLowerCase():'';
+    // Skip rather than queue optional chatter; it must never cut off a story beat.
+    if(ambient&&(!key||current||now-lastChatter<HOST_CHATTER_GAP_MS||
+      now-lastPriority<HOST_STORY_QUIET_MS||recentChatter.has(key)))return;
     const voice=localVoice();
     if(!voice){showAvailability();return}
     stop();
@@ -57,6 +66,10 @@ function bindDungeonHostVoice(panel,isActivated,store){
       utterance.onend=utterance.onerror=()=>{if(current===utterance)current=null};
       current=utterance;
       speech.speak(utterance);
+      if(ambient){
+        lastChatter=now;recentChatter.add(key);
+        if(recentChatter.size>HOST_CHATTER_HISTORY)recentChatter.delete(recentChatter.values().next().value);
+      }else lastPriority=now;
     }catch{current=null}
   }
   enabled.onchange=()=>{

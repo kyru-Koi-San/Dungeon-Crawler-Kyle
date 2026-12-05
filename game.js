@@ -40,12 +40,16 @@ function dialogueFrame(speaker,line,profile,choices,tag='CONVERSATION'){
   window.dungeonHostVoice?.speak(line);
  }
 }
-function caption(speaker,line,story=false){
-  if(!story && performance.now()<captionUntil)return;
+function caption(speaker,line,story=false,voiceKind=story?'priority':'ambient'){
+  const voiced=['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker);
+  if(!story && performance.now()<captionUntil){
+    if(voiced&&voiceKind==='priority')window.dungeonHostVoice?.speak(line,voiceKind);
+    return;
+  }
   const strip=$('#storyCaption');
   strip.querySelector('b').textContent=speaker;strip.classList.toggle('story-emphasis',story);
   strip.querySelector('span').textContent=line;
-  if(['Underfloor','The Underfloor AI','UNDERFLOOR NETWORK'].includes(speaker))window.dungeonHostVoice?.speak(line);
+  if(voiced)window.dungeonHostVoice?.speak(line,voiceKind);
   else if(story)window.dungeonHostVoice?.stop();
   if(story){
     captionUntil=performance.now()+8000;
@@ -3952,7 +3956,7 @@ function reveal(){
  for(const [x,y] of pending)markMapSeen(x,y);
 }
 function feed(s){let d=new Date(),tm=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});state.feed.unshift({tm,s});state.feed=state.feed.slice(0,30);renderFeed()}
-function ai(s){caption("Underfloor",s);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
+function ai(s,voiceKind='ambient'){caption("Underfloor",s,false,voiceKind);$('#aiLine').textContent='“'+s+'”'}function notify(s){let t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),1600)}
 function beep(f=180,d=.07,type='square'){if(!sound)return;try{audio??=new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.035,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch(e){}}
 function move(dx,dy,start=performance.now()){if(Math.abs(dx)+Math.abs(dy)!==1||!Number.isInteger(dx)||!Number.isInteger(dy)||window.DCKNet?.recovering)return;if(pauseStarted!==null||bossFight||state.dead||step||modalOpen())return;state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';const pos=state.cityInterior||state.hall||state;let nx=pos.x+dx,ny=pos.y+dy;if(state.cityInterior){if(!cityInteriorWalkable(state.cityInterior.id,nx,ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return}if(state.hall&&!sanctuaryWing()&&nx===6&&ny===8&&personalMenusLocked()){leaveHall();return}if(!state.hall&&submerged(nx,ny)){notify('High water · use the dry ledge or wait for low tide.');return}if(state.hall?!hallWalkable(nx,ny):solid(nx,ny)||entities.some(e=>e.type==='enemy'&&e.alive&&e.x===nx&&e.y===ny))return;step={x:pos.x,y:pos.y,nx,ny,start,duration:strideDuration()};stepCount++;return;}function finishStep(nx,ny,running=false){
 if(state.cityInterior){state.cityInterior.x=nx;state.cityInterior.y=ny;if(ny===8){leaveCityInterior();return}persistCampaign();render();return}
@@ -3997,7 +4001,7 @@ function syncGuardianHud(){
  $('#bossHpText').textContent=`${Math.max(0,boss.hp)} / ${boss.max}`;
  bar.classList.remove('hidden');
 }
-function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss){ai('BOSS BATTLE! Please make your inevitable suffering entertaining.');guardianWarning()}syncGuardianHud();bossScreen();persistCampaign();sendPartyWorld()}
+function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss)guardianWarning();syncGuardianHud();bossScreen();if(e.boss||e.localBoss)ai('Boss battle. Get ready.', 'priority');persistCampaign();sendPartyWorld()}
 function guardianWarning(){
  const old=document.getElementById('guardianWarning');if(old)old.remove();
  const banner=document.createElement('div');banner.id='guardianWarning';banner.setAttribute('role','alert');
@@ -7879,7 +7883,7 @@ if(d.type==='trade_recovery_unknown'){if(state.pendingTrade?.id===d.id)notify('T
 function collapseTick(dt){if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
    if(high){beep(480,.12);setTimeout(()=>beep(480,.12),220);notify('Two bells · blue crossings submerged')}else notify('Water recedes · crossings open')}}
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
- let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
+ let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.','priority');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
 if(document.hidden){last=0;requestAnimationFrame(tick);return}
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
