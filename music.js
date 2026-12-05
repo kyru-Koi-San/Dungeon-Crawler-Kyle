@@ -13,6 +13,20 @@ function disasterSoundPlan(kind){
  if(kind==='stair')return [['debris',0,.09,550,120,.045],['debris',.13,.12,290,95,.017]];
  return [];
 }
+// Short, original action cues. Reuse the scene-effects mixer and its mute/visibility cleanup.
+function actionSoundPlan(kind){
+ switch(kind){
+  case 'box-open':return [['debris',0,.13,950,190,.055],['tone',.09,.19,440,660,.045],['tone',.19,.28,660,880,.038]];
+  case 'field-loot':return [['debris',0,.11,620,160,.035],['tone',.07,.12,320,470,.026]];
+  case 'impact':return [['rumble',0,.15,150,48,.075],['crash',.015,.09,600,90,.035]];
+  case 'slash':return [['glass',0,.16,2300,450,.045],['tone',.08,.08,240,110,.024]];
+  case 'arrow':return [['debris',0,.1,1800,320,.045],['tone',.16,.075,170,80,.027]];
+  case 'spell':return [['tone',0,.25,310,740,.045],['tone',.08,.31,465,1110,.031]];
+  case 'heal':return [['tone',0,.24,330,440,.035],['tone',.12,.26,440,660,.032]];
+  case 'shield':return [['tone',0,.21,240,360,.04],['tone',.05,.18,480,340,.025]];
+  default:return [];
+ }
+}
 function descentMusicCell(pulse){
  const cells=[[26,50,57,61],[24,48,55,59],[22,46,53,58],[21,45,52,56]];
  const cell=cells[Math.floor(pulse/6)%cells.length],i=pulse%6,beat=.52;
@@ -95,17 +109,18 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
   const effectVoices=new Set();
   let noiseBuffer=null,noiseContext=null;
   function stopEffects(){for(const v of effectVoices){try{v.stop();}catch{}}effectVoices.clear()}
-  function sceneEffect(kind){
+  function sceneEffect(kind,action=false){
     if(!activated||!effects.checked||document.hidden)return false;
     try{
       const ac=context();if(!ac||ac.state!=='running')return false;
-      const plan=disasterSoundPlan(kind);if(!plan.length)return false;
-      if(kind!=='stair')stopEffects();
+      const plan=action?actionSoundPlan(kind):disasterSoundPlan(kind);if(!plan.length)return false;
+      if(action&&effectVoices.size+plan.length>16)return false;
+      if(!action&&kind!=='stair')stopEffects();
       const start=ac.currentTime+.015;
       for(const [type,offset,length,from,to,volume] of plan){
         const time=start+offset,gain=ac.createGain();let source,filter=null;
         if(type==='siren'){source=ac.createOscillator();source.type='sine';source.frequency.setValueAtTime(from,time);source.frequency.exponentialRampToValueAtTime(to,time+length*.5);source.frequency.exponentialRampToValueAtTime(from,time+length);}
-        else if(type==='rumble'){source=ac.createOscillator();source.type='triangle';source.frequency.setValueAtTime(from,time);source.frequency.exponentialRampToValueAtTime(to,time+length);}
+        else if(type==='tone'||type==='rumble'){source=ac.createOscillator();source.type=type==='tone'?'sine':'triangle';source.frequency.setValueAtTime(from,time);source.frequency.exponentialRampToValueAtTime(to,time+length);}
         else{
           if(!noiseBuffer||noiseContext!==ac){noiseContext=ac;noiseBuffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*2),ac.sampleRate);const samples=noiseBuffer.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1;}
           source=ac.createBufferSource();source.buffer=noiseBuffer;filter=ac.createBiquadFilter();filter.type=type==='glass'?'bandpass':'lowpass';filter.Q.value=type==='glass'?2:.7;filter.frequency.setValueAtTime(from,time);filter.frequency.exponentialRampToValueAtTime(to,time+length);source.connect(filter);filter.connect(gain);
@@ -117,7 +132,7 @@ window.startDungeonAudio = function ({context, scene, setEffects}) {
       return true;
     }catch{return false}
   }
-  window.dungeonSceneEffect=sceneEffect;window.stopDungeonSceneEffects=stopEffects;
+  window.dungeonSceneEffect=kind=>sceneEffect(kind);window.dungeonActionEffect=kind=>sceneEffect(kind,true);window.stopDungeonSceneEffects=stopEffects;
   function note(pitch,time,length,volume,type,multiple=1){
     const voice=ctx.createOscillator(), envelope=ctx.createGain();
     voice.type=type;voice.frequency.value=440*2**((pitch-69)/12)*multiple;
