@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.1 development)
 - 🔵 Implemented — verification outstanding: 83
-- 🟡 In development: 27
-- ⚪ Pending / not confirmed: 7
+- 🟡 In development: 28
+- ⚪ Pending / not confirmed: 6
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
 - Total tracked requirements: 169
@@ -50,7 +50,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 02.03 🟢 Tested and verified — Enter with no dungeon equipment
 - [x] 02.04 🟢 Tested and verified — Surface NPC portraits display civilian clothes, no weapons or armor
 - [x] 02.05 🟢 Tested and verified — Verify wardrobe and portrait continuity through descent
-- [ ] 02.06 ⚪ Pending / not confirmed — Pre-collapse phone survey during the Seattle smoking/doomscrolling intro: hobbies, fitness, interests, scenario decisions, preferred attacks/weapons inform balanced starting stats and skill affinities; skippable and accessible, no personal data collection.
+- [ ] 02.06 🟡 In development — Animated pre-collapse phone notification and optional fictional survey (hobbies, fitness, interests, scenario and combat preference); bounded starting stats, solo favored attack/weapon bonus, skipped defaults and reload protection. Browser, balance, visual and co-op affinity review pending.
 
 ## 03. Graphics and pixel-art quality
 
@@ -598,3 +598,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.11 stabilization: initial Node workflows passed but mobile startup preflights failed on both engines. `f1e2657` corrects two single-element DOM selectors used as collections in Hot List rendering and picker binding; source scan finds no remaining such for-of selector pattern. Startup smoke now asserts page errors before waiting for the creator. Fresh Hot List CI required. 0.49.0 exact candidate `d9666d5` passed all four workflows, 86/86 mobile + startup 2/2 + upgrade 2/2; merged `02101b0f003a8a0eef699a8f74c6c4728e47c06a`. Deployment confirmation pending; Hot List excluded.
 
 - 0.49.1 candidate: 0.49.0 merge `02101b0` passed Pages deployment 47454277371 and post-merge mobile/Node 47454278880/47454278676. Corrected Hot List exact head `9eb113d` passed all four workflows; PR mobile 47454321286 logged startup 2/2, full suite 88/88, prior upgrade 2/2. Versioned HTML/cache 0.49.1 / 0491 / v491; migration source now exact deployed 0.49.0 merge. Fresh exact-head CI required; physical device/hosted acceptance and direct public verification outstanding. No requirement count promotion.
+
+- 02.06 initial survey: pre-collapse smoking/phone pixel animation, optional five-question local fictional survey, deterministic dominant trait (+8 HP OR +1 power OR +1 armor) and +1 matching physical attack/weapon in solo combat. No answers stored, only profile; skip retains defaults and existing saves unchanged. Pending survey resumes after reload; applies once. Existing skip-prologue shortcut remains. Co-op affinity deliberately excluded pending protocol review. Tests added; separate branch from frozen 0.49.1, no deployment.
