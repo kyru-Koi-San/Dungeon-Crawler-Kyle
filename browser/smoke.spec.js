@@ -754,6 +754,42 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
+ const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
+ await status.tap();await expect(page.locator('body')).toHaveClass(/status-open/);
+ await page.locator('[data-tab="inventory"]').tap();await expect(modal).toBeVisible();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await page.locator('#inspectBack').tap();await expect(page.locator('#inspectScreen')).toBeHidden();
+ await expect(page.locator('.bag-layout')).toBeVisible();
+ await page.locator('.modal-card').evaluate(el=>{const spacer=document.createElement('div');spacer.style.height='1600px';el.querySelector('#modalBody').append(spacer);el.scrollTop=el.scrollHeight});
+ const rect=await arrow.boundingBox();expect(rect.y).toBeGreaterThanOrEqual(0);expect(rect.y+rect.height).toBeLessThanOrEqual(page.viewportSize().height);
+ await arrow.tap();await expect(modal).toBeHidden();await expect(page.locator('body')).not.toHaveClass(/status-open/);
+ const coords=page.locator('#coords'),before=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.8,joy.y+joy.height*.5);await expect(coords).not.toHaveText(before);
+ expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='torch').qty).toBe(2);
+});
+test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true});
+ await expect(turn).toContainText('TURN 1');await expect(punch).toBeEnabled();
+ const before=(await readRunEndingSave(page)).entities[0].hp;
+ await punch.tap();await expect(turn).toContainText('TURN 2');
+ await expect.poll(async()=> (await readRunEndingSave(page)).entities[0].hp).toBeLessThan(before);
+ const damaged=(await readRunEndingSave(page)).entities[0].hp;
+ await page.reload({waitUntil:'domcontentloaded'});await expect(turn).toContainText('TURN 2');await expect(punch).toBeEnabled();
+ expect((await readRunEndingSave(page)).entities[0].hp).toBe(damaged);
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();await expect(page.locator('.duel')).toBeHidden();
+ const escaped=await readRunEndingSave(page);expect(escaped.encounter).toBeNull();expect(escaped.entities[0].alive).toBe(true);expect(escaped.entities[0].pursuit).toBeGreaterThan(0);
+ expect(escaped.state.retreatGrace).toBeGreaterThan(0);
+ await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('.duel')).toBeHidden();
+ const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
+});
+
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
