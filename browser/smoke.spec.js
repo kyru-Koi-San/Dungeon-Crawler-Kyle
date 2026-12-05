@@ -4,7 +4,10 @@ async function openUnderfloorIntroduction(page) {
  await page.emulateMedia({reducedMotion: 'reduce'});
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
- for (let scene = 0; scene < 3; scene++) await page.locator('#filmNext').click();
+ await page.locator('#filmNext').click();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.locator('#skipSurvey').click();
+ for (let scene = 1; scene < 3; scene++) await page.locator('#filmNext').click();
  await expect(page.locator('#conversationLine')).toContainText('survival broadcast');
 }
 
