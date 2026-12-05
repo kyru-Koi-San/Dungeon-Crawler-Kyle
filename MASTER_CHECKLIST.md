@@ -158,6 +158,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 12.02 🟢 Tested and verified — Recap begins five minutes before collapse and alerts crawler
 - [x] 12.03 🟢 Tested and verified — Crawler must be in safe room to watch
 - [x] 12.04 🟢 Tested and verified — Broadcast timing, access and persistence
+- [ ] 12.05 🟠 Testing required — Descent remains optional during the final-five-minute evacuation; early arrivals wait in a safe room on the destination floor. Use the source recap deadline, pause the new floor countdown while held, keep the prior episode watchable on the safe-room TV without requiring viewing, restore the hold after reload or party sync, and keep one-way stairs and Floor 4 registration intact.
 
 ## 13. Campaign and story progression
 

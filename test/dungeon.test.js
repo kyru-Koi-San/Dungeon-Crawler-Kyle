@@ -98,9 +98,11 @@ test('18 floor exits, guardian fight positions and the Floor 4 guild are reachab
 
 
 test('campaign descent, guardian gates, class training and victory survive all 18 floors',()=>{
- const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,character:{race:'Human'},skillPoints:30});
+ const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,rowanIntroduced:true,character:{race:'Human'},skillPoints:30});
  for(let f=1;f<=18;f++){
-  const q=a.snapshot();assert.equal(q.state.floor,f);const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
+  const q=a.snapshot();assert.equal(q.state.floor,f);
+  if(f>1){assert.ok(q.state.hall,'arrive inside a sanctuary');a.setNow(q.state.recapHold.endsAt);if(f!==4){a.leaveHall();assert.equal(q.state.hall,null)}}
+  const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
   if(f===1){q.state.collapseLeft=301;a.nextFloor();assert.equal(q.state.floor,1)}
   q.state.collapseLeft=300;
   const boss=q.entities.find(e=>e.boss);if(boss){a.nextFloor();assert.equal(q.state.floor,f);assert.ok(!q.state.campaignWon);boss.alive=false;boss.hp=0;}
