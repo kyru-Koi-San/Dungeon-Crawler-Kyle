@@ -28,7 +28,6 @@ For each build, the integration lead records the exact candidate commit, runs No
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 6
 - 🟠 Testing required: 26
-- Verified with recorded evidence: 30
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
 - Total tracked requirements: 186
@@ -250,7 +249,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
-- [ ] 21.05 🔵 Implemented — verification outstanding — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback. Deployed in 0.48.8; opt-in speech/captions regression coverage exists, physical listening/hosted acceptance still open. 0.49.2 survey integration needs full retest.
+- [ ] 21.05 🔵 Implemented — verification outstanding — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback. Deployed in 0.48.8; opt-in speech/captions regression coverage exists, physical listening/hosted acceptance still open. Upcoming survey integration needs full retest.
 - [ ] 21.06 ⚪ Pending / not confirmed — Action-specific sound effects: loot box open/latch and rarity reveal, body looting/item pickup, punch/kick/stomp, weapon swings and hit/miss/block, spell cast/impact by element, guard/dodge, movement/jump/landing, equipment/clothing, doors/stairs, level-up and achievement rewards. Original audio, independent effects volume/mute, no repeated effects on replay/load, reduced clutter alongside music and announcer, Safari activation and local/hosted co-op validation. Future enhancement; does not gate current survey/graphics release.
 - [ ] 21.07 🔵 Implemented — verification outstanding — Bold full-screen achievement interruptions: descriptive broadcast, visible associated loot-box reward, pause solo gameplay until Skip, handle queued awards without duplicate rewards or stuck pause. Existing award dialog and queue verified by source; mobile visual and co-op behavior open.
 
