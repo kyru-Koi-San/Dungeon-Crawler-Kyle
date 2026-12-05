@@ -23,13 +23,15 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.1 development)
-- 🔵 Implemented — verification outstanding: 83
-- 🟡 In development: 27
-- ⚪ Pending / not confirmed: 7
-- 🟠 Testing required: 22
-- Verified with recorded evidence: 30
-- Total tracked requirements: 169
+## Candidate counts (0.49.1 development, reconciled backlog)
+- 🔵 Implemented — verification outstanding: 94
+- 🟡 In development: 29
+- ⚪ Pending / not confirmed: 5
+- 🟠 Testing required: 29
+- 🔴 Bug or blocker: 2
+- 🟢 Tested and verified: 30
+- Total tracked requirements: 189
+
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -50,16 +52,17 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 02.03 🟢 Tested and verified — Enter with no dungeon equipment
 - [x] 02.04 🟢 Tested and verified — Surface NPC portraits display civilian clothes, no weapons or armor
 - [x] 02.05 🟢 Tested and verified — Verify wardrobe and portrait continuity through descent
-- [ ] 02.06 ⚪ Pending / not confirmed — Pre-collapse phone survey during the Seattle smoking/doomscrolling intro: hobbies, fitness, interests, scenario decisions, preferred attacks/weapons inform balanced starting stats and skill affinities; skippable and accessible, no personal data collection.
+- [ ] 02.06 🟡 In development — Animated pre-collapse phone notification and optional fictional survey (hobbies, fitness, interests, scenario and combat preference); bounded starting stats, solo favored attack/weapon bonus, skipped defaults and reload protection. Browser, balance, visual and co-op affinity review pending. Preserve fictional good/bad scenario choices and review missing morally ambiguous answer options; survey currently has one prosocial scenario, not the full requested variety.
+- [ ] 02.07 🔵 Implemented — verification outstanding — Name the crawler at character creation; use the selected name in HUD, dialogue, saves and private party identity. Character name and HUD title exist; validate naming across reload, wardrobe, manual slots and multiplayer.
 
 ## 03. Graphics and pixel-art quality
 
 - [ ] 03.01 🔵 Implemented — verification outstanding — Character sprite shading and detailed clothing textures
-- [ ] 03.02 🟡 In development — Higher-resolution reference-inspired modern dark pixel art
+- [ ] 03.02 🟡 In development — Higher-resolution reference-inspired modern dark pixel art Use cohesive generated/authored player and creature sprites, sprite sheets and varied tilesets rather than relying on primitive fallback shapes; retain original art/IP.
 - [ ] 03.03 🔵 Implemented — verification outstanding — Dynamic lighting, shadows and weather
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
-- [ ] 03.06 ⚪ Pending / not confirmed — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved.
+- [ ] 03.06 🟡 In development — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved. Initial Floor 1 relief prototype adds lit cap, bevel, recessed masonry courses and directional side faces entirely within discovered wall tiles. Additional environments, scenery and visual performance acceptance pending.
 
 ## 04. Character movement and animation
 
@@ -69,9 +72,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics; fix jumping while walking or sprinting with simultaneous independent joystick, run and jump touch contacts. Preserve direction, stamina, wall collision, and keyboard controls. Verify actual mobile multitouch.
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
-
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
 - [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
+- [ ] 04.09 🟠 Testing required — Regression: crawler must not become stuck after descending. Clear stale movement/camera/input/dialogue locks, place at a legal landing, and resume joystick/interact after required induction; test multiple floor transitions, reload and guest/host descent.
 
 ## 05. Combat mechanics
 
@@ -83,6 +86,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
 - [ ] 05.08 🔵 Implemented — verification outstanding — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
+- [ ] 05.09 🔴 Bug or blocker — P0 — Prior playtest: fight action did not work and encounter could not be exited. Reproduce on current version; test valid attack resolution, regular retreat, stronger-mob pursuit, turn advancement, reload and return to field; retain mandatory guardian no-retreat rule. Distinct from ordinary menu close 23.07. Historical defect, current reproduction unconfirmed.
+- [ ] 05.10 🔵 Implemented — verification outstanding — Nearby mobs join existing fights (multiple targets, reinforcements and selection), with sight/room gating, caps and fair balance. Current encounterAllies implementation exists; verify enemy reinforcements and co-op parity across floors.
+- [ ] 05.11 🟠 Testing required — Remove the original Arc Pulse as a default combat action; X is a configurable item shortcut, not a compulsory spell. Regular human starts unarmed without magic; distinguish any later unlocked spell from old default action and remove obsolete achievement wording if applicable.
 
 ## 06. Enemy design and artificial intelligence
 
@@ -98,6 +104,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 - [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
+- [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
 
 ## 07. Boss encounters and guardians
 
@@ -109,6 +116,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
 - [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
 - [ ] 07.08 🟠 Testing required — Guardian combat and progression
+- [ ] 07.09 🟡 In development — Award one visible star beside the crawler's name per distinct boss victory. Current crawlerTitle counts guardianRecord only; verify requested local/hidden boss scope, duplicate prevention and save/co-op display. Do not silently equate all bosses with guardians.
+- [ ] 07.10 ⚪ Pending / not confirmed — Disguised local boss rooms, including some appearing to be guilds; distinguish genuine protected sanctuaries from disguised encounter entrances, provide fair discovery cues and preserve safe-room guarantees. Hidden bosses already tracked under 07.02, disguise acceptance unconfirmed.
 
 ## 08. All 18 dungeon floors
 
@@ -127,22 +136,22 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
-
-- [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
+- [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
 - [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
 - [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
-- [ ] 09.10 🟡 In development — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending.
+- [ ] 09.10 🔵 Implemented — verification outstanding — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending. Deployed in 0.49.0; combined mobile canvas regression passed. Remaining old-city visit history, guest ownership and physical visual acceptance stay open.
 
 ## 10. Safe rooms and sanctuaries
 
 - [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
 - [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
-- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open.
+- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open. Safe rooms must be visually and spatially distinct, not only recolored copies; preserve access to required services.
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 - [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
+- [ ] 10.09 🟠 Testing required — Increase safe-room access on newly generated floors by adding entrances in gaps between existing refuges. Keep existing floors, the first guild, protection, and entry/return behavior unchanged. Verify on a physical iPhone and in hosted co-op.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -158,6 +167,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 12.02 🟢 Tested and verified — Recap begins five minutes before collapse and alerts crawler
 - [x] 12.03 🟢 Tested and verified — Crawler must be in safe room to watch
 - [x] 12.04 🟢 Tested and verified — Broadcast timing, access and persistence
+- [ ] 12.05 🟠 Testing required — Descent remains optional during the final-five-minute evacuation; early arrivals wait in a safe room on the destination floor. Use the source recap deadline, pause the new floor countdown while held, keep the prior episode watchable on the safe-room TV without requiring viewing, restore the hold after reload or party sync, and keep one-way stairs and Floor 4 registration intact.
 
 ## 13. Campaign and story progression
 
@@ -169,12 +179,12 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 14. NPC dialogue and personalities
 
-- [ ] 14.01 🔵 Implemented — verification outstanding — Interactive attention-grabbing dialogue for NPCs and bosses
+- [ ] 14.01 🔵 Implemented — verification outstanding — Interactive attention-grabbing dialogue for NPCs and bosses NPCs move naturally and offer varied/random contextual lines; dialogue is interactive, including bosses.
 - [ ] 14.02 🔵 Implemented — verification outstanding — Distinct crawlers with unique clothing and equipment
 - [ ] 14.03 🔵 Implemented — verification outstanding — Friendly, wary, hostile and deceptive crawlers
 - [ ] 14.04 🟡 In development — Betrayal and relationship consequences
 - [ ] 14.05 🟠 Testing required — No future-floor knowledge or early equipment
-- [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory
+- [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory Retain rat-like guild master Rowan and his failed Floor 13 backstory.
 
 ## 15. Race, class and skill progression
 
@@ -183,6 +193,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
 - [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
+- [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately.
 
 ## 16. Weapons, armor and enchantments
 
@@ -199,14 +210,14 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.01 🔵 Implemented — verification outstanding — Accessible backpack and quick inventory
 - [x] 17.02 🟢 Tested and verified — Body looting, dropped bags and recovery
 - [x] 17.03 🟢 Tested and verified — Separate for-sale inventory and loot-box section
-- [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison
+- [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
-- [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested
+- [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload.
-- [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending.
+- [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
 
 ## 18. Crafting and resource gathering
 
@@ -229,6 +240,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 20.03 🟡 In development — Betrayal and rescue events
 - [ ] 20.04 🔵 Implemented — verification outstanding — Animal companions and pet gear
 - [ ] 20.05 🟠 Testing required — Companion behavior, combat and save recovery
+- [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
+- [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
+- [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
 
 ## 21. Achievements and dungeon AI commentary
 
@@ -236,7 +250,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
 - [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
-- [ ] 21.05 ⚪ Pending / not confirmed — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback.
+- [ ] 21.05 🔵 Implemented — verification outstanding — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback. Deployed in 0.48.8; opt-in speech/captions regression coverage exists, physical listening/hosted acceptance still open. Upcoming survey integration needs full retest.
+- [ ] 21.06 🟡 In development — Action-specific sound effects: loot box open/latch and rarity reveal, body looting/item pickup, punch/kick/stomp, weapon swings and hit/miss/block, spell cast/impact by element, guard/dodge, movement/jump/landing, equipment/clothing, doors/stairs, level-up and achievement rewards. Original audio, independent effects volume/mute, no repeated effects on replay/load, reduced clutter alongside music and announcer, Safari activation and local/hosted co-op validation. PR #49 first pass: box opening, local loot opening, combat impact/slash/arrow, spell/heal/shield cues, bounded concurrency, effects toggle and hidden-page cleanup. Other action types, pickup vs opening, rarity, spell element, remote party turns, independent volume and device listening remain open. CI pending.
+- [ ] 21.07 🔵 Implemented — verification outstanding — Bold full-screen achievement interruptions: descriptive broadcast, visible associated loot-box reward, pause solo gameplay until Skip, handle queued awards without duplicate rewards or stuck pause. Existing award dialog and queue verified by source; mobile visual and co-op behavior open.
+- [ ] 21.08 🟠 Testing required — Make the Underfloor announcer less frequent and repetitive. Optional spoken chatter (including routine achievements) must not interrupt a line, must be at least 60 seconds apart, and must skip recently spoken lines. Preserve dialogue, boss and collapse alerts, captions, and the voice toggle. Verify in mobile browsers and listen on a physical iPhone. Originally labeled 21.07 in PR #46; that ID is reserved for full-screen achievement awards. Retain both requirements.
 
 ## 22. Cities, merchants, factions and economy
 
@@ -254,6 +271,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.04 🟡 In development — Combat menu styling and dialogue presentation
 - [ ] 23.05 🔵 Implemented — verification outstanding — Music, sound effects and settings
 - [ ] 23.06 🟠 Testing required — Touch targets, landscape/portrait and accessibility
+- [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly.
+- [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
+- [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets.
 
 ## 24. Private multiplayer and save management
 
@@ -264,7 +284,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
-- [ ] 24.08 🟡 In development — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI.
+- [ ] 24.08 🔵 Implemented — verification outstanding — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI. Deployed in 0.49.0 with browser rollback/reload regression; quota, pending transactions and physical-device acceptance still open.
 
 ## 25. Performance, testing and commercial release readiness
 
@@ -598,3 +618,25 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.11 stabilization: initial Node workflows passed but mobile startup preflights failed on both engines. `f1e2657` corrects two single-element DOM selectors used as collections in Hot List rendering and picker binding; source scan finds no remaining such for-of selector pattern. Startup smoke now asserts page errors before waiting for the creator. Fresh Hot List CI required. 0.49.0 exact candidate `d9666d5` passed all four workflows, 86/86 mobile + startup 2/2 + upgrade 2/2; merged `02101b0f003a8a0eef699a8f74c6c4728e47c06a`. Deployment confirmation pending; Hot List excluded.
 
 - 0.49.1 candidate: 0.49.0 merge `02101b0` passed Pages deployment 47454277371 and post-merge mobile/Node 47454278880/47454278676. Corrected Hot List exact head `9eb113d` passed all four workflows; PR mobile 47454321286 logged startup 2/2, full suite 88/88, prior upgrade 2/2. Versioned HTML/cache 0.49.1 / 0491 / v491; migration source now exact deployed 0.49.0 merge. Fresh exact-head CI required; physical device/hosted acceptance and direct public verification outstanding. No requirement count promotion.
+
+- 02.06 initial survey: pre-collapse smoking/phone pixel animation, optional five-question local fictional survey, deterministic dominant trait (+8 HP OR +1 power OR +1 armor) and +1 matching physical attack/weapon in solo combat. No answers stored, only profile; skip retains defaults and existing saves unchanged. Pending survey resumes after reload; applies once. Existing skip-prologue shortcut remains. Co-op affinity deliberately excluded pending protocol review. Tests added; separate branch from frozen 0.49.1, no deployment.
+
+- 03.06 first-floor HD-2D prototype: directional wall edge relief with a lit top, bevel, shadowed brick courses and darker right face; strictly within 32px wall tile, only discovered neighboring walkable surfaces qualify. No new collision, world geometry, fog, camera, save, or co-op changes. Pure geometry and canvas regression added. Floor 1 only; visual/device performance comparison and other environments outstanding. Survey voice helper now navigates optional survey (202f757); new survey tests passed initial mobile run but four older voice/caption tests timed out before this fix. 0.49.1 merged 799c8e7; publishing pending at inspection.
+
+- 21.06 added at user request as future work; action-specific sound effects with distinct loot rarity, combat, spell and traversal cues. No runtime audio changes in this commit. 0.49.1 Pages deployment 47492854812 succeeded; post-merge Node 47492855679 passed; mobile 47492855691 in progress at inspection. No verification promotion.
+
+- 23.07 added as explicit P0 from user follow-up about menu exit button. Existing 23.02/23.06 broad UI entries retained. Combat retreat is a separate rule under 05.06/05.07; do not bypass guardian lock. Reproduction, fix, test and deployment pending. No other checklist statuses changed.
+
+### Cross-chat requirements reconciliation — December 4, 2026
+
+- Rechecked available project conversation history (Nov 15–Dec 4), retrieved prior user-request excerpts from Nov 17–28 and Dec 2–4, prior reconciliation notes, and all explicit checklist rows. Not an exhaustive export of every chat; inaccessible or unretrieved turns remain a limitation. No automatic fully-verified promotions.
+- Explicit rows added for naming (02.07), stuck after descent (04.09), attack/exit encounter bug (05.09), multi-mob encounters (05.10), old Arc Pulse default removal (05.11), stronger mob pursuit (06.13), stars for all bosses (07.09), disguised boss rooms (07.10), initial tutorial gating (15.06), trailing followers (20.06), enchanted biscuit transformation (20.07), companion combat (20.08), full-screen achievement awards (21.07), excessive scrolling (23.08) and Interact reliability (23.09). Prior menu exit bug 23.07 remains P0. Existing requirements expanded for item images, safe-room uniqueness, NPC motion, Rowan, mob collection, wall/floor contrast, original assets, survey scenario variety.
+- Prior deployed 0.48.8 voice (21.05), 0.49.0 map (09.10) and checkpoints (24.08) moved to implemented awaiting verification rather than left pending/development. Current 0.49.1 release has deployed; Hot List already tracked as 17.11. Hosted co-op, full campaign, physical iPhone and public byte-level verification remain separate gates. Audio 21.06 remains future. Survey and 2.5D prototype remain in development. Prior UI defects are not assumed fixed merely because broad smoke suites passed.
+- Prioritize 23.07 and 05.09 reproduction/fixes over optional visual/audio expansion after current release candidate stabilization. Keep every new release checklist synchronized from this branch; do not overwrite the checklist from older automation branches. Counts recalculated directly from unique requirement rows.
+
+- 23.07 / 05.09: identified status overlay remaining active after modal dismissal, and absolute close button scrolling off long menus. Added sticky reachable close control, returnToField cleanup, explicit accessible close label, hidden generic close on mandatory states and encounters, and loot-close cleanup. Existing ordinary Run away action remains authoritative (no guardian bypass). Added mobile regression for status-to-inventory, long scrolling, nested item inspection and resumed field movement; full CI, actual combat exit reproduction and physical acceptance outstanding. Both P0 rows remain open. Separate branch, no deployment.
+
+### Unified checklist reconciliation — December 4, 2026
+
+- Reconciles main (169 unique rows) with the 186-row checklist from #44, plus #47 (10.09), #48 (12.05) and #46 (renumbered 21.08 to avoid collision with existing achievement requirement 21.07). #45 is incorporated in 23.07; #49 is tracked under 21.06, with 23.05 retained as broad UI/audio coverage. Preserve prior evidence and all existing verified checkboxes; no new verification promotions.
+- Draft features are not deployed merely because the tracker includes them. Integration must reconcile overlapping game.js, music.js, checklist and browser tests, prioritize menu/combat exit and safe-room/recap behavior, and run full Node, mobile, migration, physical and hosted checks as applicable. Map custom markers, expanded survey scenarios and further sound cues remain open.
