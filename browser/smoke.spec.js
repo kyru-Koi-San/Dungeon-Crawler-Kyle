@@ -1139,6 +1139,37 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
  expect(restored.entities[0].looted).toBe(true);
 });
 
+test('loot action sound schedules once, respects mute and is not replayed on reload',async({page})=>{
+ await page.addInitScript(()=>{localStorage.setItem('dck-music','off');});
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:900,inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:2}]}});
+ const installObserver=()=>page.evaluate(()=>{
+  window.dckActionCues=[];
+  const effect=window.dungeonActionEffect;
+  window.dungeonActionEffect=kind=>{const played=effect(kind);window.dckActionCues.push({kind,played});return played};
+ });
+ const events=()=>page.evaluate(()=>window.dckActionCues);
+ await installObserver();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="boxes"]').tap();
+ const box=page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'});
+ await box.tap();await page.getByRole('button',{name:'Open',exact:true}).tap();
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ expect(await events()).toEqual([{kind:'box-open',played:true}]);
+ await page.getByRole('button',{name:'Add to bag',exact:true}).tap();
+ await page.locator('#modalClose').tap();
+ await page.locator('#soundBtn').tap();await page.locator('#effectsOn').uncheck();
+ await page.locator('#audioPanel').getByRole('button',{name:'Done'}).tap();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="boxes"]').tap();
+ await box.tap();await page.getByRole('button',{name:'Open',exact:true}).tap();
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ expect(await events()).toEqual([{kind:'box-open',played:true},{kind:'box-open',played:false}]);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await installObserver();await page.locator('#packBtn').tap();
+ expect(await events()).toEqual([]);
+ await page.locator('#modalClose').tap();await page.locator('#soundBtn').tap();
+ await expect(page.locator('#effectsOn')).not.toBeChecked();
+ expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='box-Bronze'&&i.qty>0)).toBe(false);
+});
+
 test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
