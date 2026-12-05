@@ -3875,12 +3875,14 @@ const cityInteriorFurniture={market:[[2,3],[3,3],[9,3],[10,3]],guild:[[2,3],[10,
 function interiorSite(){return state.cityInterior?.floor===state.floor?(state.cityServices||[]).find(p=>p.id===state.cityInterior.id):null}
 function cityInteriorWalkable(id,x,y){return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y===2)&&!(cityInteriorFurniture[id]||[]).some(([a,b])=>a===x&&b===y)}
 function recordMapCityVisit(s,site){
- if(!site||!Object.hasOwn(cityServices,site.id))return;
- const visits=(s.mapCityVisits??={});
- (visits[s.floor]??={})[site.id]=true;
+ if(!site||!Object.hasOwn(cityServices,site.id)||s.cityServiceFloor!==s.floor||!(s.cityServices||[]).some(p=>p.id===site.id&&p.x===site.x&&p.y===site.y))return false;
+ const visits=(s.mapCityVisits??={}),floorVisits=(visits[s.floor]??={});
+ if(floorVisits[site.id]===true)return false;
+ floorVisits[site.id]=true;return true;
 }
 function enterCityInterior(site){
- if(partyGuest()||state.dead||bossFight||state.hall||state.cityInterior||!near(site,1.6)||!(state.cityServices||[]).includes(site))return;
+ if(state.dead||bossFight||state.hall||state.cityInterior||state.cityServiceFloor!==state.floor||!near(site,1.6)||!(state.cityServices||[]).includes(site))return;
+ if(partyGuest()){if(recordMapCityVisit(state,site))persistCampaign();notify('Landmark marked. The host handles city services.');return}
  if(activeCourier()){notify('Escort the courier to Jun before entering a building.');return}
  if(window.DCKNet?.inRoom){cityServiceInteract(site);return}
  recordMapCityVisit(state,site);
