@@ -23,13 +23,13 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.0 development)
-- 🔵 Implemented — verification outstanding: 82
+## Candidate counts (0.49.1 development)
+- 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 27
 - ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
-- Total tracked requirements: 168
+- Total tracked requirements: 169
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -206,6 +206,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload.
+- [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending.
 
 ## 18. Crafting and resource gathering
 
@@ -591,3 +592,9 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 24.08 initial implementation: snapshot on sanctuary entry; root-level checkpoint stored atomically with campaign/manual slots, no recursive copies. Restore replaces autosave and reloads with full pre-death world. Same-floor solo combat death only; clear on descent/party join, block pending party transactions; collapse terminal. Existing entrance revive retained. New browser regression uses physical sanctuary entry and a simulated death/save fixture to verify rollback. CI, quota and co-op edge cases remain open. 0.48.9 deployment succeeded (47445010462); this stacked branch is not part of it.
 
 - 0.49.0 integrated candidate: 0.48.9 merge `30c4627` Pages deployment and post-merge Node/mobile passed (47445010462, 47445011515, 47445011366). Map #37 and checkpoint #38 exact-head four workflows passed; checkpoint mobile PR 84/84 + startup 2/2 + previous upgrade 2/2 (47445334244). Candidate includes both stacked branches; adds actual expanded canvas marker check and advances HTML/cache versions to 0.49.0 / 0490 / v490. Migration test now targets the deployed 0.48.9 merge. No new verification promotion or deployment until combined tests pass. Physical mobile review and hosted co-op remain open.
+
+- 17.11 user request: inventory inspection now assigns eligible owned consumables to X without using them. Supports torch, ration, potion, mana shard, Wallglass, trauma kit and mana cell. Retains existing use restrictions; exhausted/removed items open an owned-item chooser. Assignment writes campaign and rolls back on storage failure. Browser coverage for swapping, exclusions, persistence, use and depletion added; separate branch from frozen 0.49.0, no deployment.
+
+- 17.11 stabilization: initial Node workflows passed but mobile startup preflights failed on both engines. `f1e2657` corrects two single-element DOM selectors used as collections in Hot List rendering and picker binding; source scan finds no remaining such for-of selector pattern. Startup smoke now asserts page errors before waiting for the creator. Fresh Hot List CI required. 0.49.0 exact candidate `d9666d5` passed all four workflows, 86/86 mobile + startup 2/2 + upgrade 2/2; merged `02101b0f003a8a0eef699a8f74c6c4728e47c06a`. Deployment confirmation pending; Hot List excluded.
+
+- 0.49.1 candidate: 0.49.0 merge `02101b0` passed Pages deployment 47454277371 and post-merge mobile/Node 47454278880/47454278676. Corrected Hot List exact head `9eb113d` passed all four workflows; PR mobile 47454321286 logged startup 2/2, full suite 88/88, prior upgrade 2/2. Versioned HTML/cache 0.49.1 / 0491 / v491; migration source now exact deployed 0.49.0 merge. Fresh exact-head CI required; physical device/hosted acceptance and direct public verification outstanding. No requirement count promotion.
