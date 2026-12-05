@@ -23,7 +23,7 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.0 development)
+## Candidate counts (0.49.1 development)
 - 🔵 Implemented — verification outstanding: 83
 - 🟡 In development: 27
 - ⚪ Pending / not confirmed: 7
@@ -596,3 +596,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 17.11 user request: inventory inspection now assigns eligible owned consumables to X without using them. Supports torch, ration, potion, mana shard, Wallglass, trauma kit and mana cell. Retains existing use restrictions; exhausted/removed items open an owned-item chooser. Assignment writes campaign and rolls back on storage failure. Browser coverage for swapping, exclusions, persistence, use and depletion added; separate branch from frozen 0.49.0, no deployment.
 
 - 17.11 stabilization: initial Node workflows passed but mobile startup preflights failed on both engines. `f1e2657` corrects two single-element DOM selectors used as collections in Hot List rendering and picker binding; source scan finds no remaining such for-of selector pattern. Startup smoke now asserts page errors before waiting for the creator. Fresh Hot List CI required. 0.49.0 exact candidate `d9666d5` passed all four workflows, 86/86 mobile + startup 2/2 + upgrade 2/2; merged `02101b0f003a8a0eef699a8f74c6c4728e47c06a`. Deployment confirmation pending; Hot List excluded.
+
+- 0.49.1 candidate: 0.49.0 merge `02101b0` passed Pages deployment 47454277371 and post-merge mobile/Node 47454278880/47454278676. Corrected Hot List exact head `9eb113d` passed all four workflows; PR mobile 47454321286 logged startup 2/2, full suite 88/88, prior upgrade 2/2. Versioned HTML/cache 0.49.1 / 0491 / v491; migration source now exact deployed 0.49.0 merge. Fresh exact-head CI required; physical device/hosted acceptance and direct public verification outstanding. No requirement count promotion.
