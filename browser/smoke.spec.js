@@ -4,7 +4,10 @@ async function openUnderfloorIntroduction(page) {
  await page.emulateMedia({reducedMotion: 'reduce'});
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
- for (let scene = 0; scene < 3; scene++) await page.locator('#filmNext').click();
+ await page.locator('#filmNext').click();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.locator('#skipSurvey').click();
+ for (let scene = 1; scene < 3; scene++) await page.locator('#filmNext').click();
  await expect(page.locator('#conversationLine')).toContainText('survival broadcast');
 }
 
@@ -788,6 +791,48 @@ test('regular combat resolves a punch, reloads the turn and retreats from a stro
  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('.duel')).toBeHidden();
  const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
  await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
+});
+
+test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ for(let i=0;i<5;i++)await page.locator('[name="survey'+i+'"]').selectOption('0');
+ await page.locator('[name="survey3"]').selectOption('3');
+ await page.locator('[name="survey5"]').selectOption('1');
+ await page.getByRole('button',{name:'Submit survey'}).tap();
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ let run=(await readRunEndingSave(page)).state;
+ expect(run.introSurvey).toMatchObject({trait:'endurance',affinity:'kick',hp:8,power:0,armor:0});
+ expect(run).toMatchObject({maxHp:108,hp:108,power:8,armor:0,gold:0,inventory:[]});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ await page.locator('#filmSkip').tap();
+ run=(await readRunEndingSave(page)).state;expect(run.maxHp).toBe(108);expect(run.introComplete).toBe(true);
+});
+test('skipping phone survey retains default human starting stats',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();await page.locator('#skipSurvey').tap();
+ await page.locator('#filmSkip').tap();
+ expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
+});
+
+test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=CanvasRenderingContext2D.prototype.fillRect;
+  window.dckReliefPaints=0;
+  CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.id==='game'&&this.fillStyle==='#77736b'&&w===32&&h===5)window.dckReliefPaints++;return original.call(this,x,y,w,h)};
+ });
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:850,retreatGrace:120},walls:[[6,5]]});
+ await expect.poll(()=>page.evaluate(()=>window.dckReliefPaints)).toBeGreaterThan(0);
+ const coords=page.locator('#coords'),before=await coords.innerText();
+ await page.keyboard.press('ArrowRight');await expect(coords).toHaveText(before);
+ await page.keyboard.press('ArrowDown');await expect(coords).not.toHaveText(before);
+ const run=await readRunEndingSave(page);expect(run.tiles[5][6]).toBe(2);
 });
 
 for (const landscape of [false,true]) {
