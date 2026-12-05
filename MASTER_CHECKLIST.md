@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.1 development)
 - 🔵 Implemented — verification outstanding: 83
-- 🟡 In development: 28
-- ⚪ Pending / not confirmed: 6
+- 🟡 In development: 29
+- ⚪ Pending / not confirmed: 5
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
 - Total tracked requirements: 169
@@ -59,7 +59,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 03.03 🔵 Implemented — verification outstanding — Dynamic lighting, shadows and weather
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
-- [ ] 03.06 ⚪ Pending / not confirmed — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved.
+- [ ] 03.06 🟡 In development — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved. Initial Floor 1 relief prototype adds lit cap, bevel, recessed masonry courses and directional side faces entirely within discovered wall tiles. Additional environments, scenery and visual performance acceptance pending.
 
 ## 04. Character movement and animation
 
@@ -600,3 +600,5 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 0.49.1 candidate: 0.49.0 merge `02101b0` passed Pages deployment 47454277371 and post-merge mobile/Node 47454278880/47454278676. Corrected Hot List exact head `9eb113d` passed all four workflows; PR mobile 47454321286 logged startup 2/2, full suite 88/88, prior upgrade 2/2. Versioned HTML/cache 0.49.1 / 0491 / v491; migration source now exact deployed 0.49.0 merge. Fresh exact-head CI required; physical device/hosted acceptance and direct public verification outstanding. No requirement count promotion.
 
 - 02.06 initial survey: pre-collapse smoking/phone pixel animation, optional five-question local fictional survey, deterministic dominant trait (+8 HP OR +1 power OR +1 armor) and +1 matching physical attack/weapon in solo combat. No answers stored, only profile; skip retains defaults and existing saves unchanged. Pending survey resumes after reload; applies once. Existing skip-prologue shortcut remains. Co-op affinity deliberately excluded pending protocol review. Tests added; separate branch from frozen 0.49.1, no deployment.
+
+- 03.06 first-floor HD-2D prototype: directional wall edge relief with a lit top, bevel, shadowed brick courses and darker right face; strictly within 32px wall tile, only discovered neighboring walkable surfaces qualify. No new collision, world geometry, fog, camera, save, or co-op changes. Pure geometry and canvas regression added. Floor 1 only; visual/device performance comparison and other environments outstanding. Survey voice helper now navigates optional survey (202f757); new survey tests passed initial mobile run but four older voice/caption tests timed out before this fix. 0.49.1 merged 799c8e7; publishing pending at inspection.
