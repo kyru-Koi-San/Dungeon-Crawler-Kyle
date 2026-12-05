@@ -23,10 +23,10 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.48.9 development)
+## Candidate counts (0.49.0 development)
 - 🔵 Implemented — verification outstanding: 82
-- 🟡 In development: 25
-- ⚪ Pending / not confirmed: 9
+- 🟡 In development: 27
+- ⚪ Pending / not confirmed: 7
 - 🟠 Testing required: 22
 - Verified with recorded evidence: 30
 - Total tracked requirements: 168
@@ -131,7 +131,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry.
 - [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
 - [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
-- [ ] 09.10 ⚪ Pending / not confirmed — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility.
+- [ ] 09.10 🟡 In development — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -263,7 +263,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
-- [ ] 24.08 ⚪ Pending / not confirmed — Optional restart from last entered safe house on death, restoring progress at that checkpoint; preserve manual saves and prevent duplicate rewards; define co-op and collapsed-floor rules before implementation.
+- [ ] 24.08 🟡 In development — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI.
 
 ## 25. Performance, testing and commercial release readiness
 
@@ -585,3 +585,9 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 - 0.48.9 stabilization (December 4): #33 and #34 exact heads passed all four individual Node/mobile workflows. #35 and original combined `40c6f17` passed Node but failed both mobile suites; combined push had 76 failed / 6 passed. Source review found single-element selector incorrectly used as an iterable in `bindMovementControls`, aborting startup. `f58ec1b` replaces it with document.querySelectorAll. `bbd939b` gates the full mobile suite on existing WebKit/Chromium startup tests. Corrected integrated head requires fresh CI, moving-jump acceptance, prior-version save/cache migration and preview. No production merge or verified-count promotion.
 
 - 0.48.9 retest: corrected `e9dd6c9` passed both startup preflights (2/2 each) and both Node workflows. Mobile push 47410546605 and PR 47410554304 each passed 80/82; both failures were the sorting fixture comparing legacy button metadata before save against canonical accessory metadata after reload. `3489a4b` uses canonical sorting fixtures and strengthens independent legacy migration assertions. `75d659e` and `57e0124` add same-origin upgrade testing from the exact 0.48.8 base checkout on WebKit and Chromium, checking character, coordinates, stats, inventory quantities, equipment, legacy accessory metadata, replacement service-worker cache and offline relaunch. Fresh combined CI and upgrade evidence required; no runtime changes, production merge, or verified-count promotion in this follow-up.
+
+- 09.10 initial overlay: separate branch from frozen 0.48.9 candidate. Visited sanctuaries reuse visitedGuild; city visits record per floor on entry/service interaction; live annotations require seen terrain and field sight; groups use 3×3 buckets and count visible hostile mobs only. Unlooted fallen crawlers have a distinct glyph. No cache/version change or release claim. Node and browser validation pending.
+
+- 24.08 initial implementation: snapshot on sanctuary entry; root-level checkpoint stored atomically with campaign/manual slots, no recursive copies. Restore replaces autosave and reloads with full pre-death world. Same-floor solo combat death only; clear on descent/party join, block pending party transactions; collapse terminal. Existing entrance revive retained. New browser regression uses physical sanctuary entry and a simulated death/save fixture to verify rollback. CI, quota and co-op edge cases remain open. 0.48.9 deployment succeeded (47445010462); this stacked branch is not part of it.
+
+- 0.49.0 integrated candidate: 0.48.9 merge `30c4627` Pages deployment and post-merge Node/mobile passed (47445010462, 47445011515, 47445011366). Map #37 and checkpoint #38 exact-head four workflows passed; checkpoint mobile PR 84/84 + startup 2/2 + previous upgrade 2/2 (47445334244). Candidate includes both stacked branches; adds actual expanded canvas marker check and advances HTML/cache versions to 0.49.0 / 0490 / v490. Migration test now targets the deployed 0.48.9 merge. No new verification promotion or deployment until combined tests pass. Physical mobile review and hosted co-op remain open.

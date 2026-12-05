@@ -1386,6 +1386,35 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
  expect(errors).toEqual([]);
 });
 
+test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await page.keyboard.press('ArrowRight');
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
+ const checkpoint=(await readRunEndingSave(page)).safeCheckpoint;
+ expect(checkpoint.state.inventory).toMatchObject([{id:'torch',qty:2}]);
+ expect(checkpoint.state.gold).toBe(17);
+ expect(checkpoint.safeCheckpoint).toBeUndefined();
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ await page.evaluate(key=>{
+  const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'The dungeon claims you'})).toBeVisible();
+ await page.getByRole('button',{name:'Restart from last safe room'}).tap();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.dead).toBe(false);
+ const restored=await readRunEndingSave(page);
+ for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
+ expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.safeCheckpoint.state.gold).toBe(17);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ expect((await readRunEndingSave(page)).state.gold).toBe(17);
+});
+
 test('combat death can be revived after reload on the same floor', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 2, player: {hp: 1, power: 1, armor: 0, collapseLeft: 600},
@@ -1745,6 +1774,31 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  await expanded.getByRole('button', {name: 'Close expanded map'}).tap();
  await expect(expanded).toBeHidden();
  expect(errors).toEqual([]);
+});
+
+test('expanded map paints remembered visited landmarks and only visible unlooted bodies',async ({page})=>{
+ await startRunEndingFixture(page,{floor:2,walls:Array.from({length:14},(_,i)=>[8,i+1]),
+ player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
+  sanctuaries:[{x:10,y:10,door:{x:10,y:9},room:{x:9,y:10,w:3,h:3},visitedGuild:true,residents:[]}],
+  cityServiceFloor:2,cityServiceVersion:3,cityServices:[{id:'market',x:12,y:9},{id:'forge',x:12,y:11}],mapCityVisits:{2:{market:true}}},
+ extraEntities:[
+  {type:'enemy',x:4,y:5,alive:false,looted:false,sprite:'sewer-rat',hp:0,max:10},
+  {type:'enemy',x:5,y:4,alive:false,hostileCrawler:true,looted:false,sprite:'goblin',hp:0,max:10},
+  {type:'enemy',x:12,y:5,alive:false,looted:false,sprite:'sewer-rat',hp:0,max:10},
+  {type:'enemy',x:4,y:6,alive:false,looted:true,sprite:'sewer-rat',hp:0,max:10}
+ ]});
+ await page.evaluate(()=>{
+  const c=document.querySelector('#expandedMap').getContext('2d'),fill=c.fillText,clear=c.clearRect;
+  window.dckMapLabels=[];
+  c.clearRect=function(...args){window.dckMapLabels=[];return clear.apply(this,args)};
+  c.fillText=function(label,...args){window.dckMapLabels.push(String(label));return fill.call(this,label,...args)};
+ });
+ await page.locator('.field-map').tap();
+ const expanded=page.locator('#expandedMapDialog');
+ await expect(expanded).toBeVisible();
+ await expect.poll(()=>page.evaluate(()=>window.dckMapLabels.slice().sort())).toEqual(['C','S','×','†'].sort());
+ await expanded.getByRole('button',{name:'Close expanded map'}).tap();
+ await expect(expanded).toBeHidden();
 });
 
 test('an empty sanctuary stages new resident arrivals and preserves them after reload', async ({page}) => {
