@@ -754,6 +754,20 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=CanvasRenderingContext2D.prototype.fillRect;
+  window.dckReliefPaints=0;
+  CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.id==='game'&&this.fillStyle==='#77736b'&&w===32&&h===5)window.dckReliefPaints++;return original.call(this,x,y,w,h)};
+ });
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:850,retreatGrace:120},walls:[[6,5]]});
+ await expect.poll(()=>page.evaluate(()=>window.dckReliefPaints)).toBeGreaterThan(0);
+ const coords=page.locator('#coords'),before=await coords.innerText();
+ await page.keyboard.press('ArrowRight');await expect(coords).toHaveText(before);
+ await page.keyboard.press('ArrowDown');await expect(coords).not.toHaveText(before);
+ const run=await readRunEndingSave(page);expect(run.tiles[5][6]).toBe(2);
+});
+
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
