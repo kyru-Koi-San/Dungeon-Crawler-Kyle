@@ -4,7 +4,10 @@ async function openUnderfloorIntroduction(page) {
  await page.emulateMedia({reducedMotion: 'reduce'});
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
- for (let scene = 0; scene < 3; scene++) await page.locator('#filmNext').click();
+ await page.locator('#filmNext').click();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.locator('#skipSurvey').click();
+ for (let scene = 1; scene < 3; scene++) await page.locator('#filmNext').click();
  await expect(page.locator('#conversationLine')).toContainText('survival broadcast');
 }
 
@@ -693,6 +696,33 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#introSurvey')).toBeVisible();
+ for(let i=0;i<4;i++)await page.locator('[name="survey'+i+'"]').selectOption('0');
+ await page.locator('[name="survey4"]').selectOption('1');
+ await page.getByRole('button',{name:'Submit survey'}).tap();
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ let run=(await readRunEndingSave(page)).state;
+ expect(run.introSurvey).toMatchObject({trait:'endurance',affinity:'kick',hp:8,power:0,armor:0});
+ expect(run).toMatchObject({maxHp:108,hp:108,power:8,armor:0,gold:0,inventory:[]});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.getByRole('heading',{name:'THE COLLAPSE'})).toBeVisible();
+ await page.locator('#filmSkip').tap();
+ run=(await readRunEndingSave(page)).state;expect(run.maxHp).toBe(108);expect(run.introComplete).toBe(true);
+});
+test('skipping phone survey retains default human starting stats',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmNext').tap();await page.locator('#skipSurvey').tap();
+ await page.locator('#filmSkip').tap();
+ expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
+});
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});

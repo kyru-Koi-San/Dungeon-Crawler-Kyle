@@ -80,10 +80,45 @@ function awardOutfitChoices(character){
  unlock(name,awardBox('Bronze'));ai(line);
  }
 }
+const introQuestions=[
+ ['What do you do for fun?',[['Outdoor adventures','endurance'],['Strength training or contact sports','strength'],['Puzzles and strategy games','caution']]],
+ ['How active is your typical week?',[['Long walks or endurance activities','endurance'],['Lifting or short intense workouts','strength'],['Mostly relaxed activities','caution']]],
+ ['Which challenge sounds most interesting?',[['Keep going when everyone else is tired','endurance'],['Move a heavy obstacle','strength'],['Find the safest route around it','caution']]],
+ ['A stranger needs help during a dangerous situation. What do you do?',[['Stay with them until help arrives','endurance'],['Step in and clear the immediate danger','strength'],['Assess the risk and organize help','caution']]],
+ ['If forced to defend yourself, what would you favor?',[['Punch','punch'],['Kick','kick'],['Stomp','stomp'],['Knife','knife'],['Sword','sword'],['Hammer','hammer'],['Bow','bow'],['Staff','staff']]]
+];
+function introSurveyProfile(answers){
+ if(!Array.isArray(answers)||answers.length!==introQuestions.length||answers.some((v,i)=>!Number.isInteger(v)||!introQuestions[i][1][v]))return null;
+ const votes={endurance:0,strength:0,caution:0};
+ for(let i=0;i<4;i++)votes[introQuestions[i][1][answers[i]][1]]++;
+ // Ties use the earliest chosen trait, not a hidden random roll.
+ const ordered=answers.slice(0,4).map((v,i)=>introQuestions[i][1][v][1]);
+ const trait=ordered.reduce((best,v)=>votes[v]>votes[best]?v:best,ordered[0]);
+ return {trait,affinity:introQuestions[4][1][answers[4]][1],hp:trait==='endurance'?8:0,power:trait==='strength'?1:0,armor:trait==='caution'?1:0};
+}
+function applyIntroSurvey(run,answers){
+ if(run.chapter!=='surface'||run.introComplete||run.introPage!==0||run.introSurvey)return false;
+ const profile=answers===null?{skipped:true}:introSurveyProfile(answers);
+ if(!profile)return false;
+ if(!profile.skipped){run.maxHp+=profile.hp;run.hp+=profile.hp;run.power+=profile.power;run.armor+=profile.armor}
+ run.introSurvey=profile;delete run.introSurveyPending;return true;
+}
+function affinityBonus(profile,action,weapon){
+ if(!profile||profile.skipped)return 0;
+ return profile.affinity===(weapon==='contractblade'?'sword':weapon||action)?1:0;
+}
+function showIntroSurvey(){
+ if(state.introSurvey){crawlerIntro(1);return}
+ state.introSurveyPending=true;persistCampaign();
+ showModal('<section class="conversation"><small>2:17 AM · PHONE NOTIFICATION</small><h2>How well would you survive?</h2><p>A suspiciously timed personality quiz. Choose fictional answers for your crawler. No contact details or real-world personal information are requested.</p><form id="introSurvey">'+introQuestions.map(([question,choices],i)=>'<label style="display:block;margin:10px 0">'+safeAttr(question)+'<select name="survey'+i+'" required style="display:block;width:100%"><option value="">Choose an answer</option>'+choices.map(([label],j)=>'<option value="'+j+'">'+safeAttr(label)+'</option>').join('')+'</select></label>').join('')+'<button class="widebtn" type="submit">Submit survey</button></form><button class="smallbtn" id="skipSurvey">Skip survey</button></section>');
+ const form=$('#introSurvey');
+ form.onsubmit=e=>{e.preventDefault();const answers=introQuestions.map((q,i)=>form.elements['survey'+i].value===''?-1:Number(form.elements['survey'+i].value));if(!applyIntroSurvey(state,answers))return;persistCampaign();render();crawlerIntro(1)};
+ $('#skipSurvey').onclick=()=>{if(applyIntroSurvey(state,null)){persistCampaign();crawlerIntro(1)}};
+}
 function crawlerIntro(page=state.introPage??0){
  if(state.chapter!=='surface'||state.introComplete)return;
  const lines=[
- ['2:17 AM · PIONEER SQUARE','I only stepped outside for a smoke. The street was quiet. I had not even finished my cigarette when the pavement began to tremble.'],
+ ['2:17 AM · PIONEER SQUARE','I stepped outside for a smoke, scrolling through my phone. A strange survival quiz appeared. The street was still quiet.'],
  ['THE COLLAPSE','The shaking turned violent. Buildings folded into themselves. Parked cars buckled beneath falling brick and steel. I dropped my cigarette as the lights died.'],
  ['THE ENTRANCES','Through the dust, unfamiliar stone archways pushed up through the fractured street. A voice came from nowhere. I had nothing but the clothes on my back.'],
  ['SIGNAL ACQUIRED','Congratulations, '+(state.character?.name||'crawler')+'. Your registration is complete. Seattle has gone dark. Entrances have opened across the planet, and you have been selected for our subterranean survival broadcast. The selection process was wonderfully democratic: nobody voted.'],
@@ -93,10 +128,10 @@ function crawlerIntro(page=state.introPage??0){
  ['GLOBAL SIGNAL','Entrances are now open around the planet. Every registered crawler enters with what they were wearing. No advance information about the lower floors will be provided. You are welcome.'],
  ['THE FIRST MOVE','Follow the lamps south to the rescue shaft and descend. Your timer starts underground. Try to give our viewers a reason to remember your name. Welcome to the Underfloor.']
  ];
- page=Math.max(0,Math.min(lines.length-1,page));state.introPage=page;persistCampaign();
+ page=Math.max(0,Math.min(lines.length-1,page));state.introPage=page;persistCampaign();if(page===0&&state.introSurveyPending&&!state.introSurvey){showIntroSurvey();return}
  const [tag,baseLine]=lines[page];const line=page===3?baseLine+' '+outfitAwards(state.character||{}).map(a=>a[1]).join(' '):baseLine;
- const finish=()=>{state.introComplete=true;delete state.introPage;persistCampaign();closeModal();caption('The Underfloor AI','Follow the lamps south. Your broadcast is about to begin.',true);awardOutfitChoices(state.character||{});render();persistCampaign()};
- if(page<3){surfaceCutscene(page,tag,line,()=>crawlerIntro(page+1),finish);return}
+ const finish=()=>{if(page===0&&!state.introSurvey)applyIntroSurvey(state,null);state.introComplete=true;delete state.introPage;persistCampaign();closeModal();caption('The Underfloor AI','Follow the lamps south. Your broadcast is about to begin.',true);awardOutfitChoices(state.character||{});render();persistCampaign()};
+ if(page<3){surfaceCutscene(page,tag,line,()=>page===0&&!state.introSurvey?showIntroSurvey():crawlerIntro(page+1),finish);return}
   dialogueFrame('The Underfloor AI',line,{aiHost:true,job:'Broadcast controller'},[{label:page===lines.length-1?'Enter the crawl':'Continue transmission',run:()=>page===lines.length-1?finish():crawlerIntro(page+1)},{label:'Skip introduction',run:finish}],tag+' · '+(page+1)+' / '+lines.length);
 }
 function wardrobeAllowed(run,safe){
@@ -1526,12 +1561,15 @@ function surfaceCutscene(page,tag,line,next,skip){
   g.imageSmoothingEnabled=false;g.drawImage(pose,-18,-48,36,48);
   if(page===0){
    const lighting=t<.26,inhale=t>=.26&&t<.57,handY=lighting||inhale?-33:-21;
+   // The opposite hand holds a tiny illuminated phone; scrolling and notification are pixel animation only.
+   rect(-9,-24,7,5,skinTones[state.character?.skin]||skinTones[2]);rect(-13,-31,8,13,'#121922');rect(-12,-30,6,10,'#8bd2e4');for(let j=0;j<3;j++)rect(-11,-29+j*3,4,1,(Math.floor(elapsed/300)+j)%3===0?'#e4f7fa':'#4e869a');
    rect(7,-25,5,Math.abs(handY+25)+3,state.character?.shirtColor||'#536275');
    rect(10,handY,5,4,skinTones[state.character?.skin]||skinTones[2]);rect(14,handY,7,2,'#e4d7c5');rect(21,handY,2,2,'#ed8050');
    if(lighting){rect(19,handY+4,4,5,'#78858c');rect(20,handY-1,2,4,'#eab86b')}
    if(!lighting){for(let i=0;i<4;i++){const f=reduced?i/4:(elapsed/1600+i/4)%1;g.globalAlpha=.22*(1-f);rect(22+f*12,handY-4-f*19,3+f*5,3+f*3,'#c1c4c9')}g.globalAlpha=1}
   }
   g.restore();
+  if(page===0&&t>.4){rect(72,82,132,29,'#192434');rect(72,82,132,2,'#8bd2e4');g.font='bold 9px monospace';g.fillStyle='#deedf4';g.fillText('SURVIVAL QUIZ',79,94);g.font='8px monospace';g.fillText('Tap Continue to open',79,105)}
   if(page===1&&damage>.08){const fall=Math.min(1,damage*2.5);rect(49+fall*22,157+fall*28,5,2,'#c4b6a1');rect(54+fall*22,157+fall*28,2,2,'#bd704a')}
   if(page===1&&damage>0&&damage<1&&!reduced){for(let i=0;i<17;i++){const f=Math.max(0,Math.min(1,damage*1.7-(i%5)*.11));if(f>0&&f<1)rect(18+(i*43)%350+(i%3-1)*f*18,65+(i*17)%55+f*f*70,3+i%5,3+i%3,'#72645e')}}
   g.restore();
@@ -4184,7 +4222,7 @@ function physicalStrikeDamage(action,weapon,base,target,flags={}){
  const move=physicalAttackChoices(weapon).find(([id])=>id===action);
  if(!move)return null;
  const multiplier=action==='stomp'?(target?.small?1.3:.8):1;
- return Math.max(1,Math.round(base*move[2]*multiplier)+(action==='kick'&&flags.toe===true?3:0));
+ return Math.max(1,Math.round(base*move[2]*multiplier)+(action==='kick'&&flags.toe===true?3:0)+affinityBonus(flags.introSurvey,action,weapon));
 }
 function encounterPerspective(enemy,group){
  return !group&&!enemy.boss&&!enemy.localBoss&&!enemy.chief&&!enemy.cityPit;
@@ -4316,7 +4354,7 @@ async function animateTurn(action){
   if(window.DCKNet?.isHost&&pendingRoundGuests(battle).length){battle.hostChoice=action;battle.log='Your action is locked. Waiting for nearby crawlers.';persistCampaign();bossScreen();sendPartyWorld();return}
   battle.hostChoice=null;
   const stage=$('.duel-stage');
-  const physical=physicalAttackChoices().find(([id])=>id===action);const strike=physical?physicalStrikeDamage(action,gearLook().weapon||null,state.power+Math.floor(Math.random()*5),battle.e,oddEquipmentFlags()):action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
+  const physical=physicalAttackChoices().find(([id])=>id===action);const strike=physical?physicalStrikeDamage(action,gearLook().weapon||null,state.power+Math.floor(Math.random()*5),battle.e,{...oddEquipmentFlags(),introSurvey:window.DCKNet?.inRoom?null:state.introSurvey}):action==='attack'?state.power+Math.floor(Math.random()*5):techniqueDamage(action);
   const damage=strike+(action==='trap'?25+state.level*3:0)+(battle.assist||0);
   animatingTurn=true;
   const wait=ms=>battleFrames(ms,null,()=>bossFight===battle);
