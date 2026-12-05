@@ -724,6 +724,28 @@ test('skipping phone survey retains default human starting stats',async({page})=
  expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
 });
 
+test('long inventory close stays reachable and clears the mobile status input lock',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,achievements:['Suspiciously Competent Wandering'],inventory:[{id:'torch',name:'Torch',qty:2}]}});
+ await page.locator('#mobileStatus').tap();
+ await expect(page.locator('body')).toHaveClass(/status-open/);
+ await page.locator('[data-tab="inventory"]').tap();
+ const close=page.getByRole('button',{name:'Close menu and return to game'});
+ await expect(close).toBeVisible();
+ await page.locator('.modal-card').evaluate(el=>{const spacer=document.createElement('div');spacer.style.height='1600px';el.querySelector('#modalBody').append(spacer);el.scrollTop=el.scrollHeight});
+ const bounds=await close.boundingBox();
+ expect(bounds.y).toBeGreaterThanOrEqual(0);expect(bounds.y+bounds.height).toBeLessThanOrEqual(page.viewportSize().height);
+ await close.tap();
+ await expect(page.locator('#modal')).toHaveClass(/hidden/);
+ await expect(page.locator('body')).not.toHaveClass(/status-open/);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#coords')).toContainText('Y: 06');
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="general"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Torch'}).tap();
+ await expect(page.locator('#inspectScreen')).toBeVisible();await page.locator('#inspectBack').tap();
+ await expect(page.locator('#inspectScreen')).toBeHidden();await expect(close).toBeVisible();
+ await close.tap();await page.keyboard.press('ArrowDown');await expect(page.locator('#coords')).toContainText('Y: 07');
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;

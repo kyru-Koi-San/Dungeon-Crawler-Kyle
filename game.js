@@ -7440,11 +7440,26 @@ function bindMovementControls(){
     control.addEventListener('contextmenu',e=>e.preventDefault());
   }
 }
-function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden')}function closeModal(){
-clearInterval(dialogueTimer);dialogueTimer=null;
-if(activeLoot){if(!activeLoot.owner)finishLoot();return}
-if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}
-if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;$('#modal').classList.add('hidden');$('#modalBody').replaceChildren()}
+function showModal(html){if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('.modal-card').scrollTop=0;syncModalExit()}
+function returnToField(){
+ document.body.classList.remove('status-open');clearMovement();resumeInspectionClock();last=0;
+}
+function syncModalExit(){
+ const button=$('#modalClose');if(!button)return;
+ const mandatory=state.chapter==='create'||state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete||state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead;
+ const locked=mandatory||state.dead||!!bossFight||!!partyEncounter;
+ button.hidden=!!locked;
+ button.setAttribute('aria-label','Close menu and return to game');
+}
+function closeModal(){
+ if(activeLoot){if(!activeLoot.owner)finishLoot();else notify('The looting crawler must finish first.');return}
+ if(remoteLoot){if(remoteLoot.owner===window.DCKNet?.playerId)window.DCKNet.sendIntent('loot_close');else notify('The looting crawler must finish first.');return}
+ if(state.chapter==='create'||state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;
+ if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}
+ if(bossFight&&!state.dead)return;
+ clearInterval(dialogueTimer);dialogueTimer=null;window.dungeonHostVoice?.stop();
+ $('#modal').classList.add('hidden');$('#modalBody').replaceChildren();returnToField();
+}
 let fieldZoom=2;
 function sizePlayfield(){
   if(window.matchMedia('(max-width:1100px)').matches){
@@ -7468,7 +7483,7 @@ function bind(){
 sizePlayfield();let resizeFrame=0;new ResizeObserver(()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;sizePlayfield()})}).observe($('.canvas-wrap'));
 bindMovementControls();
 const status=$('#mobileStatus');status.onclick=()=>{if(personalMenusLocked()){lockHint();return}clearMovement();document.body.classList.add('status-open')};
-$('#statusClose').onclick=()=>document.body.classList.remove('status-open');
+$('#statusClose').onclick=returnToField;
 let field=document.createElement('div');field.className='field-map';field.innerHTML='<canvas width="240" height="180" id="fieldMini"></canvas>';$('.canvas-wrap').appendChild(field);bindExpandedMap();window.addEventListener('blur',clearMovement);
 function suspendSoloSession(){
  clearMovement();
@@ -7486,7 +7501,7 @@ let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '
   context:()=>audio??=new(window.AudioContext||window.webkitAudioContext)(),
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
-});$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});window.addEventListener('beforeunload',save);}
+});$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=()=>{if(!$('#modalClose').hidden)closeModal()};$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});window.addEventListener('beforeunload',save);}
 function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
 const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
@@ -7715,7 +7730,7 @@ function drawLoot(session,canTake){
 }
 function finishLoot(){
   activeLoot=null;remoteLoot=null;lootSignature='';last=0;
-  $('#modal').classList.add('hidden');persistCampaign();sendPartyWorld();render();
+  $('#modal').classList.add('hidden');returnToField();persistCampaign();sendPartyWorld();render();
 }
 function canonicalDrop(id,qty){
  if(typeof id!=='string'||!Number.isSafeInteger(qty)||qty<1||qty>9999)return null;
@@ -7818,7 +7833,7 @@ function syncLoot(session){
   if(signature===lootSignature)return;
   const inspect=$('#inspectScreen');
   if(remoteLoot&&inspect?.open&&inspect.dataset.fieldLoot==='yes'){inspect.close();resumeInspectionClock();}
-  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden')}return}
+  if(!session){if(remoteLoot){remoteLoot=null;lootSignature='';last=0;$('#modal').classList.add('hidden');returnToField()}return}
   lootSignature=signature;remoteLoot=session;drawLoot(session,session.owner===window.DCKNet.playerId);
 }
 

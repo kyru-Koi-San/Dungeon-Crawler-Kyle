@@ -303,3 +303,8 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
+
+/* Persistent, reachable close action: stays in view even inside long inventory/skill menus. */
+.modal-card>.modal-close{position:sticky;top:0;right:auto;display:block;z-index:6;margin:0 0 6px auto;width:44px;height:44px;min-height:44px;border:1px solid #637782;border-radius:6px;background:#17232e;color:#e3edf1;font-size:26px;line-height:1;touch-action:manipulation}
+.modal-card>.modal-close[hidden]{display:none}
+.modal-card>.modal-close:focus-visible{outline:2px solid #e6c47d;outline-offset:2px}
