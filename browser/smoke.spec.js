@@ -960,6 +960,28 @@ test('one-tap backpack organization preserves inventory, equipment and separate 
  expect(await saved()).toEqual(before);
 });
 
+test('organize sorts all backpack pockets before pagination and preserves item identity',async({page})=>{
+ const names=Array.from({length:15},(_,i)=>'Supply '+String(i+1).padStart(2,'0'));
+ const inventory=names.slice().reverse().map((name,i)=>({id:'test-supply-'+i,name,qty:i+1,desc:'Inventory fixture '+name}));
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory,equipment:{},tradeInventory:[]}});
+ const original=(await readRunEndingSave(page)).state.inventory;
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="general"]').tap();
+ const visible=()=>page.locator('.bag-slot[data-slot] span'),next=page.getByRole('button',{name:'Next pocket'}),prev=page.getByRole('button',{name:'Previous pocket'}),organize=page.getByRole('button',{name:'Organize A–Z'});
+ await expect(visible()).toHaveText(names.slice().reverse().slice(0,12));await next.tap();
+ await expect(visible()).toHaveText(names.slice().reverse().slice(12));await expect(next).toBeDisabled();
+ await organize.tap();await expect(visible()).toHaveText(names.slice(0,12));await expect(prev).toBeDisabled();
+ await expect(page.locator('.bag-nav [role="status"]')).toHaveText('Pocket 1 / 2 · 15 stacks');
+ await next.tap();await expect(visible()).toHaveText(names.slice(12));await expect(next).toBeDisabled();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Supply 15'}).tap();
+ await expect(page.locator('#modal')).toContainText('Inventory fixture Supply 15');
+ await page.locator('#modalClose').tap();await expect(visible()).toHaveText(names.slice(12));
+ expect((await readRunEndingSave(page)).state.inventory).toEqual(original);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#packBtn').tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');await expect(visible()).toHaveText(names.slice(0,12));
+ await next.tap();await organize.tap();await expect(visible()).toHaveText(names.slice().reverse().slice(0,12));
+ expect((await readRunEndingSave(page)).state.inventory).toEqual(original);
+});
+
 for (const weapon of [
  {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
  {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}
