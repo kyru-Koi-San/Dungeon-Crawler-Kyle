@@ -973,8 +973,10 @@ test('organize sorts all backpack pockets before pagination and preserves item i
  await expect(page.locator('.bag-nav [role="status"]')).toHaveText('Pocket 1 / 2 · 15 stacks');
  await next.tap();await expect(visible()).toHaveText(names.slice(12));await expect(next).toBeDisabled();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Supply 15'}).tap();
- await expect(page.locator('#modal')).toContainText('Inventory fixture Supply 15');
- await page.locator('#modalClose').tap();await expect(visible()).toHaveText(names.slice(12));
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await expect(page.locator('#inspectTitle')).toHaveText('Supply 15');
+ await expect(page.locator('#inspectText')).toHaveText('Inventory fixture Supply 15');
+ await page.locator('#inspectBack').tap();await expect(page.locator('#inspectScreen')).toBeHidden();await expect(visible()).toHaveText(names.slice(12));
  expect((await readRunEndingSave(page)).state.inventory).toEqual(original);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#packBtn').tap();
  await expect(organize).toHaveAttribute('aria-pressed','true');await expect(visible()).toHaveText(names.slice(0,12));
