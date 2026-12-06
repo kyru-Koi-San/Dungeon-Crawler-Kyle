@@ -3914,12 +3914,14 @@ const cityInteriorFurniture={market:[[2,3],[3,3],[9,3],[10,3]],guild:[[2,3],[10,
 function interiorSite(){return state.cityInterior?.floor===state.floor?(state.cityServices||[]).find(p=>p.id===state.cityInterior.id):null}
 function cityInteriorWalkable(id,x,y){return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y===2)&&!(cityInteriorFurniture[id]||[]).some(([a,b])=>a===x&&b===y)}
 function recordMapCityVisit(s,site){
- if(!site||!Object.hasOwn(cityServices,site.id))return;
- const visits=(s.mapCityVisits??={});
- (visits[s.floor]??={})[site.id]=true;
+ if(!site||!Object.hasOwn(cityServices,site.id)||s.cityServiceFloor!==s.floor||!(s.cityServices||[]).some(p=>p.id===site.id&&p.x===site.x&&p.y===site.y))return false;
+ const visits=(s.mapCityVisits??={}),floorVisits=(visits[s.floor]??={});
+ if(floorVisits[site.id]===true)return false;
+ floorVisits[site.id]=true;return true;
 }
 function enterCityInterior(site){
- if(partyGuest()||state.dead||bossFight||state.hall||state.cityInterior||!near(site,1.6)||!(state.cityServices||[]).includes(site))return;
+ if(state.dead||bossFight||state.hall||state.cityInterior||state.cityServiceFloor!==state.floor||!near(site,1.6)||!(state.cityServices||[]).includes(site))return;
+ if(partyGuest()){if(recordMapCityVisit(state,site))persistCampaign();notify('Landmark marked. The host handles city services.');return}
  if(activeCourier()){notify('Escort the courier to Jun before entering a building.');return}
  if(window.DCKNet?.inRoom){cityServiceInteract(site);return}
  recordMapCityVisit(state,site);
@@ -5193,11 +5195,12 @@ if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register yo
 if(reports[state.floor])caption(...reports[state.floor],true);
 if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
 delete state.pendingRivalRecap;save();persistCampaign();sendPartyWorld()}
+function checkpointHasPartyTransactions(s){return !!(s?.pendingTrade||s?.pendingPartyDrop||Object.keys(s?.pendingLootDeliveries||{}).length||Object.keys(s?.pendingPartyRounds||{}).length)}
 function checkpointEligible(checkpoint,current){
  const s=checkpoint?.state;
- return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter;
+ return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter&&!checkpoint.safeCheckpoint&&!checkpointHasPartyTransactions(s);
 }
-function checkpointPartyBlocked(){return !!(window.DCKNet?.inRoom||window.DCKNet?.recovering||state.pendingTrade||state.pendingPartyDrop||Object.keys(state.pendingLootDeliveries||{}).length||Object.keys(state.pendingPartyRounds||{}).length)}
+function checkpointPartyBlocked(){return !!(window.DCKNet?.inRoom||window.DCKNet?.recovering||checkpointHasPartyTransactions(state))}
 function captureSafeCheckpoint(){
  if(state.chapter!=='mine'||state.dead||state.collapsed||!state.hall||bossFight||checkpointPartyBlocked())return false;
  const previous=safeCheckpoint;
