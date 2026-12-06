@@ -960,6 +960,30 @@ test('one-tap backpack organization preserves inventory, equipment and separate 
  expect(await saved()).toEqual(before);
 });
 
+test('organize sorts all backpack pockets before pagination and preserves item identity',async({page})=>{
+ const names=Array.from({length:15},(_,i)=>'Supply '+String(i+1).padStart(2,'0'));
+ const inventory=names.slice().reverse().map((name,i)=>({id:'test-supply-'+i,name,qty:i+1,desc:'Inventory fixture '+name}));
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory,equipment:{},tradeInventory:[]}});
+ const original=(await readRunEndingSave(page)).state.inventory;
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="general"]').tap();
+ const visible=()=>page.locator('.bag-slot[data-slot] span'),next=page.getByRole('button',{name:'Next pocket'}),prev=page.getByRole('button',{name:'Previous pocket'}),organize=page.getByRole('button',{name:'Organize A–Z'});
+ await expect(visible()).toHaveText(names.slice().reverse().slice(0,12));await next.tap();
+ await expect(visible()).toHaveText(names.slice().reverse().slice(12));await expect(next).toBeDisabled();
+ await organize.tap();await expect(visible()).toHaveText(names.slice(0,12));await expect(prev).toBeDisabled();
+ await expect(page.locator('.bag-nav [role="status"]')).toHaveText('Pocket 1 / 2 · 15 stacks');
+ await next.tap();await expect(visible()).toHaveText(names.slice(12));await expect(next).toBeDisabled();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Supply 15'}).tap();
+ await expect(page.locator('#inspectScreen')).toBeVisible();
+ await expect(page.locator('#inspectTitle')).toHaveText('Supply 15');
+ await expect(page.locator('#inspectText')).toHaveText('Inventory fixture Supply 15');
+ await page.locator('#inspectBack').tap();await expect(page.locator('#inspectScreen')).toBeHidden();await expect(visible()).toHaveText(names.slice(12));
+ expect((await readRunEndingSave(page)).state.inventory).toEqual(original);
+ await page.reload({waitUntil:'domcontentloaded'});await page.locator('#packBtn').tap();
+ await expect(organize).toHaveAttribute('aria-pressed','true');await expect(visible()).toHaveText(names.slice(0,12));
+ await next.tap();await organize.tap();await expect(visible()).toHaveText(names.slice().reverse().slice(0,12));
+ expect((await readRunEndingSave(page)).state.inventory).toEqual(original);
+});
+
 for (const weapon of [
  {id: 'dock-knife-1', name: 'Dock knife', look: 'knife', moves: ['stab', 'cut'], otherMoves: ['quickshot', 'aimedshot']},
  {id: 'practice-bow-1', name: 'Practice bow', look: 'bow', moves: ['quickshot', 'aimedshot'], otherMoves: ['stab', 'cut']}
@@ -1524,6 +1548,20 @@ for (const variant of [0, 1]) {
   await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  });
 }
+
+test('new sanctuary twin-aisle layout survives reload and retains exit access',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:6,y:5,returnX:7,returnY:9,wing:'lounge'},sanctuaries:[room]}});
+ const hall=async()=> (await readRunEndingSave(page)).state.hall;
+ await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+ await page.keyboard.press('ArrowLeft');await page.waitForTimeout(450);expect(await hall()).toMatchObject({x:6,y:5});
+ await page.keyboard.press('ArrowRight');await page.waitForTimeout(450);expect(await hall()).toMatchObject({x:6,y:5});
+ await page.reload({waitUntil:'domcontentloaded'});await expect.poll(hall).toMatchObject({x:6,y:5});
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].interiorLayout).toBe(6);
+ for(const y of [6,7]){await page.keyboard.press('ArrowDown');await expect.poll(hall).toMatchObject({x:6,y})}
+ await page.keyboard.press('ArrowDown');await expect.poll(async()=> (await hall()).wing).toBeNull();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+});
 
 test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
  await startRunEndingFixture(page, {
