@@ -1525,6 +1525,20 @@ for (const variant of [0, 1]) {
  });
 }
 
+test('new sanctuary twin-aisle layout survives reload and retains exit access',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:6,y:5,returnX:7,returnY:9,wing:'lounge'},sanctuaries:[room]}});
+ const hall=async()=> (await readRunEndingSave(page)).state.hall;
+ await expect(page.locator('#roomName')).toHaveText('Broadcast lounge');
+ await page.keyboard.press('ArrowLeft');await page.waitForTimeout(450);expect(await hall()).toMatchObject({x:6,y:5});
+ await page.keyboard.press('ArrowRight');await page.waitForTimeout(450);expect(await hall()).toMatchObject({x:6,y:5});
+ await page.reload({waitUntil:'domcontentloaded'});await expect.poll(hall).toMatchObject({x:6,y:5});
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].interiorLayout).toBe(6);
+ for(const y of [6,7]){await page.keyboard.press('ArrowDown');await expect.poll(hall).toMatchObject({x:6,y})}
+ await page.keyboard.press('ArrowDown');await expect.poll(async()=> (await hall()).wing).toBeNull();
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+});
+
 test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
