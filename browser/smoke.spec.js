@@ -793,6 +793,34 @@ test('regular combat resolves a punch, reloads the turn and retreats from a stro
  await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
 });
 
+test('host combat resumes when a waiting ally walks out of range',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Party wait sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.evaluate(()=>{
+  window.DCKNet={...window.DCKNet,inRoom:true,isHost:true,recovering:false,sendWorld(){},sendState(){}};
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'players',players:{ally:{name:'Waiting ally',floor:2,x:5,y:5,hp:100}}}}));
+ });
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true});
+ await expect(turn).toContainText('TURN 1');
+ await punch.tap();
+ await expect(page.getByText('Your action is locked. Waiting for nearby crawlers.',{exact:true})).toBeVisible();
+ await expect(punch).toBeDisabled();
+ expect((await readRunEndingSave(page)).entities[0].hp).toBe(150);
+ await page.evaluate(()=>{
+  // Still connected; only the position changes, with no player_left event.
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'player_state',id:'ally',player:{name:'Waiting ally',floor:2,x:13,y:13,hp:100}}}));
+ });
+ await expect(turn).toContainText('TURN 2');
+ await expect(punch).toBeEnabled();
+ const after=await readRunEndingSave(page);
+ expect(after.entities[0].hp).toBeLessThan(150);
+ await expect(page.getByText('Your action is locked. Waiting for nearby crawlers.',{exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ expect((await readRunEndingSave(page)).encounter).toBeNull();
+});
+
 test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
