@@ -212,6 +212,41 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const firstExit=(await readRunEndingSave(page)).state;
+ expect(firstExit.hall).toBeNull();
+ // Simulate a second host descent while the guest is still holding the
+ // joystick. The old contact must not move the crawler in the new sanctuary.
+ const nextHold=await page.evaluate(()=>({fromFloor:2,endsAt:Date.now()+90_000}));
+ await page.locator('#joystick').evaluate((el,hold)=>{
+  const rect=el.getBoundingClientRect();
+  const touch={identifier:87,target:el,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height*.85};
+  const start=new Event('touchstart',{bubbles:true,cancelable:true});
+  Object.defineProperties(start,{touches:{value:[touch]},changedTouches:{value:[touch]}});
+  el.dispatchEvent(start);
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{
+   floor:3,layoutVersion:4,collapse:900,recapHold:hold,enemies:[]
+  }}}));
+ },nextHold);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#objective')).toContainText('FLOOR 03 SAFE ROOM');
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
+ const secondArrival=(await readRunEndingSave(page)).state;
+ expect(secondArrival.hall).toMatchObject({index:0,x:6,y:7});
+ expect(secondArrival.recapHold).toEqual(nextHold);
+ await page.evaluate(endsAt=>{
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },nextHold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ const joy=await page.locator('#joystick').boundingBox();
+ expect(joy).not.toBeNull();
+ await page.touchscreen.tap(joy.x+joy.width/2,joy.y+joy.height*.85);
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 03');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.hall).toBeNull();
+ const exited=await readRunEndingSave(page);
+ expect(exited.state).toMatchObject({floor:3,x:secondArrival.hall.returnX,y:secondArrival.hall.returnY});
+ expect(exited.state.recapHold).toBeUndefined();
+ expect(exited.tiles[exited.state.y][exited.state.x]).toBe(1);
 });
 
 test('native touch joystick moves and resets after release',async({page})=>{

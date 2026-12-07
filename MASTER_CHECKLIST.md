@@ -74,7 +74,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
 - [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
-- [ ] 04.09 🟠 Testing required — Regression: crawler must not become stuck after descending. Clear stale movement/camera/input/dialogue locks, place at a legal landing, and resume joystick/interact after required induction; test multiple floor transitions, reload and guest/host descent.
+- [ ] 04.09 🟠 Testing required — Regression: crawler must not become stuck after descending. Clear stale movement/camera/input/dialogue locks, place at a legal landing, and resume joystick/interact after required induction; test multiple floor transitions, reload and guest/host descent. 0.49.7 candidate resets held movement, interpolation, camera and attack cooldown at floor generation. Extended browser regression covers consecutive guest descents, a held joystick across the second transition and fresh touch exit after recap. Exact-head CI, physical iPhone and hosted acceptance pending.
 
 ## 05. Combat mechanics
 
