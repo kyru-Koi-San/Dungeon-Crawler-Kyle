@@ -4411,7 +4411,7 @@ async function animateTurn(action){
   animatingTurn=true;
   const wait=ms=>battleFrames(ms,null,()=>bossFight===battle);
   try{
-    $('[data-boss]').forEach(button=>button.disabled=true);
+    $$('[data-boss]').forEach(button=>button.disabled=true);
     try{
     const melee=(!!physical&&!['quickshot','aimedshot'].includes(action))||['attack','brace','rend','lunge','bloodknight','avenger','executioner','aegis','commander','bastion'].includes(action);stage.dataset.move=melee?'attack':action;
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
