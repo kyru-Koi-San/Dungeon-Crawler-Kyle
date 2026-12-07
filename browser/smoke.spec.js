@@ -793,6 +793,51 @@ test('regular combat resolves a punch, reloads the turn and retreats from a stro
  await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
 });
 
+test('combat commands recover from failed audio and animation frames without duplicate turns',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Presentation fault sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true}),guard=page.getByRole('button',{name:'Guard',exact:true});
+ await expect(turn).toContainText('TURN 1');
+ await page.evaluate(()=>{
+  const original=window.dungeonActionEffect;
+  window.dungeonActionEffect=function(...args){window.dungeonActionEffect=original;window.dckAudioFault=true;throw Error('Injected combat audio failure')};
+ });
+ await punch.tap();
+ await expect(turn).toContainText('TURN 2');
+ const afterPunch=await readRunEndingSave(page);
+ expect(afterPunch.entities[0].hp).toBeLessThan(150);
+ expect(await page.evaluate(()=>window.dckAudioFault)).toBe(true);
+ await expect(guard).toBeEnabled();
+ await page.evaluate(()=>{
+  const original=CanvasRenderingContext2D.prototype.clearRect;
+  let frames=0;
+  CanvasRenderingContext2D.prototype.clearRect=function(...args){
+   if(this.canvas.width===240&&this.canvas.height===120&&this.canvas.getAttribute('aria-hidden')==='true'&&++frames===2){
+    CanvasRenderingContext2D.prototype.clearRect=original;
+    window.dckFrameFault=true;throw Error('Injected asynchronous combat frame failure');
+   }
+   return original.apply(this,args);
+  };
+ });
+ await guard.tap();
+ await expect(turn).toContainText('TURN 3');
+ expect(await page.evaluate(()=>window.dckFrameFault)).toBe(true);
+ const afterGuard=await readRunEndingSave(page);
+ expect(afterGuard.entities[0].hp).toBe(afterPunch.entities[0].hp);
+ await expect(punch).toBeEnabled();
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ const escaped=await readRunEndingSave(page);
+ expect(escaped.encounter).toBeNull();
+ expect(escaped.entities[0].alive).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.duel')).toBeHidden();
+ const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);
+ await expect(coords).not.toHaveText(position);
+});
+
 test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();

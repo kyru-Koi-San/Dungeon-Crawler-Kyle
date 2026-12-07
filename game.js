@@ -4330,13 +4330,15 @@ function encounterScreen(spellMenu=false){
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
 }
 function battleFrames(duration,paint,valid){
-  return new Promise(resolve=>{
+  return new Promise((resolve,reject)=>{
     let elapsed=0,last=performance.now();
     function frame(now){
-      if(!valid())return resolve();
-      if(pauseStarted===null&&!window.DCKNet?.recovering){elapsed+=Math.min(64,now-last);paint?.(Math.min(1,elapsed/duration))}
-      last=now;
-      if(elapsed>=duration)resolve();else requestAnimationFrame(frame);
+      try{
+        if(!valid())return resolve();
+        if(pauseStarted===null&&!window.DCKNet?.recovering){elapsed+=Math.min(64,now-last);paint?.(Math.min(1,elapsed/duration))}
+        last=now;
+        if(elapsed>=duration)resolve();else requestAnimationFrame(frame);
+      }catch(error){reject(error)}
     }
     frame(last);
   });
@@ -4410,6 +4412,7 @@ async function animateTurn(action){
   const wait=ms=>battleFrames(ms,null,()=>bossFight===battle);
   try{
     $$('[data-boss]').forEach(button=>button.disabled=true);
+    try{
     const melee=(!!physical&&!['quickshot','aimedshot'].includes(action))||['attack','brace','rend','lunge','bloodknight','avenger','executioner','aegis','commander','bastion'].includes(action);stage.dataset.move=melee?'attack':action;
     // Actual damage is reported by the resolved combat log, not a raw pre-armor estimate.
     stage.querySelector('.impact').textContent=damage>0?'✦':'';
@@ -4426,6 +4429,11 @@ async function animateTurn(action){
     await animateCrawlerAssists(stage,battle,action,damage);const helper=readyPet();
     if(helper&&damage<battle.e.hp){const portrait=stage.querySelector('.duel-companion');const impact=stage.querySelector('.impact');if(impact)impact.textContent='ALLY ASSIST';if(portrait?.animate&&!ambientMotion.matches)portrait.animate([{transform:'translate(0,0)'},{transform:'translate('+Math.round(stage.clientWidth*.48)+'px,-18px) scale(1.15)',offset:.5},{transform:'translate(0,0)'}],{duration:360});await wait(360)}
     if(bossFight!==battle)return;
+    }catch(error){
+      // Audio, canvas and animation are cosmetic. A failed effect must not
+      // strand the disabled command fan or cause a second turn to be applied.
+      console.warn('Combat presentation skipped:',error);
+    }
     // Counterattack feedback is displayed only after the resolved turn.
     if(bossFight!==battle)return;
     const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;animatingTurn=false;bossTurn(physical?'attack':action,strike,action);presentResolvedTurn(enemy,beforeEnemy,beforeHp,physical?'attack':action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
