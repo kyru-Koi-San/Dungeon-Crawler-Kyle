@@ -137,12 +137,26 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
 
  const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
  const readFloor = async () => (await readState()).floor;
+ await expect(page.locator('.pad-interact small')).toHaveText('Sealed');
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
 
  const descend = page.getByRole('button', {name: 'Interact: Descend'});
  await expect(descend).toBeVisible({timeout: 15000});
+ await expect(page.locator('.pad-interact small')).toHaveText('Descend');
+ // Native dialogs must consume field input, even if a queued button click or
+ // a keyboard event arrives during the transition to the dialog.
+ await page.locator('#soundBtn').click();
+ await expect(page.locator('#audioPanel')).toBeVisible();
+ await page.evaluate(() => {
+  document.querySelector('.pad-interact').click();
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+ });
+ expect(await readFloor()).toBe(1);
+ await expect(page.locator('#audioPanel')).toBeVisible();
+ await page.locator('#audioPanel').getByRole('button',{name:'Done'}).click();
+ await expect(page.locator('#audioPanel')).toBeHidden();
  await descend.click();
  await expect.poll(readFloor, {timeout: 30000}).toBe(2);
  const arrival=await readState();
@@ -1468,6 +1482,7 @@ test('sanctuary locker clothing changes redraw the portrait and survive reload',
  });
  const portrait = () => page.locator('#portrait').evaluate(canvas => canvas.toDataURL());
  const openLockerWardrobe = async () => {
+  await expect(page.locator('.pad-interact small')).toHaveText('Interact');
   await page.getByRole('button', {name: 'Interact: Locker', exact: true}).tap();
   await expect(page.getByRole('heading', {name: 'Safe-room locker'})).toBeVisible();
   await page.getByRole('button', {name: 'Change clothing', exact: true}).tap();

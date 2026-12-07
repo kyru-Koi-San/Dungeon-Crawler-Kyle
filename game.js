@@ -2262,8 +2262,23 @@ function interactionTarget(){
   if(door)return {kind:'door',label:'Enter guild',door};
   if(window.DCKNet?.inRoom&&state.chapter==='mine'&&!sanctuaryAt(state.x,state.y)&&entities.some(e=>e.type==='enemy'&&e.alive&&!e.passiveGrub&&(!e.boss||!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15&&crawlerLineClear(e.x,e.y)))return {kind:'combat',label:'Engage'};
 }
+function fieldActionBlocked(){return !state||state.dead||bossFight||modalOpen()||activeLoot||remoteLoot||pauseStarted!==null||window.DCKNet?.recovering||document.body.classList.contains('status-open')||!!document.querySelector('dialog[open]')}
+function interactionButtonLabel(target){
+ if(!target)return 'Interact';
+ if(target.kind==='stairs')return target.label==='Descend'?'Descend':'Sealed';
+ if(target.kind==='door'||target.kind==='cityService')return 'Enter';
+ if(target.kind==='combat')return 'Engage';
+ if(target.kind==='allyRescue')return 'Rescue';
+ if(target.kind==='animal')return 'Meet';
+ if(target.kind==='sign')return 'Read';
+ if(/^talk\b/i.test(target.label))return 'Talk';
+ if(/^listen\b/i.test(target.label))return 'Listen';
+ if(/^(inspect|examine)\b/i.test(target.label))return 'Inspect';
+ if(target.kind==='hall'&&target.label==='Watch TV')return 'Watch';
+ return 'Interact';
+}
 function interact(){
-  if(state.dead||bossFight||modalOpen()||activeLoot||remoteLoot)return;
+  if(fieldActionBlocked())return;
   const target=interactionTarget();
   if(!target){notify('Move beside a person, sign, or doorway.');return}
   if(target.kind==='surfaceEvidence'){surfaceEvidenceMenu(target.site);return}
@@ -7409,6 +7424,7 @@ if(hud&&(state.pendingPartyDrop||encounter)){
 for(const button of $$('[data-action="interact"]')){
 button.classList.toggle('available',!!target&&!state.dead);
 const label=target?.label||'Interact';if(button.title!==label){button.title=label;button.setAttribute('aria-label','Interact: '+label)}
+const short=button.querySelector('small');if(short){const text=interactionButtonLabel(target);if(short.textContent!==text)short.textContent=text}
 }
 document.body.classList.toggle('guild-locked',personalMenusLocked());chapterHUD();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
 const classBonuses={Vanguard:{maxHp:15,armor:2},Arcanist:{maxMp:20},Reaver:{power:4},Ranger:{power:3,maxHp:8},Alchemist:{maxMp:12,spellBonus:3},Sentinel:{armor:4,maxHp:10}};
@@ -7571,7 +7587,7 @@ $('#soundBtn').addEventListener('click',clearMovement);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendSoloSession();else last=0});window.addEventListener('pageshow',()=>{last=0});
 document.addEventListener('keydown',e=>{
 if(e.key==='Escape'&&modalOpen()&&!document.querySelector('dialog[open]')){e.preventDefault();closeModal(true);return}
-if($('#expandedMapDialog')?.open||$('#audioPanel').open||pauseStarted!==null||modalOpen()||document.body.classList.contains('status-open')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
+if(document.querySelector('dialog[open]')||pauseStarted!==null||modalOpen()||document.body.classList.contains('status-open')||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
 if(e.target instanceof Element&&e.target.closest('button')&&[' ','Enter'].includes(e.key))return;
 let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='shift')updatePace();if(k===' '||k==='j')attack();if(k==='e'&&!e.repeat)interact();if(k==='q'&&!e.repeat)jump();if(k==='x'&&!e.repeat)hotUse();if(k==='f')loot();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){const [dx,dy]=movementVector(joyX,joyY,keys,stickPointer!==null);if(dx||dy){if(!state.dead&&!bossFight&&!window.DCKNet?.recovering&&stickPointer===null&&reverseWalkStep(step,dx,dy,performance.now()))state.facing=dx<0?'left':dx>0?'right':dy<0?'up':'down';else move(dx,dy);}}});document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;if(e.key==='Shift')updatePace()});$$('[data-move]').forEach(b=>{let fn=()=>{let d=b.dataset.move;move(d==='left'?-1:d==='right'?1:0,d==='up'?-1:d==='down'?1:0)};b.addEventListener('pointerdown',e=>{e.preventDefault();fn();touchMove=setInterval(fn,150)});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(touchMove)))});$$('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));$$('[data-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.tab)));$('#tabContent').addEventListener('click',e=>{let u=e.target.closest('[data-use]');if(u)inspectOwned(state.inventory.find(i=>i.id===u.dataset.use));let a=e.target.closest('[data-action]');if(a)action(a.dataset.action);if(e.target.id==='netCreate'||e.target.id==='netJoin'){if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'){notify('Descend into the mine to join a party.');return}const endpoint=$('#netEndpoint')?.value.trim(),name=($('#netName')?.value.trim()||'Crawler').slice(0,16);if(!endpoint){notify('Enter your hosted WSS server URL first.');return}localStorage.setItem('dck-net-url',endpoint);localStorage.setItem('dck-net-name',name);const btn=e.target;btn.disabled=true;window.DCKNet.connect(endpoint,name).then(()=>e.target.id==='netCreate'?window.DCKNet.createRoom():window.DCKNet.joinRoom(prompt('Enter your 6-character party code:')||'')).then(()=>{notify('PARTY CONNECTED');openTab('party')}).catch(err=>notify('CO-OP: '+err.message)).finally(()=>{btn.disabled=false})}if(e.target.id==='netResume'){const btn=e.target;btn.disabled=true;window.DCKNet.resumeSavedParty().catch(err=>{notify('CO-OP: '+err.message);btn.disabled=false})}if(e.target.id==='netLeave'){window.DCKNet?.leave();netPlayers={};openTab('party')}});$('#quickItems').addEventListener('click',e=>{let b=e.target.closest('[data-item]');if(b)inspectOwned(state.inventory.find(i=>i.id===b.dataset.item))});$('#saveBtn').onclick=campaignMenu;window.startDungeonAudio({
   context:()=>audio??=new(window.AudioContext||window.webkitAudioContext)(),
@@ -7915,7 +7931,7 @@ function syncLoot(session){
 
 function loot(){if(window.DCKNet?.recovering)return;if(state.hall&&!state.dead&&!activeLoot&&!remoteLoot){hallInteract();return}if(state.dead||activeLoot||remoteLoot)return;if(state.chapter==='create'||state.chapter==='surface'||state.chapter==='descent')return;if(bossFight)return;const nearby=nearbyContainers(state);
 if(nearby.length){if(partyGuest())window.DCKNet.sendIntent('loot');else startLoot(nearby,null);return}
-let sanctuary=sanctuaryAt(state.x,state.y);if(sanctuary){sanctuaryMenu(sanctuary);return}notify('No remains or cache nearby.')}function action(a){if(a==='loot')loot();if(a==='attack')attack();if(a==='interact')interact();if(a==='hot')hotUse();if(a==='jump')jump()}
+let sanctuary=sanctuaryAt(state.x,state.y);if(sanctuary){sanctuaryMenu(sanctuary);return}notify('No remains or cache nearby.')}function action(a){if(fieldActionBlocked())return;if(a==='loot')loot();if(a==='attack')attack();if(a==='interact')interact();if(a==='hot')hotUse();if(a==='jump')jump()}
 let worldClock=0;const remoteCooldown=new Map();
 function partyGuest(){return !!window.DCKNet?.inRoom&&!window.DCKNet.isHost}
 let partyEncounter=null,partySelectedTarget=null;
