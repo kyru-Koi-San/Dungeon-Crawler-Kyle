@@ -5058,7 +5058,7 @@ function revealBoxReward(tier,reward,received){
  showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
  const done=$('#rewardDone');
  const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
- const bag=()=>{bagSection='general';bagPage=0;persistCampaign();render();backpack()};
+ const bag=()=>{bagSection=isCraftingMaterial(reward)?'materials':'general';bagPage=0;persistCampaign();render();backpack()};
  done.onclick=()=>{if(active())bag()};
  $('#inspectReward').onclick=()=>{if(active())inspectItem({...reward,qty:received},'Add to bag',()=>{if(active())bag()},{loot:true})};
  const equip=$('#rewardEquip');if(equip)equip.onclick=()=>{if(active()&&state.equipment?.[reward.slot]!==reward.id){equipItem(reward);bag()}};
@@ -7710,14 +7710,18 @@ function organizedBagEnabled(){
   return bagOrganized;
 }
 const POCKET_SIZE=12;
+// Inventory pockets are views of the same owned stacks. Dual-use consumables
+// remain in General, even when a crafting recipe can consume them.
+const craftingPocketIds=new Set([...craftRecipes.flatMap(recipe=>Object.keys(recipe.cost)).filter(id=>!hotItems.includes(id)),'gem-ruby','gem-sapphire','gem-emerald']);
+function isCraftingMaterial(item){return !!item&&!item.slot&&craftingPocketIds.has(item.id)}
 function backpack(){
   if(personalMenusLocked()){lockHint();return}
   if(state.dead||bossFight||activeLoot||remoteLoot||state.chapter==='create')return;
   normalizeOddAccessories();
   const count=item=>item.qty-(bagSection!=='trade'&&state.equipment?.[item.slot]===item.id?1:0);
   const boxes=bagSection==='boxes';
-  const trading=bagSection==='trade';
-  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const trading=bagSection==='trade',materials=bagSection==='materials';
+  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes&&(boxes||isCraftingMaterial(item)===materials));
   const organized=organizedBagEnabled();
   const items=organized?organizeBag(available):available;
   const pages=Math.max(1,Math.ceil(items.length/POCKET_SIZE));
@@ -7727,7 +7731,7 @@ function backpack(){
   const picture=item=>'<img class="pack-icon" alt="" src="item-art.svg#'+itemArt(item)+'">';
   const slots=entries.map((item,i)=>'<button class="bag-slot rank-'+Math.min(5,item.rank||1)+'" data-slot="'+i+'" title="'+safeAttr(item.name)+'">'+picture(item)+'<span>'+safeAttr(item.name)+'</span><small>×'+count(item)+'</small></button>');
   while(slots.length<POCKET_SIZE)slots.push('<div class="bag-slot empty" aria-hidden="true"></div>');
-  const sections=['general','equipped','boxes','trade','skills'].map(id=>'<button data-bag-section="'+id+'" aria-pressed="'+(bagSection===id)+'">'+(id==='boxes'?'Loot boxes':id==='trade'?'For sale':id)+'</button>').join('');
+  const sections=['general','equipped','materials','boxes','trade','skills'].map(id=>'<button data-bag-section="'+id+'" aria-pressed="'+(bagSection===id)+'">'+(id==='boxes'?'Loot boxes':id==='trade'?'For sale':id==='materials'?'Crafting materials':id)+'</button>').join('');
   const statLine='<div class="bag-stats">'+(conditionText()?'<span>'+conditionText()+'</span>':'')+'<span>HP '+state.hp+'/'+state.maxHp+'</span><span>MP '+state.mp+'/'+state.maxMp+'</span><span>Level '+state.level+'</span><span>Power '+state.power+'</span><span>Armor '+state.armor+'</span><span>Gold '+state.gold+'</span><span>XP '+state.xp+'/'+state.nextXp+'</span><span>Spell bonus '+(state.spellBonus||0)+'</span>'+(state.pet?'<span>'+safeAttr(state.pet.name||animalNames[state.pet.species])+(state.pet.crawler?' · Crawler Lv '+state.pet.level:' · Pet')+'</span>':'')+(state.teaPower?'<span>Tea +'+state.teaPower+' power this floor</span>':'')+'</div>';
   let body;
   if(bagSection==='skills')body=skillsPanel()+(canMend()?'<button class="widebtn" id="bagMend">Mend · 8 MP</button>':'');
@@ -7739,7 +7743,7 @@ function backpack(){
       return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>' +slotLabel+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
     }).join('')+'</div></div>';
   }else{
-    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span role="status" aria-live="polite">Pocket '+(bagPage+1)+' / '+pages+' · '+items.length+' stacks</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
+    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes||materials?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span role="status" aria-live="polite">Pocket '+(bagPage+1)+' / '+pages+' · '+items.length+' stacks</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':materials?'No crafting materials in your backpack.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
   drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=()=>showCreator(backpack);
@@ -7769,13 +7773,13 @@ function backpack(){
       feed('You train your '+button.dataset.up+'.');persistCampaign();render();backpack();
     }});
   }
-  if(bagSection!=='general'&&!boxes&&!trading)return;
+  if(bagSection!=='general'&&!boxes&&!trading&&!materials)return;
   $('#bagOrganize').onclick=()=>{
     bagOrganized=!organized;bagPage=0;
     try{localStorage.setItem(BAG_ORDER_KEY,bagOrganized?'1':'0')}catch{}
     backpack();
   };
-  if(!boxes)$('#bagHot').onclick=()=>chooseHot(backpack);
+  if(!boxes&&!materials)$('#bagHot').onclick=()=>chooseHot(backpack);
   $('#bagPrev').onclick=()=>{bagPage--;backpack()};
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
   $$('[data-slot]').forEach(button=>button.onclick=()=>{

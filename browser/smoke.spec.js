@@ -1015,7 +1015,7 @@ test('inventory assigns and swaps Hot List items without consuming stock and per
   await page.locator('[data-bag-section="general"]').tap();
   await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
  };
- await pack.tap();await select('Metal scrap');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
+ await pack.tap();await page.locator('[data-bag-section="materials"]').tap();await page.locator('.bag-slot[data-slot]').filter({hasText:'Metal scrap'}).tap();await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
  await select('Dock knife');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
  const before=(await read()).inventory;
  await select('Trail ration');await assign.tap();
@@ -1038,6 +1038,36 @@ test('inventory assigns and swaps Hot List items without consuming stock and per
  await page.locator('[data-hot]').filter({hasText:'Torch'}).tap();
  expect((await read()).hotItem).toBe('torch');
  expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(2);
+});
+
+test('crafting materials have a dedicated pocket without changing ownership',async({page})=>{
+ const inventory=[{id:'wire',name:'Copper wire',qty:3},{id:'scrap',name:'Metal scrap',qty:7},{id:'silk-fiber',name:'Silk fiber',qty:2},{id:'gem-ruby',name:'Ruby',qty:1},{id:'tonic',name:'Health potion',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'specimen-fang',name:'Creature fang',qty:1},{id:'box-Bronze',name:'Bronze loot box',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}];
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory,equipment:{}}});
+ const saved=async()=> (await readRunEndingSave(page)).state.inventory;
+ const before=await saved(),slots=page.locator('.bag-slot[data-slot]');
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ for(const name of ['Copper wire','Metal scrap','Silk fiber','Ruby'])await expect(slots.filter({hasText:name})).toHaveCount(0);
+ for(const name of ['Health potion','Trail ration','Creature fang','Dock knife'])await expect(slots.filter({hasText:name})).toBeVisible();
+ await page.locator('[data-bag-section="materials"]').tap();
+ await expect(slots).toHaveCount(4);
+ for(const name of ['Copper wire','Metal scrap','Silk fiber','Ruby'])await expect(slots.filter({hasText:name})).toBeVisible();
+ await expect(page.locator('#bagHot')).toHaveCount(0);
+ if(await page.locator('#bagOrganize').getAttribute('aria-pressed')!=='true')await page.locator('#bagOrganize').tap();
+ expect(await slots.evaluateAll(els=>els.map(el=>el.title))).toEqual(['Copper wire','Metal scrap','Ruby','Silk fiber']);
+ await slots.filter({hasText:'Metal scrap'}).tap();
+ await expect(page.locator('#inspectTitle')).toHaveText('Metal scrap');
+ await page.locator('#inspectBack').tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','materials');
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await expect(slots).toHaveCount(1);
+ expect(await saved()).toEqual(before);
+ await page.locator('#modalClose').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="materials"]').tap();
+ await expect(slots).toHaveCount(4);
+ expect(await saved()).toEqual(before);
 });
 
 test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
