@@ -26,11 +26,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 27
+- ⚪ Pending / not confirmed: 28
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
-- Total tracked requirements: 211
+- Total tracked requirements: 212
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -166,6 +166,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 11.03 🟢 Tested and verified — No return to previous floor after descent
 - [ ] 11.04 🔵 Implemented — verification outstanding — No NPC foreknowledge of later floors
 - [x] 11.05 🟢 Tested and verified — Evacuation gates, death, victory and timer behavior
+- [ ] 11.06 ⚪ Pending / not confirmed — User playtest: make floor collapse countdown obvious and continuously visible on the gameplay screen, including iPhone portrait/landscape and sanctuary exploration. Show a prominent fixed-position HUD timer with large MM:SS digits and explicit FLOOR COLLAPSE label, amber urgency during final five-minute evacuation, red final minute and critical final ten seconds; use text and contrast, not color alone. During destination-floor recap hold display clearly labeled RECAP countdown instead of misleading new-floor collapse; distinguish pre-dungeon/off-air, paused and campaign-complete states. Preserve existing authoritative timer, evacuation and recap rules, warnings and save/co-op behavior; do not create an independent countdown or obscure map, joystick, stats or action buttons. Verify visibility on mobile, synchronization with header, safe room, reload, early descent and urgency boundaries. Prioritize alongside control/HUD improvements.
 
 ## 12. Television recaps and broadcasts
 
@@ -719,3 +720,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — more scattered low-level bosses
 
 - Add 07.11 as a distinct density and variety requirement, including optional early-floor bosses on Floor 1. Preserve existing hidden bosses, roaming chiefs, boss-star scope and six mandatory guardians. Current hidden boss selection is limited to one eligible scenery site per floor and only activates from Floor 2 in solo play; broaden with fair placement and co-op support. Suggested 2–4 early-floor optional bosses is a provisional tuning target, not a fixed user-specified count. Documentation only; no implementation or verification promotion.
+
+### User follow-up — prominent on-screen floor collapse timer
+
+- Add 11.06 HUD countdown visibility, final-five-minute/final-minute/critical-ten-second urgency and distinct recap-hold label. Existing collapse and evacuation rules unchanged. Documentation only; implementation separately tracked.
