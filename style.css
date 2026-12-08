@@ -304,6 +304,22 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
 
+.bar.hunger{background:#392d20}.bar.hunger i{background:linear-gradient(90deg,#956126,#e2ae65)}.hunger-stat{color:#f2d29e}.field-hud .hunger-stat.low-hunger{color:#ffac91;border-color:#b95b49}.low-hunger .bar.hunger i{background:#d66a4c}@media(max-width:1100px) and (max-height:540px){.field-hud .hunger-stat{padding:2px 5px;margin-bottom:2px}.field-hud .hunger-stat .bar{height:5px;margin-top:2px}}
+
+/* Persistent collapse display, derived from the campaign clock; no overlay on field controls. */
+.top-actions>#collapseClock{display:flex;flex-direction:column;justify-content:center;align-items:center;flex:none;min-width:116px;min-height:44px;padding:4px 7px;gap:2px;background:#111c25;border:1px solid #63828e;border-radius:4px;color:#eaf1f4;letter-spacing:0;line-height:1}
+.collapse-label{font-size:9px;font-weight:800;white-space:nowrap}.collapse-label:empty{display:none}
+.collapse-value{font:bold 24px/1 ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+#collapseClock[data-phase="evacuation"],#collapseClock[data-phase="recap"]{color:#ffda91;background:#352710;border-color:#db9a32}
+#collapseClock[data-phase="danger"],#collapseClock[data-phase="critical"]{color:#fff0ed;background:#4a1019;border-color:#ff746e}
+#collapseClock[data-phase="critical"]{box-shadow:inset 0 0 0 1px #ff746e}
+#collapseClock[data-phase="critical"] .collapse-label::after{content:" !"}
+#collapseClock[data-paused="true"] .collapse-label::after{content:" · PAUSED"}
+#collapseClock[data-phase="off"] .collapse-value{font-size:16px}
+@media(max-width:700px){.topbar{gap:6px;padding:0 7px}.top-actions{gap:4px}.top-actions>#collapseClock{min-width:106px;padding:3px 4px}.collapse-value{font-size:22px}.collapse-label{font-size:8px}.brand{min-width:0;gap:4px}.brand b{font-size:12px;letter-spacing:.3px}.brand small{letter-spacing:0}.brandmark{font-size:17px}.top-actions>#floorTag{padding:4px;letter-spacing:0}.top-actions .iconbtn{width:30px;flex:none}}
+@media(max-width:420px){.brand small,.brandmark{display:none}.brand b{display:block;max-width:88px;font-size:11px;line-height:1.1}}
+@media(max-width:1100px) and (max-height:540px){.topbar{height:40px}.top-actions>#collapseClock{flex-direction:row;min-height:32px;min-width:0;gap:8px}.collapse-value{font-size:22px}}
+
 /* Six inventory pockets: preserve readable touch targets on narrow screens. */
 .bag-sections{flex-wrap:wrap}.bag-sections button{flex:1 1 14%;min-width:0}@media(max-width:700px){.bag-sections button{flex:1 1 29%}}
 

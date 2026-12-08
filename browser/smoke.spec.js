@@ -189,7 +189,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   Date.now=()=>realNow()+offset;
  },arrival.recapHold.endsAt);
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
- await expect(page.locator('#collapseClock')).toHaveText(/^COLLAPSE /);
+ await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE /);
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
  await expect.poll(async () => (await readState()).hall).toBeNull();
@@ -815,6 +815,21 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
+ test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:remaining,retreatGrace:120,inventory:[],equipment:{}}});
+  const clock=page.locator('#collapseClock');
+  await expect(clock).toHaveAttribute('data-phase',phase);
+  await expect(clock).toHaveText(/^FLOOR COLLAPSE [0-9]{2}:[0-9]{2}$/);
+  const box=await clock.boundingBox(),joy=await page.locator('#joystick').boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(page.viewportSize().width+1);
+  expect(box.y+box.height).toBeLessThan(joy.y);
+  expect(await clock.locator('.collapse-value').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(22);
+ });
+}
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
@@ -1092,6 +1107,28 @@ test('inventory quantity picker confirms partial and all moves without moving eq
  await page.reload({waitUntil:'domcontentloaded'});
  expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(4);
  expect((await read()).tradeInventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
+});
+
+test('hunger meter follows stamina and rations replenish fullness at maximum health',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hunger:40,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hotItem:'food'}});
+ const meter=page.getByRole('meter',{name:'Hunger fullness'}),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(meter).toHaveAttribute('aria-valuenow','40');
+ expect(await page.locator('.stamina-stat').evaluate(el=>el.nextElementSibling.classList.contains('hunger-stat'))).toBe(true);
+ await page.locator('[data-action="hot"]').tap();
+ await expect(meter).toHaveAttribute('aria-valuenow','65');
+ expect((await read()).hp).toBe(100);
+ expect((await read()).inventory.find(i=>i.id==='food').qty).toBe(1);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(meter).toHaveAttribute('aria-valuenow','65');
+ await page.locator('[data-action="hot"]').tap();
+ await expect(meter).toHaveAttribute('aria-valuenow','90');
+ expect((await read()).inventory.find(i=>i.id==='food').qty).toBe(0);
+});
+test('legacy hunger saves start full and active play drains slowly',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hunger:null,inventory:[],equipment:{}}});
+ const meter=page.getByRole('meter',{name:'Hunger fullness'});
+ await expect(meter).toHaveAttribute('aria-valuenow','100');
+ await expect(page.locator('.hunger-stat')).toBeVisible();
 });
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
