@@ -303,3 +303,8 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
+
+/* Explicit native-appearance reset keeps Back buttons black on iPhone WebKit. */
+.modal-close,#inspectBack{appearance:none;-webkit-appearance:none;background:#000;color:#fff;border:1px solid #786543;min-width:44px;min-height:44px}
+.modal-close:active,#inspectBack:active{background:#181818;color:#fff}
+.modal-close:focus-visible,#inspectBack:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}

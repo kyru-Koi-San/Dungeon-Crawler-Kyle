@@ -968,12 +968,16 @@ for (const landscape of [false,true]) {
   await page.locator('#packBtn').tap();
   await expect(arrow).toHaveAccessibleName('Back');
   await expect(arrow.locator('svg path')).toBeVisible();
+  await expect(arrow).toHaveCSS('background-color','rgb(0, 0, 0)');
+  await expect(arrow).toHaveCSS('color','rgb(255, 255, 255)');
   const hitBox=await arrow.boundingBox();
   expect(hitBox.width).toBeGreaterThanOrEqual(44);
   expect(hitBox.height).toBeGreaterThanOrEqual(44);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
+  await expect(inspect.getByRole('button',{name:'Back'})).toHaveCSS('background-color','rgb(0, 0, 0)');
+  await expect(inspect.getByRole('button',{name:'Back'})).toHaveCSS('color','rgb(255, 255, 255)');
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
   await expect(page.locator('.bag-layout')).toBeVisible();
