@@ -137,12 +137,26 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
 
  const readState = () => page.evaluate(() => JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
  const readFloor = async () => (await readState()).floor;
+ await expect(page.locator('.pad-interact small')).toHaveText('Sealed');
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
 
  const descend = page.getByRole('button', {name: 'Interact: Descend'});
  await expect(descend).toBeVisible({timeout: 15000});
+ await expect(page.locator('.pad-interact small')).toHaveText('Descend');
+ // Native dialogs must consume field input, even if a queued button click or
+ // a keyboard event arrives during the transition to the dialog.
+ await page.locator('#soundBtn').click();
+ await expect(page.locator('#audioPanel')).toBeVisible();
+ await page.evaluate(() => {
+  document.querySelector('.pad-interact').click();
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+ });
+ expect(await readFloor()).toBe(1);
+ await expect(page.locator('#audioPanel')).toBeVisible();
+ await page.locator('#audioPanel').getByRole('button',{name:'Done'}).click();
+ await expect(page.locator('#audioPanel')).toBeHidden();
  await descend.click();
  await expect.poll(readFloor, {timeout: 30000}).toBe(2);
  const arrival=await readState();
@@ -212,6 +226,41 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const firstExit=(await readRunEndingSave(page)).state;
+ expect(firstExit.hall).toBeNull();
+ // Simulate a second host descent while the guest is still holding the
+ // joystick. The old contact must not move the crawler in the new sanctuary.
+ const nextHold=await page.evaluate(()=>({fromFloor:2,endsAt:Date.now()+90_000}));
+ await page.locator('#joystick').evaluate((el,hold)=>{
+  const rect=el.getBoundingClientRect();
+  const touch={identifier:87,target:el,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height*.85};
+  const start=new Event('touchstart',{bubbles:true,cancelable:true});
+  Object.defineProperties(start,{touches:{value:[touch]},changedTouches:{value:[touch]}});
+  el.dispatchEvent(start);
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'world',world:{
+   floor:3,layoutVersion:4,collapse:900,recapHold:hold,enemies:[]
+  }}}));
+ },nextHold);
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#objective')).toContainText('FLOOR 03 SAFE ROOM');
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
+ const secondArrival=(await readRunEndingSave(page)).state;
+ expect(secondArrival.hall).toMatchObject({index:0,x:6,y:7});
+ expect(secondArrival.recapHold).toEqual(nextHold);
+ await page.evaluate(endsAt=>{
+  const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+  Date.now=()=>realNow()+offset;
+ },nextHold.endsAt);
+ await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+ const joy=await page.locator('#joystick').boundingBox();
+ expect(joy).not.toBeNull();
+ await page.touchscreen.tap(joy.x+joy.width/2,joy.y+joy.height*.85);
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 03');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.hall).toBeNull();
+ const exited=await readRunEndingSave(page);
+ expect(exited.state).toMatchObject({floor:3,x:secondArrival.hall.returnX,y:secondArrival.hall.returnY});
+ expect(exited.state.recapHold).toBeUndefined();
+ expect(exited.tiles[exited.state.y][exited.state.x]).toBe(1);
 });
 
 test('native touch joystick moves and resets after release',async({page})=>{
@@ -791,6 +840,79 @@ test('regular combat resolves a punch, reloads the turn and retreats from a stro
  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('.duel')).toBeHidden();
  const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
  await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
+});
+
+test('combat commands recover from failed audio and animation frames without duplicate turns',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Presentation fault sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true}),guard=page.getByRole('button',{name:'Guard',exact:true});
+ await expect(turn).toContainText('TURN 1');
+ await page.evaluate(()=>{
+  const original=window.dungeonActionEffect;
+  window.dungeonActionEffect=function(...args){window.dungeonActionEffect=original;window.dckAudioFault=true;throw Error('Injected combat audio failure')};
+ });
+ await punch.tap();
+ await expect(turn).toContainText('TURN 2');
+ const afterPunch=await readRunEndingSave(page);
+ expect(afterPunch.entities[0].hp).toBeLessThan(150);
+ expect(await page.evaluate(()=>window.dckAudioFault)).toBe(true);
+ await expect(guard).toBeEnabled();
+ await page.evaluate(()=>{
+  const original=CanvasRenderingContext2D.prototype.clearRect;
+  let frames=0;
+  CanvasRenderingContext2D.prototype.clearRect=function(...args){
+   if(this.canvas.width===240&&this.canvas.height===120&&this.canvas.getAttribute('aria-hidden')==='true'&&++frames===2){
+    CanvasRenderingContext2D.prototype.clearRect=original;
+    window.dckFrameFault=true;throw Error('Injected asynchronous combat frame failure');
+   }
+   return original.apply(this,args);
+  };
+ });
+ await guard.tap();
+ await expect(turn).toContainText('TURN 3');
+ expect(await page.evaluate(()=>window.dckFrameFault)).toBe(true);
+ const afterGuard=await readRunEndingSave(page);
+ expect(afterGuard.entities[0].hp).toBe(afterPunch.entities[0].hp);
+ await expect(punch).toBeEnabled();
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ const escaped=await readRunEndingSave(page);
+ expect(escaped.encounter).toBeNull();
+ expect(escaped.entities[0].alive).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.duel')).toBeHidden();
+ const coords=page.locator('#coords'),position=await coords.innerText(),joy=await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);
+ await expect(coords).not.toHaveText(position);
+});
+
+test('host combat resumes when a waiting ally walks out of range',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Party wait sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.evaluate(()=>{
+  window.DCKNet={...window.DCKNet,inRoom:true,isHost:true,recovering:false,sendWorld(){},sendState(){}};
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'players',players:{ally:{name:'Waiting ally',floor:2,x:5,y:5,hp:100}}}}));
+ });
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),punch=page.getByRole('button',{name:'Punch',exact:true});
+ await expect(turn).toContainText('TURN 1');
+ await punch.tap();
+ await expect(page.getByText('Your action is locked. Waiting for nearby crawlers.',{exact:true})).toBeVisible();
+ await expect(punch).toBeDisabled();
+ expect((await readRunEndingSave(page)).entities[0].hp).toBe(150);
+ await page.evaluate(()=>{
+  // Still connected; only the position changes, with no player_left event.
+  window.dispatchEvent(new CustomEvent('dcknet',{detail:{type:'player_state',id:'ally',player:{name:'Waiting ally',floor:2,x:13,y:13,hp:100}}}));
+ });
+ await expect(turn).toContainText('TURN 2');
+ await expect(punch).toBeEnabled();
+ const after=await readRunEndingSave(page);
+ expect(after.entities[0].hp).toBeLessThan(150);
+ await expect(page.getByText('Your action is locked. Waiting for nearby crawlers.',{exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ expect((await readRunEndingSave(page)).encounter).toBeNull();
 });
 
 test('pre-collapse phone survey applies bounded stats once and resumes after reload',async({page})=>{
@@ -1468,6 +1590,7 @@ test('sanctuary locker clothing changes redraw the portrait and survive reload',
  });
  const portrait = () => page.locator('#portrait').evaluate(canvas => canvas.toDataURL());
  const openLockerWardrobe = async () => {
+  await expect(page.locator('.pad-interact small')).toHaveText('Interact');
   await page.getByRole('button', {name: 'Interact: Locker', exact: true}).tap();
   await expect(page.getByRole('heading', {name: 'Safe-room locker'})).toBeVisible();
   await page.getByRole('button', {name: 'Change clothing', exact: true}).tap();
