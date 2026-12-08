@@ -5052,7 +5052,7 @@ function promptStackTransfer(item,source,label,commit,{cap=Infinity,immediateSin
   const confirm=$('#inspectAction');const valid=()=>Number.isSafeInteger(Number(input.value))&&Number(input.value)>=1&&Number(input.value)<=available();
   function refresh(){confirm.disabled=!valid()}
   input.oninput=refresh;
-  controls.append(field,all,cancel);confirm.before(controls);refresh();
+  controls.className='transfer-quantity';controls.append(field,all,cancel);confirm.parentElement.before(controls);refresh();
   confirm.onclick=()=>{if(!screen.open||!valid())return;const qty=Number(input.value);$('#inspectBack').click();confirm.disabled=false;apply(qty)};
 }
 function moveStack(from,to,item,qty){
