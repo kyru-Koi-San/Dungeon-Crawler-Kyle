@@ -1007,6 +1007,25 @@ for (const landscape of [false,true]) {
  });
 }
 
+test('foundation rank upgrades remain distinct from character level and persist after reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,level:4,skillPoints:2,foundationRanks:null,foundationRanksLegacy:false,power:20,armor:8,hp:100,maxHp:140,inventory:[],equipment:{}}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const open=async()=>{await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();const foundation=page.locator('[data-path="Foundations"]');if(!await foundation.evaluate(el=>el.open))await foundation.locator('summary').tap();return foundation};
+ let foundation=await open();
+ await expect(foundation).toContainText('Legacy training bonuses are preserved');
+ await expect(foundation).toContainText('Weapon mastery · Tracked rank 0');
+ await foundation.locator('[data-up="power"]').tap();
+ await expect(foundation).toContainText('Weapon mastery · Tracked rank 1');
+ await expect(page.locator('.skill-root')).toContainText('1 SP available');
+ await foundation.locator('[data-up="armor"]').tap();
+ await expect(foundation).toContainText('Iron constitution · Tracked rank 1');
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ await expect(foundation.locator('[data-up="power"]')).toBeDisabled();
+ const check=async()=>{const p=await read();expect(p.level).toBe(4);expect(p.skillPoints).toBe(0);expect(p.foundationRanks).toEqual({power:1,armor:1});expect(p.power).toBe(22);expect(p.armor).toBe(9);expect(p.maxHp).toBe(155)};
+ await check();await page.locator('#modalClose').tap();await page.reload({waitUntil:'domcontentloaded'});await check();
+ foundation=await open();await expect(foundation).toContainText('Weapon mastery · Tracked rank 1');await expect(foundation).toContainText('Iron constitution · Tracked rank 1');
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;

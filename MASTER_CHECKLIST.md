@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 30
+- 🟡 In development: 30
+- ⚪ Pending / not confirmed: 29
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
@@ -207,7 +207,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
 - [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
 - [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately.
-- [ ] 15.07 ⚪ Pending / not confirmed — Make each upgrade visibly increase the corresponding skill rank/level, including basic stat training, racial and class branches, and learned attack skills. Show current rank, next rank benefit, point cost, prerequisites and maximum rank before spending; update immediately after a successful upgrade and persist through reload/floor changes. Migrate existing trained ranks and stats without duplicating bonuses or silently resetting progress. Distinguish character level, purchased skill rank and earned attack mastery. Verify spent/unspent points and save/co-op consistency.
+- [ ] 15.07 🟡 In development — Make each upgrade visibly increase the corresponding skill rank/level, including basic stat training, racial and class branches, and learned attack skills. Show current rank, next rank benefit, point cost, prerequisites and maximum rank before spending; update immediately after a successful upgrade and persist through reload/floor changes. Migrate existing trained ranks and stats without duplicating bonuses or silently resetting progress. Distinguish character level, purchased skill rank and earned attack mastery. Verify spent/unspent points and save/co-op consistency.
 - [ ] 15.08 ⚪ Pending / not confirmed — Use-based attack mastery: crawlers gain proficiency specifically in attacks they successfully use (e.g., punch, kick, stomp, weapon-specific attacks and spells), independently of general character XP and spendable skill points. Display each attack's mastery level and progress to next level; improve that attack's strength or effectiveness as proficiency rises. Track individual move identifiers, not generic combat wins, and preserve proficiency when equipment changes. Proposed balance: credit resolved meaningful attacks once, no XP for blocked/invalid commands or animation replays, bounded gradual bonuses and safeguards against farming trivial targets or repeated network messages. Persist per crawler across floors, saves and reconnect; verify solo/host/guest authoritative resolution, distinct attacks, mastery rank-ups, class restrictions and conditional gear effects. Exact XP curve and bonus values to be tuned.
 
 ## 16. Weapons, armor and enchantments
@@ -732,3 +732,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — dungeon operating corporation
 
 - Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
+
+### 15.07 — visible purchased skill rank first candidate
+
+- Foundation ranks now record each purchased power/constitution upgrade; existing uncapped training and bonuses unchanged. Historical foundation purchase counts were never stored, so legacy saves explicitly label tracked ranks since migration without guessing or reapplying stats. Existing class/racial ranks show next rank costs and capped status. Unit and mobile spending/reload tests added. Learned attack ranks and earned mastery remain separate future work, as do broader co-op and hardware acceptance. No verification promotion.

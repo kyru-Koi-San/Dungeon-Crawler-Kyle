@@ -1895,7 +1895,7 @@ function chapterHUD(){
 }
 
 const worldEntrances=['Seattle, USA','Nairobi, Kenya','Accra, Ghana','Mexico City, Mexico','Tokyo, Japan','São Paulo, Brazil','Manila, Philippines','Cairo, Egypt','Berlin, Germany','Mumbai, India','Auckland, New Zealand','Toronto, Canada'];
-function fresh(){return {floor:1,origin:'Seattle, USA',x:15,y:9,hp:100,maxHp:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,coinsFound:0,facing:'down'};}
+function fresh(){return {floor:1,origin:'Seattle, USA',x:15,y:9,hp:100,maxHp:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,foundationRanks:{power:0,armor:0},foundationRanksLegacy:false,coinsFound:0,facing:'down'};}
 function rng(seed){let x=seed>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}}
 const sceneryArt=new Image();sceneryArt.src='scenery.png';
 const sights=[
@@ -5344,7 +5344,7 @@ localStorage.setItem(key,JSON.stringify(snapshot));
 function persistCampaign(){try{writeCampaign();flushPartyRounds()}catch{}}
 function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>227||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>334||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
 function readCampaign(raw){try{const data=JSON.parse(raw);return validCampaign(data)?data:null}catch{return null}}
-function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;safeCheckpoint=checkpointEligible(o.safeCheckpoint,state)?o.safeCheckpoint:null;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
+function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;normalizeFoundationRanks(state);safeCheckpoint=checkpointEligible(o.safeCheckpoint,state)?o.safeCheckpoint:null;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
 if(state.floor<4){
  if(state.character)state.character.race='Human';
  if(state.specialization)removeClass();
@@ -7673,6 +7673,24 @@ function trainRace(index){
  state[stat]=(state[stat]||0)+amount;if(stat==='maxHp')state.hp+=amount;if(stat==='maxMp')state.mp+=amount;
  openPaths.add('Racial abilities');persistCampaign();render();backpack();
 }
+// Previous saves stored the stat bonuses but not the foundation purchases.
+function normalizeFoundationRanks(s){
+ const valid=s.foundationRanks&&['power','armor'].every(k=>Number.isSafeInteger(s.foundationRanks[k])&&s.foundationRanks[k]>=0);
+ if(!valid){s.foundationRanks={power:0,armor:0};s.foundationRanksLegacy=true}
+ return s.foundationRanks;
+}
+function trainFoundation(s,key){
+ if(!['power','armor'].includes(key)||s.guildTrained!==true||s.dead||!Number.isSafeInteger(s.skillPoints)||s.skillPoints<1)return false;
+ const ranks=normalizeFoundationRanks(s);
+ if(ranks[key]>=Number.MAX_SAFE_INTEGER)return false;
+ s.skillPoints--;ranks[key]++;
+ if(key==='power')s.power+=2;else{s.maxHp+=15;s.armor++}
+ return true;
+}
+function foundationRankLabel(s,key){
+ const rank=normalizeFoundationRanks(s)[key];
+ return s.foundationRanksLegacy?'Tracked rank '+rank:'Rank '+rank;
+}
 const openPaths=new Set(['Foundations']);
 function skillsPanel(){
   const points=state.skillPoints;
@@ -7680,13 +7698,13 @@ function skillsPanel(){
   const limb=(name,info,nodes)=>'<details class="skill-limb" data-path="'+name+'" '+(openPaths.has(name)?'open':'')+'><summary>'+name+'<small>'+info+'</small></summary><div class="skill-stem">'+nodes+'</div></details>';
   const cost=(attr,disabled=false)=>'<button class="smallbtn" '+attr+' '+(!points||disabled?'disabled':'')+'>Train · 1 SP</button>';
   let html='<div class="skill-tree"><div class="skill-root">Skill tree <b>'+points+' SP available</b></div>';
-  html+=limb('Foundations','All crawlers',node('Weapon mastery','+2 power',cost('data-up="power"'))+node('Iron constitution','+15 maximum health · +1 armor',cost('data-up="armor"')));
+  html+=limb('Foundations','All crawlers · No rank cap', (state.foundationRanksLegacy?'<p class="muted">Legacy training bonuses are preserved. Earlier foundation ranks were not recorded; tracked ranks count new training only.</p>':'')+node('Weapon mastery · '+foundationRankLabel(state,'power'),'Next rank: +2 power · 1 SP',cost('data-up="power"'))+node('Iron constitution · '+foundationRankLabel(state,'armor'),'Next rank: +15 maximum health · +1 armor · 1 SP',cost('data-up="armor"')));
   for(const [name,path] of Object.entries(skillPaths)){
     const active=state.specialization===name,locked=state.floor<4;
     let nodes=node(name,path.bonus,active?'':locked||state.identityLocked?'':'<button class="smallbtn" data-class="'+name+'">Choose class</button>');
     for(const [i,[skill,effect]] of path.nodes.entries()){
       const rank=active?(state.branches?.[skill]||0):0,requires=i&&(!active||(state.branches?.[path.nodes[0][0]]||0)<2);
-      nodes+=node(skill+' · '+rank+'/3',effect+' per rank'+(requires?' · Requires '+path.nodes[0][0]+' 2/3':''),rank===3?'':cost('data-branch="'+skill+'"',!active||locked||requires));
+      nodes+=node(skill+' · '+rank+'/3',(rank===3?'Maximum rank reached · '+effect+' per rank':'Next rank: '+effect+' · 1 SP')+(requires?' · Requires '+path.nodes[0][0]+' 2/3':''),rank===3?'':cost('data-branch="'+skill+'"',!active||locked||requires));
     }
     html+=limb(name,locked?'Unlocks on Floor 4':active?'Active class':'Class path',nodes);
   }
@@ -7696,7 +7714,7 @@ function skillsPanel(){
     html+=limb('Advanced subclass','Floor 8 · Both class skills rank 2 · 2 SP',options.map(([name,stat,bonus],i)=>node(name,'+'+bonus+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat),state.subclass?(state.subclass===name?'Selected':'Locked'):'<button class="smallbtn" data-subclass="'+i+'" '+(!available||points<2?'disabled':'')+'>Choose · 2 SP</button>')).join(''));
   }
   const race=state.character?.race,path=racialPaths[race],ranks=state.racialRanks||[0,0];
-  if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3','+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+' per rank'+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
+  if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3',(ranks[i]>=3?'Maximum rank reached · ':'Next rank: ')+'+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+(ranks[i]>=3?' per rank':' · 1 SP')+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
   return html+spellLoadoutPanel()+'</div>';
 }
 let bagSection='general', bagOrganized=null;
@@ -7764,9 +7782,9 @@ function backpack(){
     };
     if($('#bagMend'))$('#bagMend').onclick=()=>{if(mend()){persistCampaign();render();backpack()}else notify('Mend requires injury and 8 mana.')};
     $$('[data-up]').forEach(button=>{button.disabled=state.skillPoints<1;button.onclick=()=>{
-      if(state.skillPoints<1)return;
-      state.skillPoints--;if(button.dataset.up==='power')state.power+=2;else{state.maxHp+=15;state.armor++}
-      feed('You train your '+button.dataset.up+'.');persistCampaign();render();backpack();
+      const key=button.dataset.up;if(!trainFoundation(state,key))return;
+      const name=key==='power'?'Weapon mastery':'Iron constitution';
+      feed(name+' upgraded · '+foundationRankLabel(state,key)+'.');persistCampaign();render();backpack();notify(name+' · '+foundationRankLabel(state,key));
     }});
   }
   if(bagSection!=='general'&&!boxes&&!trading)return;
