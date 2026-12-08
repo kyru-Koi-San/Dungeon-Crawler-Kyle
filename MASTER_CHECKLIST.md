@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.8 development, expanded campaign backlog)
 - 🔵 Implemented — verification outstanding: 94
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 49
+- 🟡 In development: 30
+- ⚪ Pending / not confirmed: 48
 - 🟠 Testing required: 42
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
@@ -166,7 +166,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 - [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
 - [ ] 10.09 🟠 Testing required — Increase safe-room access on newly generated floors by adding entrances in gaps between existing refuges. Keep existing floors, the first guild, protection, and entry/return behavior unchanged. Verify on a physical iPhone and in hosted co-op. 0.49.2 integrated and deployed; combined tests and post-merge tests passed, physical and hosted acceptance pending.
-- [ ] 10.10 ⚪ Pending / not confirmed — User playtest feedback: rearrange whole sanctuary interiors, including entry hall and room/service placement, so refuges have distinct recognizable layouts rather than repeating a common floor plan with recolored furniture. Use deterministic seeded layouts, keep entrances/exits accessible, preserve resident schedules and existing saves/co-op geometry. Extend 10.03; verify visual and walkable differences across multiple new safe rooms on the same floor and across floors.
+- [ ] 10.10 🟡 In development — User playtest feedback: rearrange whole sanctuary interiors, including entry hall and room/service placement, so refuges have distinct recognizable layouts rather than repeating a common floor plan with recolored furniture. Use deterministic seeded layouts, keep entrances/exits accessible, preserve resident schedules and existing saves/co-op geometry. Extend 10.03; verify visual and walkable differences across multiple new safe rooms on the same floor and across floors. First focused candidate: three deterministic side-wing arrangements for new secondary sanctuaries, plus legacy arrangement for existing/first rooms. Collision, arch labels, transitions and minimap share fixed physical slots; synchronized host layout selection. Main service locations and lounge unchanged. Full floor-plan geometry, relocated services and continuous-room layouts remain open; exact-head browser and hosted tests pending.
 - [ ] 10.11 ⚪ Pending / not confirmed — Add bare-bones safe-room archetypes with only food and a bathroom, no default guild master, wardrobe, beds, crafting, merchants, or full lounge services. Keep full-service guild sanctuaries available, including mandatory induction/identity and recap-arrival locations; all refuge types retain attack protection and legal exits. Preserve access to required services and safe checkpoints; validate map/service labeling, solo/co-op reload and layouts.
 - [ ] 10.12 🟠 Testing required — User sanctuary redesign follow-up: all interior rooms within each safe room must be open and freely accessible from the common area, without locked doors, room unlock quests, or unnecessary separate-screen transitions. Design continuous walkable connections and clear doorways/open arches; preserve bathroom, food, wardrobe and other services appropriate to each refuge archetype. Place each available TV in a prominent unobstructed common area with an accessible interaction tile, visible map marker and readable prompt; full-service and recap-arrival sanctuaries must have a TV. Minimal food/bathroom refuges from 10.11 remain minimal unless user later requests universal TVs; clearly label nearest broadcast refuge and preserve timely recap access. Verify all generated layouts and legacy safe rooms, connected room paths, NPC/furniture clearance, entry/exit, protection, iPhone touch and co-op geometry.
 
@@ -786,3 +786,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Early-floor danger and sanctuary accessibility integration — December 8, 2026
 - Stack passing independent PRs #92 and #93 on progression candidate `c2267c2`. Preserve existing healing, mastery, hunger, skill HUD, inventory and recap behavior. Add optional named early-floor minibosses, open arches and accessible central TV; retain their regression coverage. All 246 IDs retained, no verified promotions. Continuous sanctuary floor plans, minimal refuges, actual hardware, hosted co-op, balance and combined CI remain outstanding. No deployment.
+
+### Secondary sanctuary wing arrangements — December 8, 2026
+- First 10.10 implementation: four stable arrangements (three new secondary variants plus legacy/primary), existing entry/exit, TV, Rowan and safety unchanged. Persist `hallLayout`; host sends bounded layout variants. Permanent unit and browser round-trip tests added. No verified promotion, full continuous layout or minimal-refuge implementation.
