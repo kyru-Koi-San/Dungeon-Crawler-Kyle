@@ -26,8 +26,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 30
-- 🟠 Testing required: 29
+- ⚪ Pending / not confirmed: 29
+- 🟠 Testing required: 30
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
 - Total tracked requirements: 214
@@ -219,7 +219,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 - [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 - [ ] 16.07 🔵 Implemented — verification outstanding — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Check legacy save migration, loot, sale, storage, co-op and mobile UI.
-- [ ] 16.08 ⚪ Pending / not confirmed — Remove guaranteed or immediate Toe Ring of Brutality and Unremarkable Button awards from new-run/tutorial/early reward paths; obtain them via randomized eligible loot drops instead. Preserve unusual-item frequency, item effects and existing owned/equipped accessories; no forced acquisition or retroactive removal. Verify seeded drop eligibility, fresh-run inventory, reward-box/body/chest behavior and save/co-op persistence. Drop rates and earliest eligible floor to be balanced, not fixed by user.
+- [ ] 16.08 🟠 Testing required — Remove guaranteed or immediate Toe Ring of Brutality and Unremarkable Button awards from new-run/tutorial/early reward paths; obtain them via randomized eligible loot drops instead. Preserve unusual-item frequency, item effects and existing owned/equipped accessories; no forced acquisition or retroactive removal. Verify seeded drop eligibility, fresh-run inventory, reward-box/body/chest behavior and save/co-op persistence. Drop rates and earliest eligible floor to be balanced, not fixed by user.
 
 ## 17. Inventory, looting and equipment management
 
@@ -732,3 +732,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — dungeon operating corporation
 
 - Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
+
+### 16.08 — randomized accessories regression candidate
+
+- Existing source grants odd accessories via probabilistic reward-box rolls, not a dedicated guaranteed tutorial grant. Add real surface/Rowan induction checks before descent, after induction and reload; add deterministic ordinary reward roll proving a box does not force an unowned odd accessory. Existing odd-roll and equipped legacy accessory tests retained. No runtime change; exact-head CI, broader loot-path audit and physical acceptance pending.
