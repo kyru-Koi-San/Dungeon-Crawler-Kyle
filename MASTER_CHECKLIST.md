@@ -26,11 +26,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 19
+- ⚪ Pending / not confirmed: 22
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
-- Total tracked requirements: 203
+- Total tracked requirements: 206
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -191,6 +191,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 14.04 🟡 In development — Betrayal and relationship consequences
 - [ ] 14.05 🟠 Testing required — No future-floor knowledge or early equipment
 - [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory Retain rat-like guild master Rowan and his failed Floor 13 backstory.
+- [ ] 14.07 ⚪ Pending / not confirmed — Introduce an original race of humanoid fish people wearing tailored business suits as recurring non-hostile audience and faction representatives. Suggested working name: Finfolk Bureau (not final). Distinct fish heads, fins/gills, suits, animated walking/arrival and expressive portraits; professional, slick, bureaucratic personalities contrasting with Rowan. Have representatives physically arrive in a suitable full-service safe room after initial guild induction and before the crawler is expected to use the audience terminal or faction contracts. Prompt a nearby optional interactive tutorial, persist introduction and allow later review; defer until a suitable refuge if necessary. Avoid cluttering minimal food/bathroom refuges, blocking TV/doors, premature services, future-floor spoilers or repeated pop-ins after reload. Preserve previously requested initially empty safe rooms and Rowan's tutorial; NPC species only, playable race not requested. Coordinate with 21.10 and 22.06, open sanctuary redesign and guest/host access.
 
 ## 15. Race, class and skill progression
 
@@ -265,6 +266,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 21.07 🔵 Implemented — verification outstanding — Bold full-screen achievement interruptions: descriptive broadcast, visible associated loot-box reward, pause solo gameplay until Skip, handle queued awards without duplicate rewards or stuck pause. Existing award dialog and queue verified by source; mobile visual and co-op behavior open.
 - [ ] 21.08 🟠 Testing required — Make the Underfloor announcer less frequent and repetitive. Optional spoken chatter (including routine achievements) must not interrupt a line, must be at least 60 seconds apart, and must skip recently spoken lines. Preserve dialogue, boss and collapse alerts, captions, and the voice toggle. Verify in mobile browsers and listen on a physical iPhone. Originally labeled 21.07 in PR #46; that ID is reserved for full-screen achievement awards. Retain both requirements. 0.49.2 integrated and deployed; combined tests and post-merge tests passed, physical listening pending.
 - [ ] 21.09 ⚪ Pending / not confirmed — Recap AI editorial tone: fictional game-show system portrays humanity as pathetic, fragile, helpless creatures supposedly needing rescue; condescending propaganda, cruelly amused commentary and dramatic irony contrasted with human ingenuity, bravery, survival and unexpected victories. Write original robotic announcer lines and episode narration keyed to fight, death, discovery and survival clips; present the AI's self-serving claim as in-universe antagonist perspective, not objective narrator truth. Preserve 21.08 anti-repetition and ordinary chatter limits; scripted recap narration may follow scene timing without talking over itself or priority alerts. Retain captions, mute, voice controls and accessible playback.
+- [ ] 21.10 ⚪ Pending / not confirmed — Audience terminal onboarding with suited fish-person broadcast representative: explain followers, logged highlights, fan-voted medical parcels when available, safe-room television versus terminal, and optional open-channel sponsor contract. Explain the actual risk (broadcasting position makes patrols detect crawler from farther away until defeating a roaming miniboss), Gold loot box reward, cancel and paid states before any commitment. Guide crawler to the existing Audience terminal, allow hands-on menu review, decline and replay lesson, never auto-enroll, grant unearned rewards or change campaign balance. Persist completion per crawler; test new and existing saves, optional walkthrough, phone UI, physical interaction, recap access and co-op authority.
 
 ## 22. Cities, merchants, factions and economy
 
@@ -273,6 +275,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 22.03 🔵 Implemented — verification outstanding — Faction reputation, quests and unique rewards
 - [ ] 22.04 🟡 In development — Faction territories and betrayal events
 - [ ] 22.05 🟠 Testing required — Economy, trade and reward balance
+- [ ] 22.06 ⚪ Pending / not confirmed — Faction Contract tutorial with suited fish-person contract representative: explain existing Sound Salvage, Night Shift and Lantern Pact, reputation, eligibility, floor-specific objectives (kills/rescue, relay/signal, discoveries/survey), progress, rewards, rival standing and consequences of choices. Distinguish faction contracts from audience sponsor broadcast contracts. Guide crawler to actual faction board and show how to inspect, accept/decline where supported, track and claim without auto-enrollment, duplicate rewards or bypassed prerequisites. Teach only currently available content, explain unavailable contracts, persist and allow replay. Existing saves missing tutorial flags should get an appropriate introduction; verify solo, guest/host authority, contract state and safe-room return.
 
 ## 23. User interface, controls and audio
 
@@ -699,3 +702,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — epic video recaps and open sanctuary interiors
 
 - Add 12.06 cinematic multi-clip recap, 21.09 antagonistic AI portrayal of humanity as helpless and in need of rescue, and 10.12 open connected sanctuary rooms with accessible TV placement. Retain broadcast timing, skip/replay, early descent hold, full-service and minimal refuge requirements. Treat minimal refuges as food/bathroom only unless clarified; guarantee TV access at full-service and recap-arrival sanctuaries. Proposed implementation: include 10.12 in safe-room redesign and develop 12.06/21.09 together as cinematic broadcast update. Documentation only; no runtime change or status promotion.
+
+### User follow-up — suited fish-person tutorial representatives
+
+- Add 14.07 original suited fish-person NPC species, 21.10 Audience terminal onboarding, and 22.06 Faction Contract onboarding. Current Rowan dialogue exposes both systems but does not provide this dedicated guided introduction. Proposed two representatives in a full-service safe room following initial induction; keep optional lessons replayable and preserve initial empty-refuge pacing, minimal refuge rules and existing contracts. Suggested name is provisional, not a playable race request. Documentation only; no runtime changes or verification promotion.
