@@ -26,11 +26,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 28
+- ⚪ Pending / not confirmed: 30
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
-- Total tracked requirements: 212
+- Total tracked requirements: 214
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -168,6 +168,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 11.05 🟢 Tested and verified — Evacuation gates, death, victory and timer behavior
 - [ ] 11.06 ⚪ Pending / not confirmed — User playtest: make floor collapse countdown obvious and continuously visible on the gameplay screen, including iPhone portrait/landscape and sanctuary exploration. Show a prominent fixed-position HUD timer with large MM:SS digits and explicit FLOOR COLLAPSE label, amber urgency during final five-minute evacuation, red final minute and critical final ten seconds; use text and contrast, not color alone. During destination-floor recap hold display clearly labeled RECAP countdown instead of misleading new-floor collapse; distinguish pre-dungeon/off-air, paused and campaign-complete states. Preserve existing authoritative timer, evacuation and recap rules, warnings and save/co-op behavior; do not create an independent countdown or obscure map, joystick, stats or action buttons. Verify visibility on mobile, synchronization with header, safe room, reload, early descent and urgency boundaries. Prioritize alongside control/HUD improvements.
 
+- [ ] 11.07 ⚪ Pending / not confirmed — Dynamic corporate dungeon rule changes: the company operating the dungeon may announce and introduce new rules or alter existing conditions as crawlers progress, including during a floor. Suggested examples: temporary reward modifiers, optional challenges, altered hazards or enemy behavior. Make changes feel like deliberate game-show management decisions, not unexplained bugs. Show the effective rule, scope, timing and current active rules through announcements and accessible rule history; distinguish permanent changes from temporary events. Proposed guardrails: preserve one-way descent, required guardian progression, guaranteed sanctuary protection and viable evacuation routes; never silently invalidate earned rewards or create impossible objectives. Apply rules authoritatively and consistently to all relevant solo/party crawlers, save/reload/reconnect without duplicate triggers, and test mid-floor activation, expiry, accessibility, balance and synchronization. No specific rule schedule or balance values have been approved. Coordinate with 13.06, 14.07, 21.09 and recap presentation.
+
 ## 12. Television recaps and broadcasts
 
 - [x] 12.01 🟢 Tested and verified — Physical safe-room television
@@ -185,6 +187,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 13.04 🟡 In development — Story continuity, global entrances and lore
 - [ ] 13.05 🟠 Testing required — Campaign balancing and full narrative playthrough
 
+- [ ] 13.06 ⚪ Pending / not confirmed — Establish an original in-universe corporation as the operator of the dungeon and its game-show broadcasts. The suited humanoid fish people are employees/representatives of this company, which establishes dungeon rules and changes them as the crawl progresses. Reveal its authority through official introductions, announcements, contracts, corporate communications and recurring representatives; distinguish company management, the broadcast AI, independent factions and ordinary crawlers. Integrate with 14.07, 11.07, 21.09–21.10 and 22.06 without assuming the factions themselves are company-owned. Company name, executive hierarchy, motives and exact narrative arc remain open creative decisions. Preserve original IP and avoid future-floor spoilers.
+
 ## 14. NPC dialogue and personalities
 
 - [ ] 14.01 🔵 Implemented — verification outstanding — Interactive attention-grabbing dialogue for NPCs and bosses NPCs move naturally and offer varied/random contextual lines; dialogue is interactive, including bosses.
@@ -193,7 +197,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 14.04 🟡 In development — Betrayal and relationship consequences
 - [ ] 14.05 🟠 Testing required — No future-floor knowledge or early equipment
 - [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory Retain rat-like guild master Rowan and his failed Floor 13 backstory.
-- [ ] 14.07 ⚪ Pending / not confirmed — Introduce an original race of humanoid fish people wearing tailored business suits as recurring non-hostile audience and faction representatives. Suggested working name: Finfolk Bureau (not final). Distinct fish heads, fins/gills, suits, animated walking/arrival and expressive portraits; professional, slick, bureaucratic personalities contrasting with Rowan. Have representatives physically arrive in a suitable full-service safe room after initial guild induction and before the crawler is expected to use the audience terminal or faction contracts. Prompt a nearby optional interactive tutorial, persist introduction and allow later review; defer until a suitable refuge if necessary. Avoid cluttering minimal food/bathroom refuges, blocking TV/doors, premature services, future-floor spoilers or repeated pop-ins after reload. Preserve previously requested initially empty safe rooms and Rowan's tutorial; NPC species only, playable race not requested. Coordinate with 21.10 and 22.06, open sanctuary redesign and guest/host access.
+- [ ] 14.07 ⚪ Pending / not confirmed — Introduce an original race of humanoid fish people wearing tailored business suits as recurring non-hostile audience and faction representatives. The fish people work for the corporation that operates the dungeon, establishes its rules and changes them during the crawl (13.06, 11.07). Suggested working name: Finfolk Bureau (not final). Distinct fish heads, fins/gills, suits, animated walking/arrival and expressive portraits; professional, slick, bureaucratic personalities contrasting with Rowan. Have representatives physically arrive in a suitable full-service safe room after initial guild induction and before the crawler is expected to use the audience terminal or faction contracts. Prompt a nearby optional interactive tutorial, persist introduction and allow later review; defer until a suitable refuge if necessary. Avoid cluttering minimal food/bathroom refuges, blocking TV/doors, premature services, future-floor spoilers or repeated pop-ins after reload. Preserve previously requested initially empty safe rooms and Rowan's tutorial; NPC species only, playable race not requested. Coordinate with 21.10 and 22.06, open sanctuary redesign and guest/host access.
 
 ## 15. Race, class and skill progression
 
@@ -724,3 +728,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — prominent on-screen floor collapse timer
 
 - Add 11.06 HUD countdown visibility, final-five-minute/final-minute/critical-ten-second urgency and distinct recap-hold label. Existing collapse and evacuation rules unchanged. Documentation only; implementation separately tracked.
+
+### User follow-up — dungeon operating corporation
+
+- Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
