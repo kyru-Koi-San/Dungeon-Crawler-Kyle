@@ -7205,6 +7205,22 @@ function explorationCamera(x,y,width,height,zoom,tileSize,chapter){
  return {camX,camY,scaleX,scaleY,width:width/scaleX,height:height/scaleY};
 }
 function paintDepthQueue(queue){queue.sort((a,b)=>a.y-b.y||a.order-b.order);for(const entry of queue)entry.paint()}
+// Contact shadows are ground-plane pixels, not additional scenery or collision.
+const sceneryShadowFootprints=Object.freeze([
+ [5,23,23,7],[7,22,21,8],[4,24,25,6],
+ [4,23,25,7],[5,24,23,6],[3,23,27,7],
+ [4,22,25,8],[6,23,22,7],[5,22,24,8]
+].map(p=>Object.freeze(p)));
+function paintSceneryContactShadow(g,x,y,art){
+ const p=Number.isInteger(art)?sceneryShadowFootprints[art]:null;
+ if(!p)return false;
+ const [left,top,w,h]=p,px=x*32,py=y*32;
+ // Stepped pixel edges and a darker contact core; all pixels remain in this tile.
+ g.fillStyle='#080b1240';g.fillRect(px+left,py+top+1,w,h-2);
+ g.fillStyle='#080b1270';g.fillRect(px+left+2,py+top,w-4,h);
+ g.fillStyle='#080b12a0';g.fillRect(px+left+4,py+top+1,w-8,h-3);
+ return true;
+}
 function wallCapProfile(kind){
  if(['water','lock','channel'].includes(kind))return ['#172c33','#3c6266','#86aaa5','rib'];
  if(['rail','circuit','copper','furnace','platform'].includes(kind))return ['#20252a','#55575c','#a99c7d','bolt'];
@@ -7279,6 +7295,8 @@ const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight
 const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
+ // Paint all ground shadows before the sorted actors and furniture so no shadow covers a crawler.
+ if(state.chapter==='mine')paintSceneryContactShadow(ctx,p.x,p.y,p.art);
  enqueue(p.y+.84,()=>{ctx.drawImage(sceneryArt,p.art*32,0,32,32,p.x*TILE,p.y*TILE,TILE,TILE);
  if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}})
 }
