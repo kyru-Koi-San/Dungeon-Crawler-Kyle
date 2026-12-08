@@ -1986,6 +1986,28 @@ test('central sanctuary television is usable without entering a separate lounge'
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
 });
 
+test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},visitedGuild:true,refugeKind:'basic'};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+ await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
+ await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
+ await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await page.locator('#wingService').tap();
+ expect((await read()).hp).toBe(70);
+ expect((await read()).sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+ await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
+ await expect(page.locator('#wingService')).toBeDisabled();
+ await page.locator('#wingBack').tap();
+ for(let x=4;x<=9;x++){await page.keyboard.press('ArrowRight');await expect.poll(async()=> (await read()).hall.x).toBe(x)}
+ await page.getByRole('button',{name:'Interact: Wash up'}).tap();
+ await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
+ await page.locator('#wingBack').tap();
+});
+
 test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:1,hallLayout:1};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:1,y:6,returnX:7,returnY:9},sanctuaries:[room]}});
