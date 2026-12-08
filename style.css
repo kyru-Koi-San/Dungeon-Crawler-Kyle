@@ -303,3 +303,5 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
+
+.field-hud .minor-heal-button{pointer-events:auto;min-height:44px;width:100%;text-align:left;border-color:#679977;color:#bdebd0;font-weight:700}.field-hud .minor-heal-button[hidden]{display:none}.minor-heal-button:disabled{opacity:.65}.minor-heal-button:focus-visible{outline:2px solid #c7f5d7;outline-offset:-2px}

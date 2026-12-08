@@ -1007,6 +1007,19 @@ for (const landscape of [false,true]) {
  });
 }
 
+test('universal minor heal restores only minor injuries and retains cooldown on reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hp:70,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,poison:true,sick:true,fracture:true},inventory:[],equipment:{}}});
+ const heal=page.locator('#minorHealField'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(heal).toBeEnabled();await heal.tap();
+ await expect(heal).toBeDisabled();await expect(heal).toHaveText(/^Minor heal · [0-9]:[0-9]{2}$/);
+ const after=await read();expect(after.hp).toBe(80);expect(after.mp).toBe(0);expect(after.wounds).toEqual({poison:true,sick:true,fracture:true});
+ expect(after.minorHealUntil-Date.now()).toBeGreaterThan(170000);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(heal).toBeDisabled();
+ expect((await read()).minorHealUntil).toBe(after.minorHealUntil);
+ expect((await read()).hp).toBe(80);
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
