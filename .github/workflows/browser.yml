@@ -7,20 +7,61 @@ permissions:
   contents: read
 jobs:
   browser:
+    name: Smoke (${{ matrix.engine }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            project: iPhone WebKit
+          - engine: chromium
+            project: Android Chromium
+    env:
+      PW_PROJECT: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts @playwright/test
-      - run: npx playwright install --with-deps webkit chromium
-      - run: |
-          python3 -m http.server 8000 --bind 127.0.0.1 &
-          # Stop early on startup/binding errors instead of timing out the full suite.
-          npx playwright test browser/smoke.spec.js --workers=1 --grep 'startup, creator, movement and save menu' || exit 1
-          npx playwright test browser/smoke.spec.js --workers=1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Startup and complete smoke suite
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/dck-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          npx playwright test browser/smoke.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line --grep 'startup, creator, movement and save menu'
+          npx playwright test browser/smoke.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-test-results-${{ matrix.engine }}
+          path: |
+            test-results/
+            /tmp/dck-http.log
+  migration:
+    name: Upgrade (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            project: iPhone WebKit
+          - engine: chromium
+            project: Android Chromium
+    env:
+      PW_PROJECT: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts @playwright/test
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Verify upgrades from 0.49.6 and 0.49.7
         run: |
           previous=$(mktemp -d)
@@ -30,10 +71,10 @@ jobs:
             mkdir "$previous/$version"
             git fetch --no-tags --depth=1 origin "$sha"
             git archive FETCH_HEAD | tar -x -C "$previous/$version"
-            DCK_PREVIOUS_VERSION="$version" DCK_PREVIOUS_ROOT="$previous/$version" npx playwright test browser/upgrade-0489.spec.js --workers=1 || exit 1
+            DCK_PREVIOUS_VERSION="$version" DCK_PREVIOUS_ROOT="$previous/$version" npx playwright test browser/upgrade-0489.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line || exit 1
           done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-results
+          name: migration-test-results-${{ matrix.engine }}
           path: test-results/
