@@ -1007,6 +1007,30 @@ for (const landscape of [false,true]) {
  });
 }
 
+test('inventory compares selected gear directly and skips comparisons for consumables',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
+ inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},
+ {id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,mods:{power:2},qty:1},
+ {id:'rail-hammer-2',name:'Rail hammer',slot:'weapon',rank:2,mods:{power:6,armor:-2},qty:1}],
+ equipment:{weapon:'dock-knife-1'}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[title="Rail hammer"]').tap();
+ const inspect=page.locator('#inspectScreen'),compare=inspect.locator('#itemCompare');
+ const table=compare.getByRole('table',{name:'Equipped versus selected item'});
+ await expect(table).toBeVisible();
+ await expect(table).toContainText('Dock knife · Rank 1');
+ await expect(table).toContainText('Rail hammer · Rank 2');
+ await expect(table).toContainText('+4');
+ await expect(table.locator('img')).toHaveCount(2);
+ await expect(compare.locator('select')).toHaveCount(0);
+ await inspect.getByRole('button',{name:'Back'}).tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await expect(inspect).toBeVisible();
+ await expect(compare).toBeEmpty();
+ await inspect.getByRole('button',{name:'Back'}).tap();
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('dock-knife-1');
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
