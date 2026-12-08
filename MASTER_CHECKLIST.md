@@ -23,14 +23,14 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.7 development, reconciled backlog)
+## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 5
+- ⚪ Pending / not confirmed: 12
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
-- Total tracked requirements: 189
+- Total tracked requirements: 196
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -152,6 +152,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
 - [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
 - [ ] 10.09 🟠 Testing required — Increase safe-room access on newly generated floors by adding entrances in gaps between existing refuges. Keep existing floors, the first guild, protection, and entry/return behavior unchanged. Verify on a physical iPhone and in hosted co-op. 0.49.2 integrated and deployed; combined tests and post-merge tests passed, physical and hosted acceptance pending.
+- [ ] 10.10 ⚪ Pending / not confirmed — User playtest feedback: rearrange whole sanctuary interiors, including entry hall and room/service placement, so refuges have distinct recognizable layouts rather than repeating a common floor plan with recolored furniture. Use deterministic seeded layouts, keep entrances/exits accessible, preserve resident schedules and existing saves/co-op geometry. Extend 10.03; verify visual and walkable differences across multiple new safe rooms on the same floor and across floors.
+- [ ] 10.11 ⚪ Pending / not confirmed — Add bare-bones safe-room archetypes with only food and a bathroom, no default guild master, wardrobe, beds, crafting, merchants, or full lounge services. Keep full-service guild sanctuaries available, including mandatory induction/identity and recap-arrival locations; all refuge types retain attack protection and legal exits. Preserve access to required services and safe checkpoints; validate map/service labeling, solo/co-op reload and layouts.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -204,6 +206,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 - [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 - [ ] 16.07 🔵 Implemented — verification outstanding — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Check legacy save migration, loot, sale, storage, co-op and mobile UI.
+- [ ] 16.08 ⚪ Pending / not confirmed — Remove guaranteed or immediate Toe Ring of Brutality and Unremarkable Button awards from new-run/tutorial/early reward paths; obtain them via randomized eligible loot drops instead. Preserve unusual-item frequency, item effects and existing owned/equipped accessories; no forced acquisition or retroactive removal. Verify seeded drop eligibility, fresh-run inventory, reward-box/body/chest behavior and save/co-op persistence. Drop rates and earliest eligible floor to be balanced, not fixed by user.
 
 ## 17. Inventory, looting and equipment management
 
@@ -218,6 +221,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate.
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
+- [ ] 17.12 ⚪ Pending / not confirmed — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence.
+- [ ] 17.13 ⚪ Pending / not confirmed — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
+- [ ] 17.14 ⚪ Pending / not confirmed — Add a dedicated Crafting materials inventory pocket for materials, components and creature resources eligible for recipes; keep equipment, consumables, boxes and for-sale pockets separate. Categorize by existing recipe/material metadata, preserve ownership and quantities, allow sorting/pagination, and ensure crafting, dismantling, loot acquisition and existing saves/co-op work across pockets without duplicating items.
 
 ## 18. Crafting and resource gathering
 
@@ -274,6 +280,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly. 0.49.2 back arrow deployed in #51; PR #52 clears status-origin input lock and stale loot callbacks; Node passed, previous browser 98/100 with two ambiguous selector failures, corrected head 493c146 awaiting exact-head mobile results. Corrected #52 passed push and PR Node/mobile; #56 combined 102/102 mobile and 99/99 Node 22, Node 24 successful; deployed 0.49.3. Physical acceptance outstanding.
 - [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
 - [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets. 0.49.7 development: mobile Interact now shows short contextual action text while preserving the full accessible label; shared field-action dispatch rejects modal, status, paused, dead, encounter and recovery states. Browser regression extends sealed/unsealed stair and native audio-dialog coverage. CI, physical touch and remaining target coverage pending.
+- [ ] 23.10 ⚪ Pending / not confirmed — Change the visible menu Back arrow control from a white background to black (or near-black matching game UI) with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
 
 ## 24. Private multiplayer and save management
 
@@ -669,3 +676,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### 0.49.7 combined reliability candidate — December 7, 2026
 
 - Integrate #64 (all four workflows passed), #65 (Node push/PR passed; mobile pending), corrected #66 (`12127f0`, earlier Node failure caused by single-element selector; exact corrected head CI pending), and #67 (Node push/PR passed; mobile pending). Combined candidate is a draft, not cleared for release. All constituent exact-head and combined workflows must pass before merge. Version/cache 0.49.7, upgrade from deployed 0.49.6. No checklist status promotion; physical iPhone and hosted acceptance remain outstanding.
+
+### December 7 — user inventory and sanctuary playtest feedback
+
+- Add 17.12 quantity confirmation, 23.10 black Back control, 16.08 randomized odd accessories, 17.13 remove automatic comparison dropdown, 17.14 crafting materials pocket, 10.10 distinct sanctuary layouts, and 10.11 minimal food/bathroom refuges. Seven new pending requirements; preserve all 189 previous rows and historical evidence. Suggested next UX build: 17.12, 23.10, 17.13, 17.14 and 16.08; separate sanctuary build: 10.10 and 10.11. Continue currently scoped 0.49.8 immersion candidate checks (#69 and #70); no new gameplay implementation or release claims from this documentation update.
