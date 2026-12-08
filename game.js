@@ -5022,15 +5022,41 @@ function inspectItem(item,label,action,lootOptions=null){
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
   $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(['weapon','armor','charm'].includes(item.slot)&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
-  const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
+  const confirm=$('#inspectAction');confirm.disabled=false;confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
   confirm.onclick=()=>{if(!screen.open)return;dismiss();action?.()};
   if(lootOptions?.allowLeave){const leave=document.createElement('button');leave.id='inventoryActions';leave.className='widebtn';leave.textContent='Leave your shit in the dungeon';leave.onclick=dismiss;confirm.after(leave)}
   if(!exposedBackpack())pauseInspectionClock();else clearMovement();if(!screen.open)screen.showModal();
 }
+function transferableQuantity(from,item,reserve=0,cap=Infinity){
+  if(!Array.isArray(from)||!item||!from.includes(item)||!Number.isSafeInteger(item.qty)||!Number.isSafeInteger(reserve)||reserve<0)return 0;
+  return Math.max(0,Math.min(item.qty-reserve,cap));
+}
+function promptStackTransfer(item,source,label,commit,{cap=Infinity,immediateSingle=false}={}){
+  const available=()=>transferableQuantity(source(),item,source()===state.inventory&&state.equipment?.[item.slot]===item.id?1:0,cap);
+  const max=available();
+  if(!max||state.dead||bossFight)return;
+  const apply=qty=>{
+    if(state.dead||bossFight||!Number.isSafeInteger(qty)||qty<1||qty>available())return false;
+    return commit(qty)!==false;
+  };
+  if(max===1&&immediateSingle){apply(1);return}
+  inspectItem(item,label,()=>apply(1));
+  const screen=$('#inspectScreen');if(!screen.open||max===1)return;
+  const controls=document.createElement('div');controls.id='inventoryActions';
+  const field=document.createElement('label');field.textContent='Quantity (available '+max+') ';
+  const input=document.createElement('input');input.id='transferQty';input.type='number';input.inputMode='numeric';input.min='1';input.max=String(max);input.step='1';input.value='1';input.setAttribute('aria-label','Transfer quantity');field.append(input);
+  const all=document.createElement('button');all.type='button';all.className='widebtn';all.textContent='All';all.onclick=()=>{input.value=String(available());refresh()};
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='widebtn';cancel.textContent='Cancel';cancel.onclick=()=>$('#inspectBack').click();
+  const confirm=$('#inspectAction');const valid=()=>Number.isSafeInteger(Number(input.value))&&Number(input.value)>=1&&Number(input.value)<=available();
+  function refresh(){confirm.disabled=!valid()}
+  input.oninput=refresh;
+  controls.append(field,all,cancel);confirm.before(controls);refresh();
+  confirm.onclick=()=>{if(!screen.open||!valid())return;const qty=Number(input.value);$('#inspectBack').click();confirm.disabled=false;apply(qty)};
+}
 function moveStack(from,to,item,qty){
-  if(!from.includes(item)||qty<1||qty>item.qty)return false;
+  if(!Number.isSafeInteger(qty)||qty<1||qty>transferableQuantity(from,item))return false;
   const existing=to.find(i=>i.id===item.id);
   if(existing)existing.qty+=qty;else to.push({...item,qty});
   item.qty-=qty;if(item.qty===0)from.splice(from.indexOf(item),1);return true;
@@ -5062,7 +5088,7 @@ function revealBoxReward(tier,reward,received){
  done.onclick=()=>{if(active())bag()};
  $('#inspectReward').onclick=()=>{if(active())inspectItem({...reward,qty:received},'Add to bag',()=>{if(active())bag()},{loot:true})};
  const equip=$('#rewardEquip');if(equip)equip.onclick=()=>{if(active()&&state.equipment?.[reward.slot]!==reward.id){equipItem(reward);bag()}};
- const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active()){bagSection='general';bagPage=0;leaveDungeonItem(reward,received)}};
+ const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active())promptStackTransfer(reward,()=>state.inventory,'Leave your shit in the dungeon',qty=>{if(!active())return false;bagSection='general';bagPage=0;return leaveDungeonItem(reward,qty)},{cap:received,immediateSingle:true})};
  feed('Unboxed '+reward.name+'.');persistCampaign();
 }
 function inspectOwned(item,duplicate=false){
@@ -5080,8 +5106,8 @@ function inspectOwned(item,duplicate=false){
       if(state.hotItem===item.id){const label=document.createElement('p');label.textContent='Assigned to Hot List (X)';controls.appendChild(label)}
       else add('Assign to Hot List (X)',()=>{assignHot(item);backpack()});
     }
-    add('Move '+available+' to For sale',()=>{moveStack(state.inventory,state.tradeInventory??=[],item,available);persistCampaign();render();backpack()});
-    if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>leaveDungeonItem(item,available));
+    add('Move '+available+' to For sale',()=>promptStackTransfer(item,()=>state.inventory,'Move to For sale',qty=>{if(!moveStack(state.inventory,state.tradeInventory??=[],item,qty))return false;persistCampaign();render();backpack()},{immediateSingle:true}));
+    if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>promptStackTransfer(item,()=>state.inventory,'Leave your shit in the dungeon',qty=>leaveDungeonItem(item,qty),{immediateSingle:true}));
   }
   $('#inspectAction').after(controls);
 }
@@ -7611,7 +7637,16 @@ let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
 });$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=()=>closeModal(true);$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal(true)});window.addEventListener('beforeunload',save);}
-function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
+function storageMenu(q){
+ state.storage??=[];
+ const available=state.inventory.filter(i=>transferableQuantity(state.inventory,i,state.equipment?.[i.slot]===i.id?1:0)>0);
+ const count=i=>transferableQuantity(state.inventory,i,state.equipment?.[i.slot]===i.id?1:0);
+ showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+count(i)+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');
+ const transfer=(from,to,item,qty)=>{if(!moveStack(from,to,item,qty))return false;save();render();storageMenu(q);return true};
+ $$('[data-deposit]').forEach(b=>b.onclick=()=>{const item=available[Number(b.dataset.deposit)];promptStackTransfer(item,()=>state.inventory,'Deposit',qty=>transfer(state.inventory,state.storage,item,qty))});
+ $$('[data-withdraw]').forEach(b=>b.onclick=()=>{const item=state.storage[Number(b.dataset.withdraw)];promptStackTransfer(item,()=>state.storage,'Withdraw',qty=>transfer(state.storage,state.inventory,item,qty))});
+ $('#storageBack').onclick=()=>sanctuaryMenu(q);
+}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
 const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
 let outfitAngle=0;
@@ -7780,7 +7815,7 @@ function backpack(){
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
   $$('[data-slot]').forEach(button=>button.onclick=()=>{
     const item=entries[Number(button.dataset.slot)];
-    if(trading){inspectItem(item,'Return to backpack',()=>{moveStack(state.tradeInventory,state.inventory,item,item.qty);persistCampaign();render();backpack()});return}
+    if(trading){promptStackTransfer(item,()=>state.tradeInventory,'Return to backpack',qty=>{if(!moveStack(state.tradeInventory,state.inventory,item,qty))return false;persistCampaign();render();backpack()});return}
     inspectOwned(item,true);
   });
 }
