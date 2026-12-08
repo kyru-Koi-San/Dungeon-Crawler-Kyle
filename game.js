@@ -4952,7 +4952,7 @@ function gearModifiers(piece){
   if(!piece)return {};
   return piece.mods||{[piece.slot==='weapon'?'power':'armor']:piece.bonus||0};
 }
-function lootComparisonMarkup(item,owned=false){
+function lootComparisonMarkup(item,owned=false,showArt=true){
   if(!item?.slot)return '<p class="muted">Not equipment · No equipped slot to compare.</p>';
   const worn=state.inventory.find(i=>i.qty>0&&i.id===state.equipment?.[item.slot]);
   const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'}[item.slot]||'Empty slot';
@@ -4962,7 +4962,7 @@ function lootComparisonMarkup(item,owned=false){
     const delta=(a[key]||0)-(b[key]||0);
     return '<tr><th scope="row">'+title+'</th><td>'+Number(b[key]||0)+'</td><td>'+Number(a[key]||0)+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>';
   }).join('');
-  const picture=i=>i?'<img alt="" width="32" height="32" src="item-art.svg#'+safeAttr(itemArt(i))+'"><br>':'';
+  const picture=i=>showArt&&i?'<img alt="" width="32" height="32" src="item-art.svg#'+safeAttr(itemArt(i))+'"><br>':'';
   const current=owned&&worn?.id===item.id;
   return '<div class="loot-comparison"><table aria-label="'+(owned?'Equipped versus selected item':'Equipped versus incoming loot')+'" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+picture(worn)+safeAttr(worn?label(worn):empty)+'</th><th>'+(owned?(current?'Selected (equipped)':'Selected'):'Found')+'<br>'+picture(item)+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
 }
@@ -5014,7 +5014,7 @@ function rewardComparison(reward){
  const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
  const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
  const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
- return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward)+'</section>';
+ return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward,false,false)+'</section>';
 }
 function revealBoxReward(tier,reward,received){
  if(!reward||received<1)return;
