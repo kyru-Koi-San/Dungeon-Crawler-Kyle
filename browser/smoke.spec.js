@@ -1672,6 +1672,17 @@ for (const variant of [0, 1]) {
  });
 }
 
+test('central sanctuary television is usable without entering a separate lounge',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:250,rowanIntroduced:true,identityLocked:true,recapAlertFloor:1,hall:{index:0,x:8,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const tv=page.getByRole('button',{name:'Interact: Watch TV'});
+ await expect(tv).toBeVisible();await expect(page.locator('#goals')).toContainText('central broadcast TV');
+ await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();await page.getByRole('button',{name:'Return to your crawl'}).click();
+ await page.reload({waitUntil:'domcontentloaded'});await expect(tv).toBeVisible();
+ const h=(await readRunEndingSave(page)).state.hall;expect(h.x).toBe(8);expect(h.y).toBe(3);expect(h.wing??null).toBeNull();
+ await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
+});
+
 test('new sanctuary twin-aisle layout survives reload and retains exit access',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:6,y:5,returnX:7,returnY:9,wing:'lounge'},sanctuaries:[room]}});
