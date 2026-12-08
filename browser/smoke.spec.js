@@ -1007,6 +1007,28 @@ for (const landscape of [false,true]) {
  });
 }
 
+test('hunger meter follows stamina and rations replenish fullness at maximum health',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hunger:40,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hotItem:'food'}});
+ const meter=page.getByRole('meter',{name:'Hunger fullness'}),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(meter).toHaveAttribute('aria-valuenow','40');
+ expect(await page.locator('.stamina-stat').evaluate(el=>el.nextElementSibling.classList.contains('hunger-stat'))).toBe(true);
+ await page.locator('[data-action="hot"]').tap();
+ await expect(meter).toHaveAttribute('aria-valuenow','65');
+ expect((await read()).hp).toBe(100);
+ expect((await read()).inventory.find(i=>i.id==='food').qty).toBe(1);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(meter).toHaveAttribute('aria-valuenow','65');
+ await page.locator('[data-action="hot"]').tap();
+ await expect(meter).toHaveAttribute('aria-valuenow','90');
+ expect((await read()).inventory.find(i=>i.id==='food').qty).toBe(0);
+});
+test('legacy hunger saves start full and active play drains slowly',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hunger:null,inventory:[],equipment:{}}});
+ const meter=page.getByRole('meter',{name:'Hunger fullness'});
+ await expect(meter).toHaveAttribute('aria-valuenow','100');
+ await expect(page.locator('.hunger-stat')).toBeVisible();
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;

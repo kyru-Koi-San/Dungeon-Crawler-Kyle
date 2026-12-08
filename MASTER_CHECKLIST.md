@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 30
+- 🟡 In development: 30
+- ⚪ Pending / not confirmed: 29
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
@@ -75,7 +75,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
 - [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
 - [ ] 04.09 🟠 Testing required — Regression: crawler must not become stuck after descending. Clear stale movement/camera/input/dialogue locks, place at a legal landing, and resume joystick/interact after required induction; test multiple floor transitions, reload and guest/host descent. 0.49.7 candidate resets held movement, interpolation, camera and attack cooldown at floor generation. Extended browser regression covers consecutive guest descents, a held joystick across the second transition and fresh touch exit after recap. Exact-head CI, physical iPhone and hosted acceptance pending.
-- [ ] 04.10 ⚪ Pending / not confirmed — Add a visible Hunger meter directly below Stamina, representing remaining fullness (100 = well fed, 0 = hungry). Slowly decrease during active dungeon play, not rapidly like sprint stamina. Proposed initial tuning: 1 point per active minute, with no offline or paused-menu drain; adjust after playtesting. Rations and sanctuary meals replenish hunger even at full HP, preserving existing food healing, limited meal servings and inventory quantities. Persist bounded hunger across save/reload, floor descent, checkpoint recovery and individual co-op reconnect; legacy saves initialize full. Provide accessible meter labels and low-hunger feedback without overcrowding mobile controls. No starvation damage, sprint penalties or faster running drain until separately approved. Verify elapsed-time handling, pause/recap transitions, food at full HP, no duplicate consumption, migration, portrait/landscape and co-op independence.
+- [ ] 04.10 🟡 In development — Add a visible Hunger meter directly below Stamina, representing remaining fullness (100 = well fed, 0 = hungry). Slowly decrease during active dungeon play, not rapidly like sprint stamina. Proposed initial tuning: 1 point per active minute, with no offline or paused-menu drain; adjust after playtesting. Rations and sanctuary meals replenish hunger even at full HP, preserving existing food healing, limited meal servings and inventory quantities. Persist bounded hunger across save/reload, floor descent, checkpoint recovery and individual co-op reconnect; legacy saves initialize full. Provide accessible meter labels and low-hunger feedback without overcrowding mobile controls. No starvation damage, sprint penalties or faster running drain until separately approved. Verify elapsed-time handling, pause/recap transitions, food at full HP, no duplicate consumption, migration, portrait/landscape and co-op independence.
 
 ## 05. Combat mechanics
 
@@ -732,3 +732,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — dungeon operating corporation
 
 - Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
+
+### 04.10 — hunger candidate
+
+- Fullness meter below stamina; legacy full default, one point per active minute, no hidden/offline/recap/menu/combat drain, low-fullness warning, no penalties. Proposed rations +25 and hot/cooked meals +50 fullness, bounded at 100; preserve existing healing, recipe costs and meal limits. Unit and mobile ration/reload tests added. Kitchen, co-op, pause and actual phone layout acceptance still outstanding. No verification promotion.
