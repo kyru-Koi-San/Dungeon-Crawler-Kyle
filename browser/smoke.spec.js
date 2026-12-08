@@ -189,7 +189,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   Date.now=()=>realNow()+offset;
  },arrival.recapHold.endsAt);
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
- await expect(page.locator('#collapseClock')).toHaveText(/^COLLAPSE /);
+ await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE /);
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
  await expect.poll(async () => (await readState()).hall).toBeNull();
@@ -804,6 +804,21 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
+}
+
+for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
+ test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:remaining,retreatGrace:120,inventory:[],equipment:{}}});
+  const clock=page.locator('#collapseClock');
+  await expect(clock).toHaveAttribute('data-phase',phase);
+  await expect(clock).toHaveText(/^FLOOR COLLAPSE [0-9]{2}:[0-9]{2}$/);
+  const box=await clock.boundingBox(),joy=await page.locator('#joystick').boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x+box.width).toBeLessThanOrEqual(page.viewportSize().width+1);
+  expect(box.y+box.height).toBeLessThan(joy.y);
+  expect(await clock.locator('.collapse-value').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(22);
+ });
 }
 
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{

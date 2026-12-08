@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 30
+- 🟡 In development: 30
+- ⚪ Pending / not confirmed: 29
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
@@ -166,7 +166,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 11.03 🟢 Tested and verified — No return to previous floor after descent
 - [ ] 11.04 🔵 Implemented — verification outstanding — No NPC foreknowledge of later floors
 - [x] 11.05 🟢 Tested and verified — Evacuation gates, death, victory and timer behavior
-- [ ] 11.06 ⚪ Pending / not confirmed — User playtest: make floor collapse countdown obvious and continuously visible on the gameplay screen, including iPhone portrait/landscape and sanctuary exploration. Show a prominent fixed-position HUD timer with large MM:SS digits and explicit FLOOR COLLAPSE label, amber urgency during final five-minute evacuation, red final minute and critical final ten seconds; use text and contrast, not color alone. During destination-floor recap hold display clearly labeled RECAP countdown instead of misleading new-floor collapse; distinguish pre-dungeon/off-air, paused and campaign-complete states. Preserve existing authoritative timer, evacuation and recap rules, warnings and save/co-op behavior; do not create an independent countdown or obscure map, joystick, stats or action buttons. Verify visibility on mobile, synchronization with header, safe room, reload, early descent and urgency boundaries. Prioritize alongside control/HUD improvements.
+- [ ] 11.06 🟡 In development — User playtest: make floor collapse countdown obvious and continuously visible on the gameplay screen, including iPhone portrait/landscape and sanctuary exploration. Show a prominent fixed-position HUD timer with large MM:SS digits and explicit FLOOR COLLAPSE label, amber urgency during final five-minute evacuation, red final minute and critical final ten seconds; use text and contrast, not color alone. During destination-floor recap hold display clearly labeled RECAP countdown instead of misleading new-floor collapse; distinguish pre-dungeon/off-air, paused and campaign-complete states. Preserve existing authoritative timer, evacuation and recap rules, warnings and save/co-op behavior; do not create an independent countdown or obscure map, joystick, stats or action buttons. Verify visibility on mobile, synchronization with header, safe room, reload, early descent and urgency boundaries. Prioritize alongside control/HUD improvements.
 
 - [ ] 11.07 ⚪ Pending / not confirmed — Dynamic corporate dungeon rule changes: the company operating the dungeon may announce and introduce new rules or alter existing conditions as crawlers progress, including during a floor. Suggested examples: temporary reward modifiers, optional challenges, altered hazards or enemy behavior. Make changes feel like deliberate game-show management decisions, not unexplained bugs. Show the effective rule, scope, timing and current active rules through announcements and accessible rule history; distinguish permanent changes from temporary events. Proposed guardrails: preserve one-way descent, required guardian progression, guaranteed sanctuary protection and viable evacuation routes; never silently invalidate earned rewards or create impossible objectives. Apply rules authoritatively and consistently to all relevant solo/party crawlers, save/reload/reconnect without duplicate triggers, and test mid-floor activation, expiry, accessibility, balance and synchronization. No specific rule schedule or balance values have been approved. Coordinate with 13.06, 14.07, 21.09 and recap presentation.
 
@@ -732,3 +732,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — dungeon operating corporation
 
 - Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
+
+### 11.06 — prominent collapse clock candidate
+
+- Persistent header clock uses existing collapse and recap state, with large tabular digits, explicit urgency, off-air and pause indicators, and compact mobile layout. Added mobile checks for evacuation, danger and critical phases; existing early-descent recap assertion updated. Exact-head CI and physical acceptance outstanding; no change to actual timing or verification status.

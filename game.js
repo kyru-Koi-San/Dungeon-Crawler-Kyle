@@ -826,9 +826,7 @@ function updateArrivalRecap(){
  if(!state.recapHold)return;
  const remaining=arrivalRecapRemaining();
  if(remaining){
-   const seconds=Math.ceil(remaining/1000),clock=$('#collapseClock');
-   clock.textContent='RECAP '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-   clock.style.color='#e6c47d';
+   updateCollapseDisplay();
    return;
  }
  const previousFloor=state.recapHold.fromFloor;
@@ -1853,13 +1851,35 @@ function expeditionGoal(floor,guardianAlive,won,identityLocked){
  if(floor%3===0)return 'Guardian defeated · Reach the stairs to descend.';
  return 'Explore this floor and locate the one-way stairs.';
 }
+function updateCollapseDisplay(){
+ const clock=$('#collapseClock');if(!clock||!state)return;
+ let label='',value='',phase='off',paused=false;
+ const format=seconds=>{const n=Math.max(0,Math.ceil(seconds));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
+ const recap=arrivalRecapRemaining();
+ if(state.campaignWon)value='ALL CLEAR';
+ else if(state.chapter==='surface'||state.chapter==='create'){value='2:17 AM';}
+ else if(state.chapter==='descent')value='OFF AIR';
+ else if(recap){label='RECAP ';value=format(recap/1000);phase='recap';}
+ else{
+  const remaining=Math.max(0,state.collapseLeft??900);
+  label='FLOOR COLLAPSE ';value=format(remaining);
+  phase=remaining<=10?'critical':remaining<=60?'danger':evacuationOpen(remaining)?'evacuation':'normal';
+  paused=!!(state.dead||pauseStarted!==null||window.DCKNet?.recovering||(bossFight&&!window.DCKNet?.inRoom)||activeLoot||remoteLoot||(modalOpen()&&$('#rivalScene')));
+ }
+ const signature=[label,value,phase,paused].join('|');
+ if(clock.dataset.signature===signature)return;
+ clock.dataset.signature=signature;clock.dataset.phase=phase;clock.dataset.paused=String(paused);
+ clock.querySelector('.collapse-label').textContent=label;
+ clock.querySelector('.collapse-value').textContent=value;
+ clock.setAttribute('aria-label',label+value+(phase==='critical'?' · critical':phase==='danger'?' · final minute':phase==='evacuation'?' · evacuation open':'')+(paused?' · paused':''));
+}
 function chapterHUD(){
   if(interiorSite()){$('#roomName').textContent=cityServices[state.cityInterior.id].name;$('#objective').textContent='APPROACH THE COUNTER';$('#goals').textContent='Walk to the counter to interact. Exit south. Collapse timer remains active.';$('#coords').textContent='CITY INTERIOR';return}
   const surface=state.chapter==='create'||state.chapter==='surface';
   $('#heroName').textContent=crawlerTitle();
   if(state.hall){
     const wing=sanctuaryWing();
-    $('#roomName').textContent=wing?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
+    $('#roomName').textContent=wing?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';
     $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(wing?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
     let goal='West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.';
@@ -1876,9 +1896,9 @@ function chapterHUD(){
     $('#goals').textContent=goal;
     return;
   }
-  if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#collapseClock').textContent='OFF AIR';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}
+  if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}
   if(!surface){
-    if(state.campaignWon){$('#objective').textContent='CAMPAIGN COMPLETE';$('#collapseClock').textContent='ALL CLEAR';return}
+    if(state.campaignWon){$('#objective').textContent='CAMPAIGN COMPLETE';return}
     $('#objective').textContent=state.floor>=4&&!state.identityLocked?'REGISTER AT THE GUILD':evacuationOpen(state.collapseLeft)?'STAIRS OPEN • TV RECAP LIVE':'EXPLORE • STAIRS SEALED';
     if(state.chapter==='mine'){
       const rec=campaignRecord(),tasks=campaignTasks();$('#goals').insertAdjacentHTML('afterbegin','<div class="goal"><b>'+safeAttr(campaignStories[state.floor-1][0])+'</b> · '+tasks.filter(t=>t.value>=t.need).length+'/'+tasks.length+' objectives</div><button class="smallbtn" id="campaignObjectives">Campaign objectives</button>');$('#campaignObjectives').onclick=campaignJournal;
@@ -1889,7 +1909,6 @@ function chapterHUD(){
   }
   $('#roomName').textContent=state.x<=8?'PIONEER SQUARE · WEST PLAZA':state.x>=17?'PIONEER SQUARE · EAST ALLEY':'PIONEER SQUARE · SEATTLE';
   $('#floorTag').textContent='SURFACE';$('#depthStat').textContent='0';
-  $('#collapseClock').textContent='2:17 AM';
   $('#goals').textContent='Optional encounters: '+Object.keys(state.surfaceChoices||{}).length+'/'+surfaceEncounters().length+' · Observations: '+(state.surfaceEvidence||[]).length+'/'+availableSurfaceEvidence().length+'. Reach the entrance to descend.';$('#goals').insertAdjacentHTML('beforeend','<button class="smallbtn" id="surfaceJournalButton">Seattle field journal</button>');$('#surfaceJournalButton').onclick=surfaceJournal;
   $('#objective').textContent='REACH THE DUNGEON ENTRANCE';
 }
@@ -7443,7 +7462,7 @@ button.classList.toggle('available',!!target&&!state.dead);
 const label=target?.label||'Interact';if(button.title!==label){button.title=label;button.setAttribute('aria-label','Interact: '+label)}
 const short=button.querySelector('small');if(short){const text=interactionButtonLabel(target);if(short.textContent!==text)short.textContent=text}
 }
-document.body.classList.toggle('guild-locked',personalMenusLocked());chapterHUD();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
+document.body.classList.toggle('guild-locked',personalMenusLocked());chapterHUD();updateCollapseDisplay();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
 const classBonuses={Vanguard:{maxHp:15,armor:2},Arcanist:{maxMp:20},Reaver:{power:4},Ranger:{power:3,maxHp:8},Alchemist:{maxMp:12,spellBonus:3},Sentinel:{armor:4,maxHp:10}};
 const classTraining={Fortitude:['maxHp',10],Bulwark:['armor',2],Reservoir:['maxMp',8],Channeling:['spellBonus',5],Precision:['power',2],Ferocity:['power',3],Marksman:['power',3],Trailcraft:['maxHp',10],Catalyst:['spellBonus',4],'Elixir craft':['maxHp',8],'Iron wall':['armor',2],Retaliation:['power',3]};
 function applyClassBonus(name,sign){for(const [k,v] of Object.entries(classBonuses[name]||{})){state[k]=(state[k]||0)+sign*v;if(sign>0&&k==='maxHp')state.hp+=v;if(sign>0&&k==='maxMp')state.mp+=v}}
@@ -8075,9 +8094,9 @@ function collapseTick(dt){
  if(state.campaignWon)return;if(modalOpen()&&$('#rivalScene'))return;if(bossFight&&!window.DCKNet?.inRoom)return;if(state.chapter==='surface'||state.chapter==='create'||state.chapter==='descent'||state.dead)return;state.collapseLeft=Math.max(0,(state.collapseLeft??900)-dt);if(state.floor===2&&state.relay&&!state.relay.used){const high=highWater();if(high!==!!state.relay.high){state.relay.high=high;
    if(high){beep(480,.12);setTimeout(()=>beep(480,.12),220);notify('Two bells · blue crossings submerged')}else notify('Water recedes · crossings open')}}
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
- let n=Math.ceil(state.collapseLeft),el=$('#collapseClock');if(el){el.textContent='COLLAPSE '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0');el.style.color=n<=60?'#ff7766':'#e6c47d'}if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.','priority');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
+ let n=Math.ceil(state.collapseLeft);updateCollapseDisplay();if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.','priority');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
 if(document.hidden){last=0;requestAnimationFrame(tick);return}
-updateArrivalRecap();
+updateArrivalRecap();updateCollapseDisplay();
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
 if(bossFight&&!window.DCKNet?.inRoom){last=ts;requestAnimationFrame(tick);return}
