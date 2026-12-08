@@ -822,6 +822,23 @@ test('status-origin backpack exits to field after nested inspection and long scr
  await page.touchscreen.tap(joy.x+joy.width*.8,joy.y+joy.height*.5);await expect(coords).not.toHaveText(before);
  expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='torch').qty).toBe(2);
 });
+test('level gains aggregate into a nonblocking announcement and persistent skill point reminder',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,level:1,xp:0,nextXp:100,skillPoints:0,power:20,armor:8,equipment:{},inventory:[],kills:5,achievements:['Getting stronger','First blood','Local Pest Control']},enemy:{name:'Progression regression sentry',hp:1,max:150,atk:8,cool:0,xp:400}});
+ await page.keyboard.press('Space');await page.getByRole('button',{name:'Punch',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ const banner=page.locator('#levelNotice'),points=page.locator('.skill-point-reminder');
+ await expect(banner).toHaveText('LEVEL UP — LEVEL 3 · +2 SP · 2 SP AVAILABLE');
+ await expect(banner).toBeVisible();await expect(points).toHaveText('SKILL POINTS · 2 AVAILABLE');
+ expect(await banner.evaluate(el=>getComputedStyle(el).pointerEvents)).toBe('none');
+ const state=(await readRunEndingSave(page)).state;expect(state.level).toBe(3);expect(state.skillPoints).toBe(2);
+ await page.reload({waitUntil:'domcontentloaded'});await expect(banner).toBeHidden();await expect(points).toHaveText('SKILL POINTS · 2 AVAILABLE');
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();
+ await page.locator('[data-up="power"]').tap();await page.locator('[data-up="power"]').tap();
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ await page.locator('#modalClose').tap();await expect(points).toHaveCount(0);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
