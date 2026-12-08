@@ -4292,6 +4292,49 @@ function physicalAttackChoices(weapon=gearLook().weapon){
  return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],contractblade:[['slash','Contract slash',1],['thrust','Piercing thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
 }
 // Resolve the same physical move rules for solo crawlers and party guests.
+const MASTERY_THRESHOLDS=Object.freeze([0,5,15,30,50]);
+function attackMasteryProfile(s,key){
+ const raw=s.attackMastery?.[key],xp=Number.isSafeInteger(raw)?Math.max(0,Math.min(50,raw)):0;
+ const rank=MASTERY_THRESHOLDS.filter(n=>xp>=n).length;
+ return {xp,rank,bonus:(rank-1)*5,next:MASTERY_THRESHOLDS[rank]??null};
+}
+function masteryDamage(s,key,damage){
+ if(!key||!(damage>0))return damage;
+ const bonus=attackMasteryProfile(s,key).bonus;
+ return damage+(bonus?Math.max(1,Math.floor(damage*bonus/100)):0);
+}
+function creditAttackMastery(s,target,key,damage){
+ if(!key||!target||!(damage>0)||!(target.xp>0)||target.passiveGrub||target.hatchling||(!target.boss&&!target.localBoss&&target.max<Math.max(10,s.maxHp*.1)))return null;
+ const before=attackMasteryProfile(s,key);
+ if(before.next===null)return null;
+ const credits=target.masteryCredits??={};
+ if((credits[key]||0)>=3)return null;
+ credits[key]=(credits[key]||0)+1;
+ (s.attackMastery??={})[key]=before.xp+1;
+ const after=attackMasteryProfile(s,key);
+ return {rank:after.rank,rankUp:after.rank>before.rank};
+}
+function masteryMoveKey(action,selected,weapon,race){
+ if(action==='attack')return physicalAttackChoices(weapon).some(([id])=>id===selected)?selected:null;
+ if(action!=='mend'&&Object.hasOwn(techniques,action))return action==='racial'?'racial:'+race:action;
+ return null;
+}
+function masteryMoveCatalog(){
+ const entries=new Map();
+ for(const weapon of [null,'knife','sword','contractblade','hammer','bow','staff'])for(const [id,name] of physicalAttackChoices(weapon))if(!entries.has(id))entries.set(id,name);
+ for(const [id,spell] of Object.entries(techniques))if(!['mend','racial'].includes(id))entries.set(id,spell.name);
+ for(const [race,moves] of Object.entries(racialMoves))entries.set('racial:'+race,moves[0]);
+ return entries;
+}
+function masteryPanel(){
+ const catalog=masteryMoveCatalog(),available=new Set(physicalAttackChoices().map(([id])=>id));
+ for(const id of Object.keys(techniques))if(id!=='mend'&&learned(id))available.add(id==='racial'?'racial:'+state.character?.race:id);
+ const rows=[...catalog].filter(([id])=>available.has(id)||attackMasteryProfile(state,id).xp>0).map(([id,name])=>{
+  const p=attackMasteryProfile(state,id);
+  return '<div class="skill-node"><div><b>'+safeAttr(name)+' · Mastery '+p.rank+'/5</b><small>'+ (p.next===null?'Maximum mastery':p.xp+'/'+p.next+' resolved hits')+' · +'+p.bonus+'% damage'+(available.has(id)?'':' · Not currently available')+'</small></div></div>';
+ }).join('');
+ return '<details class="skill-limb" data-path="Attack mastery" '+(openPaths.has('Attack mastery')?'open':'')+'><summary>Attack mastery <small>Earned through use · no SP cost</small></summary><div class="skill-stem"><p>Land meaningful attacks to train each move independently. Up to 3 credits per enemy per move; passive grubs, hatchlings and trivial targets do not grant progress. Solo and host combat only for now.</p>'+rows+'</div></details>';
+}
 function physicalStrikeDamage(action,weapon,base,target,flags={}){
  const move=physicalAttackChoices(weapon).find(([id])=>id===action);
  if(!move)return null;
@@ -4704,7 +4747,7 @@ function elementalReadout(e,b){
  return (parts.length?parts.join(' · '):'No elemental affinities')+(burn?' · Burning '+burn+' turns':'');
 }
 function resolvedStrike(d,e,intent,magical){if(d<=0)return 0;const armor=magical?Math.floor((e.armor||0)/3):e.armor||0;d=Math.max(1,d-armor);if(intent==='DEFENSIVE STANCE'&&!magical)d=Math.max(1,Math.floor(d*.5));if(magical&&['skeleton','bone-champion'].includes(e.sprite))d=Math.ceil(d*1.25);if(magical&&e.sprite==='wraith')d=Math.max(1,Math.floor(d*.75));return d}
-function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||state.dead)return;b.lastSelectedAction=selectedAction;let e=b.e,intent=bossIntent(b),d=0,guard=false;if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);}const magicRune=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));const elemental=elementalTurn(b,e,action,d,magicRune),relic=relicOffense(e,action,d,magicRune);const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=elemental.damage+relic.bonus+(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog=elemental.log+relic.log;if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog+=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d,action);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);finalizeEnemyDeaths([e]);state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
+function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||state.dead)return;b.lastSelectedAction=selectedAction;let e=b.e,intent=bossIntent(b),d=0,guard=false;const masteryKey=masteryMoveKey(action,selectedAction,gearLook().weapon||null,state.character?.race);if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);d=masteryDamage(state,masteryKey,d);}const masteryHit=Math.min(e.hp,d);const magicRune=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));const elemental=elementalTurn(b,e,action,d,magicRune),relic=relicOffense(e,action,d,magicRune);const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=elemental.damage+relic.bonus+(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog=elemental.log+relic.log;if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog+=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d,action);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);const mastery=creditAttackMastery(state,e,masteryKey,masteryHit);if(mastery?.rankUp){const label=masteryMoveCatalog().get(masteryKey)||'Attack';feed(safeAttr(label)+' reached mastery '+mastery.rank+'.');notify(label+' · MASTERY '+mastery.rank)}if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);finalizeEnemyDeaths([e]);state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
 state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.allyNemesis)finishAllyNemesis(e);if(e.allyCaptor)finishAllyRescue(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
@@ -7697,7 +7740,7 @@ function skillsPanel(){
   }
   const race=state.character?.race,path=racialPaths[race],ranks=state.racialRanks||[0,0];
   if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3','+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+' per rank'+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
-  return html+spellLoadoutPanel()+'</div>';
+  return html+masteryPanel()+spellLoadoutPanel()+'</div>';
 }
 let bagSection='general', bagOrganized=null;
 const BAG_ORDER_KEY='dck-pack-organized';

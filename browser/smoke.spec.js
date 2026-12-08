@@ -822,6 +822,26 @@ test('status-origin backpack exits to field after nested inspection and long scr
  await page.touchscreen.tap(joy.x+joy.width*.8,joy.y+joy.height*.5);await expect(coords).not.toHaveText(before);
  expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='torch').qty).toBe(2);
 });
+test('resolved attacks earn distinct mastery, rank up and retain progress through reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,attackMastery:{punch:4},equipment:{},inventory:[]},enemy:{name:'Mastery regression sentry',hp:150,max:150,atk:8,cool:0,xp:20}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(turn).toContainText('TURN 1');
+ await page.getByRole('button',{name:'Punch',exact:true}).tap();
+ await expect(turn).toContainText('TURN 2');expect((await read()).attackMastery).toEqual({punch:5});
+ await page.getByRole('button',{name:'Guard',exact:true}).tap();
+ await expect(turn).toContainText('TURN 3');expect((await read()).attackMastery).toEqual({punch:5});
+ await page.getByRole('button',{name:'Kick',exact:true}).tap();
+ await expect(turn).toContainText('TURN 4');expect((await read()).attackMastery).toEqual({punch:5,kick:1});
+ await page.reload({waitUntil:'domcontentloaded'});await expect(turn).toContainText('TURN 4');expect((await read()).attackMastery).toEqual({punch:5,kick:1});
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();
+ const mastery=page.locator('[data-path="Attack mastery"]');await mastery.locator('summary').tap();
+ await expect(mastery).toContainText('Punch · Mastery 2/5');await expect(mastery).toContainText('5/15 resolved hits · +5% damage');
+ await expect(mastery).toContainText('Kick · Mastery 1/5');
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
