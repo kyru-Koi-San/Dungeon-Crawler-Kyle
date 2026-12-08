@@ -1986,6 +1986,21 @@ test('central sanctuary television is usable without entering a separate lounge'
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
 });
 
+test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:1,hallLayout:1};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:1,y:6,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(async()=> (await read()).hall.wing).toBe('kitchen');
+ await expect(page.locator('#roomName')).toHaveText('Kitchen and dining hall');
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await read()).sanctuaries[0].hallLayout).toBe(1);
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async()=> (await read()).hall).toMatchObject({x:1,y:6,wing:null});
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(async()=> (await read()).hall.wing).toBe('kitchen');
+});
+
 test('new sanctuary twin-aisle layout survives reload and retains exit access',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:6,y:5,returnX:7,returnY:9,wing:'lounge'},sanctuaries:[room]}});
