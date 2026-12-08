@@ -3,12 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 
-test('previous release to 0.49.9 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
- test.setTimeout(90000);
- const previous=process.env.DCK_PREVIOUS_ROOT;
- const previousVersion=process.env.DCK_PREVIOUS_VERSION;
- expect(['0.49.6','0.49.7']).toContain(previousVersion);
- expect(previous,'checkout the exact previous release before running').toBeTruthy();
+async function startUpgradeServer(previous){
  let root=path.resolve(previous);
  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
  const server=http.createServer((req,res)=>{
@@ -21,8 +16,22 @@ test('previous release to 0.49.9 same-origin upgrade preserves campaign and repl
   });
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ return {
+  url:'http://127.0.0.1:'+server.address().port+'/',
+  useCandidate:()=>{root=process.cwd()},
+  close:async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
+ };
+}
+
+test('previous release to 0.49.9 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
+ test.setTimeout(90000);
+ const previous=process.env.DCK_PREVIOUS_ROOT;
+ const previousVersion=process.env.DCK_PREVIOUS_VERSION;
+ expect(['0.49.6','0.49.7']).toContain(previousVersion);
+ expect(previous,'checkout the exact previous release before running').toBeTruthy();
+ const server=await startUpgradeServer(previous);
  try{
-  const url='http://127.0.0.1:'+server.address().port+'/';
+  const url=server.url;
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const save=()=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   const cacheNames=()=>page.evaluate(()=>caches.keys());
@@ -52,7 +61,7 @@ test('previous release to 0.49.9 same-origin upgrade preserves campaign and repl
   expect(before.inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({slot:'toe',qty:2,mods:{}});
   expect(before.equipment).toEqual({weapon:'dock-knife-1'});
   // Switch the same HTTP origin from actual previous checkout to candidate.
-  root=process.cwd();
+  server.useCandidate();
   await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
   await expect.poll(cacheNames,{timeout:20000}).toContain(newCache);
   await expect.poll(cacheNames,{timeout:20000}).not.toContain(oldCache);
@@ -90,6 +99,74 @@ test('previous release to 0.49.9 same-origin upgrade preserves campaign and repl
   expect(identity(await read())).toEqual(identity(after));
  }finally{
   await context.setOffline(false);
-  server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+  await server.close();
+ }
+});
+
+test('previous release arrival recap survives an in-place 0.49.9 upgrade',async({page,context})=>{
+ test.setTimeout(90_000);
+ const previous=process.env.DCK_PREVIOUS_ROOT,version=process.env.DCK_PREVIOUS_VERSION;
+ expect(previous).toBeTruthy();
+ expect(['0.49.6','0.49.7']).toContain(version);
+ const server=await startUpgradeServer(previous);
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const oldCache='dck-shell-v'+version.replaceAll('.','').slice(-3);
+ const cachesOnPage=()=>page.evaluate(()=>caches.keys());
+ try{
+  await page.goto(server.url);
+  await expect(page.locator('.brand small')).toContainText(version);
+  await page.locator('[name=crawlerName]').fill('Recap Upgrade');
+  await page.getByRole('button',{name:'Begin on the surface'}).click();
+  await page.locator('#filmSkip').click();
+  await page.evaluate(()=>{
+   const save=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+   Object.assign(save.state,{floor:1,chapter:'mine',guildTrained:true,rowanIntroduced:true,hall:null,x:5,y:5,collapseLeft:295,arena:null,sanctuaries:[],achievements:['Elevator Out of Service','Deeper down','Even Cowards Need a Break'],safe:null,scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1});
+   save.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
+   save.tiles[5][5]=3;
+   save.seen=save.tiles.map(row=>row.map(()=>true));save.entities=[];save.encounter=null;
+   sessionStorage.setItem('dck-recap-upgrade-fixture',JSON.stringify(save));
+  });
+  await page.addInitScript(()=>{
+   const raw=sessionStorage.getItem('dck-recap-upgrade-fixture');
+   if(raw){localStorage.setItem('dck-final-save-v1',raw);sessionStorage.removeItem('dck-recap-upgrade-fixture')}
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Interact: Descend'}).click();
+  await expect.poll(async()=> (await read()).floor,{timeout:30000}).toBe(2);
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  const before=await read();
+  expect(before.recapHold.fromFloor).toBe(1);
+  expect(before.recapHold.endsAt).toBeGreaterThan(Date.now());
+  expect(before.collapseLeft).toBe(900);
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  await expect.poll(cachesOnPage).toContain(oldCache);
+  server.useCandidate();
+  await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
+  await expect.poll(cachesOnPage,{timeout:20000}).toContain('dck-shell-v499');
+  await expect.poll(cachesOnPage,{timeout:20000}).not.toContain(oldCache);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('.brand small')).toContainText('0.49.9');
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
+  expect((await read()).recapHold).toEqual(before.recapHold);
+  expect((await read()).collapseLeft).toBe(900);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
+  expect((await read()).collapseLeft).toBe(900);
+  // Advance the test clock only after checking the original persisted deadline.
+  await page.evaluate(endsAt=>{
+   const realNow=Date.now.bind(Date),offset=endsAt-realNow()+100;
+   Date.now=()=>realNow()+offset;
+  },before.recapHold.endsAt);
+  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
+  await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE /);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+  await expect.poll(async()=> (await read()).hall).toBeNull();
+  expect((await read()).recapHold).toBeUndefined();
+ }finally{
+  await context.setOffline(false);
+  await server.close();
  }
 });
