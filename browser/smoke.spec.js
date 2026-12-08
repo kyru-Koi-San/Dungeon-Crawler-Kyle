@@ -1411,7 +1411,7 @@ test('bronze loot box ordinary roll does not force an unowned odd accessory',asy
   try{button.click()}finally{Math.random=original}
  });
  await expect(page.locator('.box-reveal')).toBeVisible();
- await expect(page.locator('.box-reveal h3')).toHaveText('Health tonic ×2');
+ await expect(page.locator('.box-reveal h3')).toHaveText('Health potion ×2');
  await page.getByRole('button',{name:'Add to bag'}).tap();
  const read=async()=> (await readRunEndingSave(page)).state;
  const check=async()=>{const p=await read();expect(p.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);expect(p.inventory.some(i=>i.qty>0&&['odd-toe-ring','odd-button','box-Bronze'].includes(i.id))).toBe(false)};
