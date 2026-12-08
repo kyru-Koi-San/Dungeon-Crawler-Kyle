@@ -303,3 +303,6 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
+
+/* Six inventory pockets: preserve readable touch targets on narrow screens. */
+.bag-sections{flex-wrap:wrap}.bag-sections button{flex:1 1 14%;min-width:0}@media(max-width:700px){.bag-sections button{flex:1 1 29%}}
