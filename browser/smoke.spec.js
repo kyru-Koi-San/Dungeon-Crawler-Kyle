@@ -1609,6 +1609,69 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
 });
 
 
+test('sanctuary locker quantity picker preserves stacks and equipped copy across reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {identityLocked: true, rowanIntroduced: true, collapseLeft: 900,
+   hall: {index: 0, x: 4, y: 3, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}],
+   inventory: [{id:'torch',name:'Torch',qty:5},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,mods:{power:3},qty:3}],
+   equipment: {weapon:'dock-knife-1'}, storage: []
+  }
+ });
+ const inspect=page.locator('#inspectScreen');
+ const qty=inspect.getByRole('spinbutton',{name:'Transfer quantity'});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const count=(items,id)=>items.find(i=>i.id===id)?.qty||0;
+ const assertStock=async(packTorch,storedTorch,packKnife,storedKnife)=>{
+  const s=await read();
+  expect(count(s.inventory,'torch')).toBe(packTorch);
+  expect(count(s.storage,'torch')).toBe(storedTorch);
+  expect(count(s.inventory,'dock-knife-1')).toBe(packKnife);
+  expect(count(s.storage,'dock-knife-1')).toBe(storedKnife);
+  expect(s.equipment.weapon).toBe('dock-knife-1');
+ };
+ const openLocker=async()=>{
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.getByRole('button',{name:'Interact: Locker',exact:true}).tap();
+  await page.getByRole('button',{name:'Store or retrieve items',exact:true}).tap();
+  await expect(page.getByRole('heading',{name:'CRAWLER LOCKER'})).toBeVisible();
+ };
+ const deposit=name=>page.locator('[data-deposit]').filter({hasText:name}).tap();
+ const withdraw=name=>page.locator('[data-withdraw]').filter({hasText:name}).tap();
+ await openLocker();
+ await deposit('Torch');
+ await expect(qty).toHaveValue('1');
+ await qty.fill('6');
+ await expect(inspect.getByRole('button',{name:'Deposit',exact:true})).toBeDisabled();
+ await qty.fill('2');
+ await inspect.getByRole('button',{name:'Cancel',exact:true}).tap();
+ await assertStock(5,0,3,0);
+ await deposit('Torch');
+ await qty.fill('3');
+ await inspect.getByRole('button',{name:'Deposit',exact:true}).tap();
+ await assertStock(2,3,3,0);
+ await deposit('Dock knife');
+ await expect(qty).toHaveAttribute('max','2');
+ await inspect.getByRole('button',{name:'All',exact:true}).tap();
+ await inspect.getByRole('button',{name:'Deposit',exact:true}).tap();
+ await assertStock(2,3,1,2);
+ await expect(page.locator('[data-deposit]').filter({hasText:'Dock knife'})).toHaveCount(0);
+ await withdraw('Torch');
+ await qty.fill('1');
+ await inspect.getByRole('button',{name:'Withdraw',exact:true}).tap();
+ await assertStock(3,2,1,2);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await openLocker();
+ await assertStock(3,2,1,2);
+ await withdraw('Dock knife');
+ await inspect.getByRole('button',{name:'All',exact:true}).tap();
+ await inspect.getByRole('button',{name:'Withdraw',exact:true}).tap();
+ await assertStock(3,2,3,0);
+ await expect(page.locator('[data-withdraw]').filter({hasText:'Dock knife'})).toHaveCount(0);
+});
+
 test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
  const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', shirtColor: '#667565',
