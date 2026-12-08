@@ -273,7 +273,7 @@ function furnitureArt(id,x,y,rect,line){
 }
 const guildStations=[
  {x:6,y:3,label:'Talk',kind:'master'}, {x:2,y:3,label:'Rest',kind:'bed'},
- {x:10,y:3,label:'Locker',kind:'locker'}, {x:10,y:5,label:'Supplies',kind:'chest'}, {x:11,y:2,label:'Watch TV',kind:'tv'}
+ {x:10,y:3,label:'Locker',kind:'locker'}, {x:10,y:5,label:'Supplies',kind:'chest'}, {x:8,y:2,label:'Watch TV',kind:'tv'}
 ];
 // Relay fixtures, field notes and the favors carried between floors.
 const relayFloors=[
@@ -1104,11 +1104,14 @@ function lockHint(){
   const doors=(state.sanctuaries||[]).map(q=>q.door||q).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y));
   const q=doors[0];notify(q?'Guild induction: nearest sanctuary at X '+q.x+', Y '+q.y+' (green on map).':'Speak to Guild Master Rowan in a sanctuary.');
 }
+function hallCommonWalkable(theme,x,y){
+ if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
+ if(hallFurniture[theme].some(([a,b])=>a===x&&b===y))return false;
+ const t=hallStyles[theme];if(x===t.x&&y===t.y)return false;
+ return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
+}
 function hallWalkable(x,y){
- const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
-  if(rowanBlocks(x,y)||hallFurniture[hallTheme()].some(([a,b])=>a===x&&b===y))return false;
-  const t=hallStyles[hallTheme()];if(x===t.x&&y===t.y)return false;
-  return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
+ const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);return !rowanBlocks(x,y)&&hallCommonWalkable(hallTheme(),x,y);
 }
 function enterHall(q){
   const index=state.sanctuaries.indexOf(q);
@@ -1441,6 +1444,13 @@ function paintInteriorThreshold(g,x,y,opening=0){
  for(let i=4;i<leaf;i+=5)R(5+i,5,1,21,'#46352c');
  if(leaf>9)R(leaf,15,2,3,'#d7b775');R(3,28,26,3,'#a58b66');
 }
+function paintOpenSanctuaryArch(g,x,y){
+ const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(x+a,y+b,w,h)};
+ R(0,0,32,32,'#242329');R(2,2,28,28,'#60554b');R(5,5,22,25,'#92816a');
+ R(8,8,16,22,'#504b43');R(8,21,16,9,'#7d705e');
+ R(3,4,4,24,'#a38e74');R(25,4,4,24,'#a38e74');R(6,1,20,4,'#c0a482');
+ R(4,28,24,3,'#bfa67c');
+}
 function paintSanctuaryWelcome(g,wing){
  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  // Recessed amber sconces, timber wainscoting and a low-pile entry mat.
@@ -1479,13 +1489,16 @@ function drawHall(){
   g.save();g.translate((canvas.width-416*sx)/2,(canvas.height-320*sy)/2);g.scale(sx,sy);g.imageSmoothingEnabled=false;
   const wing=sanctuaryWing();if(wing){drawSanctuaryWing(g,wing,h,x,y);g.restore();return}
   const backdrop=hallBackdrop(h);if(backdrop)g.drawImage(backdrop,0,0);else{g.fillStyle='#584638';g.fillRect(0,0,416,320)}
-  g.fillStyle='#241d20';g.fillRect(350,43,37,31);g.fillStyle='#7f8589';g.fillRect(353,46,31,22);g.fillStyle=recapAvailable()?'#4c9bb0':'#25333c';g.fillRect(356,49,25,16);g.fillStyle=recapAvailable()?'#f3d98c':'#6b7880';g.fillRect(378,70,4,2);g.font='bold 9px monospace';g.textAlign='center';g.fillText(recapAvailable()?'TV LIVE':'TV',368,39);
+  const tv=guildStations.find(s=>s.kind==='tv'),tx=tv.x*32+16,ty=tv.y*32+12,live=recapAvailable();
+  g.fillStyle='#201c22';g.fillRect(tx-28,ty-28,56,32);g.fillStyle='#857b70';g.fillRect(tx-25,ty-25,50,25);g.fillStyle=live?'#4c9bb0':'#25333c';g.fillRect(tx-22,ty-22,44,19);
+  g.fillStyle=live?'#f3d98c':'#6b7880';g.fillRect(tx+19,ty+1,4,2);g.fillStyle='#2a2629';g.fillRect(tx-16,ty+4,32,4);
+  g.fillStyle='#161b1e';g.fillRect(tx-38,ty-42,76,12);g.font='bold 10px monospace';g.textAlign='center';g.fillStyle=live?'#f4d990':'#d1e7e7';g.fillText(live?'TV RECAP LIVE':'BROADCAST TV',tx,ty-33);
   const rp=rowanPosition(),rx=rp.x*32+16,ry=rp.y*32+29,bob=rp.moving&&!ambientMotion.matches?Math.sin(rowanWalk.progress*Math.PI*4)*1.5:0;
   g.fillStyle='#0007';g.beginPath();g.ellipse(rx,ry,10,3,0,0,Math.PI*2);g.fill();
   g.save();g.translate(rx,ry-bob);if(rp.dx<0)g.scale(-1,1);g.drawImage(ratMasterArt(),-15,-40,30,40);g.restore();
   g.font='bold 11px monospace';g.textAlign='center';g.fillStyle='#161b1e';g.fillRect(rx-59,ry-55,118,14);g.fillStyle='#eed19a';g.fillText('Guild Master Rowan',rx,ry-45);
   g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#19212a';g.fillRect(91,265,234,16);g.fillStyle=hallStyles[hallTheme()].color;g.fillText(hallStyles[hallTheme()].name+' · '+state.floor+'-'+(h.index+1),208,277);
-  for(const d of sanctuaryDoors){paintInteriorThreshold(g,d.x*32,d.y*32,doorwayOpening(step,d,performance.now(),ambientMotion.matches));g.fillStyle='#e7d0a8';g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
+  for(const d of sanctuaryDoors){paintOpenSanctuaryArch(g,d.x*32,d.y*32);g.fillStyle='#e7d0a8';g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
   drawHero(x,y);
   for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&!ally.hall?.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
   g.restore();
@@ -1862,11 +1875,11 @@ function chapterHUD(){
     $('#roomName').textContent=wing?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';if(state.chapter==='descent')$('#collapseClock').textContent='OFF AIR';
     $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(wing?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
-    let goal='West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.';
+    let goal='Open arches: west beds & kitchen · east supplies & washrooms · north lounge and broadcast TV · south exit.';
     if(personalMenusLocked())goal='Walk to the guild master and tap Interact.';
     else if(recapAvailable()){
       const direction=state.hall.wing==='lounge'?'Use the television at the north wall.':
-        wing?'Return south to the main hall to watch the recap.':'Use the television at the upper right or enter the north lounge.';
+        wing?'Return south to the main hall to watch the recap.':'Use the central broadcast TV at the north wall or enter the open north lounge.';
       goal='TV RECAP LIVE · '+direction;
     }
     if(arrivalRecapRemaining()){
@@ -7262,7 +7275,7 @@ function doorwayOpening(motion,door,now,reduced=false){
 }
 function draw(){
  const now=performance.now(),scene=explorationSceneKey(state);
- if(lastExplorationScene!==null&&scene!==lastExplorationScene)roomFadeStarted=now;
+ if(lastExplorationScene!==null&&scene!==lastExplorationScene){const sameSanctuary=!!state.hall&&lastExplorationScene.split('/').slice(0,4).join('/')===scene.split('/').slice(0,4).join('/');roomFadeStarted=sameSanctuary?-Infinity:now;}
  lastExplorationScene=scene;
  drawExplorationScene();
  const alpha=roomFadeAlpha(now-roomFadeStarted,ambientMotion.matches);
