@@ -26,11 +26,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
 - 🟡 In development: 29
-- ⚪ Pending / not confirmed: 26
+- ⚪ Pending / not confirmed: 27
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
-- Total tracked requirements: 210
+- Total tracked requirements: 211
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -120,6 +120,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 07.08 🟠 Testing required — Guardian combat and progression
 - [ ] 07.09 🟡 In development — Award one visible star beside the crawler's name per distinct boss victory. Current crawlerTitle counts guardianRecord only; verify requested local/hidden boss scope, duplicate prevention and save/co-op display. Do not silently equate all bosses with guardians.
 - [ ] 07.10 ⚪ Pending / not confirmed — Disguised local boss rooms, including some appearing to be guilds; distinguish genuine protected sanctuaries from disguised encounter entrances, provide fair discovery cues and preserve safe-room guarantees. Hidden bosses already tracked under 07.02, disguise acceptance unconfirmed.
+- [ ] 07.11 ⚪ Pending / not confirmed — Increase the number and variety of optional low-level bosses/minibosses scattered throughout dungeon floors, including Floor 1. Use floor-themed named creatures, small lairs, roaming champions and hidden encounters with distinct attacks and stronger rewards than ordinary mobs, but lower difficulty than major floor guardians. Suggested first-pass density: 2–4 optional bosses on early floors, distributed across different reachable regions; tune counts to floor area, difficulty and exploration time rather than forcing a fixed quota on all 18 floors. Provide fair warning cues, avoid spawning near the initial landing, required routes, sanctuary entrances or guardian arenas; preserve retreat options, protected safe rooms and a viable first-floor path for an unarmed human. Optional bosses must not gate floor descent or replace the six major guardians. Track distinct boss victories for 07.09, preserve earned loot and defeated state across reload, and support authoritative solo/co-op encounters without duplicate rewards. Verify seeded placement, varied species, accessibility, difficulty, reward balance and save migration; do not respawn defeated bosses on existing floors.
 
 ## 08. All 18 dungeon floors
 
@@ -714,3 +715,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — prominent skills and attack-specific progression
 
 - Add 23.13 dedicated prominent Skills access, 21.11 level-up and unspent-point announcements, 15.07 visible upgraded skill ranks and 15.08 attack-specific use-based mastery. Preserve existing skill point economy, branching prerequisites, weapon-specific moves and initial tutorial gating. Proposed separate mastery XP, gradual bounded bonuses and anti-duplicate rules are design defaults; balance requires playtesting. Coordinate with the planned controls/inventory update and later combat progression build. Documentation only; no implementation or verification promotion.
+
+### User follow-up — more scattered low-level bosses
+
+- Add 07.11 as a distinct density and variety requirement, including optional early-floor bosses on Floor 1. Preserve existing hidden bosses, roaming chiefs, boss-star scope and six mandatory guardians. Current hidden boss selection is limited to one eligible scenery site per floor and only activates from Floor 2 in solo play; broaden with fair placement and co-op support. Suggested 2–4 early-floor optional bosses is a provisional tuning target, not a fixed user-specified count. Documentation only; no implementation or verification promotion.
