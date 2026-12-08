@@ -273,7 +273,7 @@ function furnitureArt(id,x,y,rect,line){
 }
 const guildStations=[
  {x:6,y:3,label:'Talk',kind:'master'}, {x:2,y:3,label:'Rest',kind:'bed'},
- {x:10,y:3,label:'Locker',kind:'locker'}, {x:10,y:5,label:'Supplies',kind:'chest'}, {x:11,y:2,label:'Watch TV',kind:'tv'}
+ {x:10,y:3,label:'Locker',kind:'locker'}, {x:10,y:5,label:'Supplies',kind:'chest'}, {x:8,y:2,label:'Watch TV',kind:'tv'}
 ];
 // Relay fixtures, field notes and the favors carried between floors.
 const relayFloors=[
@@ -1102,11 +1102,14 @@ function lockHint(){
   const doors=(state.sanctuaries||[]).map(q=>q.door||q).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y));
   const q=doors[0];notify(q?'Guild induction: nearest sanctuary at X '+q.x+', Y '+q.y+' (green on map).':'Speak to Guild Master Rowan in a sanctuary.');
 }
+function hallCommonWalkable(theme,x,y){
+ if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
+ if(hallFurniture[theme].some(([a,b])=>a===x&&b===y))return false;
+ const t=hallStyles[theme];if(x===t.x&&y===t.y)return false;
+ return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
+}
 function hallWalkable(x,y){
- const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);if(sanctuaryDoors.some(p=>p.x===x&&p.y===y))return true;
-  if(rowanBlocks(x,y)||hallFurniture[hallTheme()].some(([a,b])=>a===x&&b===y))return false;
-  const t=hallStyles[hallTheme()];if(x===t.x&&y===t.y)return false;
-  return (x===6&&y===8)||(x>=1&&x<=11&&y>=2&&y<=7&&!guildStations.some(s=>s.kind!=='master'&&s.x===x&&s.y===y));
+ const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);return !rowanBlocks(x,y)&&hallCommonWalkable(hallTheme(),x,y);
 }
 function enterHall(q){
   const index=state.sanctuaries.indexOf(q);
@@ -1439,6 +1442,13 @@ function paintInteriorThreshold(g,x,y,opening=0){
  for(let i=4;i<leaf;i+=5)R(5+i,5,1,21,'#46352c');
  if(leaf>9)R(leaf,15,2,3,'#d7b775');R(3,28,26,3,'#a58b66');
 }
+function paintOpenSanctuaryArch(g,x,y){
+ const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(x+a,y+b,w,h)};
+ R(0,0,32,32,'#242329');R(2,2,28,28,'#60554b');R(5,5,22,25,'#92816a');
+ R(8,8,16,22,'#504b43');R(8,21,16,9,'#7d705e');
+ R(3,4,4,24,'#a38e74');R(25,4,4,24,'#a38e74');R(6,1,20,4,'#c0a482');
+ R(4,28,24,3,'#bfa67c');
+}
 function paintSanctuaryWelcome(g,wing){
  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  // Recessed amber sconces, timber wainscoting and a low-pile entry mat.
@@ -1477,13 +1487,16 @@ function drawHall(){
   g.save();g.translate((canvas.width-416*sx)/2,(canvas.height-320*sy)/2);g.scale(sx,sy);g.imageSmoothingEnabled=false;
   const wing=sanctuaryWing();if(wing){drawSanctuaryWing(g,wing,h,x,y);g.restore();return}
   const backdrop=hallBackdrop(h);if(backdrop)g.drawImage(backdrop,0,0);else{g.fillStyle='#584638';g.fillRect(0,0,416,320)}
-  g.fillStyle='#241d20';g.fillRect(350,43,37,31);g.fillStyle='#7f8589';g.fillRect(353,46,31,22);g.fillStyle=recapAvailable()?'#4c9bb0':'#25333c';g.fillRect(356,49,25,16);g.fillStyle=recapAvailable()?'#f3d98c':'#6b7880';g.fillRect(378,70,4,2);g.font='bold 9px monospace';g.textAlign='center';g.fillText(recapAvailable()?'TV LIVE':'TV',368,39);
+  const tv=guildStations.find(s=>s.kind==='tv'),tx=tv.x*32+16,ty=tv.y*32+12,live=recapAvailable();
+  g.fillStyle='#201c22';g.fillRect(tx-28,ty-28,56,32);g.fillStyle='#857b70';g.fillRect(tx-25,ty-25,50,25);g.fillStyle=live?'#4c9bb0':'#25333c';g.fillRect(tx-22,ty-22,44,19);
+  g.fillStyle=live?'#f3d98c':'#6b7880';g.fillRect(tx+19,ty+1,4,2);g.fillStyle='#2a2629';g.fillRect(tx-16,ty+4,32,4);
+  g.fillStyle='#161b1e';g.fillRect(tx-38,ty-42,76,12);g.font='bold 10px monospace';g.textAlign='center';g.fillStyle=live?'#f4d990':'#d1e7e7';g.fillText(live?'TV RECAP LIVE':'BROADCAST TV',tx,ty-33);
   const rp=rowanPosition(),rx=rp.x*32+16,ry=rp.y*32+29,bob=rp.moving&&!ambientMotion.matches?Math.sin(rowanWalk.progress*Math.PI*4)*1.5:0;
   g.fillStyle='#0007';g.beginPath();g.ellipse(rx,ry,10,3,0,0,Math.PI*2);g.fill();
   g.save();g.translate(rx,ry-bob);if(rp.dx<0)g.scale(-1,1);g.drawImage(ratMasterArt(),-15,-40,30,40);g.restore();
   g.font='bold 11px monospace';g.textAlign='center';g.fillStyle='#161b1e';g.fillRect(rx-59,ry-55,118,14);g.fillStyle='#eed19a';g.fillText('Guild Master Rowan',rx,ry-45);
   g.font='bold 12px monospace';g.textAlign='center';g.fillStyle='#19212a';g.fillRect(91,265,234,16);g.fillStyle=hallStyles[hallTheme()].color;g.fillText(hallStyles[hallTheme()].name+' · '+state.floor+'-'+(h.index+1),208,277);
-  for(const d of sanctuaryDoors){paintInteriorThreshold(g,d.x*32,d.y*32,doorwayOpening(step,d,performance.now(),ambientMotion.matches));g.fillStyle='#e7d0a8';g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
+  for(const d of sanctuaryDoors){paintOpenSanctuaryArch(g,d.x*32,d.y*32);g.fillStyle='#e7d0a8';g.font='9px monospace';g.textAlign='center';g.fillText(({dorm:'BEDS',storage:'LOCKERS',lounge:'LOUNGE',kitchen:'KITCHEN',wash:'WASH'})[d.wing],d.x===0?24:d.x===12?392:208,d.y*32+15)}
   drawHero(x,y);
   for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&!ally.hall?.wing)g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32);
   g.restore();
@@ -1882,11 +1895,11 @@ function chapterHUD(){
     $('#roomName').textContent=wing?.name||hallStyles[hallTheme()].name;$('#floorTag').textContent='SANCTUARY';
     $('#objective').textContent=personalMenusLocked()?'SPEAK TO ROWAN':(wing?'RETURN SOUTH TO MAIN HALL':'EXPLORE SANCTUARY WINGS');
     $('#coords').textContent='HALL '+(state.hall.index+1);$('#bossbar').classList.add('hidden');
-    let goal='West: beds & kitchen · East: supplies & washrooms · North: TV lounge · South: exit.';
+    let goal='Open arches: west beds & kitchen · east supplies & washrooms · north lounge and broadcast TV · south exit.';
     if(personalMenusLocked())goal='Walk to the guild master and tap Interact.';
     else if(recapAvailable()){
       const direction=state.hall.wing==='lounge'?'Use the television at the north wall.':
-        wing?'Return south to the main hall to watch the recap.':'Use the television at the upper right or enter the north lounge.';
+        wing?'Return south to the main hall to watch the recap.':'Use the central broadcast TV at the north wall or enter the open north lounge.';
       goal='TV RECAP LIVE · '+direction;
     }
     if(arrivalRecapRemaining()){
@@ -2814,7 +2827,7 @@ function generate(layoutVersion=5){
 // A generated floor is a new coordinate space: never carry a held input,
 // interpolated step, attack cooldown or previous camera across the boundary.
 clearMovement();step=null;last=0;cameraX=null;cameraY=null;visualX=null;visualY=null;attackCooldown=0;
-state.wallglassSteps=0;state.shortcuts=[];state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
+state.wallglassSteps=0;state.shortcuts=[];state.landmark=null;state.nests=[];state.regions=[];state.cityInterior=null;terrainCache.clear();customEnemyArt.clear();state.relay=null;state.patrolFloor=0;state.optionalBossFloor=0;state.rivalFloor=0;state.rivals=[];state.hazardFloor=0;state.hazards={};state.discoveryFloor=0;state.discoveries=[];state.secretFloor=0;state.secrets=[];state.breakables=[];state.grubHatches=0;state.worksiteFloor=0;state.worksites=[];state.hall=null;state.scenery=[];state.power-=state.teaPower||0;state.teaPower=0;if(state.mealBuff){const b=state.mealBuff;state[b.stat]=(state[b.stat]||0)-b.bonus;delete state.mealBuff}step=null;const depth=Math.min(FINAL_FLOOR,state.floor)-1;W=Math.ceil(2*(118-depth*4)*Math.SQRT2);H=Math.ceil(2*(80-depth*2)*Math.SQRT2);state.collapseLeft=900;state.collapsed=false;state.warned=[];delete state.recapAlertFloor;visualX=null;let r=rng((state.floor*982451653+0xdecafbad)>>>0);tiles=Array.from({length:H},()=>Array(W).fill(0));seen=Array.from({length:H},()=>Array(W).fill(false));entities=[];particles=[];state.x=15;state.y=9;state.boss=null;state.stairs=false;spawnedFloor=state.floor;
 // Theme-specific room geometry; keep the legacy generator available for old party campaigns.
 const layoutProfiles=[
  ['vault',6,5,4,3,0,'rect'],['drain',12,4,5,2,0,'rect'],['rail',5,11,3,5,0,'rect'],['signal',7,7,4,4,1,'cross'],['archive',13,7,4,3,0,'rect'],['relay',9,9,3,3,1,'octagon'],['lock',11,5,4,3,0,'rect'],['bridge',5,12,3,4,0,'rect'],['mirror',9,9,3,3,1,'diamond'],['boiler',10,8,3,3,1,'octagon'],['station',14,4,4,3,0,'rect'],['court',10,10,3,3,1,'cross'],['salt',8,8,4,4,0,'diamond'],['watch',6,10,3,3,0,'cross'],['tribunal',12,8,3,3,1,'octagon'],['channel',5,12,3,3,0,'rect'],['crypt',7,6,3,3,0,'cross'],['bell',12,12,2,2,1,'diamond']
@@ -2854,7 +2867,7 @@ if(state.floor%3===0){
   entities=entities.filter(e=>!inArena(e.x,e.y));spawnBoss(room.cx,room.cy);
  }
 }else state.arena=null;
-buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
+buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();populateOptionalMinibosses();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
  [['Flood grub','flood-grub'],['Mire leprechaun','mire-leprechaun']],
@@ -3439,6 +3452,7 @@ function drawBikeAndThought(px,ground,now){
 }
 let ecologyElapsed=0;
 function territoryProfile(e){
+ if(e.optionalMiniboss)return {kind:'guard',radius:4,detect:.65};
  if(e.boss||e.localBoss||e.hostileCrawler||e.chief||e.campRaid||e.cityPit||e.allyCaptor||e.allyNemesis||e.courierGuard||e.courierAmbush)return {kind:'default',radius:Infinity,detect:1};
  if(e.passiveGrub)return {kind:'colony',radius:e.community?3:5,detect:0};
  const sp=e.sprite||'';
@@ -3569,6 +3583,42 @@ function populatePatrols(upgrading=false){
    entities.push(enemy);
  }
  state.patrolFloor=state.floor;classifyGrubs();
+}
+const earlyMinibosses={
+ 1:[{name:'Gratesnout, the Drain King',sprite:'sewer-rat',hp:42,atk:9,armor:0,chief:'bruiser',signature:'HEAVY SWING'},{name:'Scrapjaw the Tollkeeper',sprite:'goblin',hp:48,atk:10,armor:1,chief:'bruiser',signature:'CLUB SWING'}],
+ 2:[{name:'Muckcap the Miser',sprite:'mire-leprechaun',hp:54,atk:10,armor:1,chief:'hexer',signature:'SICKENING MIST'},{name:'Wirefin the Sluice Baron',sprite:'eel',hp:60,atk:11,armor:1,chief:'hexer',signature:'QUICK BITE'}],
+ 3:[{name:'Ironwhisker the Cagebreaker',sprite:'sewer-rat',hp:66,atk:12,armor:2,chief:'bruiser',signature:'LUNGING BITE'},{name:'Rivet, the Lost Foreman',sprite:'goblin',hp:74,atk:13,armor:2,chief:'bruiser',signature:'ARMOR SHATTER'}]
+};
+function populateOptionalMinibosses(){
+ const roster=earlyMinibosses[state.floor];
+ if(!roster||state.chapter!=='mine'||state.optionalBossFloor===state.floor)return;
+ // Fresh generation only. Never retrofit a loaded floor or resurrect defeated bosses.
+ state.optionalBossFloor=state.floor;
+ const key=(x,y)=>y*W+x,dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+ const safe=(x,y)=>!solid(x,y)&&!sanctuaryAt(x,y)&&!state.sanctuaries?.some(q=>q.door?.x===x&&q.door.y===y);
+ const start=key(state.x,state.y),queue=[{x:state.x,y:state.y,d:0}],parents=new Map([[start,null]]);
+ let stairs=null;
+ for(let i=0;i<queue.length;i++){
+  const p=queue[i];if(tile(p.x,p.y)===3)stairs=key(p.x,p.y);
+  for(const [dx,dy] of dirs){const x=p.x+dx,y=p.y+dy,k=key(x,y);if(parents.has(k)||!safe(x,y))continue;parents.set(k,key(p.x,p.y));queue.push({x,y,d:p.d+1})}
+ }
+ if(stairs===null)return;
+ const reserved=new Set();
+ // Protect a known traversable route to the stairs and a six-tile buffer.
+ for(let k=stairs;k!==null;k=parents.get(k)){
+  const x=k%W,y=Math.floor(k/W);
+  for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++)if(Math.abs(dx)+Math.abs(dy)<=6&&x+dx>=0&&x+dx<W&&y+dy>=0&&y+dy<H)reserved.add(key(x+dx,y+dy));
+ }
+ const protectedSites=[state.npc,state.relay,state.wildAnimal,...(state.sanctuaries||[]).map(q=>q.door),...(state.arena?.gates||[]),...(state.discoveries||[]),...(state.secrets||[]),...(state.worksites||[]),...(state.factionCamps||[]),...(state.cityServices||[])].filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y));
+ const occupied=new Set([...entities,...(state.scenery||[])].map(p=>key(p.x,p.y)));
+ const candidates=queue.filter(p=>p.d>=22&&Math.hypot(p.x-state.x,p.y-state.y)>=16&&tile(p.x,p.y)===1&&!reserved.has(key(p.x,p.y))&&!occupied.has(key(p.x,p.y))&&!inArena(p.x,p.y)&&!protectedSites.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<10)&&dirs.every(([dx,dy])=>safe(p.x+dx,p.y+dy)&&tile(p.x+dx,p.y+dy)===1));
+ const random=rng(state.floor*71891),chosen=[];
+ for(const [i,t] of roster.entries()){
+  const available=candidates.filter(p=>chosen.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=24));
+  if(!available.length)break;
+  const p=available[Math.floor(random()*available.length)];chosen.push(p);
+  entities.push({type:'enemy',...t,x:p.x,y:p.y,max:t.hp,xp:40+state.floor*10,alive:true,cool:0,boss:false,localBoss:true,optionalMiniboss:true,minibossId:'F'+state.floor+'-'+i,den:{x:p.x,y:p.y},small:false,rosterVersion:2,appearanceSeed:creatureAppearanceSeed(state.floor,entities.length,p.x,p.y,t.sprite)});
+ }
 }
 function classifyGrubs(){
  if(state.floor!==2)return;
@@ -4123,7 +4173,7 @@ function syncGuardianHud(){
  $('#bossHpText').textContent=`${Math.max(0,boss.hp)} / ${boss.max}`;
  bar.classList.remove('hidden');
 }
-function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss)guardianWarning();syncGuardianHud();bossScreen();if(e.boss||e.localBoss)ai('Boss battle. Get ready.', 'priority');persistCampaign();sendPartyWorld()}
+function beginBoss(e){if(e.passiveGrub||bossFight||state.dead||(modalOpen()&&!exposedBackpack())||sanctuaryAt(state.x,state.y)||(e.boss&&state.arena&&!inArena(state.x,state.y)))return;if(exposedBackpack())interruptBackpack();leaveCityInterior(false);bossFight={e,group:[],roundId:crypto.randomUUID().replace(/-/g,''),partyActions:{},turn:1,log:e.boss?'The arena seals.':'The '+e.name.toLowerCase()+' advances.',speech:e.boss?(guardianDialogue[state.floor]?.[0]||'You shall not pass.'):e.optionalMiniboss?'You entered my territory, crawler. Turn back while you can.':e.localBoss?'You found my hiding place. Now pay the price.':e.hostileCrawler?({Vanguard:'Your guard will break.',Arcanist:'Let us see how much mana you have left.',Reaver:'No mercy down here.',Ranger:'I never miss twice.',Alchemist:'Try not to breathe too deeply.',Sentinel:'You will not get through my armor.'}[e.profile?.job]||'Your supplies are mine.'):null};step=null;visualX=state.x;visualY=state.y;joyX=joyY=0;if(e.boss||e.localBoss)guardianWarning();syncGuardianHud();bossScreen();if(e.boss||e.localBoss)ai('Boss battle. Get ready.', 'priority');persistCampaign();sendPartyWorld()}
 function guardianWarning(){
  const old=document.getElementById('guardianWarning');if(old)old.remove();
  const banner=document.createElement('div');banner.id='guardianWarning';banner.setAttribute('role','alert');
@@ -4158,6 +4208,7 @@ function enemyIntentMultiplier(intent){
  return ({'AIMED SHOT':1.5,'DEVASTATING STRIKE':1.7,'ENRAGED ATTACK':1.25,'DEFENSIVE STANCE':.5,'QUICK BITE':.85,'SCRATCH':.75,'LUNGING BITE':1.45,'CLUB SWING':1,'HEAVY SWING':1.55,'SPIT':.65,'HOOF KICK':1.2,'BODY CHARGE':1.45,'MANDIBLE SNAP':1,'SHELL RAM':1.4,'SCUTTLE STRIKE':.85})[intent]??1;
 }
 function bossIntent(b){
+ if(b.e.optionalMiniboss)return b.turn%3===0?b.e.signature:'Standard attack';
  if(b.e.hostileCrawler&&b.e.profile){
    const job=b.e.profile.job;
    const tactics={Vanguard:'ARMOR SHATTER',Arcanist:'MANA DRAIN',Reaver:'DEVASTATING STRIKE',Ranger:'AIMED SHOT',Alchemist:'SICKENING MIST',Sentinel:'DEFENSIVE STANCE'};
@@ -4768,7 +4819,7 @@ function elementalReadout(e,b){
 }
 function resolvedStrike(d,e,intent,magical){if(d<=0)return 0;const armor=magical?Math.floor((e.armor||0)/3):e.armor||0;d=Math.max(1,d-armor);if(intent==='DEFENSIVE STANCE'&&!magical)d=Math.max(1,Math.floor(d*.5));if(magical&&['skeleton','bone-champion'].includes(e.sprite))d=Math.ceil(d*1.25);if(magical&&e.sprite==='wraith')d=Math.max(1,Math.floor(d*.75));return d}
 function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||state.dead)return;b.lastSelectedAction=selectedAction;let e=b.e,intent=bossIntent(b),d=0,guard=false;const masteryKey=masteryMoveKey(action,selectedAction,gearLook().weapon||null,state.character?.race);if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='minorheal'&&!applyMinorHeal(state)){bossScreen();return}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);d=masteryDamage(state,masteryKey,d);}const masteryHit=Math.min(e.hp,d);const magicRune=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));const elemental=elementalTurn(b,e,action,d,magicRune),relic=relicOffense(e,action,d,magicRune);const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=elemental.damage+relic.bonus+(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog=elemental.log+relic.log;if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog+=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d,action);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);const mastery=creditAttackMastery(state,e,masteryKey,masteryHit);if(mastery?.rankUp){const label=masteryMoveCatalog().get(masteryKey)||'Attack';feed(safeAttr(label)+' reached mastery '+mastery.rank+'.');notify(label+' · MASTERY '+mastery.rank)}if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);finalizeEnemyDeaths([e]);state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
-state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.allyNemesis)finishAllyNemesis(e);if(e.allyCaptor)finishAllyRescue(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
+state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.allyNemesis)finishAllyNemesis(e);if(e.allyCaptor)finishAllyRescue(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed((e.optionalMiniboss?'Optional miniboss':'Hidden local boss')+' defeated. Premium loot awarded.');if(e.minibossId){const records=state.optionalBossRecord??=[];if(!records.some(r=>r.id===e.minibossId))records.push({id:e.minibossId,floor:state.floor,name:e.name})}}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
 if(!e.hatchling&&Math.random()<.025+state.floor*.0015)awardBox(state.floor>=12?'Gold':state.floor>=6?'Silver':'Bronze');
@@ -7211,7 +7262,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
-  if(e.hp<e.max||e.boss){const barY=y-h-3,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
+  if(e.localBoss){ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillStyle='#171015';ctx.fillRect(x-24,y-h-18,48,12);ctx.fillStyle='#e6c47d';ctx.fillText('MINIBOSS',x,y-h-9);ctx.restore()}
+  if(e.hp<e.max||e.boss||e.localBoss){const barY=y-h-3,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
 }
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -7390,7 +7442,7 @@ function doorwayOpening(motion,door,now,reduced=false){
 }
 function draw(){
  const now=performance.now(),scene=explorationSceneKey(state);
- if(lastExplorationScene!==null&&scene!==lastExplorationScene)roomFadeStarted=now;
+ if(lastExplorationScene!==null&&scene!==lastExplorationScene){const sameSanctuary=!!state.hall&&lastExplorationScene.split('/').slice(0,4).join('/')===scene.split('/').slice(0,4).join('/');roomFadeStarted=sameSanctuary?-Infinity:now;}
  lastExplorationScene=scene;
  drawExplorationScene();
  const alpha=roomFadeAlpha(now-roomFadeStarted,ambientMotion.matches);
