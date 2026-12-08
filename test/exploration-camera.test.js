@@ -435,3 +435,18 @@ test('original destruction cues and descent composition have bounded audio envel
  }
  assert.ok(signatures.size>=12);
 });
+
+test('scenery contact shadows are distinct, deterministic and confined to their ground tile',()=>{
+ const a=source.indexOf('const sceneryShadowFootprints='),b=source.indexOf('function wallCapProfile(',a);
+ assert.ok(a>=0&&b>a);
+ const paint=vm.runInNewContext(source.slice(a,b)+';paintSceneryContactShadow');
+ const signatures=new Set();
+ for(let art=0;art<9;art++){
+  const calls=[],g={fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isInteger));assert.ok(x>=96&&y>=160&&w>0&&h>0&&x+w<=128&&y+h<=192);calls.push([this.fillStyle,x,y,w,h])}};
+  assert.equal(paint(g,3,5,art),true);
+  assert.equal(calls.length,3);signatures.add(JSON.stringify(calls));
+  assert.equal(calls[2][0],'#080b12a0');
+ }
+ assert.equal(signatures.size,9);
+ for(const art of [-1,9,NaN,'1',null])assert.equal(paint({fillRect(){assert.fail('invalid art painted')}},0,0,art),false);
+});
