@@ -303,3 +303,13 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th,.loot-comparison td{padding:6px 4px;border-bottom:1px solid #354047;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
+
+/* One-tap Skills access with a readable persistent point count. */
+.skill-shortcut{position:relative;color:#e5d6b6}
+.skill-shortcut.has-points{color:#ffe5a0;border:1px solid #c79846;background:#3a2d18}
+.skill-shortcut .skill-point-count{color:#ffdf87;font-size:10px;font-weight:800;white-space:nowrap}
+.skill-shortcut .skill-point-count[hidden]{display:none}
+.bottom-tabs .skill-shortcut{min-width:44px;padding-left:5px;padding-right:5px}
+.bottom-tabs .skill-shortcut.has-points{border-radius:4px}
+@media(max-width:700px){.bottom-tabs .tab{flex:1;min-width:0;padding-left:2px;padding-right:2px}.bottom-tabs .tab span{font-size:8px}.bottom-tabs .skill-shortcut .skill-point-count{font-size:8px}}
+@media(max-width:1100px) and (max-height:540px){.bottom-tabs{flex-wrap:wrap}.bottom-tabs .tab{flex:0 0 33.333%;min-height:36px}.bottom-tabs .skill-shortcut .skill-point-count{font-size:8px}}
