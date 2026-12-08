@@ -3,9 +3,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 
-test('0.49.6 to 0.49.7 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
+test('previous release to 0.49.9 same-origin upgrade preserves campaign and replaces offline shell',async({page,context})=>{
  test.setTimeout(90000);
  const previous=process.env.DCK_PREVIOUS_ROOT;
+ const previousVersion=process.env.DCK_PREVIOUS_VERSION;
+ expect(['0.49.6','0.49.7']).toContain(previousVersion);
  expect(previous,'checkout the exact previous release before running').toBeTruthy();
  let root=path.resolve(previous);
  const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
@@ -24,15 +26,15 @@ test('0.49.6 to 0.49.7 same-origin upgrade preserves campaign and replaces offli
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const save=()=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   const cacheNames=()=>page.evaluate(()=>caches.keys());
-  const oldCache='dck-shell-v496',newCache='dck-shell-v497';
+  const oldCache='dck-shell-v'+previousVersion.replaceAll('.','').slice(-3),newCache='dck-shell-v499';
   await page.goto(url);
-  await expect(page.locator('.brand small')).toContainText('0.49.6');
+  await expect(page.locator('.brand small')).toContainText(previousVersion);
   await page.locator('[name=crawlerName]').fill('Upgrade Crawler');
   await page.getByRole('button',{name:'Begin on the surface'}).click();
   await page.locator('#filmSkip').click();
   await page.evaluate(()=>{
    const run=JSON.parse(localStorage.getItem('dck-final-save-v1'));
-   Object.assign(run.state,{chapter:'mine',floor:1,guildTrained:true,rowanIntroduced:true,hall:null,x:5,y:5,collapseLeft:900,sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1,inventory:[{id:'odd-toe-ring',name:'Toe Ring of Brutality',qty:2},{id:'odd-button',name:'Unremarkable Button',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:1,mods:{power:3}}],equipment:{weapon:'dock-knife-1'},gold:37});
+   Object.assign(run.state,{chapter:'mine',floor:1,guildTrained:true,rowanIntroduced:true,hall:null,x:5,y:5,collapseLeft:900,sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1,inventory:[{id:'odd-toe-ring',name:'Toe Ring of Brutality',qty:2},{id:'odd-button',name:'Unremarkable Button',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:1,mods:{power:3}},{id:'scrap',name:'Metal scrap',qty:7}],skillPoints:2,equipment:{weapon:'dock-knife-1'},gold:37});
    run.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));run.seen=run.tiles.map(row=>row.map(()=>true));run.entities=[];run.encounter=null;
    sessionStorage.setItem('dck-upgrade-fixture',JSON.stringify(run));
   });
@@ -55,22 +57,35 @@ test('0.49.6 to 0.49.7 same-origin upgrade preserves campaign and replaces offli
   await expect.poll(cacheNames,{timeout:20000}).toContain(newCache);
   await expect.poll(cacheNames,{timeout:20000}).not.toContain(oldCache);
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.locator('.brand small')).toContainText('0.49.7');
+  await expect(page.locator('.brand small')).toContainText('0.49.9');
   await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+  await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow','100');
+  await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE [0-9]{2}:[0-9]{2}$/);
+  await expect(page.locator('.bottom-tabs [data-tab="skills"] .skill-point-count')).toHaveText('2 SP');
   await page.locator('#packBtn').tap();
+  await page.locator('[data-bag-section="general"]').tap();
   await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
+  await expect(page.locator('.bag-slot[data-slot]').filter({hasText:'Metal scrap'})).toHaveCount(0);
+  await page.locator('[data-bag-section="materials"]').tap();
+  await expect(page.locator('.bag-slot[data-slot]').filter({hasText:'Metal scrap'})).toBeVisible();
+  await page.locator('[data-bag-section="general"]').tap();
   await page.locator('#modalClose').tap();
   await save();
   const after=await read();
-  const identity=s=>({character:s.character,floor:s.floor,x:s.x,y:s.y,gold:s.gold,power:s.power,armor:s.armor,equipment:s.equipment,items:s.inventory.map(i=>[i.id,i.qty])});
+  const identity=s=>({character:s.character,floor:s.floor,x:s.x,y:s.y,gold:s.gold,skillPoints:s.skillPoints,power:s.power,armor:s.armor,equipment:s.equipment,items:s.inventory.map(i=>[i.id,i.qty])});
   expect(identity(after)).toEqual(identity(before));
   expect(after.inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({slot:'toe',qty:2,mods:{}});
   expect(after.inventory.find(i=>i.id==='odd-button')).toMatchObject({slot:'pin',qty:1,mods:{}});
-  await expect.poll(()=>page.evaluate(async()=>!!(await (await caches.open('dck-shell-v497')).match('./game.js?v=0497')))).toBe(true);
+  expect(after.hunger).toBeGreaterThan(99);
+  expect(after.hunger).toBeLessThanOrEqual(100);
+  for(const asset of ['game.js','music.js','style.css','multiplayer.js']){
+   await expect.poll(()=>page.evaluate(async file=>!!(await (await caches.open('dck-shell-v499')).match('./'+file+'?v=0499')),asset)).toBe(true);
+  }
   await context.setOffline(true);
   await page.reload({waitUntil:'domcontentloaded'});
-  await expect(page.locator('.brand small')).toContainText('0.49.7');
+  await expect(page.locator('.brand small')).toContainText('0.49.9');
   await page.locator('#packBtn').tap();
+  await page.locator('[data-bag-section="general"]').tap();
   await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
   expect(identity(await read())).toEqual(identity(after));
  }finally{
