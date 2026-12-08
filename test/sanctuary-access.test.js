@@ -4,7 +4,7 @@ const source=fs.readFileSync('game.js','utf8'),start=source.indexOf('const hallS
 const doorsStart=source.indexOf('const sanctuaryDoors='),doorsEnd=source.indexOf('// Optional solid partitions',doorsStart);
 const walkStart=source.indexOf('function hallCommonWalkable('),walkEnd=source.indexOf('function hallWalkable(',walkStart);
 assert.ok(start>=0&&end>start&&doorsStart>=0&&doorsEnd>doorsStart&&walkStart>=0&&walkEnd>walkStart);
-const {hallStyles,guildStations,sanctuaryDoors,hallCommonWalkable,sanctuaryDoorLayout,sanctuaryHallLayoutFor}=vm.runInNewContext(source.slice(start,end)+source.slice(doorsStart,doorsEnd)+source.slice(walkStart,walkEnd)+';({hallStyles,guildStations,sanctuaryDoors,hallCommonWalkable,sanctuaryDoorLayout,sanctuaryHallLayoutFor})');
+const {hallStyles,guildStations,sanctuaryDoors,hallCommonWalkable,sanctuaryDoorLayout,sanctuaryHallLayoutFor,basicRefugeStations,basicRefugeWalkable,sanctuaryKindFor,basicRefuge}=vm.runInNewContext(source.slice(start,end)+source.slice(doorsStart,doorsEnd)+source.slice(walkStart,walkEnd)+';({hallStyles,guildStations,sanctuaryDoors,hallCommonWalkable,sanctuaryDoorLayout,sanctuaryHallLayoutFor,basicRefugeStations,basicRefugeWalkable,sanctuaryKindFor,basicRefuge})');
 for(let i=0;i<hallStyles.length;i++)test('hall theme '+i+' has a reachable central TV and every open arch',()=>{
  const queue=[[6,7]],seen=new Set(['6,7']);
  for(let j=0;j<queue.length;j++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=queue[j][0]+dx,y=queue[j][1]+dy,key=x+','+y;if(!seen.has(key)&&hallCommonWalkable(i,x,y)){seen.add(key);queue.push([x,y])}}
@@ -31,4 +31,14 @@ test('new secondary refuges rotate four side wings, preserving fixed access and 
   assert.equal(sanctuaryHallLayoutFor(floor,0),0);
   assert.equal(new Set([1,2,3].map(i=>sanctuaryHallLayoutFor(floor,i))).size,3);
  }
+});
+
+test('basic refuge has exactly two reachable services and a legal exit',()=>{
+ assert.deepEqual(Array.from(basicRefugeStations,s=>s.kind),['meal','wash']);
+ const queue=[[6,7]],seen=new Set(['6,7']);
+ for(let i=0;i<queue.length;i++)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=queue[i][0]+dx,y=queue[i][1]+dy,key=x+','+y;if(!seen.has(key)&&basicRefugeWalkable(x,y)){seen.add(key);queue.push([x,y])}}
+ assert.ok(seen.has('6,8'));assert.ok(seen.has('3,3'));assert.ok(seen.has('9,3'));
+ assert.ok(!seen.has('3,2'));assert.ok(!seen.has('9,2'));assert.ok(!seen.has('0,4'));
+ for(let floor=1;floor<=18;floor++){assert.equal(sanctuaryKindFor(floor,0),'guild');assert.equal(sanctuaryKindFor(floor,1),'guild');assert.equal([2,3,4].filter(i=>sanctuaryKindFor(floor,i)==='basic').length,1)}
+ assert.equal(basicRefuge({}),false);assert.equal(basicRefuge({refugeKind:'basic'}),true);
 });
