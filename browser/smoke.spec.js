@@ -812,7 +812,7 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
   await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:remaining,retreatGrace:120,inventory:[],equipment:{}}});
   const clock=page.locator('#collapseClock');
   await expect(clock).toHaveAttribute('data-phase',phase);
-  await expect(clock).toHaveText(/^FLOOR COLLAPSE \\d{2}:\\d{2}$/);
+  await expect(clock).toHaveText(/^FLOOR COLLAPSE [0-9]{2}:[0-9]{2}$/);
   const box=await clock.boundingBox(),joy=await page.locator('#joystick').boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x+box.width).toBeLessThanOrEqual(page.viewportSize().width+1);
