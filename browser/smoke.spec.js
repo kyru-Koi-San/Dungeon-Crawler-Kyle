@@ -351,6 +351,8 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const assertNoForcedAccessories=async()=>{const p=await saved();for(const id of ['odd-toe-ring','odd-button']){expect([...p.inventory,...(p.storage||[]),...(p.tradeInventory||[])].some(i=>i.id===id&&i.qty>0)).toBe(false);expect(Object.values(p.equipment||{})).not.toContain(id)}};
+ await assertNoForcedAccessories();
  // The surface threshold leads directly onto the playable stairwell.
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
@@ -404,6 +406,7 @@ test('surface to guild induction and backpack',async({page})=>{
  for(let i=0;i<3;i++)await page.locator('[data-conversation="0"]').click();
  await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
+ await assertNoForcedAccessories();
  for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
  await page.locator('#packBtn').click();
  await expect(page.locator('[data-bag-section="general"]')).toBeVisible();
@@ -414,6 +417,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.locator('#modalClose').click();
  await page.reload();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
+ await assertNoForcedAccessories();
  expect(errors).toEqual([]);
 });
 
@@ -1395,6 +1399,23 @@ test('loot action sound schedules once, respects mute and is not replayed on rel
  await page.locator('#modalClose').tap();await page.locator('#soundBtn').tap();
  await expect(page.locator('#effectsOn')).not.toBeChecked();
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='box-Bronze'&&i.qty>0)).toBe(false);
+});
+
+test('bronze loot box ordinary roll does not force an unowned odd accessory',async({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:1}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const original=Math.random;Math.random=()=>.99;
+  try{button.click()}finally{Math.random=original}
+ });
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ await expect(page.locator('.box-reveal h3')).toHaveText('Health potion ×2');
+ await page.getByRole('button',{name:'Add to bag'}).tap();
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const check=async()=>{const p=await read();expect(p.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);expect(p.inventory.some(i=>i.qty>0&&['odd-toe-ring','odd-button','box-Bronze'].includes(i.id))).toBe(false)};
+ await check();await page.reload({waitUntil:'domcontentloaded'});await check();
 });
 
 test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
