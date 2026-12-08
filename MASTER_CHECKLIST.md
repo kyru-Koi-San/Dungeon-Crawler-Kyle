@@ -25,8 +25,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (0.49.8 development, reconciled backlog)
 - 🔵 Implemented — verification outstanding: 94
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 30
+- 🟡 In development: 30
+- ⚪ Pending / not confirmed: 29
 - 🟠 Testing required: 29
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 30
@@ -300,7 +300,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.10 ⚪ Pending / not confirmed — Change the visible menu Back arrow control from a white background to black (or near-black matching game UI) with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
 - [ ] 23.11 ⚪ Pending / not confirmed — Add visible LB/RB-style shoulder buttons to the mobile controller layout and support corresponding physical gamepad bindings when available. Default proposal: LB universal minor heal (05.12), RB assignable additional shortcut, existing X Hot List retained. Show ready/cooldown and remaining time for heal, accessible labels and 44px targets; do not obscure the joystick, canvas, existing controls or safe areas. Support portrait/landscape and independent simultaneous touch inputs; disable invalid context actions and preserve encounter turn rules. Allow bumper assignments to be changed in Controls settings (23.12).
 - [ ] 23.12 ⚪ Pending / not confirmed — Add Controls settings for player-configurable action bindings across touch buttons (including LB/RB), keyboard and supported physical gamepads; retain default scheme, offer reset to defaults, preview current assignments, detect and resolve conflicts, preserve mandatory movement/interact/menu access. Persist preferences locally across refresh, save changes and new campaigns; update action labels and accessibility names to match assignments. Remapping must not bypass cooldowns, duplicate actions or permit input through modal overlays. Validate single/multitouch, held controls, keyboard, gamepad connection/disconnection, portrait/landscape and actual iPhone usability.
-- [ ] 23.13 ⚪ Pending / not confirmed — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op.
+- [ ] 23.13 🟡 In development — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op.
 
 ## 24. Private multiplayer and save management
 
@@ -732,3 +732,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 ### User follow-up — dungeon operating corporation
 
 - Add 13.06 corporate operator lore and 11.07 dynamic management-directed rule changes; clarify 14.07 fish-person employment and recurring corporate authority. The company runs the dungeon, sets its rules and changes them during the crawl. Rule categories, safeguards, announcement/history design and corporate lore details are proposed design defaults; company name and exact mechanics are undecided. Later development, not part of the current stabilization release. Documentation only; no runtime changes or verification promotion.
+
+### 23.13 — dedicated Skills shortcut candidate
+
+- One-tap Skills tab in gameplay and status view, visible unspent-point count, accessible labels and updated basic level-up toast. Reuses existing tree and points; does not implement attack mastery, full level-up announcement changes or new skill ranks. Added mobile spending/reload and status return test. Exact-head CI and physical acceptance pending.

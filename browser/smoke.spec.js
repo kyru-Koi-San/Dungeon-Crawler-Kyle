@@ -806,6 +806,32 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('skills shortcut shows available points and updates after training and reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
+ const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(shortcut).toHaveAccessibleName('Skills — 1 unspent skill point');
+ await expect(shortcut.locator('.skill-point-count')).toHaveText('1 SP');
+ await shortcut.tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','skills');
+ await expect(page.locator('.skill-root')).toContainText('1 SP available');
+ const foundation=page.locator('[data-path="Foundations"]');
+ if(!await foundation.evaluate(el=>el.open))await foundation.locator('summary').tap();
+ const before=(await read()).power;
+ await foundation.locator('[data-up="power"]').tap();
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ expect((await read()).power).toBe(before+2);
+ await page.locator('#modalClose').tap();
+ await expect(shortcut).toHaveAccessibleName('Skills');
+ await expect(shortcut.locator('.skill-point-count')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(shortcut).toHaveAccessibleName('Skills');
+ await page.locator('#mobileStatus').tap();
+ await page.locator('.status-panels [data-tab="skills"]').tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','skills');
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('body')).not.toHaveClass(/status-open/);
+});
+
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
  const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
