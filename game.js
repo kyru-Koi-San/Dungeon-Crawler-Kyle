@@ -4841,7 +4841,7 @@ if(distanceSq<1.96){if(!partyGuest()&&(!modalOpen()||exposedBackpack())){enemyOc
 const chasing=!!tracking;
 const target=tracking||e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);let moved=false;for(let [ax,ay] of opts)if((ax||ay)&&!(e.x+ax===state.x&&e.y+ay===state.y)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!submerged(e.x+ax,e.y+ay)&&tile(e.x+ax,e.y+ay)!==3&&!state.sanctuaries?.some(q=>q.door?.x===e.x+ax&&q.door?.y===e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);moved=true;break}if(!moved&&pursuitBudget>0&&(dx||dy)){pursuitBudget--;release(e);pursueCrawler(e,target);occupy(e)}}}enemyOccupancy=null}
-function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level);unlock('Getting stronger');beep(660,.2,'sine')}}
+function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level+' · +1 SP · '+state.skillPoints+' AVAILABLE');unlock('Getting stronger');beep(660,.2,'sine')}}
 const achievementNotes={'A Debt Repaid':'Help a recruited companion defeat a personal rival and recover signature equipment.','Someone Has Your Back':'Survive a lethal blow thanks to a devoted guardian companion.','Found Family':'Win at least ten battles with two companions who have become trusted friends.','More Than a Contract':'Complete a recruited crawler’s personal quest.',
  'Underwear Is Not Armor':'Enter the broadcast wearing underwear. Congratulations on your outstanding commitment to ventilation.',
  'No Shoes, No Service, No Survival Instinct':'Enter the broadcast barefoot. The dungeon regrets to inform you that the floor is not carpeted.',
@@ -4952,58 +4952,25 @@ function gearModifiers(piece){
   if(!piece)return {};
   return piece.mods||{[piece.slot==='weapon'?'power':'armor']:piece.bonus||0};
 }
-function lootComparisonMarkup(item){
+function lootComparisonMarkup(item,owned=false,showArt=true){
   if(!item?.slot)return '<p class="muted">Not equipment · No equipped slot to compare.</p>';
   const worn=state.inventory.find(i=>i.qty>0&&i.id===state.equipment?.[item.slot]);
-  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'}[item.slot]||'Empty slot';
+  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'}[item.slot]||'Empty slot';
   const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
   const a=gearModifiers(item),b=gearModifiers(worn);
   const rows=Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'}).filter(([key])=>key in a||key in b).map(([key,title])=>{
     const delta=(a[key]||0)-(b[key]||0);
     return '<tr><th scope="row">'+title+'</th><td>'+Number(b[key]||0)+'</td><td>'+Number(a[key]||0)+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>';
   }).join('');
-  return '<div class="loot-comparison"><table aria-label="Equipped versus incoming loot" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+safeAttr(worn?label(worn):empty)+'</th><th>Found<br>'+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
+  const picture=i=>showArt&&i?'<img alt="" width="32" height="32" src="item-art.svg#'+safeAttr(itemArt(i))+'"><br>':'';
+  const current=owned&&worn?.id===item.id;
+  return '<div class="loot-comparison"><table aria-label="'+(owned?'Equipped versus selected item':'Equipped versus incoming loot')+'" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+picture(worn)+safeAttr(worn?label(worn):empty)+'</th><th>'+(owned?(current?'Selected (equipped)':'Selected'):'Found')+'<br>'+picture(item)+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
 }
 function showComparison(item){
   const panel=$('#itemCompare');panel.replaceChildren();
-  if(item.art!==undefined||item.id.startsWith('box-')||item.id==='gold')return;
-  const gear=!!item.slot;
-  const peers=state.inventory.filter(other=>other.qty>0&&other.id!==item.id&&
-    (gear?other.slot===item.slot:!other.slot&&!other.id.startsWith('box-')));
-  if(!gear&&!peers.length)return;
-  const worn=state.equipment?.[item.slot],choices=gear?[null,...peers]:peers;
-  const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
-  const select=document.createElement('select');select.setAttribute('aria-label','Compare with');
-  choices.forEach((other,i)=>{
-    const name=other?label(other)+(gear&&other.id===worn?' (equipped)':''):(({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'})[item.slot]||'Empty slot');
-    select.add(new Option(name,String(i)));
-  });
-  select.selectedIndex=gear?Math.max(0,choices.findIndex(i=>i&&i.id===worn)):0;
-  if(gear&&item.id===worn&&peers.length)select.selectedIndex=1;
-  const caption=document.createElement('label');caption.append('Compare with ',select);panel.append(caption);
-  const table=document.createElement('table');panel.append(table);
-  function draw(){
-    const other=choices[select.selectedIndex];table.replaceChildren();
-    const head=table.createTHead().insertRow();
-    for(const title of [gear?'Stat':'Item',other?label(other):select.selectedOptions[0].textContent,label(item),...(gear?['Change']:[])]){
-      const cell=document.createElement('th');cell.textContent=title;head.append(cell);
-    }
-    const body=table.createTBody();
-    const row=(values,delta=0)=>{const tr=body.insertRow();for(const value of values)tr.insertCell().textContent=value;if(delta)tr.lastChild.className=delta>0?'gain':'loss'};
-    if(gear){
-      const a=gearModifiers(item),b=gearModifiers(other);
-      for(const [key,title] of Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'})){
-        if(!(key in a)&&!(key in b))continue;
-        const delta=(a[key]||0)-(b[key]||0);
-        row([title,b[key]||0,a[key]||0,(delta>0?'+':'')+delta],delta);
-      }
-    }else{
-      const effect=i=>supplies[i.id]?.desc||(i.id==='shard'?'Restores 20 mana.':i.desc)||'No listed effect.';
-      row(['Effect',effect(other),effect(item)]);
-      row(['In pack',quantity(other.id),quantity(item.id)]);
-    }
-  }
-  select.onchange=draw;draw();
+  // Ordinary supplies have no equipped counterpart. Never present a native selector.
+  if(!item?.slot||item.art!==undefined||item.id?.startsWith('box-')||item.id==='gold')return;
+  panel.innerHTML=lootComparisonMarkup(item,true);
 }
 
 function inspectItem(item,label,action,lootOptions=null){
@@ -5022,15 +4989,41 @@ function inspectItem(item,label,action,lootOptions=null){
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
   $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(['weapon','armor','charm'].includes(item.slot)&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
-  const confirm=$('#inspectAction');confirm.hidden=!action;confirm.textContent=label||'';
+  const confirm=$('#inspectAction');confirm.disabled=false;confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
   confirm.onclick=()=>{if(!screen.open)return;dismiss();action?.()};
   if(lootOptions?.allowLeave){const leave=document.createElement('button');leave.id='inventoryActions';leave.className='widebtn';leave.textContent='Leave your shit in the dungeon';leave.onclick=dismiss;confirm.after(leave)}
   if(!exposedBackpack())pauseInspectionClock();else clearMovement();if(!screen.open)screen.showModal();
 }
+function transferableQuantity(from,item,reserve=0,cap=Infinity){
+  if(!Array.isArray(from)||!item||!from.includes(item)||!Number.isSafeInteger(item.qty)||!Number.isSafeInteger(reserve)||reserve<0)return 0;
+  return Math.max(0,Math.min(item.qty-reserve,cap));
+}
+function promptStackTransfer(item,source,label,commit,{cap=Infinity,immediateSingle=false}={}){
+  const available=()=>transferableQuantity(source(),item,source()===state.inventory&&state.equipment?.[item.slot]===item.id?1:0,cap);
+  const max=available();
+  if(!max||state.dead||bossFight)return;
+  const apply=qty=>{
+    if(state.dead||bossFight||!Number.isSafeInteger(qty)||qty<1||qty>available())return false;
+    return commit(qty)!==false;
+  };
+  if(max===1&&immediateSingle){apply(1);return}
+  inspectItem(item,label,()=>apply(1));
+  const screen=$('#inspectScreen');if(!screen.open||max===1)return;
+  const controls=document.createElement('div');controls.id='inventoryActions';
+  const field=document.createElement('label');field.textContent='Quantity (available '+max+') ';
+  const input=document.createElement('input');input.id='transferQty';input.type='number';input.inputMode='numeric';input.min='1';input.max=String(max);input.step='1';input.value='1';input.setAttribute('aria-label','Transfer quantity');field.append(input);
+  const all=document.createElement('button');all.type='button';all.className='widebtn';all.textContent='All';all.onclick=()=>{input.value=String(available());refresh()};
+  const cancel=document.createElement('button');cancel.type='button';cancel.className='widebtn';cancel.textContent='Cancel';cancel.onclick=()=>$('#inspectBack').click();
+  const confirm=$('#inspectAction');const valid=()=>Number.isSafeInteger(Number(input.value))&&Number(input.value)>=1&&Number(input.value)<=available();
+  function refresh(){confirm.disabled=!valid()}
+  input.oninput=refresh;
+  controls.className='transfer-quantity';controls.append(field,all,cancel);confirm.parentElement.before(controls);refresh();
+  confirm.onclick=()=>{if(!screen.open||!valid())return;const qty=Number(input.value);$('#inspectBack').click();confirm.disabled=false;apply(qty)};
+}
 function moveStack(from,to,item,qty){
-  if(!from.includes(item)||qty<1||qty>item.qty)return false;
+  if(!Number.isSafeInteger(qty)||qty<1||qty>transferableQuantity(from,item))return false;
   const existing=to.find(i=>i.id===item.id);
   if(existing)existing.qty+=qty;else to.push({...item,qty});
   item.qty-=qty;if(item.qty===0)from.splice(from.indexOf(item),1);return true;
@@ -5047,7 +5040,7 @@ function rewardComparison(reward){
  const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
  const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
  const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
- return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward)+'</section>';
+ return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward,false,false)+'</section>';
 }
 function revealBoxReward(tier,reward,received){
  if(!reward||received<1)return;
@@ -5058,11 +5051,11 @@ function revealBoxReward(tier,reward,received){
  showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
  const done=$('#rewardDone');
  const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
- const bag=()=>{bagSection='general';bagPage=0;persistCampaign();render();backpack()};
+ const bag=()=>{bagSection=isCraftingMaterial(reward)?'materials':'general';bagPage=0;persistCampaign();render();backpack()};
  done.onclick=()=>{if(active())bag()};
  $('#inspectReward').onclick=()=>{if(active())inspectItem({...reward,qty:received},'Add to bag',()=>{if(active())bag()},{loot:true})};
  const equip=$('#rewardEquip');if(equip)equip.onclick=()=>{if(active()&&state.equipment?.[reward.slot]!==reward.id){equipItem(reward);bag()}};
- const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active()){bagSection='general';bagPage=0;leaveDungeonItem(reward,received)}};
+ const drop=$('#rewardDrop');if(drop)drop.onclick=()=>{if(active())promptStackTransfer(reward,()=>state.inventory,'Leave your shit in the dungeon',qty=>{if(!active())return false;bagSection='general';bagPage=0;return leaveDungeonItem(reward,qty)},{cap:received,immediateSingle:true})};
  feed('Unboxed '+reward.name+'.');persistCampaign();
 }
 function inspectOwned(item,duplicate=false){
@@ -5080,8 +5073,8 @@ function inspectOwned(item,duplicate=false){
       if(state.hotItem===item.id){const label=document.createElement('p');label.textContent='Assigned to Hot List (X)';controls.appendChild(label)}
       else add('Assign to Hot List (X)',()=>{assignHot(item);backpack()});
     }
-    add('Move '+available+' to For sale',()=>{moveStack(state.inventory,state.tradeInventory??=[],item,available);persistCampaign();render();backpack()});
-    if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>leaveDungeonItem(item,available));
+    add('Move '+available+' to For sale',()=>promptStackTransfer(item,()=>state.inventory,'Move to For sale',qty=>{if(!moveStack(state.inventory,state.tradeInventory??=[],item,qty))return false;persistCampaign();render();backpack()},{immediateSingle:true}));
+    if(canLeaveDungeonItem())add('Leave your shit in the dungeon (×'+available+')',()=>promptStackTransfer(item,()=>state.inventory,'Leave your shit in the dungeon',qty=>leaveDungeonItem(item,qty),{immediateSingle:true}));
   }
   $('#inspectAction').after(controls);
 }
@@ -7443,10 +7436,19 @@ button.classList.toggle('available',!!target&&!state.dead);
 const label=target?.label||'Interact';if(button.title!==label){button.title=label;button.setAttribute('aria-label','Interact: '+label)}
 const short=button.querySelector('small');if(short){const text=interactionButtonLabel(target);if(short.textContent!==text)short.textContent=text}
 }
-document.body.classList.toggle('guild-locked',personalMenusLocked());chapterHUD();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
+document.body.classList.toggle('guild-locked',personalMenusLocked());updateSkillShortcuts();chapterHUD();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
 const classBonuses={Vanguard:{maxHp:15,armor:2},Arcanist:{maxMp:20},Reaver:{power:4},Ranger:{power:3,maxHp:8},Alchemist:{maxMp:12,spellBonus:3},Sentinel:{armor:4,maxHp:10}};
 const classTraining={Fortitude:['maxHp',10],Bulwark:['armor',2],Reservoir:['maxMp',8],Channeling:['spellBonus',5],Precision:['power',2],Ferocity:['power',3],Marksman:['power',3],Trailcraft:['maxHp',10],Catalyst:['spellBonus',4],'Elixir craft':['maxHp',8],'Iron wall':['armor',2],Retaliation:['power',3]};
 function applyClassBonus(name,sign){for(const [k,v] of Object.entries(classBonuses[name]||{})){state[k]=(state[k]||0)+sign*v;if(sign>0&&k==='maxHp')state.hp+=v;if(sign>0&&k==='maxMp')state.mp+=v}}
+function updateSkillShortcuts(){
+ const points=Math.max(0,Math.floor(Number(state.skillPoints)||0));
+ for(const button of document.querySelectorAll('.skill-shortcut')){
+  const count=button.querySelector('.skill-point-count');
+  const label=points?'Skills — '+points+' unspent skill '+(points===1?'point':'points'):'Skills';
+  button.setAttribute('aria-label',label);button.classList.toggle('has-points',points>0);
+  if(count){count.hidden=!points;count.textContent=points+' SP'}
+ }
+}
 function trainBranch(n){if(personalMenusLocked()){lockHint();return}if(state.floor<4)return;let ranks=state.branches??={};let rank=ranks[n]||0;if(state.skillPoints<1||rank>=3||!state.specialization)return;let allowed=skillPaths[state.specialization]?.nodes.map(([name])=>name)||[];if(!allowed.includes(n)||(n===allowed[1]&&!(ranks[allowed[0]]>=2)))return;state.skillPoints--;ranks[n]=rank+1;const [stat,amount]=classTraining[n];state[stat]=(state[stat]||0)+amount;if(stat==='maxHp')state.hp+=amount;if(stat==='maxMp')state.mp+=amount;save();render();openTab('skills')}function removeClass(){
 const ranks=state.branches||{};
 applyClassBonus(state.specialization,-1);for(const [name,rank] of Object.entries(ranks)){const entry=classTraining[name];if(entry)state[entry[0]]=(state[entry[0]]||0)-entry[1]*rank}
@@ -7454,7 +7456,7 @@ state.hp=Math.min(state.hp,state.maxHp);state.mp=Math.min(state.mp,state.maxMp);
 state.skillPoints+=Object.values(ranks).reduce((sum,n)=>sum+n,0);state.branches={};state.specialization=null;
 }
 function chooseClass(n){if(state.identityLocked){notify('Your class is permanent for this campaign.');return}if(personalMenusLocked()){lockHint();return}if(state.floor<4||state.specialization===n||!Object.hasOwn(skillPaths,n))return;
-const missingHp=state.maxHp-state.hp,missingMp=state.maxMp-state.mp;if(state.specialization)removeClass();state.specialization=n;applyClassBonus(n,1);state.hp=Math.max(1,state.maxHp-missingHp);state.mp=Math.max(0,state.maxMp-missingMp);save();render();openTab('skills')}function openTab(t){if(personalMenusLocked()){lockHint();return}if(t==='companions'){companionMenu();return}if(t==='skills'){bagSection='skills';backpack();return}if(t==='inventory'){backpack();return}tab=t;$$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));let c=$('#tabContent');if(t==='journal'){c.innerHTML='<div class="panel-title">DUNGEON FEED <span class="muted">LIVE</span></div><div id="feed" class="feed"></div>'+(state.surfaceEvidence?.length||Object.keys(state.surfaceDecisions||{}).length?'<button class="smallbtn" id="pastSurfaceJournal">Seattle field journal</button>':'');if($('#pastSurfaceJournal'))$('#pastSurfaceJournal').onclick=surfaceJournal;c.insertAdjacentHTML('beforeend','<button class="smallbtn" id="journalReputation">Crawler reputation</button>');$('#journalReputation').onclick=reputationJournal;renderFeed()}else if(t==='map'){c.innerHTML='<div class="panel-title">CARTOGRAPHER’S MAP</div><p class="feed-line">The map reveals itself as you explore. Red marks living threats; white marks fallen enemies; gold marks your position and the exit.</p><div class="feed-line">Explored tiles: '+seen.flat().filter(Boolean).length+' / '+(W*H)+'</div>'+button('mapNotes','Open field manual');$('#mapNotes').onclick=fieldManual}else if(t==='inventory'){c.innerHTML='<div class="panel-title">CRAWLER INVENTORY</div><div class="equipment-strip">⚔ Weapon • ⬟ Armor</div><div class="item-list inventory-grid">'+state.inventory.map(i=>`<div class="item-row"><span class="ico">${i.icon}</span><div><b>${i.name} ×${i.qty}</b><small>${i.desc}</small></div>${(['tonic','torch','shard'].includes(i.id)||i.id.startsWith('box-')||i.slot)?`<button class="smallbtn" data-use="${i.id}">${i.slot?(state.equipment?.[i.slot]===i.id?'EQUIPPED':'EQUIP'):i.id.startsWith('box-')?'OPEN':'USE'}</button>`:''}</div>`).join('')+'</div>'}else if(t==='party'){c.innerHTML='<div class="panel-title">PRIVATE CRAWLER PARTY</div><p>Connect to a hosted Dungeon Crawler relay to create an invite-only room. Shared exploration, combat and loot are host-managed. Reconnect using your saved private party.</p><div class="item-list"><label>SERVER WSS URL<input id="netEndpoint" class="modal-input" placeholder="wss://your-relay-host.example" value="'+safeAttr(localStorage.getItem('dck-net-url')||'')+'"></label><label>CRAWLER NAME<input id="netName" class="modal-input" maxlength="16" value="'+safeAttr(localStorage.getItem('dck-net-name')||'Crawler')+'"></label><div class="item-row"><button class="smallbtn" id="netCreate">CREATE PRIVATE ROOM</button><button class="smallbtn" id="netJoin">JOIN WITH CODE</button><button class="smallbtn" id="netLeave">LEAVE</button></div>'+(window.DCKNet?.savedParty&&!window.DCKNet.inRoom?'<div class="item-row"><button class="smallbtn" id="netResume">RESUME PRIVATE PARTY '+safeAttr(window.DCKNet.savedParty.code)+'</button>':'<div>')+'</div><div class="item-row"><span class="ico">♙</span><div><b id="netStatus">'+(window.DCKNet?.connected?'CONNECTED':'SOLO MODE')+'</b><small id="netRoom">'+(window.DCKNet?.roomCode?'ROOM '+window.DCKNet.roomCode:'No active room')+'</small></div><span class="achievement">ALPHA</span></div><div id="netRoster" class="feed-line">Remote crawlers: '+Object.keys(netPlayers).length+'</div></div><p>Use a secure WSS address for public hosting. Room codes are private invite codes, not user accounts or strong authentication.</p>'}}
+const missingHp=state.maxHp-state.hp,missingMp=state.maxMp-state.mp;if(state.specialization)removeClass();state.specialization=n;applyClassBonus(n,1);state.hp=Math.max(1,state.maxHp-missingHp);state.mp=Math.max(0,state.maxMp-missingMp);save();render();openTab('skills')}function openTab(t){if(personalMenusLocked()){lockHint();return}if(t==='companions'){companionMenu();return}if(t==='skills'){if(state.dead||bossFight||activeLoot||remoteLoot||state.chapter==='create')return;bagSection='skills';bagPage=0;backpack();return}if(t==='inventory'){backpack();return}tab=t;$('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));let c=$('#tabContent');if(t==='journal'){c.innerHTML='<div class="panel-title">DUNGEON FEED <span class="muted">LIVE</span></div><div id="feed" class="feed"></div>'+(state.surfaceEvidence?.length||Object.keys(state.surfaceDecisions||{}).length?'<button class="smallbtn" id="pastSurfaceJournal">Seattle field journal</button>':'');if($('#pastSurfaceJournal'))$('#pastSurfaceJournal').onclick=surfaceJournal;c.insertAdjacentHTML('beforeend','<button class="smallbtn" id="journalReputation">Crawler reputation</button>');$('#journalReputation').onclick=reputationJournal;renderFeed()}else if(t==='map'){c.innerHTML='<div class="panel-title">CARTOGRAPHER’S MAP</div><p class="feed-line">The map reveals itself as you explore. Red marks living threats; white marks fallen enemies; gold marks your position and the exit.</p><div class="feed-line">Explored tiles: '+seen.flat().filter(Boolean).length+' / '+(W*H)+'</div>'+button('mapNotes','Open field manual');$('#mapNotes').onclick=fieldManual}else if(t==='inventory'){c.innerHTML='<div class="panel-title">CRAWLER INVENTORY</div><div class="equipment-strip">⚔ Weapon • ⬟ Armor</div><div class="item-list inventory-grid">'+state.inventory.map(i=>`<div class="item-row"><span class="ico">${i.icon}</span><div><b>${i.name} ×${i.qty}</b><small>${i.desc}</small></div>${(['tonic','torch','shard'].includes(i.id)||i.id.startsWith('box-')||i.slot)?`<button class="smallbtn" data-use="${i.id}">${i.slot?(state.equipment?.[i.slot]===i.id?'EQUIPPED':'EQUIP'):i.id.startsWith('box-')?'OPEN':'USE'}</button>`:''}</div>`).join('')+'</div>'}else if(t==='party'){c.innerHTML='<div class="panel-title">PRIVATE CRAWLER PARTY</div><p>Connect to a hosted Dungeon Crawler relay to create an invite-only room. Shared exploration, combat and loot are host-managed. Reconnect using your saved private party.</p><div class="item-list"><label>SERVER WSS URL<input id="netEndpoint" class="modal-input" placeholder="wss://your-relay-host.example" value="'+safeAttr(localStorage.getItem('dck-net-url')||'')+'"></label><label>CRAWLER NAME<input id="netName" class="modal-input" maxlength="16" value="'+safeAttr(localStorage.getItem('dck-net-name')||'Crawler')+'"></label><div class="item-row"><button class="smallbtn" id="netCreate">CREATE PRIVATE ROOM</button><button class="smallbtn" id="netJoin">JOIN WITH CODE</button><button class="smallbtn" id="netLeave">LEAVE</button></div>'+(window.DCKNet?.savedParty&&!window.DCKNet.inRoom?'<div class="item-row"><button class="smallbtn" id="netResume">RESUME PRIVATE PARTY '+safeAttr(window.DCKNet.savedParty.code)+'</button>':'<div>')+'</div><div class="item-row"><span class="ico">♙</span><div><b id="netStatus">'+(window.DCKNet?.connected?'CONNECTED':'SOLO MODE')+'</b><small id="netRoom">'+(window.DCKNet?.roomCode?'ROOM '+window.DCKNet.roomCode:'No active room')+'</small></div><span class="achievement">ALPHA</span></div><div id="netRoster" class="feed-line">Remote crawlers: '+Object.keys(netPlayers).length+'</div></div><p>Use a secure WSS address for public hosting. Room codes are private invite codes, not user accounts or strong authentication.</p>'}}
 function modalOpen(){return !$('#modal').classList.contains('hidden')}
 function staminaAmount(s){return Number.isFinite(s?.stamina)?Math.max(0,Math.min(100,s.stamina)):100}
 function updateStamina(s,running,dt){const previous=!!s.runExhausted;const value=staminaAmount(s);s.stamina=Math.max(0,Math.min(100,value+(running?-18:12)*Math.max(0,Math.min(.1,dt))));if(s.stamina<=0)s.runExhausted=true;else if(s.stamina>=25)s.runExhausted=false;return previous!==!!s.runExhausted}
@@ -7611,7 +7613,16 @@ let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '
   scene:()=>state.hall?'hall':bossFight?(bossFight.e.cityPit?'pit':'fight'):state.cityInterior?(['tavern','forge','shadow','pit'].includes(state.cityInterior.id)?state.cityInterior.id:'city'):state.chapter==='mine'&&state.floor%6===0&&(state.cityServices||[]).some(p=>near(p,8))?'city':state.chapter==='descent'||(state.chapter==='surface'&&$('#descentFilm'))?'descent':state.chapter==='create'?'midnight':state.chapter==='surface'?(!state.introComplete?(['midnight','collapse','entrances'][state.introPage??0]||'ruins'):'ruins'):'dungeon',
   setEffects:enabled=>{sound=enabled}
 });$('#newRun').onclick=campaignMenu;$('#modalClose').onclick=()=>closeModal(true);$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal(true)});window.addEventListener('beforeunload',save);}
-function storageMenu(q){state.storage??=[];let available=state.inventory.filter(i=>i.qty>0&&state.equipment?.[i.slot]!==i.id);showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');let transfer=(from,to,item)=>{if(!item||item.qty<1)return;let existing=to.find(i=>i.id===item.id);if(existing)existing.qty++;else to.push({...item,qty:1});item.qty--;if(!item.qty)from.splice(from.indexOf(item),1);save();storageMenu(q)};$$('[data-deposit]').forEach(b=>b.onclick=()=>{const i=available[Number(b.dataset.deposit)];inspectItem(i,"Deposit",()=>transfer(state.inventory,state.storage,i))});$$('[data-withdraw]').forEach(b=>b.onclick=()=>{const i=state.storage[Number(b.dataset.withdraw)];inspectItem(i,"Withdraw",()=>transfer(state.storage,state.inventory,i))});$('#storageBack').onclick=()=>sanctuaryMenu(q)}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
+function storageMenu(q){
+ state.storage??=[];
+ const available=state.inventory.filter(i=>transferableQuantity(state.inventory,i,state.equipment?.[i.slot]===i.id?1:0)>0);
+ const count=i=>transferableQuantity(state.inventory,i,state.equipment?.[i.slot]===i.id?1:0);
+ showModal('<h2>CRAWLER LOCKER</h2><p>Shared across sanctuaries and floors.</p><h3>Deposit</h3>'+available.map((i,n)=>'<button class="widebtn" data-deposit="'+n+'">'+safeAttr(i.name)+' ×'+count(i)+'</button>').join('')+'<h3>Withdraw</h3>'+state.storage.map((i,n)=>'<button class="widebtn" data-withdraw="'+n+'">'+safeAttr(i.name)+' ×'+i.qty+'</button>').join('')+'<button class="widebtn" id="storageBack">BACK</button>');
+ const transfer=(from,to,item,qty)=>{if(!moveStack(from,to,item,qty))return false;save();render();storageMenu(q);return true};
+ $('[data-deposit]').forEach(b=>b.onclick=()=>{const item=available[Number(b.dataset.deposit)];promptStackTransfer(item,()=>state.inventory,'Deposit',qty=>transfer(state.inventory,state.storage,item,qty))});
+ $('[data-withdraw]').forEach(b=>b.onclick=()=>{const item=state.storage[Number(b.dataset.withdraw)];promptStackTransfer(item,()=>state.storage,'Withdraw',qty=>transfer(state.storage,state.inventory,item,qty))});
+ $('#storageBack').onclick=()=>sanctuaryMenu(q);
+}function sanctuaryMenu(q){const price=merchantTonicPrice(state.floor,merchantStanding());showModal('<h2>SANCTUARY</h2><p>Protected quarters • Gold: '+state.gold+'</p><p>Guild trade standing: '+merchantTerms()+'</p><button class="widebtn" id="restSafe">'+(q.rested?'BED — USED':'REST AT BED')+'</button><button class="widebtn" id="buySafe">MERCHANT: TONIC — '+price+' GOLD</button><button class="widebtn" id="stashSafe">'+(q.cache?'STORAGE — EMPTY':'OPEN SUPPLY CHEST')+'</button><button class="widebtn" id="lockerSafe">PERSONAL STORAGE</button><button class="widebtn" id="leaveSafe">RETURN</button>');$('#restSafe').onclick=()=>{if(!q.rested){q.rested=true;restoreHealth(state.maxHp);state.mp=state.maxMp;unlock('Safe harbor');save();render()}sanctuaryMenu(q)};$('#buySafe').onclick=()=>{if(state.gold>=price){state.gold-=price;giveItem('tonic',1);save();render()}else notify('Not enough gold for a health tonic.');sanctuaryMenu(q)};$('#stashSafe').onclick=()=>{if(q.cache)return;const nearby=nearbyContainers(state);if(!nearby.some(c=>c.source===q)){notify('Move closer to the supply chest.');return}if(partyGuest()){closeModal();window.DCKNet.sendIntent('loot')}else startLoot(nearby,null)};$('#lockerSafe').onclick=()=>storageMenu(q);$('#leaveSafe').onclick=closeModal}function giveItem(id,n){let i=state.inventory.find(v=>v.id===id);if(i){normalizeOddAccessory(i);i.qty+=n}else{let names={tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};state.inventory.push(normalizeOddAccessory({id,name:supplies[id]?.name||names[id]||id,icon:supplies[id]?.icon||'✦',qty:n,desc:supplies[id]?.desc||'Dungeon supply'}))}}let bagPage=0, activeLoot=null, remoteLoot=null, lootSignature='';
 const lootNames={scrap:'Metal scrap',rubber:'Rubber strips',wire:'Copper wire',fuel:'Fuel cell','meth-cargo':'Sealed meth cargo','box-Bronze':'Bronze loot box',gold:'Gold coins',tonic:'Health tonic',torch:'Torch',shard:'Mana shard'};
 const lootIcons={'meth-cargo':'▣','box-Bronze':'🎁',gold:'◉',tonic:'🧪',torch:'🔥',shard:'🔷'};
 let outfitAngle=0;
@@ -7710,14 +7721,18 @@ function organizedBagEnabled(){
   return bagOrganized;
 }
 const POCKET_SIZE=12;
+// Inventory pockets are views of the same owned stacks. Dual-use consumables
+// remain in General, even when a crafting recipe can consume them.
+const craftingPocketIds=new Set([...craftRecipes.flatMap(recipe=>Object.keys(recipe.cost)).filter(id=>!hotItems.includes(id)),'gem-ruby','gem-sapphire','gem-emerald']);
+function isCraftingMaterial(item){return !!item&&!item.slot&&craftingPocketIds.has(item.id)}
 function backpack(){
   if(personalMenusLocked()){lockHint();return}
   if(state.dead||bossFight||activeLoot||remoteLoot||state.chapter==='create')return;
   normalizeOddAccessories();
   const count=item=>item.qty-(bagSection!=='trade'&&state.equipment?.[item.slot]===item.id?1:0);
   const boxes=bagSection==='boxes';
-  const trading=bagSection==='trade';
-  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes);
+  const trading=bagSection==='trade',materials=bagSection==='materials';
+  const available=trading?(state.tradeInventory||[]).filter(i=>i.qty>0):state.inventory.filter(item=>count(item)>0&&item.id.startsWith('box-')===boxes&&(boxes||isCraftingMaterial(item)===materials));
   const organized=organizedBagEnabled();
   const items=organized?organizeBag(available):available;
   const pages=Math.max(1,Math.ceil(items.length/POCKET_SIZE));
@@ -7727,7 +7742,7 @@ function backpack(){
   const picture=item=>'<img class="pack-icon" alt="" src="item-art.svg#'+itemArt(item)+'">';
   const slots=entries.map((item,i)=>'<button class="bag-slot rank-'+Math.min(5,item.rank||1)+'" data-slot="'+i+'" title="'+safeAttr(item.name)+'">'+picture(item)+'<span>'+safeAttr(item.name)+'</span><small>×'+count(item)+'</small></button>');
   while(slots.length<POCKET_SIZE)slots.push('<div class="bag-slot empty" aria-hidden="true"></div>');
-  const sections=['general','equipped','boxes','trade','skills'].map(id=>'<button data-bag-section="'+id+'" aria-pressed="'+(bagSection===id)+'">'+(id==='boxes'?'Loot boxes':id==='trade'?'For sale':id)+'</button>').join('');
+  const sections=['general','equipped','materials','boxes','trade','skills'].map(id=>'<button data-bag-section="'+id+'" aria-pressed="'+(bagSection===id)+'">'+(id==='boxes'?'Loot boxes':id==='trade'?'For sale':id==='materials'?'Crafting materials':id)+'</button>').join('');
   const statLine='<div class="bag-stats">'+(conditionText()?'<span>'+conditionText()+'</span>':'')+'<span>HP '+state.hp+'/'+state.maxHp+'</span><span>MP '+state.mp+'/'+state.maxMp+'</span><span>Level '+state.level+'</span><span>Power '+state.power+'</span><span>Armor '+state.armor+'</span><span>Gold '+state.gold+'</span><span>XP '+state.xp+'/'+state.nextXp+'</span><span>Spell bonus '+(state.spellBonus||0)+'</span>'+(state.pet?'<span>'+safeAttr(state.pet.name||animalNames[state.pet.species])+(state.pet.crawler?' · Crawler Lv '+state.pet.level:' · Pet')+'</span>':'')+(state.teaPower?'<span>Tea +'+state.teaPower+' power this floor</span>':'')+'</div>';
   let body;
   if(bagSection==='skills')body=skillsPanel()+(canMend()?'<button class="widebtn" id="bagMend">Mend · 8 MP</button>':'');
@@ -7739,7 +7754,7 @@ function backpack(){
       return '<button class="gear-socket" data-gear="'+slot+'">'+(item?picture(item):'<i>'+symbol[slot]+'</i>')+'<span><small>' +slotLabel+'</small><b>'+safeAttr(item?.name||fallback[slot])+'</b></span></button>';
     }).join('')+'</div></div>';
   }else{
-    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span role="status" aria-live="polite">Pocket '+(bagPage+1)+' / '+pages+' · '+items.length+' stacks</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':'No loose items in your backpack.')+'</div>';
+    body='<button id="bagOrganize" class="widebtn" aria-pressed="'+organized+'">Organize A–Z</button><div class="bag-grid">'+slots.join('')+'</div><div class="bag-nav">'+(boxes||materials?'':'<button id="bagHot">X · '+safeAttr(selectedHot)+'</button>')+'<button id="bagPrev" aria-label="Previous pocket" '+(!bagPage?'disabled':'')+'>‹</button><span role="status" aria-live="polite">Pocket '+(bagPage+1)+' / '+pages+' · '+items.length+' stacks</span><button id="bagNext" aria-label="Next pocket" '+(bagPage+1>=pages?'disabled':'')+'>›</button></div><div id="bagDetail" aria-live="polite">'+(items.length?'':boxes?'No unopened loot boxes.':materials?'No crafting materials in your backpack.':'No loose items in your backpack.')+'</div>';
   }
   showModal('<div class="bag-layout rpg-pack" data-section="'+bagSection+'"><h2>Backpack</h2>'+(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!sanctuaryAt(state.x,state.y)?'<p role="status">WARNING: Enemies can attack while your backpack is open.</p>':'')+(bagSection==='equipped'?'':outfitPanel())+statLine+'<nav class="bag-sections" aria-label="Backpack sections">'+sections+'</nav><div class="bag-section-body">'+body+'</div></div>');
   drawOutfit();$('#turnOutfit').onclick=()=>{outfitAngle=(outfitAngle+1)%4;drawOutfit()};if($('#bagWardrobe'))$('#bagWardrobe').onclick=()=>showCreator(backpack);
@@ -7769,18 +7784,18 @@ function backpack(){
       feed('You train your '+button.dataset.up+'.');persistCampaign();render();backpack();
     }});
   }
-  if(bagSection!=='general'&&!boxes&&!trading)return;
+  if(bagSection!=='general'&&!boxes&&!trading&&!materials)return;
   $('#bagOrganize').onclick=()=>{
     bagOrganized=!organized;bagPage=0;
     try{localStorage.setItem(BAG_ORDER_KEY,bagOrganized?'1':'0')}catch{}
     backpack();
   };
-  if(!boxes)$('#bagHot').onclick=()=>chooseHot(backpack);
+  if(!boxes&&!materials)$('#bagHot').onclick=()=>chooseHot(backpack);
   $('#bagPrev').onclick=()=>{bagPage--;backpack()};
   $('#bagNext').onclick=()=>{bagPage++;backpack()};
-  $$('[data-slot]').forEach(button=>button.onclick=()=>{
+  $('[data-slot]').forEach(button=>button.onclick=()=>{
     const item=entries[Number(button.dataset.slot)];
-    if(trading){inspectItem(item,'Return to backpack',()=>{moveStack(state.tradeInventory,state.inventory,item,item.qty);persistCampaign();render();backpack()});return}
+    if(trading){promptStackTransfer(item,()=>state.tradeInventory,'Return to backpack',qty=>{if(!moveStack(state.tradeInventory,state.inventory,item,qty))return false;persistCampaign();render();backpack()});return}
     inspectOwned(item,true);
   });
 }

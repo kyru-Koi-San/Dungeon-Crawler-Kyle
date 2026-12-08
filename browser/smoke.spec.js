@@ -351,6 +351,8 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const assertNoForcedAccessories=async()=>{const p=await saved();for(const id of ['odd-toe-ring','odd-button']){expect([...p.inventory,...(p.storage||[]),...(p.tradeInventory||[])].some(i=>i.id===id&&i.qty>0)).toBe(false);expect(Object.values(p.equipment||{})).not.toContain(id)}};
+ await assertNoForcedAccessories();
  // The surface threshold leads directly onto the playable stairwell.
  await page.keyboard.down('ArrowDown');
  try{await expect(page.locator('#surfaceEnter')).toBeVisible({timeout:20000})}finally{await page.keyboard.up('ArrowDown')}
@@ -404,6 +406,7 @@ test('surface to guild induction and backpack',async({page})=>{
  for(let i=0;i<3;i++)await page.locator('[data-conversation="0"]').click();
  await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
+ await assertNoForcedAccessories();
  for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
  await page.locator('#packBtn').click();
  await expect(page.locator('[data-bag-section="general"]')).toBeVisible();
@@ -414,6 +417,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.locator('#modalClose').click();
  await page.reload();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
+ await assertNoForcedAccessories();
  expect(errors).toEqual([]);
 });
 
@@ -723,6 +727,8 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  await page.locator('[data-bag-section="boxes"]').click();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'}).click();
  await page.getByRole('button',{name:/Move .* to For sale/}).click();
+ await page.getByRole('button',{name:'All',exact:true}).click();
+ await page.getByRole('button',{name:'Move to For sale',exact:true}).click();
  await page.locator('[data-bag-section="trade"]').click();
  await expect(page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'})).toBeVisible();
  const transfer=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
@@ -740,10 +746,13 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
  expect(restored.entities[0].alive).toBe(false);
  // Return the sale stack, drop it physically, reload, and recover exactly once.
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'}).click();
+ await page.getByRole('button',{name:'All',exact:true}).click();
  await page.getByRole('button',{name:'Return to backpack',exact:true}).click();
  await page.locator('[data-bag-section="boxes"]').click();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Gold loot box'}).click();
  await page.getByRole('button',{name:/Leave your shit in the dungeon/}).click();
+ await page.getByRole('button',{name:'All',exact:true}).click();
+ await page.getByRole('button',{name:'Leave your shit in the dungeon',exact:true}).click();
  const readWorld=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
  const dropped=await readWorld();
  const bag=dropped.entities.find(e=>e.droppedBag&&e.alive);
@@ -805,6 +814,32 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('skills shortcut shows available points and updates after training and reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
+ const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(shortcut).toHaveAccessibleName('Skills — 1 unspent skill point');
+ await expect(shortcut.locator('.skill-point-count')).toHaveText('1 SP');
+ await shortcut.tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','skills');
+ await expect(page.locator('.skill-root')).toContainText('1 SP available');
+ const foundation=page.locator('[data-path="Foundations"]');
+ if(!await foundation.evaluate(el=>el.open))await foundation.locator('summary').tap();
+ const before=(await read()).power;
+ await foundation.locator('[data-up="power"]').tap();
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ expect((await read()).power).toBe(before+2);
+ await page.locator('#modalClose').tap();
+ await expect(shortcut).toHaveAccessibleName('Skills');
+ await expect(shortcut.locator('.skill-point-count')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(shortcut).toHaveAccessibleName('Skills');
+ await page.locator('#mobileStatus').tap();
+ await page.locator('.status-panels [data-tab="skills"]').tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','skills');
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('body')).not.toHaveClass(/status-open/);
+});
 
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
@@ -1007,6 +1042,58 @@ for (const landscape of [false,true]) {
  });
 }
 
+test('inventory compares selected gear directly and skips comparisons for consumables',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
+ inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},
+ {id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,mods:{power:2},qty:1},
+ {id:'rail-hammer-2',name:'Rail hammer',slot:'weapon',rank:2,mods:{power:6,armor:-2},qty:1}],
+ equipment:{weapon:'dock-knife-1'}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[title="Rail hammer"]').tap();
+ const inspect=page.locator('#inspectScreen'),compare=inspect.locator('#itemCompare');
+ const table=compare.getByRole('table',{name:'Equipped versus selected item'});
+ await expect(table).toBeVisible();
+ await expect(table).toContainText('Dock knife · Rank 1');
+ await expect(table).toContainText('Rail hammer · Rank 2');
+ await expect(table).toContainText('+4');
+ await expect(table.locator('img')).toHaveCount(2);
+ await expect(compare.locator('select')).toHaveCount(0);
+ await inspect.getByRole('button',{name:'Back'}).tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await expect(inspect).toBeVisible();
+ await expect(compare).toBeEmpty();
+ await inspect.getByRole('button',{name:'Back'}).tap();
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('dock-knife-1');
+});
+
+test('inventory quantity picker confirms partial and all moves without moving equipped copy',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,
+ inventory:[{id:'torch',name:'Torch',qty:5},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,mods:{power:3},qty:3}],tradeInventory:[],equipment:{weapon:'dock-knife-1'}}});
+ const inspect=page.locator('#inspectScreen'),qty=inspect.getByRole('spinbutton',{name:'Transfer quantity'}),read=async()=> (await readRunEndingSave(page)).state;
+ const move=async(name)=>{await page.locator('.bag-slot[title="'+name+'"]').tap();await inspect.getByRole('button',{name:/Move .* to For sale/}).tap()};
+ await page.locator('#packBtn').tap();
+ await move('Torch');await expect(qty).toHaveValue('1');
+ await qty.fill('6');await expect(inspect.getByRole('button',{name:'Move to For sale',exact:true})).toBeDisabled();
+ await qty.fill('2');await inspect.getByRole('button',{name:'Cancel',exact:true}).tap();
+ expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(5);
+ await move('Torch');await qty.fill('2');await inspect.getByRole('button',{name:'Move to For sale',exact:true}).tap();
+ expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(3);
+ expect((await read()).tradeInventory.find(i=>i.id==='torch').qty).toBe(2);
+ await move('Dock knife');await expect(qty).toHaveAttribute('max','2');
+ await inspect.getByRole('button',{name:'All',exact:true}).tap();await expect(qty).toHaveValue('2');
+ await inspect.getByRole('button',{name:'Move to For sale',exact:true}).tap();
+ expect((await read()).inventory.find(i=>i.id==='dock-knife-1').qty).toBe(1);
+ expect((await read()).equipment.weapon).toBe('dock-knife-1');
+ await page.locator('[data-bag-section="trade"]').tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await qty.fill('1');await inspect.getByRole('button',{name:'Return to backpack',exact:true}).tap();
+ expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(4);
+ expect((await read()).tradeInventory.find(i=>i.id==='torch').qty).toBe(1);
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(4);
+ expect((await read()).tradeInventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
@@ -1015,7 +1102,7 @@ test('inventory assigns and swaps Hot List items without consuming stock and per
   await page.locator('[data-bag-section="general"]').tap();
   await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
  };
- await pack.tap();await select('Metal scrap');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
+ await pack.tap();await page.locator('[data-bag-section="materials"]').tap();await page.locator('.bag-slot[data-slot]').filter({hasText:'Metal scrap'}).tap();await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
  await select('Dock knife');await expect(assign).toHaveCount(0);await page.locator('#inspectBack').tap();
  const before=(await read()).inventory;
  await select('Trail ration');await assign.tap();
@@ -1038,6 +1125,36 @@ test('inventory assigns and swaps Hot List items without consuming stock and per
  await page.locator('[data-hot]').filter({hasText:'Torch'}).tap();
  expect((await read()).hotItem).toBe('torch');
  expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(2);
+});
+
+test('crafting materials have a dedicated pocket without changing ownership',async({page})=>{
+ const inventory=[{id:'wire',name:'Copper wire',qty:3},{id:'scrap',name:'Metal scrap',qty:7},{id:'silk-fiber',name:'Silk fiber',qty:2},{id:'gem-ruby',name:'Ruby',qty:1},{id:'tonic',name:'Health potion',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'specimen-fang',name:'Creature fang',qty:1},{id:'box-Bronze',name:'Bronze loot box',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}];
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory,equipment:{}}});
+ const saved=async()=> (await readRunEndingSave(page)).state.inventory;
+ const before=await saved(),slots=page.locator('.bag-slot[data-slot]');
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ for(const name of ['Copper wire','Metal scrap','Silk fiber','Ruby'])await expect(slots.filter({hasText:name})).toHaveCount(0);
+ for(const name of ['Health potion','Trail ration','Creature fang','Dock knife'])await expect(slots.filter({hasText:name})).toBeVisible();
+ await page.locator('[data-bag-section="materials"]').tap();
+ await expect(slots).toHaveCount(4);
+ for(const name of ['Copper wire','Metal scrap','Silk fiber','Ruby'])await expect(slots.filter({hasText:name})).toBeVisible();
+ await expect(page.locator('#bagHot')).toHaveCount(0);
+ if(await page.locator('#bagOrganize').getAttribute('aria-pressed')!=='true')await page.locator('#bagOrganize').tap();
+ expect(await slots.evaluateAll(els=>els.map(el=>el.title))).toEqual(['Copper wire','Metal scrap','Ruby','Silk fiber']);
+ await slots.filter({hasText:'Metal scrap'}).tap();
+ await expect(page.locator('#inspectTitle')).toHaveText('Metal scrap');
+ await page.locator('#inspectBack').tap();
+ await expect(page.locator('.bag-layout')).toHaveAttribute('data-section','materials');
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await expect(slots).toHaveCount(1);
+ expect(await saved()).toEqual(before);
+ await page.locator('#modalClose').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="materials"]').tap();
+ await expect(slots).toHaveCount(4);
+ expect(await saved()).toEqual(before);
 });
 
 test('one-tap backpack organization preserves inventory, equipment and separate pockets', async ({page}) => {
@@ -1397,6 +1514,23 @@ test('loot action sound schedules once, respects mute and is not replayed on rel
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='box-Bronze'&&i.qty>0)).toBe(false);
 });
 
+test('bronze loot box ordinary roll does not force an unowned odd accessory',async({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:1}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Bronze loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const original=Math.random;Math.random=()=>.99;
+  try{button.click()}finally{Math.random=original}
+ });
+ await expect(page.locator('.box-reveal')).toBeVisible();
+ await expect(page.locator('.box-reveal h3')).toHaveText('Health potion ×2');
+ await page.getByRole('button',{name:'Add to bag'}).tap();
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const check=async()=>{const p=await read();expect(p.inventory.find(i=>i.id==='tonic')?.qty).toBe(2);expect(p.inventory.some(i=>i.qty>0&&['odd-toe-ring','odd-button','box-Bronze'].includes(i.id))).toBe(false)};
+ await check();await page.reload({waitUntil:'domcontentloaded'});await check();
+});
+
 test('bronze loot boxes reveal different odd rewards and preserve them after reload', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
@@ -1575,6 +1709,69 @@ test('safe-room clothing requires entering a sanctuary and persists after leavin
  ]));
 });
 
+
+test('sanctuary locker quantity picker preserves stacks and equipped copy across reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {identityLocked: true, rowanIntroduced: true, collapseLeft: 900,
+   hall: {index: 0, x: 4, y: 3, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}],
+   inventory: [{id:'torch',name:'Torch',qty:5},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,mods:{power:3},qty:3}],
+   equipment: {weapon:'dock-knife-1'}, storage: []
+  }
+ });
+ const inspect=page.locator('#inspectScreen');
+ const qty=inspect.getByRole('spinbutton',{name:'Transfer quantity'});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const count=(items,id)=>items.find(i=>i.id===id)?.qty||0;
+ const assertStock=async(packTorch,storedTorch,packKnife,storedKnife)=>{
+  const s=await read();
+  expect(count(s.inventory,'torch')).toBe(packTorch);
+  expect(count(s.storage,'torch')).toBe(storedTorch);
+  expect(count(s.inventory,'dock-knife-1')).toBe(packKnife);
+  expect(count(s.storage,'dock-knife-1')).toBe(storedKnife);
+  expect(s.equipment.weapon).toBe('dock-knife-1');
+ };
+ const openLocker=async()=>{
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.getByRole('button',{name:'Interact: Locker',exact:true}).tap();
+  await page.getByRole('button',{name:'Store or retrieve items',exact:true}).tap();
+  await expect(page.getByRole('heading',{name:'CRAWLER LOCKER'})).toBeVisible();
+ };
+ const deposit=name=>page.locator('[data-deposit]').filter({hasText:name}).tap();
+ const withdraw=name=>page.locator('[data-withdraw]').filter({hasText:name}).tap();
+ await openLocker();
+ await deposit('Torch');
+ await expect(qty).toHaveValue('1');
+ await qty.fill('6');
+ await expect(inspect.getByRole('button',{name:'Deposit',exact:true})).toBeDisabled();
+ await qty.fill('2');
+ await inspect.getByRole('button',{name:'Cancel',exact:true}).tap();
+ await assertStock(5,0,3,0);
+ await deposit('Torch');
+ await qty.fill('3');
+ await inspect.getByRole('button',{name:'Deposit',exact:true}).tap();
+ await assertStock(2,3,3,0);
+ await deposit('Dock knife');
+ await expect(qty).toHaveAttribute('max','2');
+ await inspect.getByRole('button',{name:'All',exact:true}).tap();
+ await inspect.getByRole('button',{name:'Deposit',exact:true}).tap();
+ await assertStock(2,3,1,2);
+ await expect(page.locator('[data-deposit]').filter({hasText:'Dock knife'})).toHaveCount(0);
+ await withdraw('Torch');
+ await qty.fill('1');
+ await inspect.getByRole('button',{name:'Withdraw',exact:true}).tap();
+ await assertStock(3,2,1,2);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await openLocker();
+ await assertStock(3,2,1,2);
+ await withdraw('Dock knife');
+ await inspect.getByRole('button',{name:'All',exact:true}).tap();
+ await inspect.getByRole('button',{name:'Withdraw',exact:true}).tap();
+ await assertStock(3,2,3,0);
+ await expect(page.locator('[data-withdraw]').filter({hasText:'Dock knife'})).toHaveCount(0);
+});
 
 test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
  const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
