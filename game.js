@@ -5697,16 +5697,47 @@ function creatureRenderSize(e){
  const scale=(e.small?.84:1)*creatureAppearance(e).size;
  return {w:Math.max(15,Math.round(d[0]*scale)),h:Math.max(12,Math.round(d[1]*scale))};
 }
+const earlyCreatureDeathStyles=Object.freeze({'sewer-rat':'rat-fall',dingo:'canine-fall',goblin:'goblin-fall','mire-leprechaun':'mire-fall','flood-grub':'grub-fall'});
+// Settle the original creature sprite differently for each early-floor species.
+// No world movement, damage, loot timing or persistent state is changed.
+function earlyCreatureDeathPose(style,ease,dir=1){
+ const t=Number.isFinite(ease)?Math.max(0,Math.min(1,ease)):1;
+ const side=dir<0?-1:1,arc=Math.sin(Math.PI*t),drop=Math.max(0,(t-.25)/.75);
+ switch(style){
+ case 'rat-fall':return {x:side*3*t,y:2*t-2*arc,rotation:side*.28*t,sx:1-.12*t,sy:1-.56*t};
+ case 'canine-fall':return {x:side*4*t,y:4*t-3*arc,rotation:side*.39*t,sx:1+.08*t,sy:1-.48*t};
+ case 'goblin-fall':return {x:side*4*drop,y:3*t,rotation:side*1.31*drop,sx:1-.08*t,sy:1-.22*t};
+ case 'mire-fall':return {x:side*3*drop,y:4*t,rotation:side*.72*drop,sx:1+.04*t,sy:1-.42*t};
+ case 'grub-fall':return {x:0,y:2*t,rotation:0,sx:1-.13*t,sy:1-.56*t};
+ default:return null;
+ }
+}
+function paintEarlyDeathTrace(g,style,t,ease,seed){
+ // Quiet dust/cloth/mote effects; stop after animation and never cover another tile.
+ if(t>=1||t<0)return;
+ const palette={'rat-fall':'#978477','canine-fall':'#b59a76','goblin-fall':'#b19a77','mire-fall':'#8fa86d','grub-fall':'#9aaf80'};
+ const color=palette[style];if(!color)return;
+ const count=style==='mire-fall'?5:style==='grub-fall'?4:3;
+ g.save();g.globalAlpha=(1-ease)*.65;g.fillStyle=color;
+ for(let i=0;i<count;i++){const angle=i*2.399+seed*.7;
+  const x=Math.round(Math.cos(angle)*(3+ease*8));
+  const y=Math.round(Math.sin(angle)*ease*3-(style==='mire-fall'?ease*10:Math.sin(t*Math.PI)*4));
+  g.fillRect(x,y,i%2+1,2);
+ }
+ g.restore();
+}
 function deathStyle(e){
  const s=enemySprite(e);
- return e.hostileCrawler?'crawler':/drone|golem|automaton/.test(s)?'machine':/skeleton|bone/.test(s)?'bones':/wraith|ghost|specter|phantom/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|beetle|scorpion|crab|mite/.test(s)?'shell':/bat|moth/.test(s)?'winged':/rat|llama|dingo|hound|jackal|toad|salamander|stalker|eel/.test(s)?'beast':'fallen';
+ return e.hostileCrawler?'crawler':!e.boss&&earlyCreatureDeathStyles[s]?earlyCreatureDeathStyles[s]:/drone|golem|automaton/.test(s)?'machine':/skeleton|bone/.test(s)?'bones':/wraith|ghost|specter|phantom/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|beetle|scorpion|crab|mite/.test(s)?'shell':/bat|moth/.test(s)?'winged':/rat|llama|dingo|hound|jackal|toad|salamander|stalker|eel/.test(s)?'beast':'fallen';
 }
 function drawCorpseSprite(e,style,ease){
  const art=style==='crawler'&&e.profile?crawlerPose('side',0,e.profile,e.profile.gear||{}):customEnemy(e,0)||nativeFloorEnemy(e,0);
  const {w,h}=creatureRenderSize(e);
  const dir=e.x%2?1:-1;
  ctx.save();
- if(style==='winged'){ctx.translate(0,-(1-ease)*12);ctx.scale(1+ease*.16,1-ease*.65)}
+ const early=earlyCreatureDeathPose(style,ease,dir);
+ if(early){ctx.translate(early.x,early.y);ctx.rotate(early.rotation);ctx.scale(early.sx,early.sy)}
+ else if(style==='winged'){ctx.translate(0,-(1-ease)*12);ctx.scale(1+ease*.16,1-ease*.65)}
  else if(style==='shell'){ctx.translate(0,-Math.sin(ease*Math.PI)*5);ctx.rotate(dir*ease*Math.PI*.82);ctx.scale(1,1-ease*.25)}
  else if(style==='machine'){ctx.translate(0,-Math.sin(ease*Math.PI)*4);ctx.rotate(dir*ease*.95);ctx.scale(1,1-ease*.35)}
  else if(style==='spirit'){ctx.translate(0,-ease*18);ctx.scale(1-ease*.2,1+ease*.3)}
@@ -5720,7 +5751,7 @@ function drawCorpseSprite(e,style,ease){
  ctx.restore();
 }
 function creatureDeathPhase(style,age,reduced=false){
- const duration=({spirit:850,machine:900,winged:760,bones:680,ooze:820,shell:740})[style]||700;
+ const duration=({spirit:850,machine:900,winged:760,bones:680,ooze:820,shell:740,'rat-fall':480,'canine-fall':660,'goblin-fall':720,'mire-fall':780,'grub-fall':600})[style]||700;
  const t=reduced||!Number.isFinite(age)||age<0||age>=duration?1:Math.max(0,age/duration);
  return {t,ease:t*t*(3-2*t),duration};
 }
@@ -5732,9 +5763,10 @@ function drawRemains(e){
  ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,1,creatureRenderSize(e).w*(.26+ease*.07),3+ease*2,0,0,Math.PI*2);ctx.fill();
  if(t<1){
   ctx.save();ctx.globalAlpha=style==='spirit'||style==='bones'||style==='ooze'?1-ease:1;drawCorpseSprite(e,style,ease);ctx.restore();
-  ctx.save();ctx.globalAlpha=(1-ease)*.85;
+  if(earlyCreatureDeathPose(style,ease))paintEarlyDeathTrace(ctx,style,t,ease,e.x);
+  else {ctx.save();ctx.globalAlpha=(1-ease)*.85;
   for(let i=0;i<7;i++){const a=i*2.399+e.x*.7,r=ease*(8+i%3*4);R(Math.cos(a)*r,Math.sin(a)*r*.45-(style==='spirit'?ease*15:Math.sin(t*Math.PI)*(3+i%3*2)),2+i%2,2,color)}
-  ctx.restore();
+  ctx.restore();}
  }
  if(t>=1&&!['bones','spirit','ooze'].includes(style)){
   ctx.save();ctx.globalAlpha=.92;drawCorpseSprite(e,style,1);ctx.restore();
