@@ -1,0 +1,62 @@
+name: Isolated preview package
+on:
+  pull_request:
+    paths:
+      - 'scripts/package-preview.cjs'
+      - '.github/workflows/preview-package.yml'
+      - 'browser/preview-package.spec.js'
+      - 'test/preview-package.test.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and package static candidate
+        run: |
+          node --test test/release.test.js test/preview-package.test.js
+          node scripts/package-preview.cjs "$RUNNER_TEMP/dck-preview" "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dck-isolated-preview-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/dck-preview/
+          if-no-files-found: error
+          retention-days: 14
+  browser:
+    name: Packaged preview (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            project: iPhone WebKit
+          - engine: chromium
+            project: Android Chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts @playwright/test
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Package and test on two isolated local origins
+        run: |
+          node scripts/package-preview.cjs "$RUNNER_TEMP/dck-preview" "$(git rev-parse HEAD)"
+          DCK_PREVIEW_ROOT="$RUNNER_TEMP/dck-preview" npx playwright test browser/preview-package.spec.js --project="${{ matrix.project }}" --workers=1 --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: preview-browser-failure-${{ matrix.engine }}
+          path: test-results/
