@@ -69,6 +69,13 @@ test('room fade decreases to zero and honors reduced motion',()=>{
   assert.equal(roomFadeAlpha(t,true),0);
  }
  assert.equal(roomFadeAlpha(240),0);assert.equal(roomFadeAlpha(-1),0);
+ for(const scene of ['1/descent/field','1/mine/hall/0/main','1/mine/hall/2/wash']){
+  assert.equal(roomFadeAlpha(0,false,scene),.38);
+  assert.ok(roomFadeAlpha(60,false,scene)<.38);
+  assert.equal(roomFadeAlpha(240,false,scene),0);
+  assert.equal(roomFadeAlpha(0,true,scene),0);
+ }
+ assert.equal(roomFadeAlpha(0,false,'1/mine/field'),.96);
 });
 test('door leaf opens only during a committed approach to that door',()=>{
  const m={nx:4,ny:5,start:0,duration:100},door={x:4,y:5};
@@ -454,4 +461,20 @@ test('scenery contact shadows are distinct, deterministic and confined to their 
  }
  assert.equal(signatures.size,9);
  for(const art of [-1,9,NaN,'1',null])assert.equal(paint({fillRect(){assert.fail('invalid art painted')}},0,0,art),false);
+});
+
+test('resize repaints after canvas pixel reset and skips unchanged dimensions',()=>{
+ const a=source.indexOf('function playfieldDimensions('),b=source.indexOf('function sizePlayfield(',a);
+ assert.ok(a>=0&&b>a);
+ const {playfieldDimensions,applyPlayfieldDimensions}=vm.runInNewContext(source.slice(a,b)+';({playfieldDimensions,applyPlayfieldDimensions})');
+ const dims=playfieldDimensions(400,300,true,3);
+ assert.equal(dims.width,600);assert.equal(dims.height,450);assert.equal(dims.zoom,1.5*1.12);
+ const target={width:960,height:600};let paints=0;
+ const repaint=()=>{paints++;assert.equal(target.width,600);assert.equal(target.height,450)};
+ assert.equal(applyPlayfieldDimensions(target,dims,repaint),true);
+ assert.equal(applyPlayfieldDimensions(target,dims,repaint),false);
+ assert.equal(applyPlayfieldDimensions(target,null,repaint),false);
+ assert.equal(paints,1);
+ assert.equal(playfieldDimensions(0,300,true,3),null);
+ assert.equal(playfieldDimensions(400,300,false,3).width,960);
 });
