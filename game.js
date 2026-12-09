@@ -5824,8 +5824,8 @@ function mend(){
   state.mp-=8;restoreHealth(30+(state.spellBonus||0));return true;
 }
 const woundedArt=new WeakMap();
-function crawlerPose(dir,frame,character=state?.character,look=gearLook()){
-  const base=baseCrawlerPose(dir,frame,character,look);
+function crawlerPose(dir,frame,character=state?.character,look=gearLook(),motion='walk'){
+  const base=baseCrawlerPose(dir,frame,character,look,motion);
   if(character!==state?.character||!character)return base;
   const w=state.wounds||{},low=state.hp<=state.maxHp*.3;
   const key=[low,w.bleed,w.fracture,w.poison,w.sick].join('/');
@@ -5884,7 +5884,15 @@ function strikeWeaponArt(g,kind,reach=0,action='attack'){
  }
  g.restore();
 }
-function baseCrawlerPose(dir,frame,character,look){let key=['hd-v2',dir,frame,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=Math.sin(frame*Math.PI/8);
+// Art-only locomotion: one leg bears weight while the other lifts, with a longer sprint stride.
+function crawlerGait(frame,motion='walk'){
+ const phase=((Math.floor(Number.isFinite(frame)?frame:0)%16)+16)%16;
+ const mode=motion==='run'||motion==='jump'?motion:'walk',stride=Math.sin(phase*Math.PI/8);
+ const quarter=v=>Math.round(v*4)/4||0;
+ const legs=[0,1].map(i=>{const swing=i?stride:-stride;return {swing,offset:quarter((mode==='run'?4.25:3.25)*swing),lift:mode==='jump'?-1:quarter(-(mode==='run'?3.5:2.25)*Math.max(0,swing)),arm:quarter((mode==='run'?3.75:2.75)*swing)}});
+ return {phase,mode,stride,legs};
+}
+function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v3',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -5893,7 +5901,7 @@ const sway=Math.round(stride);
 const shade=(color,f)=>{const m=/^#([0-9a-f]{6})$/i.exec(color||'');if(!m)return color;const n=parseInt(m[1],16);return '#'+[n>>16,(n>>8)&255,n&255].map(v=>Math.max(0,Math.min(255,Math.round(v*f))).toString(16).padStart(2,'0')).join('')};
 const trousers=character?.pantsColor||'#414454', footwear=character?.shoeColor||'#53504b';
 for(let leg=0;leg<2;leg++){
-  const swing=leg?stride:-stride,x=Math.round((side?9:7)+leg*(side?3:6)+(side?3.4*swing:0)),lift=Math.round(-2.4*Math.max(0,swing)),far=side&&leg===0;
+  const pose=gait.legs[leg],x=(side?9:7)+leg*(side?3:6)+(side?pose.offset:0),lift=pose.lift,far=side&&leg===0;
   const tone=far?.76:1,cloth=shade(trousers,tone),boot=shoes==='Barefoot'?shade(skin,tone):shade(footwear,tone);
   rect(x,19,4,9+lift,shade(skin,tone));const length=pants==='Trousers'?9:pants==='Shorts'?5:pants==='Underwear'?3:0;if(length){const h=Math.min(length,9+lift);rect(x,19,4,h,shade(cloth,.72));rect(x+1,19,3,h,cloth);if(h>4)rect(x+1,22,1,h-3,shade(cloth,1.24))}rect(x-1,27+lift,6,3,shade(boot,.7));rect(x,27+lift,4,2,boot);rect(x-1,30+lift,6,1,shoes==='Barefoot'?shade(skin,.8):'#8d8a81');if(shoes!=='Barefoot'){rect(x+.5,28+lift,3,.5,shade(boot,1.35));rect(x+1,29+lift,2,.5,shade(boot,.78));}if(length>5){rect(x+2,23+lift*.5,1.5,.5,shade(cloth,.76));rect(x+2.5,24+lift*.5,.5,2,shade(cloth,1.12));}
 }
@@ -5902,7 +5910,7 @@ if(woman){
   rect(9,12,2,4,seam);rect(10,11,4,2,skin);rect(8,20,8,1,'#453e49');
 }else{poly([[8,11],[16,11],[17.5,13],[16.5,20],[15.5,22],[8.5,22],[7,20],[6.5,13]],shade(shirt,.72));poly([[8.5,11.5],[15.5,11.5],[16.5,13],[15.5,20],[8.5,20],[7.5,13]],shirt);if(!bare){rect(8.5,13,1,6,shade(shirt,1.14));rect(9,20,6,1,shade(shirt,.8));}}
 for(let arm=0;arm<2;arm++){
-  const swing=(arm?stride:-stride),x=Math.round((arm?(woman?15:16):(woman?6:5))+(side?-3*swing:0)),y=12+Math.round(swing),tone=side&&!arm?.78:1;
+  const pose=gait.legs[arm],swing=pose.swing,x=(arm?(woman?15:16):(woman?6:5))+(side?-pose.arm:0),y=12+Math.round(swing)-(gait.mode==='jump'?1:0),tone=side&&!arm?.78:1;
   poly([[x+.5,y],[x+2.5,y],[x+3,y+2],[x+2.5,y+7.5],[x+1,y+8],[x,y+6]],shade(skin,.72*tone));rect(x+.5,y+1,2,5.5,shade(skin,tone));rect(x+1,y+6.5,1.5,1,shade(skin,1.12*tone));if(!bare&&character?.shirt!=='Tank top'){const h=character?.shirt==='Long sleeve'?7:4;rect(x,y,3,h,shade(shirt,.72*tone));rect(x+1,y,2,h,shade(shirt,tone))}
 }
 if(!bare){rect(7,12,1,7,shade(shirt,.65));rect(16,12,1,7,shade(shirt,.72));rect(9,12,5,1,shade(shirt,1.24));rect(9,17,2,1,shade(shirt,.77));rect(14,19,2,1,shade(shirt,.75));if(character?.shirt==='Jacket'){rect(11,13,2,7,shade(shirt,.58));rect(9,14,1,4,shade(shirt,1.25));rect(14,17,2,1,shade(shirt,.55))}}
@@ -6099,7 +6107,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
-  }else {const pose=crawlerPose(dir,frame);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
+  }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
