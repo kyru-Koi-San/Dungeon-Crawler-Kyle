@@ -387,7 +387,9 @@ test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>
  const a=source.indexOf('function sanctuaryResidentSpawn('),b=source.indexOf('function sanctuaryResidents(',a);
  assert.ok(a>=0&&b>a);
  const context={residentDestination:(p,seconds)=>seconds<=120?'departed':p.rooms[0]};
- const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
+ const refugeStart=source.indexOf('function basicRefuge('),refugeEnd=source.indexOf('function basicRefugeWalkable(',refugeStart);
+ assert.ok(refugeStart>=0&&refugeEnd>refugeStart);
+ const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(refugeStart,refugeEnd)+source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
  const roster=Array.from({length:5},(_,i)=>({name:'Resident '+i,rooms:['dorm']}));
  const run={floor:1,chapter:'descent',guildTrained:false,collapseLeft:900},h={index:0,wing:'dorm',x:5,y:7},q={};
  const open=(w,x,y)=>x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6);
@@ -409,6 +411,9 @@ test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>
  assert.equal(sanctuaryArrivalDue({...run,collapseLeft:600,guildTrained:false},0,0),false);
  const reloaded=JSON.parse(JSON.stringify(q));assert.equal(stageSanctuaryArrivals(reloaded,h,run,roster,open),0);
  assert.equal(reloaded.residents[0].trust,3);
+ const basic={refugeKind:'basic'};
+ assert.equal(stageSanctuaryArrivals(basic,h,{...run,collapseLeft:600},roster,open),0);
+ assert.equal(basic.residents,undefined);
 });
 
 
