@@ -4932,8 +4932,9 @@ $('#awardScreen').oncancel=e=>e.preventDefault();
 $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
   const base=item.id.replace(/-gem-(ruby|sapphire|emerald)$/,'').replace(/-rune-(ember|frost|storm)$/,'').replace(/-\d+$/,'');
-  const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
-  const known=['wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
+  const gearArt={knife:'dock-knife',sword:'gear-sword',hammer:'rail-hammer',bow:'gear-bow',staff:'gear-staff',contractblade:'contract-breaker',coat:'raincoat',mail:'echo-mail',steel:'warden-plate',glass:'storm-glass',iron:'cold-iron',bell:'bell-ring'};
+  const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(gearArt[item.look]||({armor:'echo-mail',charm:'bell-ring',weapon:'dock-knife'})[item.slot]||'satchel'):base;
+  const known=['gear-sword','gear-bow','gear-staff','wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
 }
 function equippedCondition(slot){
