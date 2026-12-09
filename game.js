@@ -7100,32 +7100,39 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 const ambientColors=['#c6b08a','#80c5b9','#c1a477','#8fbce1','#a69ac9','#e2a86b','#72b5c5','#c0ba85','#a4c6e8','#f19a58','#a4b8c9','#f2a067','#8dc5bd','#b8d1e8','#c1a7d7','#83bc9c','#a8a8d5','#e6c77a'];
-// First-floor HD-2D prototype: all relief stays within the wall tile.
+// HD-2D masonry: bounded, immutable geometry with three early-floor palettes.
 const wallReliefCache=new Map();
-function wallReliefRects(edges,variant=0){
- const key=(edges.south?1:0)+(edges.west?2:0)+(edges.east?4:0)+8*(variant&1);
+const wallReliefPalettes=Object.freeze([
+ ['#77736b','#c1b49a','#49494b','#272a32','#55535a','#41434a','#48484d','#67625d','#242731','#171d25','#524c46','#655d51','#9c8d75','#191e28','#3b3c43'],
+ ['#516e73','#9bc4c4','#34494f','#20383e','#41616a','#354e54','#3c575d','#57787b','#192e36','#11262f','#395559','#46656a','#79a2a0','#152b33','#344b53'],
+ ['#71665b','#c4ad8c','#49403c','#302b2c','#61534b','#48403c','#554942','#796657','#28252a','#201d23','#5b4b41','#685346','#aa9071','#251f22','#403638']
+].map(p=>Object.freeze(p)));
+function wallReliefRects(edges,variant=0,floor=1){
+ const paletteIndex=Number.isInteger(floor)&&floor>=1&&floor<=3?floor-1:0;
+ const p=wallReliefPalettes[paletteIndex];
+ const key=(edges.south?1:0)+(edges.west?2:0)+(edges.east?4:0)+8*(variant&1)+16*paletteIndex;
  if(wallReliefCache.has(key))return wallReliefCache.get(key);
- const r=[],add=(x,y,w,h,color)=>r.push({x,y,w,h,color});
+ const r=[],add=(x,y,w,h,color)=>r.push({x,y,w,h,color:p[color]});
  const {south,west,east}=edges;
  // A lit top plane, darker bevel and a recessed lower masonry face.
- add(0,0,32,5,'#77736b');add(0,0,32,1,'#c1b49a');add(0,5,32,3,'#49494b');
+ add(0,0,32,5,0);add(0,0,32,1,1);add(0,5,32,3,2);
  if(south){
-  add(0,8,32,20,'#272a32');add(0,8,32,2,'#55535a');
+  add(0,8,32,20,3);add(0,8,32,2,4);
   for(let row=0;row<2;row++){
    const y=11+row*8,offset=row?6:0;
    for(let x=-offset;x<32;x+=12){
     const a=Math.max(0,x+1),b=Math.min(32,x+11);
-    if(b>a){add(a,y,b-a,6,(variant+row)%2?'#41434a':'#48484d');add(a,y,b-a,1,'#67625d');add(a,y+5,b-a,1,'#242731')}
+    if(b>a){add(a,y,b-a,6,(variant+row)%2?5:6);add(a,y,b-a,1,7);add(a,y+5,b-a,1,8)}
    }
   }
-  add(0,28,32,4,'#171d25');add(0,28,32,1,'#524c46');
+  add(0,28,32,4,9);add(0,28,32,1,10);
  }
- if(west){add(0,6,3,26,'#655d51');add(0,6,1,26,'#9c8d75')}
- if(east){add(29,6,3,26,'#191e28');add(29,6,1,26,'#3b3c43')}
+ if(west){add(0,6,3,26,11);add(0,6,1,26,12)}
+ if(east){add(29,6,3,26,13);add(29,6,1,26,14)}
  const result=Object.freeze(r.map(rect=>Object.freeze(rect)));wallReliefCache.set(key,result);return result;
 }
-function paintFirstFloorRelief(g,px,py,edges,variant){
- for(const r of wallReliefRects(edges,variant)){g.fillStyle=r.color;g.fillRect(px+r.x,py+r.y,r.w,r.h)}
+function paintFirstFloorRelief(g,px,py,edges,variant,floor=1){
+ for(const r of wallReliefRects(edges,variant,floor)){g.fillStyle=r.color;g.fillRect(px+r.x,py+r.y,r.w,r.h)}
 }
 function discoveredWallEdges(grid,visibility,x,y){
  const discoveredFloor=(a,b)=>!!visibility[b]?.[a]&&[1,3].includes(grid[b]?.[a]);
@@ -7139,9 +7146,9 @@ function paintRaisedWall(x,y,seed){
  if(tile(x-1,y)!==2){R(0,3,2,29,'#c4b69b42');R(2,5,2,27,'#11151b7a')}
  if(tile(x+1,y)!==2)R(29,4,3,28,'#10141b95');
  if(seed>.82)R(5,5,3,2,'#d1c3a85e');
- if(state.floor===1&&state.chapter==='mine'){
+ if(state.floor>=1&&state.floor<=3&&state.chapter==='mine'){
   const edges=discoveredWallEdges(tiles,seen,x,y);
-  if(edges.south||edges.west||edges.east)paintFirstFloorRelief(ctx,px,py,edges,Math.floor(seed*12));
+  if(edges.south||edges.west||edges.east)paintFirstFloorRelief(ctx,px,py,edges,Math.floor(seed*12),state.floor);
  }
 }
 function paintTileDepth(x,y){
@@ -7217,6 +7224,22 @@ function explorationCamera(x,y,width,height,zoom,tileSize,chapter){
  return {camX,camY,scaleX,scaleY,width:width/scaleX,height:height/scaleY};
 }
 function paintDepthQueue(queue){queue.sort((a,b)=>a.y-b.y||a.order-b.order);for(const entry of queue)entry.paint()}
+// Contact shadows are ground-plane pixels, not additional scenery or collision.
+const sceneryShadowFootprints=Object.freeze([
+ [5,23,23,7],[7,22,21,8],[4,24,25,6],
+ [4,23,25,7],[5,24,23,6],[3,23,27,7],
+ [4,22,25,8],[6,23,22,7],[5,22,24,8]
+].map(p=>Object.freeze(p)));
+function paintSceneryContactShadow(g,x,y,art){
+ const p=Number.isInteger(art)?sceneryShadowFootprints[art]:null;
+ if(!p)return false;
+ const [left,top,w,h]=p,px=x*32,py=y*32;
+ // Stepped pixel edges and a darker contact core; all pixels remain in this tile.
+ g.fillStyle='#080b1240';g.fillRect(px+left,py+top+1,w,h-2);
+ g.fillStyle='#080b1270';g.fillRect(px+left+2,py+top,w-4,h);
+ g.fillStyle='#080b12a0';g.fillRect(px+left+4,py+top+1,w-8,h-3);
+ return true;
+}
 function wallCapProfile(kind){
  if(['water','lock','channel'].includes(kind))return ['#172c33','#3c6266','#86aaa5','rib'];
  if(['rail','circuit','copper','furnace','platform'].includes(kind))return ['#20252a','#55575c','#a99c7d','bolt'];
@@ -7291,6 +7314,8 @@ const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight
 const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
+ // Paint all ground shadows before the sorted actors and furniture so no shadow covers a crawler.
+ if(state.chapter==='mine')paintSceneryContactShadow(ctx,p.x,p.y,p.art);
  enqueue(p.y+.84,()=>{ctx.drawImage(sceneryArt,p.art*32,0,32,32,p.x*TILE,p.y*TILE,TILE,TILE);
  if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}})
 }

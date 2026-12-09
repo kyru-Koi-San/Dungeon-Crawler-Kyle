@@ -993,6 +993,29 @@ test('skipping phone survey retains default human starting stats',async({page})=
  expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
 });
 
+test('scenery ground shadows respect field sight and solid prop collision',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=CanvasRenderingContext2D.prototype.fillRect;
+  const probe=document.createElement('canvas').getContext('2d');probe.fillStyle='#080b12a0';
+  const core=probe.fillStyle;
+  window.dckSceneryShadows={visible:0,hidden:0};
+  CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
+   if(this.canvas.id==='game'&&this.fillStyle===core&&w===15&&h===4){
+    if(x===201&&y===184)window.dckSceneryShadows.visible++;
+    if(x===169&&y===248)window.dckSceneryShadows.hidden++;
+   }
+   return original.call(this,x,y,w,h);
+  };
+ });
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:850,retreatGrace:120,wallglassSteps:0,scenery:[{x:6,y:5,art:0},{x:5,y:7,art:0}]},walls:[[5,6]]});
+ await expect.poll(()=>page.evaluate(()=>window.dckSceneryShadows.visible)).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>window.dckSceneryShadows.hidden)).toBe(0);
+ const coords=page.locator('#coords'),before=await coords.innerText();
+ await page.keyboard.press('ArrowRight');await expect(coords).toHaveText(before);
+ await page.keyboard.press('ArrowLeft');await expect(coords).not.toHaveText(before);
+ expect((await readRunEndingSave(page)).state.scenery).toEqual([{x:6,y:5,art:0},{x:5,y:7,art:0}]);
+});
+
 test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
@@ -1006,6 +1029,26 @@ test('floor-one wall relief renders discovered masonry without changing collisio
  await page.keyboard.press('ArrowDown');await expect(coords).not.toHaveText(before);
  const run=await readRunEndingSave(page);expect(run.tiles[5][6]).toBe(2);
 });
+
+for(const [floor,cap] of [[2,'#516e73'],[3,'#71665b']]){
+ test('themed wall relief is visible and collision-safe on floor '+floor,async({page})=>{
+  await page.addInitScript(color=>{
+   const original=CanvasRenderingContext2D.prototype.fillRect;
+   window.dckThemedRelief=0;
+   CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
+    if(this.canvas.id==='game'&&this.fillStyle===color&&w===32&&h===5)window.dckThemedRelief++;
+    return original.call(this,x,y,w,h);
+   };
+  },cap);
+  await startRunEndingFixture(page,{floor,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120},walls:[[6,5]]});
+  await expect.poll(()=>page.evaluate(()=>window.dckThemedRelief)).toBeGreaterThan(0);
+  const coords=page.locator('#coords'),before=await coords.innerText();
+  await page.keyboard.press('ArrowRight');await expect(coords).toHaveText(before);
+  await page.keyboard.press('ArrowDown');await expect(coords).not.toHaveText(before);
+  expect((await readRunEndingSave(page)).tiles[5][6]).toBe(2);
+ });
+}
+
 
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
