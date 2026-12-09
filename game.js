@@ -5888,7 +5888,7 @@ function strikeWeaponArt(g,kind,reach=0,action='attack'){
 function crawlerGait(frame,motion='walk'){
  const phase=((Math.floor(Number.isFinite(frame)?frame:0)%16)+16)%16;
  const mode=motion==='run'||motion==='jump'?motion:'walk',stride=Math.sin(phase*Math.PI/8);
- const quarter=v=>Math.round(v*4)/4;
+ const quarter=v=>Math.round(v*4)/4||0;
  const legs=[0,1].map(i=>{const swing=i?stride:-stride;return {swing,offset:quarter((mode==='run'?4.25:3.25)*swing),lift:mode==='jump'?-1:quarter(-(mode==='run'?3.5:2.25)*Math.max(0,swing)),arm:quarter((mode==='run'?3.75:2.75)*swing)}});
  return {phase,mode,stride,legs};
 }
