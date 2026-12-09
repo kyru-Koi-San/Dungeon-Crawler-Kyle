@@ -4932,8 +4932,9 @@ $('#awardScreen').oncancel=e=>e.preventDefault();
 $('#awardSkip').onclick=playAchievement;
 function itemArt(item){
   const base=item.id.replace(/-gem-(ruby|sapphire|emerald)$/,'').replace(/-rune-(ember|frost|storm)$/,'').replace(/-\d+$/,'');
-  const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(item.slot==='armor'?'echo-mail':'dock-knife'):base;
-  const known=['wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
+  const gearArt={knife:'dock-knife',sword:'gear-sword',hammer:'rail-hammer',bow:'gear-bow',staff:'gear-staff',contractblade:'contract-breaker',coat:'raincoat',mail:'echo-mail',steel:'warden-plate',glass:'storm-glass',iron:'cold-iron',bell:'bell-ring'};
+  const art=base.startsWith('box-')?'box':base.startsWith('gear-')?(gearArt[item.look]||({armor:'echo-mail',charm:'bell-ring',weapon:'dock-knife'})[item.slot]||'satchel'):base;
+  const known=['gear-sword','gear-bow','gear-staff','wallglass','odd-underwear','odd-toe-ring','odd-button','meth-cargo','box','tonic','shard','torch','gold','food','biscuit',...rewardCatalog.map(i=>i.id)];
   return known.includes(art)?art:'satchel';
 }
 function equippedCondition(slot){
@@ -5848,22 +5849,42 @@ function carriedWeaponArt(g,kind,x,stride,side){
  g.save();g.translate(side?swingX:0,swingY);
  if(kind==='bow'){
   P([[-1,6],[3,8],[4,15],[3,22],[-1,25],[-2,24],[1,21],[2,15],[1,9],[-2,7]],'#4f382c');
-  R(1,9,1,12,'#bc9158');R(-1,8,.5,16,'#d6d0bd');R(-2,15,3,1,'#795439');R(2,14,2,.5,'#ead9b4');
+  R(1,9,1,12,'#bc9158');R(1.5,10,.25,10,'#ebc48b');R(-1,8,.5,16,'#d6d0bd');R(-2,15,3,1,'#795439');R(2,14,2,.5,'#ead9b4');
  }else if(kind==='staff'){
   R(-.5,3,2,26,'#3c302a');R(0,4,1,24,'#a27a4f');R(-1,9,3,1,'#c0a777');R(-1,20,3,1,'#c0a777');
-  P([[-2,2],[1,0],[4,3],[2,7],[-1,7]],'#40586b');P([[-1,3],[1,1],[3,3],[1,6]],'#9ed8d4');R(.5,2,1,2,'#e8f5d9');
+  P([[-2,2],[1,0],[4,3],[2,7],[-1,7]],'#40586b');P([[-1,3],[1,1],[3,3],[1,6]],'#9ed8d4');R(.5,2,1,2,'#e8f5d9');R(1.5,3,.5,2,'#578b99');R(.25,6,1.5,.5,'#d9be82');
  }else{
   R(-.5,17,3,8,'#332b29');R(0,18,2,6,'#835b38');for(let j=0;j<3;j++)R(0,19+j*2,2,.5,'#bd9565');
-  if(hammer){P([[-3.5,11.5],[4.5,11.5],[5,13],[4.5,17],[-3.5,17],[-4,15]],'#303640');R(-3,12,7.5,4.5,'#89949c');R(-2.5,12.5,6.5,.5,'#e2ddd0');R(-3,15.5,7.5,1,'#59616a');R(-1,13.5,3,1.5,'#6b747d')}
+  if(hammer){P([[-3.5,11.5],[4.5,11.5],[5,13],[4.5,17],[-3.5,17],[-4,15]],'#303640');R(-3,12,7.5,4.5,'#89949c');R(-2.5,12.5,6.5,.5,'#e2ddd0');R(-3,15.5,7.5,1,'#59616a');R(-1,13.5,3,1.5,'#6b747d');R(-2.5,13.5,.5,.5,'#d2d6d2');R(3,14,.5,1.5,'#444f59')}
   else {const top=contract?6:kind==='sword'?3:11;
    P([[1,top],[2.5,top+3],[2.5,17],[-.5,17],[-.5,top+3]],contract?'#625575':'#3a4a50');
    P([[1,top+1],[2,top+3],[2,16.5],[0,16.5],[0,top+3]],contract?'#b8a7d9':'#c2d5d6');
-   if(top<13)R(.5,top+3,.5,13-top,'#f3e6d5');R(-2,17,6,1.5,contract?'#b96662':'#ba9362');R(-1.5,17,5,.5,'#e4bc82');
+   if(top<13)R(.5,top+3,.5,13-top,'#f3e6d5');if(contract){R(1,8,.5,5,'#e2c2f2');R(0,11,.5,.5,'#b96662');}R(-2,17,6,1.5,contract?'#b96662':'#ba9362');R(-1.5,17,5,.5,'#e4bc82');
   }
  }
  g.restore();
 }
-function baseCrawlerPose(dir,frame,character,look){let key=['hd-v1',dir,frame,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=Math.sin(frame*Math.PI/8);
+// Reuse the exploration weapon silhouettes for melee, and depict a bow in its firing orientation.
+function strikeWeaponArt(g,kind,reach=0,action='attack'){
+ g.save();
+ if(kind==='bow'){
+  // In local attack space the target is to the right; the bowstring draws left.
+  const draw=Math.max(0,Math.min(1,Number.isFinite(reach)?reach:0)),pull=action==='aimedshot'?5:3;
+  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  const P=(pts,c)=>{g.fillStyle=c;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+  P([[-2,-10],[1,-10],[5,-5],[6,0],[5,5],[1,10],[-2,10],[-1,8],[3,4],[4,0],[3,-4],[-1,-8]],'#4f382c');
+  P([[-1,-9],[1,-9],[4,-4],[5,0],[4,4],[1,9],[-1,9],[3,4],[4,0],[3,-4]],'#bc9158');
+  const x=-2-draw*pull;
+  P([[-2,-9],[-1.5,-9],[x+.5,0],[-1.5,9],[-2,9],[x,0]],'#e7dcc4');
+  R(x, -.5,12+draw*pull,1,'#bd996a');P([[9,-2],[13,0],[9,2]],'#d5e2e1');R(x,-1.5,2,3,'#bfc6b8');
+ }else{
+  g.rotate(Math.PI/2);
+  g.translate(-1,kind==='staff'?-17:-21);
+  carriedWeaponArt(g,kind,0,0,false);
+ }
+ g.restore();
+}
+function baseCrawlerPose(dir,frame,character,look){let key=['hd-v2',dir,frame,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=Math.sin(frame*Math.PI/8);
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -5979,15 +6000,13 @@ function drawStrike(g,p,dir='side',aim=0,action='attack'){
   g.beginPath();g.moveTo(elbowX,elbowY);g.lineTo(handX,handY);g.strokeStyle=skin;g.lineWidth=3;g.stroke();
   if(weapon){
     const bladeAngle=angle-.65+.8*drive*(1-settle);
-    if(p>contact-.13&&p<contact+.16){
+    if(weapon!=='bow'&&p>contact-.13&&p<contact+.16){
       const opacity=Math.sin(Math.PI*(p-contact+.13)/.29)*.65;
       g.save();g.translate(shoulderX,shoulderY);g.strokeStyle=(weapon==='contractblade'?'rgba(210,157,235,':'rgba(247,218,161,')+opacity+')';g.lineWidth=heavy?2.2:long?1.8:1.1;
       g.beginPath();g.arc(0,0,heavy?22:19,bladeAngle-(heavy?1.4:.75),bladeAngle);g.stroke();g.globalAlpha=.45;g.lineWidth=1;g.beginPath();g.arc(0,0,heavy?25:22,bladeAngle-1.1,bladeAngle-.2);g.stroke();g.restore();
     }
     g.save();g.translate(handX,handY);g.rotate(bladeAngle);
-    g.fillStyle='#815638';g.fillRect(-2,-1,heavy?12:5,2);
-    if(heavy){g.fillStyle='#303640';g.fillRect(7,-5,7,10);g.fillStyle='#778491';g.fillRect(8,-4,5,8);g.fillStyle='#d0d1bb';g.fillRect(8,-4,5,2);g.fillStyle='#444d55';g.fillRect(8,2,5,2)}
-    else{g.fillStyle=weapon==='contractblade'?'#b96662':'#bc9961';g.fillRect(2,-2.5,1.5,5);g.fillStyle=weapon==='contractblade'?'#d9c1ee':'#dce7e1';g.beginPath();g.moveTo(3,long?-2:-1.4);g.lineTo(long?20:13,-.6);g.lineTo(long?17:10,long?2:1.2);g.lineTo(3,long?2:1.2);g.fill()}
+    strikeWeaponArt(g,weapon,reach,action);
     g.restore();
   }
   g.fillStyle=skin;g.fillRect(handX-1.5,handY-1.5,3,3);g.restore();
