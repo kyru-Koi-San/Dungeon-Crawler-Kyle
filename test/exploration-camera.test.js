@@ -387,7 +387,9 @@ test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>
  const a=source.indexOf('function sanctuaryResidentSpawn('),b=source.indexOf('function sanctuaryResidents(',a);
  assert.ok(a>=0&&b>a);
  const context={residentDestination:(p,seconds)=>seconds<=120?'departed':p.rooms[0]};
- const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
+ const refugeStart=source.indexOf('function basicRefuge('),refugeEnd=source.indexOf('function basicRefugeWalkable(',refugeStart);
+ assert.ok(refugeStart>=0&&refugeEnd>refugeStart);
+ const {sanctuaryArrivalDue,stageSanctuaryArrivals}=vm.runInNewContext(source.slice(refugeStart,refugeEnd)+source.slice(a,b)+';({sanctuaryArrivalDue,stageSanctuaryArrivals})',context);
  const roster=Array.from({length:5},(_,i)=>({name:'Resident '+i,rooms:['dorm']}));
  const run={floor:1,chapter:'descent',guildTrained:false,collapseLeft:900},h={index:0,wing:'dorm',x:5,y:7},q={};
  const open=(w,x,y)=>x>=1&&x<=11&&y>=2&&y<=7&&!(x===6&&y>=6);
@@ -409,6 +411,9 @@ test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>
  assert.equal(sanctuaryArrivalDue({...run,collapseLeft:600,guildTrained:false},0,0),false);
  const reloaded=JSON.parse(JSON.stringify(q));assert.equal(stageSanctuaryArrivals(reloaded,h,run,roster,open),0);
  assert.equal(reloaded.residents[0].trust,3);
+ const basic={refugeKind:'basic'};
+ assert.equal(stageSanctuaryArrivals(basic,h,{...run,collapseLeft:600},roster,open),0);
+ assert.equal(basic.residents,undefined);
 });
 
 
@@ -434,4 +439,19 @@ test('original destruction cues and descent composition have bounded audio envel
   signatures.add(JSON.stringify(c.notes));assert.deepEqual(c,descentMusicCell(p+24));
  }
  assert.ok(signatures.size>=12);
+});
+
+test('scenery contact shadows are distinct, deterministic and confined to their ground tile',()=>{
+ const a=source.indexOf('const sceneryShadowFootprints='),b=source.indexOf('function wallCapProfile(',a);
+ assert.ok(a>=0&&b>a);
+ const paint=vm.runInNewContext(source.slice(a,b)+';paintSceneryContactShadow');
+ const signatures=new Set();
+ for(let art=0;art<9;art++){
+  const calls=[],g={fillRect(x,y,w,h){assert.ok([x,y,w,h].every(Number.isInteger));assert.ok(x>=96&&y>=160&&w>0&&h>0&&x+w<=128&&y+h<=192);calls.push([this.fillStyle,x,y,w,h])}};
+  assert.equal(paint(g,3,5,art),true);
+  assert.equal(calls.length,3);signatures.add(JSON.stringify(calls));
+  assert.equal(calls[2][0],'#080b12a0');
+ }
+ assert.equal(signatures.size,9);
+ for(const art of [-1,9,NaN,'1',null])assert.equal(paint({fillRect(){assert.fail('invalid art painted')}},0,0,art),false);
 });

@@ -27,3 +27,21 @@ test('undiscovered floors and out-of-bounds cells never activate relief',()=>{
  seen[1][0]=true;seen[2][1]=true;assert.equal(flags(),JSON.stringify({south:true,west:true,east:true}));
  assert.equal(JSON.stringify(e.discoveredWallEdges(grid,seen,0,0)),JSON.stringify({south:true,west:false,east:false}));
 });
+
+test('early-floor masonry palettes share bounded geometry and preserve floor-one colors',()=>{
+ const e=engine(),shapes=new Set(),palettes=new Set();
+ for(let floor=1;floor<=3;floor++)for(let mask=0;mask<8;mask++)for(let variant=0;variant<12;variant++){
+  const edges={south:!!(mask&1),west:!!(mask&2),east:!!(mask&4)};
+  const rects=e.wallReliefRects(edges,variant,floor),original=e.wallReliefRects(edges,variant,1);
+  shapes.add(rects);palettes.add(rects[0].color);
+  assert.deepEqual(Array.from(rects,r=>[r.x,r.y,r.w,r.h]),Array.from(original,r=>[r.x,r.y,r.w,r.h]));
+  assert.ok(rects.every(r=>/^#[0-9a-f]{6}$/.test(r.color)&&r.x>=0&&r.y>=0&&r.x+r.w<=32&&r.y+r.h<=32));
+  assert.strictEqual(e.wallReliefRects(edges,variant+2,floor),rects);
+  const painted=[],g={fillStyle:'',fillRect(x,y,w,h){painted.push([x,y,w,h,this.fillStyle])}};
+  e.paintFirstFloorRelief(g,32,64,edges,variant,floor);
+  assert.deepEqual(painted,Array.from(rects,r=>[32+r.x,64+r.y,r.w,r.h,r.color]));
+ }
+ assert.equal(shapes.size,48);assert.equal(palettes.size,3);
+ assert.equal(e.wallReliefRects({},0,1)[0].color,'#77736b');
+ assert.strictEqual(e.wallReliefRects({},0,99),e.wallReliefRects({},0,1));
+});

@@ -222,11 +222,16 @@ test('wardrobe is restricted to trained living crawlers in sanctuaries and prese
  assert.ok(start>=0&&end>start);
  const colors=['#667565','#414454'];
  const context={shirtStyles:['T-shirt','None'],pantsStyles:['Trousers','Underwear'],shoeStyles:['Boots','Barefoot'],clothingColors:colors};
- const {wardrobeAllowed,wardrobeSelection}=vm.runInNewContext(source.slice(start,end)+';({wardrobeAllowed,wardrobeSelection})',context);
+ const refugeStart=source.indexOf('function basicRefuge('),refugeEnd=source.indexOf('function basicRefugeWalkable(',refugeStart);
+ assert.ok(refugeStart>=0&&refugeEnd>refugeStart);
+ const {wardrobeAllowed,wardrobeSelection}=vm.runInNewContext(source.slice(refugeStart,refugeEnd)+source.slice(start,end)+';({wardrobeAllowed,wardrobeSelection})',context);
  const run={chapter:'mine',guildTrained:true};
  assert.equal(wardrobeAllowed(run,false),false);
  assert.equal(wardrobeAllowed(run,true),true);
  assert.equal(wardrobeAllowed({...run,hall:{}},false),true);
+ assert.equal(wardrobeAllowed(run,{refugeKind:'basic'}),false);
+ assert.equal(wardrobeAllowed({...run,hall:{index:0},sanctuaries:[{refugeKind:'basic'}]},true),false);
+ assert.equal(wardrobeAllowed({...run,hall:{index:0},sanctuaries:[{refugeKind:'full'}]},false),true);
  for(const change of [{chapter:'descent'},{guildTrained:false},{dead:true},{cityInterior:{}}])assert.equal(wardrobeAllowed({...run,...change},true),false);
  const current={name:'Crawler',race:'Human',gender:'Nonbinary',skin:2,hair:'Crop',shirt:'T-shirt',pants:'Trousers',shoes:'Boots',shirtColor:colors[0]};
  const chosen={name:'Other',race:'Elf',gender:'Male',skin:5,hair:'Shaved',shirt:'None',pants:'Underwear',shoes:'Barefoot',shirtColor:colors[1]};
