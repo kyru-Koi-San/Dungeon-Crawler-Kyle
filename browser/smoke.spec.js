@@ -1050,6 +1050,21 @@ for(const [floor,cap] of [[2,'#516e73'],[3,'#71665b']]){
 }
 
 
+for(const [floor,color] of [[1,'#82765f'],[2,'#729a99'],[3,'#a28a6c']]){
+ test('early-floor curb trim paints the known north edge on floor '+floor,async({page})=>{
+  await page.addInitScript(color=>{
+   const original=CanvasRenderingContext2D.prototype.fillRect;
+   window.dckCurbPaints=0;
+   CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){if(this.canvas.id==='game'&&this.fillStyle===color&&x===160&&y===161&&w===32&&h===1)window.dckCurbPaints++;return original.call(this,x,y,w,h)};
+  },color);
+  await startRunEndingFixture(page,{floor,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120},walls:[[5,4]]});
+  await expect.poll(()=>page.evaluate(()=>window.dckCurbPaints)).toBeGreaterThan(0);
+  const before=await page.locator('#coords').innerText();
+  await page.keyboard.press('ArrowUp');await expect(page.locator('#coords')).toHaveText(before);
+  await page.keyboard.press('ArrowDown');await expect(page.locator('#coords')).not.toHaveText(before);
+ });
+}
+
 for (const landscape of [false,true]) {
  test('menu back arrow returns one screen at a time in '+(landscape?'landscape':'portrait'),async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
