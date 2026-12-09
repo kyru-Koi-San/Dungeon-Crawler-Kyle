@@ -47,10 +47,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 01.01 🔵 Implemented — verification outstanding — Midnight smoke outing, earthquake, building collapse and worldwide entrances
 - [ ] 01.02 🔵 Implemented — verification outstanding — Seattle starting location, expanded streets and waterfront
-- [ ] 01.03 🔵 Implemented — verification outstanding — Space Needle, Pike Place, Great Wheel, Elliott Bay and ferry terminal
-- [ ] 01.04 🟡 In development — Destroyed buildings and vehicles
-- [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting
-- [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere
+- [ ] 01.03 🔵 Implemented — verification outstanding — Space Needle, Pike Place, Great Wheel, Elliott Bay and ferry terminal Graphics-first candidate adds a layered original Seattle skyline and a more recognizable Space Needle silhouette in the opening cinematic.
+- [ ] 01.04 🟡 In development — Destroyed buildings and vehicles Graphics-first candidate adds tile-local road wear, broken glass, patches and cinematic street furnishings; existing ruined building and wreck art retained.
+- [ ] 01.05 🔵 Implemented — verification outstanding — Animated building collapse, smoke, debris, fires and emergency lighting Graphics-first candidate adds damage-dependent distant window blackout and bounded dust layers, static under reduced motion.
+- [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere Cinematic depth candidate preserves the existing three-page prologue and playable street route. Focused regression tests added; automated and actual-device visual acceptance pending.
 - [x] 01.07 🟢 Tested and verified — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene.
 - [ ] 01.08 🔵 Implemented — verification outstanding — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
 - [ ] 01.09 🔵 Implemented — verification outstanding — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
@@ -97,7 +97,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 05.02 🟡 In development — 360-degree attack, dodge and impact effects Graphics-first candidate adds layered pixel impact cores and directional motes with a bounded 12-particle accent budget. Projectile paint failure settles safely instead of holding the turn. Full CI pending.
 - [ ] 05.03 🔵 Implemented — verification outstanding — Damage screen effects and enemy health bars
 - [ ] 05.04 🟡 In development — Weapon-specific animations
-- [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects Graphics-first candidate adds original rune seals, healing motes, lightning, vortex and other theme-specific accents, with static reduced-motion seals. No changes to damage, spell costs or combat timing. Focused regression tests added; visual and device acceptance pending.
+- [ ] 05.05 🟡 In development — Expedition 33-style presentation and expanded spell effects Graphics-first candidate adds original rune seals, healing motes, lightning, vortex and other theme-specific accents, with static reduced-motion seals. No changes to damage, spell costs or combat timing. Focused regression tests added; visual and device acceptance pending. Combined #108 exact-head regression and mobile workflows 48247443343 / 48247443427 passed.
 - [x] 05.06 🟢 Tested and verified — Regular retreat allowed, guardian retreat prohibited
 - [ ] 05.07 🟠 Testing required — Combat buttons, rewards and save recovery
 - [ ] 05.08 🔵 Implemented — verification outstanding — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
@@ -169,7 +169,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
 - [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
-- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open. Safe rooms must be visually and spatially distinct, not only recolored copies; preserve access to required services. #62 expands to six generated partition variants, tests 35 wing/layout combinations for access, preserves saved geometry and synchronizes supported variants to guests. All four independent workflows passed; integrated into 0.49.6 candidate. Graphics-first art candidate adds material-specific floor details and in-tile furniture shadows without changing walkable geometry; automated and actual-device visual acceptance pending.
+- [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open. Safe rooms must be visually and spatially distinct, not only recolored copies; preserve access to required services. #62 expands to six generated partition variants, tests 35 wing/layout combinations for access, preserves saved geometry and synchronizes supported variants to guests. All four independent workflows passed; integrated into 0.49.6 candidate. Graphics-first art candidate adds material-specific floor details and in-tile furniture shadows without changing walkable geometry; automated and actual-device visual acceptance pending. #109 Node, Chromium smoke and both save-upgrade jobs passed; WebKit smoke failed one co-op guest movement assertion (expected x=5, observed x=4), run 48248564125. Failed-job rerun requested; remains a release blocker until resolved.
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
 - [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
