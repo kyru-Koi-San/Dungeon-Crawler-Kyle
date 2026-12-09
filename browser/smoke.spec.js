@@ -872,6 +872,43 @@ test('status-origin backpack exits to field after nested inspection and long scr
  await page.touchscreen.tap(joy.x+joy.width*.8,joy.y+joy.height*.5);await expect(coords).not.toHaveText(before);
  expect((await readRunEndingSave(page)).state.inventory.find(i=>i.id==='torch').qty).toBe(2);
 });
+test('level gains aggregate into a nonblocking announcement and persistent skill point reminder',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,level:1,xp:0,nextXp:100,skillPoints:0,power:20,armor:8,equipment:{},inventory:[],kills:5,achievements:['Getting stronger','First blood','Local Pest Control']},enemy:{name:'Progression regression sentry',hp:1,max:150,atk:8,cool:0,xp:400}});
+ await page.keyboard.press('Space');await page.getByRole('button',{name:'Punch',exact:true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ const banner=page.locator('#levelNotice'),points=page.locator('.skill-point-reminder');
+ await expect(banner).toHaveText('LEVEL UP — LEVEL 3 · +2 SP · 2 SP AVAILABLE');
+ await expect(banner).toBeVisible();await expect(points).toHaveText('SKILL POINTS · 2 AVAILABLE');
+ expect(await banner.evaluate(el=>getComputedStyle(el).pointerEvents)).toBe('none');
+ const state=(await readRunEndingSave(page)).state;expect(state.level).toBe(3);expect(state.skillPoints).toBe(2);
+ await page.reload({waitUntil:'domcontentloaded'});await expect(banner).toBeHidden();await expect(points).toHaveText('SKILL POINTS · 2 AVAILABLE');
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();
+ await page.locator('[data-up="power"]').tap();await page.locator('[data-up="power"]').tap();
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ await page.locator('#modalClose').tap();await expect(points).toHaveCount(0);
+});
+
+test('resolved attacks earn distinct mastery, rank up and retain progress through reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,attackMastery:{punch:4},equipment:{},inventory:[]},enemy:{name:'Mastery regression sentry',hp:150,max:150,atk:8,cool:0,xp:20}});
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first(),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(turn).toContainText('TURN 1');
+ await page.getByRole('button',{name:'Punch',exact:true}).tap();
+ await expect(turn).toContainText('TURN 2');expect((await read()).attackMastery).toEqual({punch:5});
+ await page.getByRole('button',{name:'Guard',exact:true}).tap();
+ await expect(turn).toContainText('TURN 3');expect((await read()).attackMastery).toEqual({punch:5});
+ await page.getByRole('button',{name:'Kick',exact:true}).tap();
+ await expect(turn).toContainText('TURN 4');expect((await read()).attackMastery).toEqual({punch:5,kick:1});
+ await page.reload({waitUntil:'domcontentloaded'});await expect(turn).toContainText('TURN 4');expect((await read()).attackMastery).toEqual({punch:5,kick:1});
+ await page.getByRole('button',{name:'Run away',exact:true}).tap();
+ await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();
+ const mastery=page.locator('[data-path="Attack mastery"]');await mastery.locator('summary').tap();
+ await expect(mastery).toContainText('Punch · Mastery 2/5');await expect(mastery).toContainText('5/15 resolved hits · +5% damage');
+ await expect(mastery).toContainText('Kick · Mastery 1/5');
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
@@ -1187,6 +1224,38 @@ test('legacy hunger saves start full and active play drains slowly',async({page}
  const meter=page.getByRole('meter',{name:'Hunger fullness'});
  await expect(meter).toHaveAttribute('aria-valuenow','100');
  await expect(page.locator('.hunger-stat')).toBeVisible();
+});
+
+test('foundation rank upgrades remain distinct from character level and persist after reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,level:4,skillPoints:2,foundationRanks:null,foundationRanksLegacy:false,power:20,armor:8,hp:100,maxHp:140,inventory:[],equipment:{}}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const open=async()=>{await page.locator('#packBtn').tap();await page.locator('[data-bag-section="skills"]').tap();const foundation=page.locator('[data-path="Foundations"]');if(!await foundation.evaluate(el=>el.open))await foundation.locator('summary').tap();return foundation};
+ let foundation=await open();
+ await expect(foundation).toContainText('Legacy training bonuses are preserved');
+ await expect(foundation).toContainText('Weapon mastery · Tracked rank 0');
+ await foundation.locator('[data-up="power"]').tap();
+ await expect(foundation).toContainText('Weapon mastery · Tracked rank 1');
+ await expect(page.locator('.skill-root')).toContainText('1 SP available');
+ await foundation.locator('[data-up="armor"]').tap();
+ await expect(foundation).toContainText('Iron constitution · Tracked rank 1');
+ await expect(page.locator('.skill-root')).toContainText('0 SP available');
+ await expect(foundation.locator('[data-up="power"]')).toBeDisabled();
+ const check=async()=>{const p=await read();expect(p.level).toBe(4);expect(p.skillPoints).toBe(0);expect(p.foundationRanks).toEqual({power:1,armor:1});expect(p.power).toBe(22);expect(p.armor).toBe(9);expect(p.maxHp).toBe(155)};
+ await check();await page.locator('#modalClose').tap();await page.reload({waitUntil:'domcontentloaded'});await check();
+ foundation=await open();await expect(foundation).toContainText('Weapon mastery · Tracked rank 1');await expect(foundation).toContainText('Iron constitution · Tracked rank 1');
+});
+
+test('universal minor heal restores only minor injuries and retains cooldown on reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hp:70,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,poison:true,sick:true,fracture:true},inventory:[],equipment:{}}});
+ const heal=page.locator('#minorHealField'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(heal).toBeEnabled();await heal.tap();
+ await expect(heal).toBeDisabled();await expect(heal).toHaveText(/^Minor heal · [0-9]:[0-9]{2}$/);
+ const after=await read();expect(after.hp).toBe(80);expect(after.mp).toBe(0);expect(after.wounds).toEqual({poison:true,sick:true,fracture:true});
+ expect(after.minorHealUntil-Date.now()).toBeGreaterThan(170000);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(heal).toBeDisabled();
+ expect((await read()).minorHealUntil).toBe(after.minorHealUntil);
+ expect((await read()).hp).toBe(80);
 });
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
@@ -1968,6 +2037,54 @@ for (const variant of [0, 1]) {
   await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  });
 }
+
+test('central sanctuary television is usable without entering a separate lounge',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:250,rowanIntroduced:true,identityLocked:true,recapAlertFloor:1,hall:{index:0,x:8,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const tv=page.getByRole('button',{name:'Interact: Watch TV'});
+ await expect(tv).toBeVisible();await expect(page.locator('#goals')).toContainText('central broadcast TV');
+ await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();await page.getByRole('button',{name:'Return to your crawl'}).click();
+ await page.reload({waitUntil:'domcontentloaded'});await expect(tv).toBeVisible();
+ const h=(await readRunEndingSave(page)).state.hall;expect(h.x).toBe(8);expect(h.y).toBe(3);expect(h.wing??null).toBeNull();
+ await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
+});
+
+test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},visitedGuild:true,refugeKind:'basic'};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+ await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
+ await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
+ await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await page.locator('#wingService').tap();
+ expect((await read()).hp).toBe(70);
+ expect((await read()).sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+ await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
+ await expect(page.locator('#wingService')).toBeDisabled();
+ await page.locator('#wingBack').tap();
+ for(let x=4;x<=9;x++){await page.keyboard.press('ArrowRight');await expect.poll(async()=> (await read()).hall.x).toBe(x)}
+ await page.getByRole('button',{name:'Interact: Wash up'}).tap();
+ await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
+ await page.locator('#wingBack').tap();
+});
+
+test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:1,hallLayout:1};
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,identityLocked:true,hall:{index:0,x:1,y:6,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(async()=> (await read()).hall.wing).toBe('kitchen');
+ await expect(page.locator('#roomName')).toHaveText('Kitchen and dining hall');
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await read()).sanctuaries[0].hallLayout).toBe(1);
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async()=> (await read()).hall).toMatchObject({x:1,y:6,wing:null});
+ await page.keyboard.press('ArrowLeft');
+ await expect.poll(async()=> (await read()).hall.wing).toBe('kitchen');
+});
 
 test('new sanctuary twin-aisle layout survives reload and retains exit access',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true,interiorLayout:6};

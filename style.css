@@ -304,6 +304,10 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .loot-comparison th{font-size:11px;color:#c8bfab}.loot-comparison th:first-child{width:19%}.loot-comparison th:last-child{width:15%}
 .loot-comparison .gain{color:#95dfa6}.loot-comparison .loss{color:#ffa3a0}.loot-comparison tbody tr:nth-child(odd){background:#ffffff06}
 
+.field-hud .minor-heal-button{pointer-events:auto;min-height:44px;width:100%;text-align:left;border-color:#679977;color:#bdebd0;font-weight:700}.field-hud .minor-heal-button[hidden]{display:none}.minor-heal-button:disabled{opacity:.65}.minor-heal-button:focus-visible{outline:2px solid #c7f5d7;outline-offset:-2px}
+
+.level-notice{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:3;max-width:58%;padding:9px 13px;border:2px solid #cead72;background:#14120feF;color:#f4d795;text-align:center;font-size:clamp(12px,2vw,17px);font-weight:800;line-height:1.35;pointer-events:none;box-shadow:0 3px 10px #0009}.level-notice[hidden]{display:none}.field-hud .skill-point-reminder{border-color:#b99a5c;color:#f2d799;font-weight:700}@media(max-height:540px){.level-notice{top:38%;max-width:52%;padding:5px 9px;font-size:11px}.field-hud .skill-point-reminder{padding:2px 5px}}
+
 .bar.hunger{background:#392d20}.bar.hunger i{background:linear-gradient(90deg,#956126,#e2ae65)}.hunger-stat{color:#f2d29e}.field-hud .hunger-stat.low-hunger{color:#ffac91;border-color:#b95b49}.low-hunger .bar.hunger i{background:#d66a4c}@media(max-width:1100px) and (max-height:540px){.field-hud .hunger-stat{padding:2px 5px;margin-bottom:2px}.field-hud .hunger-stat .bar{height:5px;margin-top:2px}}
 
 /* Persistent collapse display, derived from the campaign clock; no overlay on field controls. */
