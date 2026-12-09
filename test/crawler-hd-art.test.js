@@ -6,7 +6,7 @@ assert.ok(start>=0&&end>start);
 const character={race:'Human',skin:2,gender:'Man',hair:'Crop',shirt:'Jacket',shirtColor:'#667565',pants:'Trousers',pantsColor:'#414454',shoes:'Boots',shoeColor:'#53504b'};
 const state={character,hp:100,maxHp:100,wounds:{},chapter:'mine',equipment:{},inventory:[]};
 const context={state,skinTones:['#e6c8aa','#d3a680','#bb8d6c'],cachedArt:(c,k)=>c.get(k),retainArt:(c,k,v,n)=>{c.set(k,v);while(c.size>n)c.delete(c.keys().next().value);return v},document:{createElement(){const ops=[],g={scale(...a){ops.push(['scale',...a])},fillRect(...a){ops.push(['rect',...a,this.fillStyle])},beginPath(){},moveTo(...a){ops.push(['move',...a])},lineTo(...a){ops.push(['line',...a])},closePath(){},fill(){ops.push(['fill',this.fillStyle])},save(){},restore(){},translate(...a){ops.push(['translate',...a])},drawImage(...a){ops.push(['image',...a])}};return {ops,getContext:()=>g}}}};
-const api=vm.runInNewContext(source.slice(start,end)+';({drawCrawlerSlice,crawlerPose,baseCrawlerPose,walkArt,crawlerGait})',context);
+const api=vm.runInNewContext(source.slice(start,end)+';({drawCrawlerSlice,crawlerPose,baseCrawlerPose,walkArt,crawlerGait,crawlerWeaponGrip})',context);
 test('HD art preserves all directions, wardrobe and equipment variants at fixed dimensions',()=>{
  for(const dir of ['up','down','side'])for(const gear of [{},{armor:'mail',weapon:'sword'},{armor:'wayfarer',weapon:'bow',charm:'glass'},{armor:'oathkeeper',weapon:'staff'}]){
   const images=Array.from({length:16},(_,i)=>api.baseCrawlerPose(dir,i,character,gear));
@@ -57,6 +57,21 @@ test('airborne pose lifts both feet, and distinct modes retain original canvas a
   assert.notDeepEqual(walk.ops,run.ops);assert.notDeepEqual(run.ops,jump.ops);
   for(const art of [walk,run,jump]){assert.equal(art.width,96);assert.equal(art.height,128)}
   assert.equal(api.baseCrawlerPose(dir,4,character,{},'jump'),jump);
+ }
+ assert.ok(api.walkArt.size<=160);
+});
+
+test('carried gear follows the animated hand in each direction and motion',()=>{
+ for(const dir of ['up','down','side'])for(const mode of ['walk','run','jump'])for(const woman of [false,true])for(let frame=0;frame<16;frame++){
+  const gait=api.crawlerGait(frame,mode),arm=dir==='up'?0:1,pose=gait.legs[arm];
+  for(const kind of ['knife','sword','hammer','contractblade','staff','bow']){
+   const grip=api.crawlerWeaponGrip(dir,gait,woman,kind);
+   assert.equal(grip.x,(arm?(woman?15:16):(woman?6:5))+(dir==='side'?-pose.arm:0)+1.5);
+   assert.equal(grip.y,19+Math.round(pose.swing)-(mode==='jump'?1:0));
+   assert.equal(grip.localY,kind==='bow'?15:kind==='staff'?20:21);
+   const art=api.baseCrawlerPose(dir,frame,{...character,gender:woman?'Woman':'Man'},{weapon:kind},mode);
+   assert.ok(art.ops.some(o=>o[0]==='translate'&&o[1]===grip.x&&o[2]===grip.y-grip.localY));
+  }
  }
  assert.ok(api.walkArt.size<=160);
 });
