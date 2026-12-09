@@ -816,7 +816,7 @@ function recapEpisodeProfile(floor){
  const environments=[
   {name:'DRAIN TUNNELS',wall:'#4a4545',edge:'#827468',floor:'#38383a',trim:'#756250',creature:'sewer-rat'},
   {name:'FLOODED PASSAGES',wall:'#34494a',edge:'#557f78',floor:'#303f45',trim:'#5b9190',creature:'flood-grub'},
-  {name:'CAGE CORRIDORS',wall:'#45404b',edge:'#756675',floor:'#3a3942',trim:'#8a7862',creature:'sewer-rat'},
+  {name:'CAGE CORRIDORS',wall:'#45404b',edge:'#756675',floor:'#3a3942',trim:'#8a7862',creature:'dingo'},
   {name:'FIELD TRANSMISSION',wall:'#3b4653',edge:'#626f82',floor:'#313a44',trim:'#667788',creature:null},
   {name:'FIELD TRANSMISSION',wall:'#4a403e',edge:'#826d59',floor:'#3b3435',trim:'#987759',creature:null},
   {name:'FIELD TRANSMISSION',wall:'#3c4440',edge:'#65766a',floor:'#313a36',trim:'#68806a',creature:null}];
@@ -847,7 +847,7 @@ function paintRecapMontage(g,team,clip,p,reduced=false){
   for(let i=0;i<10;i++){R(i*32,14,31,88,i%3===0?colors[kind]:episode.wall);R(i*32+2,16,27,2,episode.edge);R(i*32+30,14,1,88,'#131923');for(let j=0;j<3;j++)R(i*32+((j+i)%2)*11,32+j*21,31,1,'#22242a')}
   R(0,100,320,44,episode.floor);for(let i=0;i<10;i++){R(i*32,100,31,2,episode.trim);R(i*32,121,31,1,'#21252c');if(episode.floorNumber===2)R(i*32+3,104+(i%3)*5,20,1,'#5e8585');else if(episode.floorNumber===3)R(i*32+3,21,2,76,'#262631')}
   // Same HD crawler artwork as exploration; staging stays in this isolated canvas.
-  const hero=(i,x,y,fall=false)=>{const art=crawlerPose('side',reduced?0:Math.floor(phase*16)%16,{skin:team.skin[i%team.skin.length],race:'Human',hair:['Crop','Shaved','Short','Crop'][((episode.variant+i)%4)],shirt:'Long sleeve',shirtColor:team.colors[i%team.colors.length],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});R(x-4,y-2,38,4,'#10151a77');g.save();g.translate(x+15,y);if(fall)g.rotate(Math.PI*.47);g.drawImage(art,-15,-40,30,40);g.restore()};
+  const hero=(i,x,y,fall=false)=>{const art=crawlerPose('side',reduced?0:Math.floor(phase*16)%16,{skin:team.skin[i%team.skin.length],race:'Human',hair:['Crop','Shaved','Pixie','Curls'][((episode.variant+i)%4)],shirt:'Long sleeve',shirtColor:team.colors[i%team.colors.length],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});R(x-4,y-2,38,4,'#10151a77');g.save();g.translate(x+15,y);if(fall)g.rotate(Math.PI*.47);g.drawImage(art,-15,-40,30,40);g.restore()};
   if(kind==='boss'){
    const x=218,y=91;R(x-39,y-4,77,8,'#14161d');R(x-31,y-48,63,45,'#272732');R(x-25,y-61,51,26,'#6b5957');R(x-34,y-43,13,38,'#806b62');R(x+23,y-43,13,38,'#554b52');R(x-23,y-53,13,5,'#e1b17b');R(x+10,y-53,13,5,'#e1b17b');R(x-19,y-15,17,16,'#554b52');R(x+5,y-15,17,16,'#554b52');
    hero(0,55+Math.sin(phase*Math.PI)*48,108);hero(1,32,119);
@@ -866,7 +866,8 @@ function paintRecapMontage(g,team,clip,p,reduced=false){
   }else if(kind==='field'){
    // Ordinary early-floor creatures, never named future guardians. Later episodes use anonymous silhouettes.
    hero(0,55+phase*60,109);hero(1,28,119);
-   const art=episode.creature?earlyCreatureArt(episode.creature,reduced?0:Math.floor(phase*4)%4):null;
+   const pose=reduced?0:Math.floor(phase*12)%12;
+   const art=episode.creature==='dingo'?realisticDingoArt({sprite:'dingo',appearanceSeed:0x71a319b},pose,phase>.35&&phase<.72):episode.creature?earlyCreatureArt(episode.creature,Math.floor(pose/3)):null;
    for(let i=0;i<2;i++){
     const x=198+i*41-phase*19,y=107+i*9;
     R(x-12,y-2,38,4,'#10151a77');
