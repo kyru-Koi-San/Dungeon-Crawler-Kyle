@@ -812,7 +812,7 @@ const recapMontageKinds=['boss','fall','escape','discovery','achievement'];
 const recapMontageTitles={boss:'BOSS ENCOUNTER',fall:'SIGNAL LOST',escape:'LAST SECOND ESCAPE',discovery:'HIDDEN CHAMBER',achievement:'AUDIENCE FAVORITE'};
 function recapMontagePlan(floor,highlights=[]){
  const local=Array.isArray(highlights)?highlights.filter(h=>h?.floor===floor&&typeof h.line==='string').slice(0,5):[];
- const classify=line=>/defeated|boss|keeper|guardian/i.test(line)?'boss':/died|dead|fatal|fallen|killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/discover|hidden|map|station|relay/i.test(line)?'discovery':'achievement';
+ const classify=line=>/\b(died|dead|fatal|fallen)\b|was killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/defeated|boss|keeper|guardian/i.test(line)?'boss':/discover|hidden|map|station|relay/i.test(line)?'discovery':'achievement';
  const used=new Set();
  return recapMontageKinds.map(kind=>{
   const i=local.findIndex((h,i)=>!used.has(i)&&classify(h.line)===kind);
@@ -858,7 +858,7 @@ function paintRecapMontage(g,team,clip,p,reduced=false){
   // Letterbox and source attribution; no false player kill/death claims.
   R(0,0,320,17,'#10141c');R(0,124,320,20,'#10141c');R(7,6,5,5,'#d78677');
   g.font='bold 9px monospace';g.textAlign='left';g.fillStyle='#f1d098';g.fillText('UNDERFLOOR NETWORK',17,12);
-  g.textAlign='right';g.fillStyle='#b4c7cb';g.fillText(clip.recorded?'EVENT REENACTMENT':'DRAMATIZATION',313,12);
+  g.textAlign='right';g.fillStyle='#b4c7cb';g.fillText(clip.recorded?'ILLUSTRATED EVENT':'DRAMATIZATION',313,12);
   g.textAlign='left';g.fillStyle=accent;g.font='bold 11px monospace';g.fillText(clip.title,8,137);
   g.textAlign='right';g.font='8px monospace';g.fillText('AUDIENCE RECAP',312,137);
   if(!reduced&&phase<.08){g.globalAlpha=(.08-phase)*5;R(0,17,320,107,'#10141c')}
