@@ -1386,9 +1386,12 @@ for (const sprint of [false,true]) {
   const coords=page.locator('#coords'),run=page.locator('#runButton');
   const x=async()=>Number((await coords.textContent()).match(/X:\s*(\d+)/)[1]);
   await page.evaluate(()=>{
+   const isTuckedCrawlerDraw=(image,args)=>args.length===8&&image.width>0&&image.height>0&&
+    args[0]===0&&args[1]===image.height*40/64&&args[2]===image.width&&args[3]===image.height*24/64&&
+    args[4]===-12&&args[5]===-12&&args[6]===24&&args[7]===9;
    const ctx=document.querySelector('#game').getContext('2d'),draw=ctx.drawImage;
    ctx.drawImage=function(image,...args){
-    if(args.join(',')==='0,40,48,24,-12,-12,24,9')window.dckMovingJump=true;
+    if(isTuckedCrawlerDraw(image,args))window.dckMovingJump=true;
     return draw.call(this,image,...args);
    };
    const stick=document.querySelector('#joystick'),run=document.querySelector('#runButton'),jump=document.querySelector('[data-action="jump"]');
@@ -1456,12 +1459,14 @@ test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', asy
  await expect(stamina).toHaveText('STA 100/100');
  await expect(run).toBeVisible();
  await page.evaluate(() => {
-  const canvas = document.querySelector('#game').getContext('2d');
+  const isTuckedCrawlerDraw=(image,args)=>args.length===8&&image.width>0&&image.height>0&&
+    args[0]===0&&args[1]===image.height*40/64&&args[2]===image.width&&args[3]===image.height*24/64&&
+    args[4]===-12&&args[5]===-12&&args[6]===24&&args[7]===9;
+   const canvas = document.querySelector('#game').getContext('2d');
   const drawImage = canvas.drawImage;
   canvas.drawImage = function (image, ...coordinates) {
    // The tucked jump pose uses a nine-pixel lower-body crop. Restore the renderer once seen.
-   if (coordinates.length === 8 && coordinates[7] === 9 &&
-       coordinates.join(',') === '0,40,48,24,-12,-12,24,9') {
+   if (isTuckedCrawlerDraw(image,coordinates)) {
     window.dckJumpPoseDrawn = true;
     this.drawImage = drawImage;
    }
