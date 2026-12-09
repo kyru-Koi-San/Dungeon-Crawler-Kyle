@@ -7151,6 +7151,43 @@ function paintRaisedWall(x,y,seed){
   if(edges.south||edges.west||edges.east)paintFirstFloorRelief(ctx,px,py,edges,Math.floor(seed*12),state.floor);
  }
 }
+// Ground-level trim is authored per early biome, cached and confined to known tiles.
+const earlyFloorTrimCache=new Map();
+function earlyFloorTrimEdges(grid,visibility,x,y){
+ const wall=(a,b)=>visibility[b]?.[a]===true&&grid[b]?.[a]===2;
+ return {north:wall(x,y-1),west:wall(x-1,y),east:wall(x+1,y),south:wall(x,y+1)};
+}
+function earlyFloorTrimRects(floor,edges,variant=0){
+ if(!Number.isInteger(floor)||floor<1||floor>3)return [];
+ const mask=Number(!!edges.north)+2*Number(!!edges.west)+4*Number(!!edges.east)+8*Number(!!edges.south);
+ const parity=variant&1,key=(floor-1)*32+mask+16*parity;
+ if(earlyFloorTrimCache.has(key))return earlyFloorTrimCache.get(key);
+ const rects=[],add=(x,y,w,h,color)=>rects.push(Object.freeze({x,y,w,h,color}));
+ const [shadow,base,light,detail]=[
+  ['#252932','#575248','#82765f','#3d3a36'],
+  ['#192e35','#38565c','#729a99','#223d43'],
+  ['#28262a','#514841','#a28a6c','#332e2e']
+ ][floor-1];
+ // Draw small curb/metal coping highlights, leaving the walkable center unobstructed.
+ if(edges.north){
+  add(0,0,32,5,shadow);add(0,1,32,3,base);add(0,1,32,1,light);
+  for(let x=parity?3:7;x<30;x+=8){
+   if(floor===1)add(x,2,1,2,detail);
+   else if(floor===2){add(x,2,3,2,detail);add(x,4,3,1,shadow);}
+   else {add(x,2,2,2,detail);add(x,2,1,1,light);}
+  }
+ }
+ if(edges.west){add(0,5,3,22,shadow);add(0,5,1,22,light);for(let y=8;y<26;y+=7)add(1,y,2,1,detail);}
+ if(edges.east){add(29,5,3,22,shadow);add(30,5,1,22,base);for(let y=8;y<26;y+=7)add(29,y,2,1,detail);}
+ if(edges.south){add(0,29,32,3,shadow);add(0,29,32,1,base);if(floor===3)add(4,30,24,1,detail);}
+ const frozen=Object.freeze(rects);earlyFloorTrimCache.set(key,frozen);return frozen;
+}
+function paintEarlyFloorTrim(g,floor,x,y,grid,visibility){
+ if(visibility[y]?.[x]!==true||grid[y]?.[x]!==1||floor<1||floor>3)return;
+ const edges=earlyFloorTrimEdges(grid,visibility,x,y);
+ if(!edges.north&&!edges.south&&!edges.east&&!edges.west)return;
+ for(const r of earlyFloorTrimRects(floor,edges,(x+y)&1)){g.fillStyle=r.color;g.fillRect(x*32+r.x,y*32+r.y,r.w,r.h);}
+}
 function paintTileDepth(x,y){
  if(tile(x,y)!==1)return;
  const px=x*TILE,py=y*TILE;
@@ -7305,7 +7342,7 @@ function draw(){
 }
 function drawExplorationScene(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now();
 cameraX=visualX;cameraY=visualY;cameraTime=now;
-const {camX,camY,scaleY:zoomY}=explorationCamera(cameraX,cameraY,canvas.width,canvas.height,zoom,TILE,state.chapter);ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoomY);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine')paintTileDepth(x,y)}}
+const {camX,camY,scaleY:zoomY}=explorationCamera(cameraX,cameraY,canvas.width,canvas.height,zoom,TILE,state.chapter);ctx.imageSmoothingEnabled=false;ctx.save();ctx.scale(zoom,zoomY);ctx.translate(-camX,-camY);if(state.chapter==='surface'&&!ambientMotion.matches&&now<surfaceQuakeUntil){const fade=(surfaceQuakeUntil-now)/1600;ctx.translate(Math.sin(now/27)*3*fade,Math.cos(now/39)*2*fade)}for(let y=Math.max(0,Math.floor(camY/TILE)-2);y<Math.min(H,Math.ceil((camY+canvas.height/zoomY)/TILE)+2);y++)for(let x=Math.max(0,Math.floor(camX/TILE)-2);x<Math.min(W,Math.ceil((camX+canvas.width/zoom)/TILE)+2);x++){if(!seen[y][x]){ctx.fillStyle='#030609';ctx.fillRect(x*TILE,y*TILE,TILE,TILE)}else {drawTile(x,y,tiles[y][x]);if(state.chapter==='mine'){paintTileDepth(x,y);paintEarlyFloorTrim(ctx,state.floor,x,y,tiles,seen)}}}
 paintFieldLighting(camX,camY,zoom,now,zoomY);
 drawRelay();
 drawAmbient(camX,camY,zoom,now,zoomY);
