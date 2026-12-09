@@ -4404,9 +4404,43 @@ function combatFxTheme(action,enemy=false){
  if(['trap','juggernaut'].includes(action)||action==='attack'&&gearLook().weapon==='hammer')return ['#e3b27c','impact'];
  return ['#eee0c0','slash'];
 }
+// Cosmetic, deterministic pixel accents: bounded work per frame, no gameplay RNG.
+function combatAccentPlan(kind,progress,reduced=false){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const count=reduced?0:({impact:12,slash:8,heal:9,shield:8,lightning:9,vortex:10,poison:8,burst:12,arrow:6})[kind]||0;
+ const motes=[];
+ for(let i=0;i<count;i++){
+  const angle=i*2.399963,rad=kind==='vortex'?26*(1-p)+4:8+(18+i%5*3)*p;
+  let x=Math.cos(angle)*rad,y=Math.sin(angle)*rad*.7;
+  if(kind==='impact'){y-=Math.sin(p*Math.PI)*9;x*=1.25}
+  if(kind==='heal'){x=(i%5-2)*8+Math.sin(i+p*4)*2;y=14-p*38-i%3*5}
+  if(kind==='poison'){y-=p*15}
+  if(kind==='slash'){x+=p*9;y-=p*8}
+  motes.push({x:Math.round(x),y:Math.round(y),size:i%3===0?3:2,bright:i%4===0});
+ }
+ return {p,alpha:Math.max(0,1-p),motes,seal:kind==='heal'||kind==='shield'||kind==='vortex'};
+}
+function paintCombatAccents(g,kind,color,progress,reduced=false){
+ const a=combatAccentPlan(kind,progress,reduced),p=a.p;
+ g.save();
+ try{
+  if(a.seal){
+   g.globalAlpha=reduced?.55:a.alpha*.5;g.strokeStyle=color;g.lineWidth=1;
+   g.beginPath();g.ellipse(0,17,22+5*p,7+2*p,0,0,Math.PI*2);g.stroke();
+   for(let i=0;i<6;i++){const t=i*Math.PI/3,x=Math.round(Math.cos(t)*22),y=17+Math.round(Math.sin(t)*7);g.fillStyle=color;g.fillRect(x-1,y-1,2,2)}
+  }
+  if(!reduced&&(kind==='impact'||kind==='burst'||kind==='slash')){
+   g.globalAlpha=a.alpha*.65;g.fillStyle=color;const r=Math.round(4+12*p);
+   g.fillRect(-r,-1,r*2,2);g.fillRect(-1,-r,2,r*2);
+   g.globalAlpha=a.alpha*.85;g.fillStyle='#fff0cf';g.fillRect(-2,-2,4,4);
+  }
+  for(const m of a.motes){g.globalAlpha=a.alpha*(m.bright?.8:.48);g.fillStyle=m.bright?'#e9f4df':color;g.fillRect(m.x,m.y,m.size,m.size);if(m.bright&&kind==='heal')g.fillRect(m.x-1,m.y+1,5,1)}
+ }finally{g.restore()}
+}
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
- const g=c.getContext('2d'),point=battleTargetPoint(stage,target),tx=point.x,ty=point.y,reduced=ambientMotion.matches;
+ const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve()}
+ const point=battleTargetPoint(stage,target),tx=point.x,ty=point.y,reduced=ambientMotion.matches;
  const paint=p=>{g.clearRect(0,0,240,120);g.save();g.translate(tx,ty);g.strokeStyle=color;g.fillStyle=color;g.globalAlpha=Math.max(.05,1-p);g.lineWidth=2;
  const ring=(r)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()};
  if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
@@ -4417,6 +4451,7 @@ function combatEffect(stage,theme,target,battle,duration=420){
  else if(kind==='heal'){g.globalAlpha=(1-p)*.55;g.beginPath();g.ellipse(0,14,22+7*p,7+2*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p;for(let i=0;i<9;i++){const x=-24+i*6+Math.sin(p*5+i)*3,y=14-45*p+(i%3)*7;g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,5)}}
  else if(kind==='poison'){for(let i=0;i<12;i++){const angle=i*2.4,rad=8+28*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad-12*p,5,5)}}
  else {ring(7+35*p);if(kind==='impact'){g.globalAlpha=(1-p)*.5;g.beginPath();g.ellipse(0,9,10+39*p,4+12*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p}for(let i=0;i<14;i++){const angle=i*Math.PI/7,rad=8+32*p;g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad),4-i%3,2+i%2)}}
+ paintCombatAccents(g,kind,color,p,reduced);
  g.restore()};
  return battleFrames(reduced?1:duration,p=>paint(reduced?.4:p),()=>bossFight===battle&&stage.isConnected).finally(()=>c.remove())
 }
@@ -4591,6 +4626,7 @@ function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=f
  const start=performance.now(),origin=battleTargetPoint(stage,fromHero?'hero':'enemy'),destination=battleTargetPoint(stage,fromHero?'enemy':'hero'),from=origin.x,to=destination.x;
  return new Promise(resolve=>{
   const tick=now=>{
+   try{
    if(!valid()){c.remove();resolve(false);return}
    const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=origin.y+(destination.y-origin.y)*p-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
@@ -4602,6 +4638,7 @@ function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=f
    else{for(let i=0;i<7;i++){g.globalAlpha=(7-i)/10;g.fillRect(Math.round(px+i*4),Math.round(y+Math.sin(i+p*9)*3),kind==='bolt'?8:5,kind==='bolt'?3:5)}g.globalAlpha=1;g.fillStyle='#eff4df';g.fillRect(Math.round(px)-2,Math.round(y)-2,5,5)}
    g.globalAlpha=1;
    if(p>=1){c.remove();resolve(true)}else requestAnimationFrame(tick);
+   }catch(error){c.remove();console.warn('Projectile presentation skipped:',error);resolve(false)}
   };requestAnimationFrame(tick)
  })
 }
