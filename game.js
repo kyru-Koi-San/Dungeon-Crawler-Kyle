@@ -7933,9 +7933,11 @@ function explorationSceneKey(s){
  if(s.cityInterior)return [s.floor,s.chapter,'city',s.cityInterior.id].join('/');
  return [s.floor,s.chapter,'field'].join('/');
 }
-function roomFadeAlpha(elapsed,reduced=false){
+function roomFadeAlpha(elapsed,reduced=false,scene=''){
  if(reduced||elapsed<0||elapsed>=240)return 0;
- return Math.pow(1-elapsed/240,1.6)*.96;
+ // The stairwell and safe rooms remain readable throughout entry. Other cuts retain their prior fade.
+ const visibleEntry=scene.includes('/descent/')||scene.includes('/hall/');
+ return Math.pow(1-elapsed/240,1.6)*(visibleEntry?.38:.96);
 }
 function doorwayOpening(motion,door,now,reduced=false){
  if(!motion||motion.returning||motion.nx!==door.x||motion.ny!==door.y)return 0;
@@ -7948,7 +7950,7 @@ function draw(){
  if(lastExplorationScene!==null&&scene!==lastExplorationScene){const sameSanctuary=!!state.hall&&lastExplorationScene.split('/').slice(0,4).join('/')===scene.split('/').slice(0,4).join('/');roomFadeStarted=sameSanctuary?-Infinity:now;}
  lastExplorationScene=scene;
  drawExplorationScene();
- const alpha=roomFadeAlpha(now-roomFadeStarted,ambientMotion.matches);
+ const alpha=roomFadeAlpha(now-roomFadeStarted,ambientMotion.matches,scene);
  if(alpha>0){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=alpha;ctx.fillStyle='#07090e';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore()}
 }
 function drawExplorationScene(){if(interiorSite()){drawCityInterior();return}if(state.hall){drawHall();return}ctx.clearRect(0,0,canvas.width,canvas.height);if(visualFloor!==state.floor||visualX===null){visualX=state.x;visualY=state.y;visualFloor=state.floor;cameraX=null}let zoom=fieldZoom;const now=performance.now();
@@ -8283,16 +8285,28 @@ if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage
  $('#modal').classList.add('hidden');$('#modalBody').replaceChildren();returnToField()
 }
 let fieldZoom=2;
+function playfieldDimensions(w,h,mobile,dpr=1){
+ if(!mobile)return {width:960,height:600,zoom:2};
+ if(!(w>0&&h>0))return null;
+ const density=Math.min(1.5,Math.max(1,Number.isFinite(dpr)?dpr:1));
+ return {width:Math.max(1,Math.round(w*density)),height:Math.max(1,Math.round(h*density)),zoom:density*(h<330?1.12:1.32)};
+}
+function applyPlayfieldDimensions(target,dimensions,redraw){
+ if(!dimensions)return false;
+ const changed=target.width!==dimensions.width||target.height!==dimensions.height;
+ if(target.width!==dimensions.width)target.width=dimensions.width;
+ if(target.height!==dimensions.height)target.height=dimensions.height;
+ // Resizing clears canvas pixels and resets context state even while the simulation is paused.
+ if(changed)redraw();
+ return changed;
+}
 function sizePlayfield(){
-  if(window.matchMedia('(max-width:1100px)').matches){
-    const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    const density=Math.min(1.5,window.devicePixelRatio||1);
-    const width=Math.round(w*density),height=Math.round(h*density);
-    if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
-    fieldZoom=density*(h<330?1.12:1.32);
-  }else{
-    if(canvas.width!==960)canvas.width=960;if(canvas.height!==600)canvas.height=600;fieldZoom=2;
-  }
+ const dimensions=playfieldDimensions(canvas.clientWidth,canvas.clientHeight,window.matchMedia('(max-width:1100px)').matches,window.devicePixelRatio||1);
+ if(!dimensions)return;
+ const zoomChanged=fieldZoom!==dimensions.zoom;
+ fieldZoom=dimensions.zoom;
+ const changed=applyPlayfieldDimensions(canvas,dimensions,()=>{if(state)draw()});
+ if(!changed&&zoomChanged&&state)draw();
 }
 function bind(){
 $('#fieldHud').addEventListener('click',e=>{if(e.target.closest('#minorHealField'))castFieldMinorHeal()});
