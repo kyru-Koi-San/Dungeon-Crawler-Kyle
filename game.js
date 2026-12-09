@@ -808,34 +808,46 @@ function recapScene(g,team,frame){
  g.fillStyle='#ffda8a';g.fillRect(7,7,5,5);g.font='bold 9px monospace';g.fillText('REC / UNDERFLOOR NETWORK',17,12);
 }
 // Fictional network dramatizations are not claims about the player's recorded outcomes.
-const recapMontageKinds=['boss','fall','escape','discovery','achievement'];
-const recapMontageTitles={boss:'BOSS ENCOUNTER',fall:'SIGNAL LOST',escape:'LAST SECOND ESCAPE',discovery:'HIDDEN CHAMBER',achievement:'AUDIENCE FAVORITE'};
-const recapMontageCommentary={boss:'Observe the human trying to negotiate with a creature using a sharp object. Against our predictions, this strategy occasionally works.',fall:'Another fragile contestant has lost the signal. The network regrets the loss of a potentially profitable storyline.',escape:'Apparently the species can run when sufficiently motivated. Note the astonishing refusal to abandon one another.',discovery:'A human has discovered something without our assistance. The research department is investigating this anomaly.',achievement:'Against all statistical projections, a contestant has produced something the audience considers impressive.'};
+const recapMontageKinds=['boss','fall','escape','discovery','achievement','field'];
+const recapMontageTitles={boss:'BOSS ENCOUNTER',fall:'SIGNAL LOST',escape:'LAST SECOND ESCAPE',discovery:'HIDDEN CHAMBER',achievement:'AUDIENCE FAVORITE',field:'FIELD ENCOUNTER'};
+const recapMontageCommentary={boss:'Observe the human trying to negotiate with a creature using a sharp object. Against our predictions, this strategy occasionally works.',fall:'Another fragile contestant has lost the signal. The network regrets the loss of a potentially profitable storyline.',escape:'Apparently the species can run when sufficiently motivated. Note the astonishing refusal to abandon one another.',discovery:'A human has discovered something without our assistance. The research department is investigating this anomaly.',achievement:'Against all statistical projections, a contestant has produced something the audience considers impressive.',field:'Even the local wildlife presents an administrative challenge to this species. Occasionally the paperwork is filed in the human’s favor.'};
+function recapEpisodeProfile(floor){
+ const f=Math.max(1,Math.min(18,Number.isFinite(floor)?Math.floor(floor):1));
+ const environments=[
+  {name:'DRAIN TUNNELS',wall:'#4a4545',edge:'#827468',floor:'#38383a',trim:'#756250',creature:'sewer-rat'},
+  {name:'FLOODED PASSAGES',wall:'#34494a',edge:'#557f78',floor:'#303f45',trim:'#5b9190',creature:'flood-grub'},
+  {name:'CAGE CORRIDORS',wall:'#45404b',edge:'#756675',floor:'#3a3942',trim:'#8a7862',creature:'dingo'},
+  {name:'FIELD TRANSMISSION',wall:'#3b4653',edge:'#626f82',floor:'#313a44',trim:'#667788',creature:null},
+  {name:'FIELD TRANSMISSION',wall:'#4a403e',edge:'#826d59',floor:'#3b3435',trim:'#987759',creature:null},
+  {name:'FIELD TRANSMISSION',wall:'#3c4440',edge:'#65766a',floor:'#313a36',trim:'#68806a',creature:null}];
+ const e=environments[f<=3?f-1:3+(f-4)%3];
+ return {...e,floorNumber:f,variant:(f-1)%4};
+}
 function recapMontagePlan(floor,highlights=[]){
- const local=Array.isArray(highlights)?highlights.filter(h=>h?.floor===floor&&typeof h.line==='string').slice(0,5):[];
- const classify=line=>/\b(died|dead|fatal|fallen)\b|was killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/defeated|boss|keeper|guardian/i.test(line)?'boss':/discover|hidden|map|station|relay/i.test(line)?'discovery':'achievement';
+ const episode=recapEpisodeProfile(floor),local=Array.isArray(highlights)?highlights.filter(h=>h?.floor===episode.floorNumber&&typeof h.line==='string').slice(0,8):[];
+ const classify=line=>/\b(died|dead|fatal|fallen)\b|was killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/boss|keeper|guardian/i.test(line)?'boss':/discover|hidden|map|station|relay/i.test(line)?'discovery':/defeated|fight|combat|patrol|rat|grub|goblin|dingo/i.test(line)?'field':'achievement';
  const used=new Set();
  return recapMontageKinds.map(kind=>{
   const i=local.findIndex((h,i)=>!used.has(i)&&classify(h.line)===kind);
   if(i>=0)used.add(i);
-  return {kind,title:recapMontageTitles[kind],recorded:i>=0,caption:i>=0?local[i].line:'Network dramatization · fictional rival footage',commentary:recapMontageCommentary[kind]};
+  return {kind,title:recapMontageTitles[kind],recorded:i>=0,caption:i>=0?local[i].line:'Network dramatization · fictional rival footage',commentary:recapMontageCommentary[kind],episode};
  });
 }
 function recapMontageFrame(frame,reduced=false){
  const n=Math.max(0,Math.floor(Number.isFinite(frame)?frame:0));
- return {index:Math.floor(n/36)%5,p:reduced?.58:(n%36)/35};
+ return {index:Math.floor(n/36)%recapMontageKinds.length,p:reduced?.58:(n%36)/35};
 }
 function paintRecapMontage(g,team,clip,p,reduced=false){
- const kind=clip.kind,phase=Math.max(0,Math.min(1,p));
+ const kind=clip.kind,phase=Math.max(0,Math.min(1,p)),episode=clip.episode||recapEpisodeProfile(1);
  const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
- const colors={boss:'#5b4043',fall:'#34333e',escape:'#514333',discovery:'#334f52',achievement:'#50455e'},accent={boss:'#e5ae79',fall:'#a6a5b4',escape:'#f0c27b',discovery:'#98d9cb',achievement:'#e7d4a0'}[kind];
+ const colors={boss:'#5b4043',fall:'#34333e',escape:'#514333',discovery:'#334f52',achievement:'#50455e',field:episode.wall},accent={boss:'#e5ae79',fall:'#a6a5b4',escape:'#f0c27b',discovery:'#98d9cb',achievement:'#e7d4a0',field:'#e3c7a0'}[kind];
  g.save();
  try{
   R(0,0,320,144,'#111720');
-  for(let i=0;i<10;i++){R(i*32,14,31,88,colors[kind]);R(i*32+2,16,27,2,'#a5a29b28');R(i*32+30,14,1,88,'#131923');for(let j=0;j<3;j++)R(i*32+((j+i)%2)*11,32+j*21,31,1,'#22242a')}
-  R(0,100,320,44,'#36363e');for(let i=0;i<10;i++){R(i*32,100,31,2,'#66605a');R(i*32,121,31,1,'#21252c')}
+  for(let i=0;i<10;i++){R(i*32,14,31,88,i%3===0?colors[kind]:episode.wall);R(i*32+2,16,27,2,episode.edge);R(i*32+30,14,1,88,'#131923');for(let j=0;j<3;j++)R(i*32+((j+i)%2)*11,32+j*21,31,1,'#22242a')}
+  R(0,100,320,44,episode.floor);for(let i=0;i<10;i++){R(i*32,100,31,2,episode.trim);R(i*32,121,31,1,'#21252c');if(episode.floorNumber===2)R(i*32+3,104+(i%3)*5,20,1,'#5e8585');else if(episode.floorNumber===3)R(i*32+3,21,2,76,'#262631')}
   // Same HD crawler artwork as exploration; staging stays in this isolated canvas.
-  const hero=(i,x,y,fall=false)=>{const art=crawlerPose('side',reduced?0:Math.floor(phase*16)%16,{skin:team.skin[i%team.skin.length],race:'Human',hair:'Crop',shirt:'Long sleeve',shirtColor:team.colors[i%team.colors.length],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});R(x-4,y-2,38,4,'#10151a77');g.save();g.translate(x+15,y);if(fall)g.rotate(Math.PI*.47);g.drawImage(art,-15,-40,30,40);g.restore()};
+  const hero=(i,x,y,fall=false)=>{const art=crawlerPose('side',reduced?0:Math.floor(phase*16)%16,{skin:team.skin[i%team.skin.length],race:'Human',hair:['Crop','Shaved','Pixie','Curls'][((episode.variant+i)%4)],shirt:'Long sleeve',shirtColor:team.colors[i%team.colors.length],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});R(x-4,y-2,38,4,'#10151a77');g.save();g.translate(x+15,y);if(fall)g.rotate(Math.PI*.47);g.drawImage(art,-15,-40,30,40);g.restore()};
   if(kind==='boss'){
    const x=218,y=91;R(x-39,y-4,77,8,'#14161d');R(x-31,y-48,63,45,'#272732');R(x-25,y-61,51,26,'#6b5957');R(x-34,y-43,13,38,'#806b62');R(x+23,y-43,13,38,'#554b52');R(x-23,y-53,13,5,'#e1b17b');R(x+10,y-53,13,5,'#e1b17b');R(x-19,y-15,17,16,'#554b52');R(x+5,y-15,17,16,'#554b52');
    hero(0,55+Math.sin(phase*Math.PI)*48,108);hero(1,32,119);
@@ -851,6 +863,18 @@ function paintRecapMontage(g,team,clip,p,reduced=false){
    R(208,35,65,65,'#18252c');R(213,40,55,59,'#57796f');R(219,46,43,52,'#233b40');R(224,51,33,42,'#73a99e');R(233,57,15,30,'#b7dbba');
    hero(0,86+phase*48,115);hero(1,49,120);
    for(let i=0;i<7;i++)R(230+(i*11)%25,54+(i*7+phase*27)%32,2,2,accent);
+  }else if(kind==='field'){
+   // Ordinary early-floor creatures, never named future guardians. Later episodes use anonymous silhouettes.
+   hero(0,55+phase*60,109);hero(1,28,119);
+   const pose=reduced?0:Math.floor(phase*12)%12;
+   const art=episode.creature==='dingo'?realisticDingoArt({sprite:'dingo',appearanceSeed:0x71a319b},pose,phase>.35&&phase<.72):episode.creature?earlyCreatureArt(episode.creature,Math.floor(pose/3)):null;
+   for(let i=0;i<2;i++){
+    const x=198+i*41-phase*19,y=107+i*9;
+    R(x-12,y-2,38,4,'#10151a77');
+    if(art)g.drawImage(art,x-12,y-38,48,40);
+    else{R(x-8,y-28,26,23,'#252a33');R(x+2,y-32,12,12,'#4a4a51');R(x+10,y-29,3,2,accent);R(x-5,y-6,6,8,'#20232b');R(x+13,y-6,6,8,'#20232b')}
+   }
+   if(phase>.35&&phase<.72){R(165,77,11,2,accent);R(170,72,2,12,accent)}
   }else{
    hero(0,134,113);hero(1,91,120);
    R(219,73,35,24,'#211d29');R(222,75,29,20,'#927352');R(222,75,29,5,'#d3ad67');R(234,82,5,7,'#f0d096');
@@ -861,7 +885,7 @@ function paintRecapMontage(g,team,clip,p,reduced=false){
   g.font='bold 9px monospace';g.textAlign='left';g.fillStyle='#f1d098';g.fillText('UNDERFLOOR NETWORK',17,12);
   g.textAlign='right';g.fillStyle='#b4c7cb';g.fillText(clip.recorded?'ILLUSTRATED EVENT':'DRAMATIZATION',313,12);
   g.textAlign='left';g.fillStyle=accent;g.font='bold 11px monospace';g.fillText(clip.title,8,137);
-  g.textAlign='right';g.font='8px monospace';g.fillText('AUDIENCE RECAP',312,137);
+  g.textAlign='right';g.font='8px monospace';g.fillText('F'+episode.floorNumber+' · '+episode.name,312,137);
   if(!reduced&&phase<.08){g.globalAlpha=(.08-phase)*5;R(0,17,320,107,'#10141c')}
  }finally{g.restore()}
 }
