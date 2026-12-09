@@ -1,0 +1,34 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('game.js','utf8');
+const start=source.indexOf('function drawCrawlerSlice('),end=source.indexOf('function smoothPhase(',start);
+assert.ok(start>=0&&end>start);
+const character={race:'Human',skin:2,gender:'Man',hair:'Crop',shirt:'Jacket',shirtColor:'#667565',pants:'Trousers',pantsColor:'#414454',shoes:'Boots',shoeColor:'#53504b'};
+const state={character,hp:100,maxHp:100,wounds:{},chapter:'mine',equipment:{},inventory:[]};
+const context={state,skinTones:['#e6c8aa','#d3a680','#bb8d6c'],cachedArt:(c,k)=>c.get(k),retainArt:(c,k,v,n)=>{c.set(k,v);while(c.size>n)c.delete(c.keys().next().value);return v},document:{createElement(){const ops=[],g={scale(...a){ops.push(['scale',...a])},fillRect(...a){ops.push(['rect',...a,this.fillStyle])},beginPath(){},moveTo(...a){ops.push(['move',...a])},lineTo(...a){ops.push(['line',...a])},closePath(){},fill(){ops.push(['fill',this.fillStyle])},save(){},restore(){},translate(...a){ops.push(['translate',...a])},drawImage(...a){ops.push(['image',...a])}};return {ops,getContext:()=>g}}}};
+const api=vm.runInNewContext(source.slice(start,end)+';({drawCrawlerSlice,crawlerPose,baseCrawlerPose,walkArt})',context);
+test('HD art preserves all directions, wardrobe and equipment variants at fixed dimensions',()=>{
+ for(const dir of ['up','down','side'])for(const gear of [{},{armor:'mail',weapon:'sword'},{armor:'wayfarer',weapon:'bow',charm:'glass'},{armor:'oathkeeper',weapon:'staff'}]){
+  const images=Array.from({length:16},(_,i)=>api.baseCrawlerPose(dir,i,character,gear));
+  for(const art of images){assert.equal(art.width,96);assert.equal(art.height,128);assert.ok(art.ops.some(o=>o[0]==='scale'&&o[1]===4&&o[2]===4));}
+  assert.notDeepEqual(images[0].ops,images[4].ops);
+  assert.equal(api.baseCrawlerPose(dir,15,character,gear),images[15]);
+ }
+ assert.ok(api.walkArt.size<=160);
+});
+test('crop coordinates scale with actual art resolution, preserving destination footprint',()=>{
+ const calls=[],g={drawImage(...args){calls.push(args)}};
+ for(const art of [{width:48,height:64},{width:96,height:128}]){
+  api.drawCrawlerSlice(g,art,24,42,24,22,-3,0,12,11);
+  const scale=art.width/48;assert.deepEqual(calls.pop(),[art,24*scale,42*scale,24*scale,22*scale,-3,0,12,11]);
+ }
+});
+test('wound artwork retains resolution and scales marks to the HD grid',()=>{
+ state.hp=20;state.wounds={bleed:true};
+ const art=api.crawlerPose('down',0,character,{});
+ assert.equal(art.width,96);assert.equal(art.height,128);
+ assert.ok(art.ops.some(o=>o[0]==='image'&&o[3]===4));
+ assert.ok(art.ops.some(o=>o[0]==='scale'&&o[1]===4&&o[2]===4));
+ assert.equal(api.crawlerPose('down',0,character,{}),art);
+ state.hp=100;state.wounds={};assert.notEqual(api.crawlerPose('down',0,character,{}),art);
+});

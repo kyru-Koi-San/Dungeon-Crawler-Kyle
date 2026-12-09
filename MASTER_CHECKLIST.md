@@ -68,7 +68,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 03. Graphics and pixel-art quality
 
-- [ ] 03.01 🔵 Implemented — verification outstanding — Character sprite shading and detailed clothing textures
+- [ ] 03.01 🔵 Implemented — verification outstanding — Character sprite shading and detailed clothing textures Graphics-first HD crawler candidate: native 96×128 pixel artwork (previously 48×64), same 24×32 world footprint, finer wardrobe/armor/hair highlights, resolution-aware combat/jump/idle/sanctuary cropping and wound overlays. Focused direction, gear, cache and crop regression added. CI and physical visual acceptance pending.
 - [ ] 03.02 🟡 In development — Higher-resolution reference-inspired modern dark pixel art Use cohesive generated/authored player and creature sprites, sprite sheets and varied tilesets rather than relying on primitive fallback shapes; retain original art/IP.
 - [ ] 03.03 🔵 Implemented — verification outstanding — Dynamic lighting, shadows and weather
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork

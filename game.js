@@ -1461,7 +1461,7 @@ function drawSanctuaryWing(g,wing,h,x,y){
  else if(h.wing==='kitchen'){R(px+2,py+3,28,23,'#705043');R(px+3,py+3,26,6,'#b39b79');if(b===2){R(px+6,py+6,9,9,'#45464b');R(px+17,py+6,9,9,'#b9b4a3')}else{R(px+9,py+9,10,8,'#dac9a2');R(px+12,py+11,4,4,'#b17d45')}}
  else if(h.wing==='wash'){R(px+2,py+2,28,28,'#a2b2b1');R(px+5,py+5,22,22,'#405c64');R(px+7,py+7,18,5,'#d0d7cc');R(px+14,py+8,4,9,'#9abec7')}
  else{R(px+3,py+3,26,25,'#514137');R(px+5,py+5,22,20,'#9a8058');R(px+14,py+12,5,4,'#d4bc83')}sanctuaryFurnitureDetail(g,h.wing,a,b)})}
- sanctuaryInteriorDetails(g,h);paintSanctuaryDecor(g,sanctuaryDecorVariant(state.floor,h.index,h.wing));paintSanctuaryWelcome(g,h.wing);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;depth.add(v.y+.84,()=>{R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});g.drawImage(pose,0,40,48,24,-12,20,24,12);g.drawImage(pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
+ sanctuaryInteriorDetails(g,h);paintSanctuaryDecor(g,sanctuaryDecorVariant(state.floor,h.index,h.wing));paintSanctuaryWelcome(g,h.wing);for(const p of sanctuaryResidents(h)){const v=sanctuaryResidentVisual(p,performance.now(),ambientMotion.matches),px=v.x*32,py=v.y*32;depth.add(v.y+.84,()=>{R(px+6,py+23,20,4,'#16141a55');g.save();g.translate(px+16,py-7);if(v.flip)g.scale(-1,1);const pose=crawlerPose(v.dir,v.frame,crawlerProfile(state.floor,p.seed),{});drawCrawlerSlice(g,pose,0,40,48,24,-12,20,24,12);drawCrawlerSlice(g,pose,0,0,48,40,-12,-v.idle,24,20+v.idle);
  if(v.activity!=='walking'){const phase=ambientMotion.matches?0:Math.sin(performance.now()/340+p.seed);if(v.activity==='eating'){g.fillStyle='#c5a778';g.fillRect(6,16+phase,5,4);}else if(v.activity==='sorting'){g.fillStyle='#b49d76';g.fillRect(6,18+phase,5,4)}else if(v.activity==='washing'){g.fillStyle='#a5d2d5';g.fillRect(8,17+phase,2,2)}}
  g.restore();g.font='9px monospace';g.textAlign='center';R(px+16-p.name.length*3-2,py-18,p.name.length*6+4,11,'#17171dcc');g.fillStyle='#e0d2bb';g.fillText(p.name,px+16,py-9)})}
  depth.add(y+.84,()=>drawHero(x,y));for(const ally of Object.values(netPlayers))if(ally.floor===state.floor&&ally.hall?.index===h.index&&ally.hall?.wing===h.wing)depth.add(ally.hall.y+.84,()=>g.drawImage(crawlerPose('down',0,ally.character||{},ally.gear||{}),ally.hall.x*32+4,ally.hall.y*32-4,24,32));depth.flush();
@@ -5782,7 +5782,12 @@ function drawRemains(e){
 }
 
 function spriteDraw(name,x,y,w,h){const im=sprites[name];if(!im||!im.complete||!im.naturalWidth)return false;ctx.drawImage(im,x-w/2,y-h+TILE*.18,w,h);return true}
-// Original pixel-art walking poses, drawn on a 24x32 pixel canvas.
+// Original HD pixel-art walking poses: 96x128 native, 24x32 logical world footprint.
+// Source crop coordinates retain the old 48x64 logical art grid for animation compatibility.
+function drawCrawlerSlice(g,art,sx,sy,sw,sh,dx,dy,dw,dh){
+ const rx=art.width/48,ry=art.height/64;
+ g.drawImage(art,sx*rx,sy*ry,sw*rx,sh*ry,dx,dy,dw,dh);
+}
 const walkArt=new Map();
 const signatureLooks={'oathkeeper-guard':'oathkeeper','wayfarer-coat':'wayfarer','contract-breaker':'contractblade','mercy-lantern':'mercylight'};
 function equipmentLook(item){return signatureLooks[item.id.replace(/-\d+$/,'')]||item.look||({weapon:'knife',armor:'steel',charm:'bell'})[item.slot]}
@@ -5826,7 +5831,7 @@ function crawlerPose(dir,frame,character=state?.character,look=gearLook()){
   if(!low&&!w.bleed&&!w.fracture&&!w.poison&&!w.sick)return base;
   const cached=woundedArt.get(base);if(cached?.key===key)return cached.img;
   const img=document.createElement('canvas');img.width=base.width;img.height=base.height;
-  const g=img.getContext('2d');g.drawImage(base,0,low?2:0);g.scale(2,2);
+  const g=img.getContext('2d');g.drawImage(base,0,low?base.height/32:0);g.scale(base.width/24,base.height/32);
   const mark=(x,y,a,b,color)=>{g.fillStyle=color;g.fillRect(x,y,a,b)};
   if(low){mark(10,19,3,2,'#514447');mark(13,26,2,2,'#8b725c')}
   if(w.sick){mark(10,10,5,2,'#aba575');mark(15,10,1,2,'#ede2af')}
@@ -5858,7 +5863,7 @@ function carriedWeaponArt(g,kind,x,stride,side){
  }
  g.restore();
 }
-function baseCrawlerPose(dir,frame,character,look){let key=[dir,frame,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=48;c.height=64;let g=c.getContext('2d');g.scale(2,2);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=Math.sin(frame*Math.PI/8);
+function baseCrawlerPose(dir,frame,character,look){let key=['hd-v1',dir,frame,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=Math.sin(frame*Math.PI/8);
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -5923,13 +5928,28 @@ if(look.charm&&!back){
 }
 if(character?.race==='Elf'&&!back){rect(side?13:7,8,2,2,skin);rect(side?12:6,7,1,2,skin)}
 if(character?.race==='Cat'||character?.race==='Dog'){rect(7,1,3,5,skin);rect(15,1,3,5,skin);rect(17,21,3,7,skin)}if(character?.race==='Mutant Crab'){rect(3,15,5,5,'#b7654c');rect(17,15,5,5,'#b7654c');rect(4,13,2,3,'#e5a17b');rect(19,13,2,3,'#e5a17b')}if(character?.race==='Wizard'){rect(5,3,14,2,'#735a99');rect(10,0,5,4,'#735a99')}if(character?.race==='Zombie'){rect(9,5,7,5,'#859c78');rect(10,6,1,1,'#e3e6ac');rect(14,6,1,1,'#e3e6ac')}if(character?.race==='Dwarf'){rect(5,14,4,3,'#b18954');rect(15,14,4,3,'#b18954');rect(10,15,4,3,'#cea668')}
-// Half-unit detailing uses the native 48x64 pixel grid while preserving world scale.
+// Half-unit detailing and quarter-unit accents use the HD grid while preserving world scale.
 if(!bare&&!look.armor){if(back){rect(10,12,4,1,shade(shirt,.7));rect(11.5,13,.5,6,shade(shirt,.8));rect(9,18,6,.5,shade(shirt,1.16))}else if(side){rect(14,13,1,5,shade(shirt,.75));rect(9,14,1,4,shade(shirt,1.15))}rect(10,12.5,4,.5,shade(shirt,1.36));rect(10,16,.5,3,shade(shirt,.78));rect(14.5,17,.5,2.5,shade(shirt,.82));if(character?.shirt==='Jacket'){for(let i=0;i<5;i++)rect(11.5,14+i,.5,.5,'#b7ada0');rect(13,17,2,.5,shade(shirt,1.15))}}
 if(!back&&!['Zombie','Wizard'].includes(character?.race)){rect(side?14.5:13.5,5.5,1.5,.5,shade(skin,.68));if(!side)rect(9.5,5.5,1.5,.5,shade(skin,.68));rect(side?15:14,6,.5,.5,'#d4c3aa');if(!side)rect(10,6,.5,.5,'#d4c3aa');rect(side?14:11.5,8.5,1.5,.5,shade(skin,.82))}
 if(hair!=='Shaved'&&!['Wizard','Cat','Dog','Zombie'].includes(character?.race)){rect(10,2.5,3,.5,light);rect(12.5,3,.5,1,mid)}
 
-
-return retainArt(walkArt,key,c,160)}
+ // Fine material accents: avoid clothing/skin overlays on covered or intentionally pixelated areas.
+ if(!bare&&!look.armor){
+  if(back){rect(9,13,.25,5,shade(shirt,1.22));rect(14.75,13,.25,5,shade(shirt,.68));rect(10,19,4,.25,shade(shirt,.64))}
+  else{rect(9.25,12.75,2,.25,shade(shirt,1.48));rect(14.25,13.5,.25,2.5,shade(shirt,.62));rect(10,19.25,3,.25,shade(shirt,.7))}
+ }
+ if(look.armor){
+  const metal=['steel','mail','oathkeeper'].includes(look.armor),edge=metal?'#c8d5d7':'#d2b081',shadow=metal?'#354650':'#544735';
+  rect(8,13,.5,.25,edge);rect(15.5,13,.5,.25,edge);
+  if(!back){rect(8.25,18.75,1,.25,shadow);rect(14.75,18.75,1,.25,shadow)}
+  else{rect(10,15.25,.25,2,edge);rect(13.75,15.25,.25,2,shadow)}
+ }
+ if(!['Wizard','Cat','Dog','Zombie'].includes(character?.race)&&hair!=='Shaved'){
+  rect(10.25,2.25,1.5,.25,light);rect(13.5,2.75,.75,.25,mid);
+  if(back)rect(10.75,6.25,.25,2.25,light);
+ }
+ if(!back&&!['Zombie','Wizard'].includes(character?.race)){rect(side?14.75:13.75,6.25,.25,.25,'#f2e5d5');if(!side)rect(10.25,6.25,.25,.25,'#f2e5d5')}
+ return retainArt(walkArt,key,c,160)}
 function smoothPhase(p,a,b){
   const t=Math.max(0,Math.min(1,(p-a)/(b-a)));
   return t*t*(3-2*t);
@@ -5945,10 +5965,10 @@ function drawStrike(g,p,dir='side',aim=0,action='attack'){
   const forward=Math.cos(aim),drop=Math.sin(aim);
   g.save();
   // Keep the back foot planted while the hips shift and the shoulder turns.
-  g.drawImage(body,0,42,48,22,-12,-11,24,11);
+  drawCrawlerSlice(g,body,0,42,48,22,-12,-11,24,11);
   g.translate(forward*(3.5*reach-1.4*coil),-11+coil+drop*reach);
   g.rotate(forward*(.19*reach-.13*coil));
-  g.drawImage(body,0,0,48,42,-12,-21,24,21);
+  drawCrawlerSlice(g,body,0,0,48,42,-12,-21,24,21);
   const shoulderX=3, shoulderY=-7;
   const angle=aim+(heavy?(-2.35*coil+.58*reach-.42*(1-wind)):long?(-1.9*coil+.65*reach-.3*(1-wind)):weapon?(-.65*coil+.04*reach-.15*(1-wind)):(.85*coil-.05*reach));
   const extension=heavy?5+5*reach:long?5+8*reach:weapon?4+10*reach:3+10*reach;
@@ -5986,9 +6006,9 @@ function playDuelStrike(stage,battle,action='attack'){
     if(action==='kick'||action==='stomp'){
       const phase=reduced?timing.contact:p,wind=smoothPhase(phase,0,timing.contact-.15),drive=smoothPhase(phase,timing.contact-.15,timing.contact),recover=smoothPhase(phase,timing.contact+.04,1),reach=drive*(1-recover),coil=wind*(1-drive),body=crawlerPose('side',0,state.character,{...gearLook(),weapon:null});
       const stomp=action==='stomp',lift=stomp?5*coil:2*coil;
-      g.drawImage(body,0,0,48,42,-12,-32-lift,24,21);
-      g.drawImage(body,0,42,24,22,-12,-11,12,11);
-      g.save();g.translate(3,-11-lift);g.rotate(stomp?(-.85*coil-.18*reach):(-.65*coil-1.48*reach));g.drawImage(body,24,42,24,22,-3,0,12,11);g.restore();
+      drawCrawlerSlice(g,body,0,0,48,42,-12,-32-lift,24,21);
+      drawCrawlerSlice(g,body,0,42,24,22,-12,-11,12,11);
+      g.save();g.translate(3,-11-lift);g.rotate(stomp?(-.85*coil-.18*reach):(-.65*coil-1.48*reach));drawCrawlerSlice(g,body,24,42,24,22,-3,0,12,11);g.restore();
       if(stomp&&phase>=timing.contact&&phase<timing.contact+.2){g.save();g.fillStyle='#e1b994';g.globalAlpha=(1-(phase-timing.contact)/.2)*.6;g.fillRect(1,-2,Math.round(16*reach),2);g.restore();}
     }else {const aim=({stab:0,cut:.35,slash:.5,thrust:0,smash:.65,overhead:1.05,staffstrike:.1,staffsweep:.55})[action]||0;drawStrike(g,reduced?timing.contact:p,'side',aim,action);}g.restore();
   },()=>bossFight===battle&&stage.isConnected);
@@ -6060,7 +6080,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
-  }else {const pose=crawlerPose(dir,frame);if(jumpLift>0){ctx.drawImage(pose,0,0,48,40,-12,-32,24,20);ctx.drawImage(pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){ctx.drawImage(pose,0,40,48,24,-12,-12,24,12);ctx.drawImage(pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
+  }else {const pose=crawlerPose(dir,frame);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.12,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
