@@ -807,6 +807,64 @@ function recapScene(g,team,frame){
  for(let i=0;i<team.dogs;i++){const x=135+i*40+Math.sin(frame*.11+i)*8,y=110+i%2*7;g.save();g.translate(x,y);g.scale(1.5,1.5);g.fillStyle=['#b28363','#8c817a','#d0bda5'][i];g.fillRect(-9,-12,20,10);g.fillRect(6,-17,11,12);g.fillRect(12,-13,8,6);g.fillRect(7,-21,4,7);g.fillRect(-7,-3,4,7);g.fillRect(7,-3,4,7);g.fillStyle='#1a1b24';g.fillRect(14,-15,2,2);g.fillStyle='#b64548';g.fillRect(5,-10,4,3);g.restore()}
  g.fillStyle='#ffda8a';g.fillRect(7,7,5,5);g.font='bold 9px monospace';g.fillText('REC / UNDERFLOOR NETWORK',17,12);
 }
+// Fictional network dramatizations are not claims about the player's recorded outcomes.
+const recapMontageKinds=['boss','fall','escape','discovery','achievement'];
+const recapMontageTitles={boss:'BOSS ENCOUNTER',fall:'SIGNAL LOST',escape:'LAST SECOND ESCAPE',discovery:'HIDDEN CHAMBER',achievement:'AUDIENCE FAVORITE'};
+const recapMontageCommentary={boss:'Observe the human trying to negotiate with a creature using a sharp object. Against our predictions, this strategy occasionally works.',fall:'Another fragile contestant has lost the signal. The network regrets the loss of a potentially profitable storyline.',escape:'Apparently the species can run when sufficiently motivated. Note the astonishing refusal to abandon one another.',discovery:'A human has discovered something without our assistance. The research department is investigating this anomaly.',achievement:'Against all statistical projections, a contestant has produced something the audience considers impressive.'};
+function recapMontagePlan(floor,highlights=[]){
+ const local=Array.isArray(highlights)?highlights.filter(h=>h?.floor===floor&&typeof h.line==='string').slice(0,5):[];
+ const classify=line=>/\b(died|dead|fatal|fallen)\b|was killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/defeated|boss|keeper|guardian/i.test(line)?'boss':/discover|hidden|map|station|relay/i.test(line)?'discovery':'achievement';
+ const used=new Set();
+ return recapMontageKinds.map(kind=>{
+  const i=local.findIndex((h,i)=>!used.has(i)&&classify(h.line)===kind);
+  if(i>=0)used.add(i);
+  return {kind,title:recapMontageTitles[kind],recorded:i>=0,caption:i>=0?local[i].line:'Network dramatization · fictional rival footage',commentary:recapMontageCommentary[kind]};
+ });
+}
+function recapMontageFrame(frame,reduced=false){
+ const n=Math.max(0,Math.floor(Number.isFinite(frame)?frame:0));
+ return {index:Math.floor(n/36)%5,p:reduced?.58:(n%36)/35};
+}
+function paintRecapMontage(g,team,clip,p,reduced=false){
+ const kind=clip.kind,phase=Math.max(0,Math.min(1,p));
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+ const colors={boss:'#5b4043',fall:'#34333e',escape:'#514333',discovery:'#334f52',achievement:'#50455e'},accent={boss:'#e5ae79',fall:'#a6a5b4',escape:'#f0c27b',discovery:'#98d9cb',achievement:'#e7d4a0'}[kind];
+ g.save();
+ try{
+  R(0,0,320,144,'#111720');
+  for(let i=0;i<10;i++){R(i*32,14,31,88,colors[kind]);R(i*32+2,16,27,2,'#a5a29b28');R(i*32+30,14,1,88,'#131923');for(let j=0;j<3;j++)R(i*32+((j+i)%2)*11,32+j*21,31,1,'#22242a')}
+  R(0,100,320,44,'#36363e');for(let i=0;i<10;i++){R(i*32,100,31,2,'#66605a');R(i*32,121,31,1,'#21252c')}
+  // Same HD crawler artwork as exploration; staging stays in this isolated canvas.
+  const hero=(i,x,y,fall=false)=>{const art=crawlerPose('side',reduced?0:Math.floor(phase*16)%16,{skin:team.skin[i%team.skin.length],race:'Human',hair:'Crop',shirt:'Long sleeve',shirtColor:team.colors[i%team.colors.length],pants:'Trousers',pantsColor:'#3a4149',shoes:'Boots'},{});R(x-4,y-2,38,4,'#10151a77');g.save();g.translate(x+15,y);if(fall)g.rotate(Math.PI*.47);g.drawImage(art,-15,-40,30,40);g.restore()};
+  if(kind==='boss'){
+   const x=218,y=91;R(x-39,y-4,77,8,'#14161d');R(x-31,y-48,63,45,'#272732');R(x-25,y-61,51,26,'#6b5957');R(x-34,y-43,13,38,'#806b62');R(x+23,y-43,13,38,'#554b52');R(x-23,y-53,13,5,'#e1b17b');R(x+10,y-53,13,5,'#e1b17b');R(x-19,y-15,17,16,'#554b52');R(x+5,y-15,17,16,'#554b52');
+   hero(0,55+Math.sin(phase*Math.PI)*48,108);hero(1,32,119);
+   if(phase>.35&&phase<.8){for(let i=0;i<8;i++){const a=i*Math.PI/4;R(179+Math.cos(a)*phase*30,73+Math.sin(a)*phase*19,3,2,accent)}R(175,70,8,2,'#f5e2b2');R(178,66,2,10,'#f5e2b2')}
+  }else if(kind==='fall'){
+   hero(0,145,108,phase>.28);R(204,60,26,46,'#20232c');R(209,54,16,11,'#353845');R(212,60,3,2,'#c59778');R(0,102,320,2,'#161a21');
+   if(phase>.5){R(102,45,116,17,'#191d25');g.fillStyle=accent;g.font='bold 10px monospace';g.textAlign='center';g.fillText('TRANSMISSION LOST',160,57)}
+  }else if(kind==='escape'){
+   R(250,25,48,76,'#1b212a');R(254,29,40,70,'#a7895d');R(260,34,28,65,'#263139');R(263,39,22,59,'#536b62');R(270,53,8,5,'#b5d5b0');
+   hero(0,50+phase*159,112);hero(1,20+phase*151,121);
+   for(let i=0;i<9;i++)R(18+i*22,19+(i*11+phase*45)%75,4+i%4,3,'#837364');
+  }else if(kind==='discovery'){
+   R(208,35,65,65,'#18252c');R(213,40,55,59,'#57796f');R(219,46,43,52,'#233b40');R(224,51,33,42,'#73a99e');R(233,57,15,30,'#b7dbba');
+   hero(0,86+phase*48,115);hero(1,49,120);
+   for(let i=0;i<7;i++)R(230+(i*11)%25,54+(i*7+phase*27)%32,2,2,accent);
+  }else{
+   hero(0,134,113);hero(1,91,120);
+   R(219,73,35,24,'#211d29');R(222,75,29,20,'#927352');R(222,75,29,5,'#d3ad67');R(234,82,5,7,'#f0d096');
+   for(let i=0;i<12;i++)R(65+(i*17)%190,24+(i*13+phase*20)%46,2+i%2,2,accent);
+  }
+  // Letterbox and source attribution; no false player kill/death claims.
+  R(0,0,320,17,'#10141c');R(0,124,320,20,'#10141c');R(7,6,5,5,'#d78677');
+  g.font='bold 9px monospace';g.textAlign='left';g.fillStyle='#f1d098';g.fillText('UNDERFLOOR NETWORK',17,12);
+  g.textAlign='right';g.fillStyle='#b4c7cb';g.fillText(clip.recorded?'ILLUSTRATED EVENT':'DRAMATIZATION',313,12);
+  g.textAlign='left';g.fillStyle=accent;g.font='bold 11px monospace';g.fillText(clip.title,8,137);
+  g.textAlign='right';g.font='8px monospace';g.fillText('AUDIENCE RECAP',312,137);
+  if(!reduced&&phase<.08){g.globalAlpha=(.08-phase)*5;R(0,17,320,107,'#10141c')}
+ }finally{g.restore()}
+}
 const EVACUATION_SECONDS=300;
 function evacuationOpen(seconds){return Number.isFinite(seconds)&&seconds>0&&seconds<=EVACUATION_SECONDS}
 function arrivalRecapRemaining(hold=state.recapHold,floor=state.floor,now=Date.now()){
@@ -851,9 +909,14 @@ function rivalBroadcast(f,back=closeModal){
  const s=season();s.episodes??={};const key=String(f);
  const ep=s.episodes[key]??={team:(f-1)%broadcastTeams.length,part:Math.min(2,Math.floor((f-1)/6)),fans:120+f*90+Math.floor(Math.random()*150)};
  const team=broadcastTeams[ep.team];if(state.pendingRivalRecap===f)delete state.pendingRivalRecap;persistCampaign();
- showModal('<section class="tv-recap"><small>UNDERFLOOR NETWORK · FLOOR '+f+' · AUDIENCE RECAP</small><h2>'+safeAttr(team.name)+'</h2><canvas id="rivalScene" width="320" height="144" aria-label="Animated rival crawler broadcast"></canvas><div class="tv-lower"><b>'+team.tag+'</b><span>'+ep.fans.toLocaleString()+' viewers</span></div><p>'+safeAttr(team.story[ep.part])+'</p><p class="tv-commentary">AI: And that, viewers, is how you make the sponsorship department pay attention.</p>'+button('recapExit','Return to your crawl')+'</section>');
+ showModal('<section class="tv-recap"><small>UNDERFLOOR NETWORK · FLOOR '+f+' · AUDIENCE RECAP</small><h2>'+safeAttr(team.name)+'</h2><canvas id="rivalScene" width="320" height="144" aria-label="Animated rival crawler broadcast"></canvas><div class="tv-lower"><b>'+team.tag+'</b><span>'+ep.fans.toLocaleString()+' viewers</span></div><p>'+safeAttr(team.story[ep.part])+'</p><p id="recapMontageCaption" class="tv-commentary" aria-live="off"></p><p class="tv-commentary">AI: Humanity was apparently the best Earth could offer. How generous of the network to give this remarkably unprepared species a second chance.</p>'+button('recapExit','Return to your crawl')+'</section>');
  const canvas=$('#rivalScene'),g=canvas.getContext('2d');canvas.dataset.recapFloor=String(f);g.imageSmoothingEnabled=false;let frame=0;
- const advance=()=>{if(!canvas.isConnected||!modalOpen())return;recapScene(g,team,frame++);if(!ambientMotion.matches)setTimeout(advance,85)};advance();$('#recapExit').onclick=back;
+ const clips=recapMontagePlan(f,s.highlights),captionNode=$('#recapMontageCaption');let shown=-1;
+ const advance=()=>{if(!canvas.isConnected||!modalOpen())return;const reduced=ambientMotion.matches,shot=recapMontageFrame(frame,reduced),clip=clips[shot.index];
+  if(g)paintRecapMontage(g,team,clip,shot.p,reduced);
+  if(shown!==shot.index){shown=shot.index;captionNode.textContent=clip.title+' · '+clip.caption+' — AI: '+clip.commentary}
+  frame+=reduced?36:1;setTimeout(advance,reduced?3060:85);
+ };advance();$('#recapExit').onclick=back;
 }
 function replayHighlights(){
  if(!recapAvailable()){notify('The safe-room TV broadcasts during the final five minutes.');return}
