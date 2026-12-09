@@ -1596,6 +1596,42 @@ function surfaceAftershock(){
  notify('AFTERSHOCK');
  const witness=surfaceEncounters().filter(p=>p.id!=='radio').sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];if(witness&&Math.hypot(witness.x-state.x,witness.y-state.y)<5)caption(witness.name,'Another one! Stay away from the buildings!',true);
 }
+// Original skyline silhouettes, with static depth bands and seeded lit windows.
+function seattleFilmSkyline(g,damage=0){
+ const d=Math.max(0,Math.min(1,Number.isFinite(damage)?damage:0));
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ g.save();
+ try{
+  for(let y=8;y<124;y+=8)R(0,y,384,8,['#151e2e','#182334','#1c2938','#202d3a'][Math.min(3,Math.floor(y/32))]);
+  for(let i=0;i<17;i++){
+   const x=i*24-4,h=22+(i*31)%48,y=124-h,w=17+(i*7)%11;
+   R(x,y,w,h,'#283544');R(x,y,w,2,'#354452');R(x+w-3,y,3,h,'#202c39');
+   if(i%3===0){R(x+5,y-5,w-10,5,'#283544');R(x+Math.floor(w/2),y-11,1,6,'#64717b')}
+   for(let j=0;j<3;j++)for(let k=0;k<2;k++){
+    if((i+j+k)%4!==0&&d<(i%5+1)/6)R(x+4+k*7,y+8+j*10,2,2,'#9a9276');
+   }
+  }
+  // Space Needle: taper, observation deck, crown, antenna and split supports.
+  R(295,12,2,19,'#85939a');R(292,31,8,3,'#a1adae');R(285,34,22,3,'#6f818d');
+  R(280,37,32,4,'#9aa6a7');R(283,41,26,4,'#3c5360');R(286,45,20,2,'#ae9d79');
+  for(let i=0;i<5;i++)R(285+i*5,42,2,2,'#c7ba92');
+  R(292,47,8,45,'#6d7d87');R(293,47,2,45,'#a1a7a4');
+  for(let i=0;i<8;i++){R(292-i,88+i*4,2,4,'#707d85');R(298+i,88+i*4,2,4,'#586875')}
+ }finally{g.restore()}
+}
+// Stage lighting and dust are presentation-only and stay deterministic in reduced motion.
+function seattleFilmDustPlan(damage,elapsed,reduced=false){
+ const d=Math.max(0,Math.min(1,Number.isFinite(damage)?damage:0)),time=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
+ if(d<=0)return [];
+ return Array.from({length:12},(_,i)=>{
+  const p=reduced?i/12:((time/3600+i/12)%1);
+  return {x:Math.round((i*73+17+p*42)%384),y:Math.round(130+(i*19)%36-p*34),w:Math.round(18+p*24),h:Math.round(4+p*9),alpha:d*.12*(1-p)};
+ });
+}
+function paintSeattleFilmDust(g,damage,elapsed,reduced){
+ g.save();
+ try{g.fillStyle='#b2a18c';for(const p of seattleFilmDustPlan(damage,elapsed,reduced)){g.globalAlpha=p.alpha;g.fillRect(p.x,p.y,p.w,p.h)}}finally{g.restore()}
+}
 function surfaceCutscene(page,tag,line,next,skip){
  clearInterval(dialogueTimer);
  showModal('<section class="conversation"><small>PROLOGUE · THE NIGHT SEATTLE FELL · '+(page+1)+'/3</small><h2>'+safeAttr(tag)+'</h2><canvas id="surfaceFilm" width="384" height="216" aria-label="Animated Seattle disaster scene" style="width:100%;image-rendering:pixelated;display:block"></canvas><p>'+safeAttr(line)+'</p><button class="widebtn" id="filmNext">'+(page===2?'Hear the transmission':'Continue')+'</button><button class="smallbtn" id="filmSkip">Skip prologue and introduction</button></section>');
@@ -1609,8 +1645,12 @@ function surfaceCutscene(page,tag,line,next,skip){
   rect(0,0,384,216,'#101725');g.save();
   if(!reduced){const eased=t*t*(3-2*t),zoom=page===0?1.02+.13*eased:page===1?1.08+.06*damage:1.02+.17*eased,focus=page===0?60:page===1?190:208;g.translate(192,108);g.scale(zoom,zoom);g.translate(-192+(192-focus)*(zoom-1)/zoom,-108)}
   if(page===1&&!reduced){const shake=Math.sin(Math.PI*damage);g.translate(Math.sin(now/31)*5*shake,Math.cos(now/43)*3*shake)}
+  seattleFilmSkyline(g,damage);
   rect(-5,124,394,100,'#29313a');rect(0,151,384,5,'#51504b');
-  rect(294,28,4,82,'#4d5968');rect(283,39,26,5,'#718294');rect(289,35,14,12,'#718294');rect(295,17,2,18,'#718294');
+  // Street-side curb, reflected window light and perspective lane markings.
+  rect(0,125,384,3,'#50535a');rect(0,129,384,2,'#77716a');
+  for(let i=0;i<8;i++){const x=i*55-12;rect(x,187,28,2,'#857960');rect(x-4,189,32,1,'#514a44');}
+  for(const x of [105,247,365]){rect(x,115,2,38,'#575b60');rect(x-8,114,12,3,'#6b6b67');rect(x-8,117,7,2,'#a69c7b');}
   for(let i=0;i<9;i++){
    const x=i*45-9,h=43+(i*37)%69,localDamage=page===1?Math.max(0,Math.min(1,(damage-(i%4)*.09)*1.5)):damage;
    const drop=Math.floor(localDamage*(i%3===1?0:h*.65)),roof=125-h,base=roof+drop;
@@ -1626,8 +1666,8 @@ function surfaceCutscene(page,tag,line,next,skip){
    }
   }
   for(let i=0;i<3;i++){const x=55+i*114,y=166+i%2*17;rect(x,y+7,40,10,'#11151c');rect(x+3,y,33,12-damage*5,i%2?'#824b43':'#647786');rect(x+10,y-5+damage*7,17,8,'#394955');rect(x+4,y+12,8,6,'#10131a');rect(x+28,y+12,8,6,'#10131a')}
-  if(damage){for(let i=0;i<35;i++){const x=(i*67)%384,y=134+(i*29)%76;rect(x,y,3+i%8,2+i%5,'#655b53')}g.strokeStyle='#11151c';g.lineWidth=3;g.beginPath();g.moveTo(0,205);g.lineTo(88,186);g.lineTo(125,203);g.lineTo(204,157);g.lineTo(384,196);g.stroke();for(let i=0;i<20;i++){g.globalAlpha=.10*damage;rect((i*53+now/60)%384,92+(i*17)%66,35,15,'#a79a85')}g.globalAlpha=1}
-  if(damage>.2){for(const [x,y] of [[83,157],[197,144],[309,174]]){const f=reduced?0:elapsed/1000+x;const glow=g.createRadialGradient(x,y,1,x,y,22);glow.addColorStop(0,'rgba(239,117,49,'+(.17+.08*Math.sin(f*4))+')');glow.addColorStop(1,'rgba(239,117,49,0)');g.fillStyle=glow;g.fillRect(x-22,y-22,44,44);for(let j=0;j<4;j++){const h=3+Math.round(2*Math.sin(f*6+j));rect(x-5+j*3,y-h,3,h,j%2?'#e8a458':'#a94d35')}}}
+  if(damage){for(let i=0;i<35;i++){const x=(i*67)%384,y=134+(i*29)%76;rect(x,y,3+i%8,2+i%5,'#655b53')}g.strokeStyle='#11151c';g.lineWidth=3;g.beginPath();g.moveTo(0,205);g.lineTo(88,186);g.lineTo(125,203);g.lineTo(204,157);g.lineTo(384,196);g.stroke();paintSeattleFilmDust(g,damage,elapsed,reduced);g.globalAlpha=1}
+  if(damage>.2){for(const [x,y] of [[83,157],[197,144],[309,174]]){const f=reduced?x:elapsed/1000+x;const glow=g.createRadialGradient(x,y,1,x,y,22);glow.addColorStop(0,'rgba(239,117,49,'+(.17+.08*Math.sin(f*4))+')');glow.addColorStop(1,'rgba(239,117,49,0)');g.fillStyle=glow;g.fillRect(x-22,y-22,44,44);for(let j=0;j<4;j++){const h=3+Math.round(2*Math.sin(f*6+j));rect(x-5+j*3,y-h,3,h,j%2?'#e8a458':'#a94d35')}}}
   if(page===2){for(const x of [133,262]){rect(x-7,163,46,8,'#17151e');rect(x,158-32*t,32,32*t,'#716777');rect(x+5,163-27*t,22,27*t,'#292044');rect(x+8,163-24*t,16,24*t,'#674f91');rect(x+13,163-20*t,6,20*t,'#b99cea')}}
   // Use the selected crawler's actual appearance, with a staged reaction.
   const stumble=page===1?Math.sin(Math.PI*damage)*13:0,heroX=34-stumble,heroY=184+(page===1?Math.sin(Math.PI*damage)*5:0);
@@ -1659,6 +1699,18 @@ function surfaceWreck(px,py,variant){
  f(-15,-7,30,16,'#151920');f(-12,-10,7,4,'#111318');f(6,-10,7,4,'#111318');f(-12,7,7,4,'#111318');f(6,7,7,4,'#111318');
  f(-14,-7,28,14,['#73504b','#596c7a','#77766b'][variant%3]);f(-13,-6,9,11,'#918078');f(-3,-6,13,11,'#303b45');f(0,-4,6,8,'#65717a');f(-2,-1,13,3,'#514b4e');f(9,-6,5,11,'#534c4d');f(-14,-5,2,3,'#c1af85');f(12,3,2,3,'#a45147');
  ctx.strokeStyle='#1b2028';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-12,-6);ctx.lineTo(-5,1);ctx.lineTo(-10,6);ctx.moveTo(2,-5);ctx.lineTo(5,1);ctx.lineTo(1,5);ctx.stroke();ctx.restore();
+}
+// Fine-scale road wear and fragments are flat art; no collision or tile changes.
+function seattleStreetDetail(x,y){
+ const k=((x*37+y*61)%19+19)%19;
+ return {k,edge:k%3===0,glass:k%5===0,patch:k%4===0};
+}
+function paintSeattleStreetDetail(g,x,y){
+ const px=x*32,py=y*32,d=seattleStreetDetail(x,y);
+ const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(px+a,py+b,w,h)};
+ if(d.edge){R(1,2,29,1,'#7d776b');R(1,3,29,2,'#45484a');R(1,5,29,1,'#272b32')}
+ if(d.patch){R(7,17,15,9,'#292e36');R(8,18,13,1,'#41454b');R(9,24,12,1,'#242830')}
+ if(d.glass){for(let i=0;i<5;i++)R(4+(d.k+i*7)%24,7+(d.k+i*11)%22,2,1,i%2?'#a3b2b0':'#626f75')}
 }
 function surfaceRuinedBlock(x,y){
  const px=x*TILE,py=y*TILE,k=(x*37+y*19)%11;
@@ -1793,6 +1845,7 @@ function surfaceTile(x,y,t){
    fill(0,31,32,1,'#22262d');fill(31,0,1,32,'#282c33');
    if(seed%3===0){ctx.strokeStyle='#171c24';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(px,py+seed);ctx.lineTo(px+11,py+13);ctx.lineTo(px+7,py+20);ctx.lineTo(px+25,py+32);ctx.stroke()}
    for(let i=0;i<4;i++)fill((seed*5+i*9)%29,(seed*3+i*7)%28,3,2,'#706259');
+   if(W>=44)paintSeattleStreetDetail(ctx,x,y);
    if(x===12&&y<20&&seed%3!==0)fill(15,3,2,12,'#8b805d');
    if(y===7||y===15){for(let i=0;i<32;i+=8)fill(i,23,5,4,'#777975')}
    if(seed===5){fill(4,9,11,2,'#757776');fill(7,7,2,8,'#4b5056');fill(20,22,3,3,'#9ca6a9');fill(23,19,2,2,'#a7afb0')}
