@@ -810,6 +810,7 @@ function recapScene(g,team,frame){
 // Fictional network dramatizations are not claims about the player's recorded outcomes.
 const recapMontageKinds=['boss','fall','escape','discovery','achievement'];
 const recapMontageTitles={boss:'BOSS ENCOUNTER',fall:'SIGNAL LOST',escape:'LAST SECOND ESCAPE',discovery:'HIDDEN CHAMBER',achievement:'AUDIENCE FAVORITE'};
+const recapMontageCommentary={boss:'Observe the human trying to negotiate with a creature using a sharp object. Against our predictions, this strategy occasionally works.',fall:'Another fragile contestant has lost the signal. The network regrets the loss of a potentially profitable storyline.',escape:'Apparently the species can run when sufficiently motivated. Note the astonishing refusal to abandon one another.',discovery:'A human has discovered something without our assistance. The research department is investigating this anomaly.',achievement:'Against all statistical projections, a contestant has produced something the audience considers impressive.'};
 function recapMontagePlan(floor,highlights=[]){
  const local=Array.isArray(highlights)?highlights.filter(h=>h?.floor===floor&&typeof h.line==='string').slice(0,5):[];
  const classify=line=>/\b(died|dead|fatal|fallen)\b|was killed/i.test(line)?'fall':/escaped|evacuat|saved|surviv|collapse/i.test(line)?'escape':/defeated|boss|keeper|guardian/i.test(line)?'boss':/discover|hidden|map|station|relay/i.test(line)?'discovery':'achievement';
@@ -817,7 +818,7 @@ function recapMontagePlan(floor,highlights=[]){
  return recapMontageKinds.map(kind=>{
   const i=local.findIndex((h,i)=>!used.has(i)&&classify(h.line)===kind);
   if(i>=0)used.add(i);
-  return {kind,title:recapMontageTitles[kind],recorded:i>=0,caption:i>=0?local[i].line:'Network dramatization · fictional rival footage'};
+  return {kind,title:recapMontageTitles[kind],recorded:i>=0,caption:i>=0?local[i].line:'Network dramatization · fictional rival footage',commentary:recapMontageCommentary[kind]};
  });
 }
 function recapMontageFrame(frame,reduced=false){
@@ -913,7 +914,7 @@ function rivalBroadcast(f,back=closeModal){
  const clips=recapMontagePlan(f,s.highlights),captionNode=$('#recapMontageCaption');let shown=-1;
  const advance=()=>{if(!canvas.isConnected||!modalOpen())return;const reduced=ambientMotion.matches,shot=recapMontageFrame(frame,reduced),clip=clips[shot.index];
   if(g)paintRecapMontage(g,team,clip,shot.p,reduced);
-  if(shown!==shot.index){shown=shot.index;captionNode.textContent=clip.title+' · '+clip.caption}
+  if(shown!==shot.index){shown=shot.index;captionNode.textContent=clip.title+' · '+clip.caption+' — AI: '+clip.commentary}
   frame+=reduced?36:1;setTimeout(advance,reduced?3060:85);
  };advance();$('#recapExit').onclick=back;
 }
