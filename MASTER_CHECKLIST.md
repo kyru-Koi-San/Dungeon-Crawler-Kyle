@@ -109,8 +109,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 06. Enemy design and artificial intelligence
 
-- [ ] 06.01 🟡 In development — Floor-specific mob sprites and species
-- [ ] 06.02 🟡 In development — Enemy attack animations
+- [ ] 06.01 🟡 In development — Floor-specific mob sprites and species Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending.
+- [ ] 06.02 🟡 In development — Enemy attack animations Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending.
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
@@ -796,3 +796,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Early-floor material trim — December 8, 2026
 - Graphic refinement on separate graphics-first stack: distinct ground-edge material details for Floors 1–3, confined to discovered floor tiles and neighbors. Preserve walkable centers, movement and save geometry. New unit and mobile tests; no verified promotion or production deployment. Parent release/graphics branches also restore four plural DOM selectors corrupted by prior integration; reruns pending.
+
+### Creature art — early-floor dingo — December 8, 2026
+- Replace legacy four-pose dingo fallback in ordinary field/duel/corpse paths with original dedicated 80×64 canine art and twelve walking poses, asymmetric fur shading, separate bite jaw and foreleg reach. Retain movement, HP, encounter rules, and existing dimensions. Added focused pose/cache regressions; mobile visual and CI acceptance pending. No verified promotion or deployment.
