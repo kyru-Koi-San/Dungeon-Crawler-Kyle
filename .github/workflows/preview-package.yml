@@ -1,0 +1,30 @@
+name: Isolated preview package
+on:
+  pull_request:
+    paths:
+      - 'scripts/package-preview.cjs'
+      - '.github/workflows/preview-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and package static candidate
+        run: |
+          node --test test/release.test.js test/preview-package.test.js
+          node scripts/package-preview.cjs "$RUNNER_TEMP/dck-preview" "$(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dck-isolated-preview-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/dck-preview/
+          if-no-files-found: error
+          retention-days: 14
