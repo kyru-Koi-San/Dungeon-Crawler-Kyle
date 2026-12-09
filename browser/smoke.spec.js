@@ -357,7 +357,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await expect(page.locator('#surfaceFilm')).toBeVisible();
- if(process.env.DCK_VISUAL_DIR){await page.waitForTimeout(1400);await captureVisualEvidence(page,'01-seattle-prologue')}
+ if(process.env.DCK_VISUAL_DIR){await page.waitForTimeout(1400);await captureVisualEvidence(page,'01a-seattle-prologue');await page.locator('#filmNext').click();await page.locator('#skipSurvey').click();await expect(page.locator('#surfaceFilm')).toBeVisible();await page.waitForTimeout(2500);await captureVisualEvidence(page,'01b-seattle-collapse')}
  await page.locator('#filmSkip').click();
  await captureVisualEvidence(page,'02-seattle-street');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
@@ -2058,7 +2058,7 @@ test('central sanctuary television is usable without entering a separate lounge'
  await expect(tv).toBeVisible();await expect(page.locator('#goals')).toContainText('central broadcast TV');
  await captureVisualEvidence(page,'06-central-broadcast-tv');
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
- if(process.env.DCK_VISUAL_DIR){await page.waitForTimeout(1500);await captureVisualEvidence(page,'07-recap-boss');await page.waitForTimeout(3050);await captureVisualEvidence(page,'08-recap-lost-signal');await page.waitForTimeout(3050);await captureVisualEvidence(page,'09-recap-escape');await page.waitForTimeout(3050);await captureVisualEvidence(page,'10-recap-discovery');await page.waitForTimeout(3050);await captureVisualEvidence(page,'11-recap-achievement')}
+ if(process.env.DCK_VISUAL_DIR){for(const [title,name] of [['BOSS ENCOUNTER','07-recap-boss'],['SIGNAL LOST','08-recap-lost-signal'],['LAST SECOND ESCAPE','09-recap-escape'],['HIDDEN CHAMBER','10-recap-discovery'],['AUDIENCE FAVORITE','11-recap-achievement']]){await expect(page.locator('#recapMontageCaption')).toContainText(title,{timeout:10000});await page.waitForTimeout(1000);await captureVisualEvidence(page,name)}}
  await page.getByRole('button',{name:'Return to your crawl'}).click();
  await page.reload({waitUntil:'domcontentloaded'});await expect(tv).toBeVisible();
  const h=(await readRunEndingSave(page)).state.hall;expect(h.x).toBe(8);expect(h.y).toBe(3);expect(h.wing??null).toBeNull();
