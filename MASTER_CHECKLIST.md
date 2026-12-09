@@ -824,3 +824,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Combined graphics and gameplay candidate — December 8, 2026
 - Combine graphics stack #99–#112 with progression/sanctuary stack #95–#98 on a dedicated integration branch. Three-way reconcile shared ancestor d640b4c; retain station-driven HD television artwork at the relocated central TV, open arches, refuge geometry and all 246 checklist IDs. Graphics #109 and #110 exact-head mobile/Node workflows passed (sanctuary after rerun). Separate gameplay branch CI had failures; no claim of resolution until combined checks pass. Full mobile, save upgrades, actual device and hosted co-op acceptance pending. No deployment.
+
+
+### Combined candidate stabilization — December 8, 2026
+- PR #113 initial merge `cb1e1768` regression run 48252826387: 164/166 passed on Node 22; Node 24 matrix job cancelled by fail-fast. Two isolated test VM fixtures omitted the newly shared `basicRefuge` predicate; runtime helper exists. Corrections `9298a2f` and `415c78b` evaluate the actual production predicate, not a stub, and assert basic refuges neither stage residents nor grant wardrobe access. Existing full-refuge and legacy tests retained. Both offline/save upgrade jobs in mobile workflow 48252826409 passed on the original merge; browser smoke results and corrected-head CI pending. No requirement promoted and no deployment.
