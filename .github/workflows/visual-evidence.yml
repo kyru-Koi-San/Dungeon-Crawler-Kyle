@@ -1,0 +1,46 @@
+name: Gameplay visual evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/visual-evidence.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            project: iPhone WebKit
+          - engine: chromium
+            project: Android Chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts @playwright/test
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Capture actual game scenes during existing acceptance scenarios
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/dck-visual-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          mkdir -p "$RUNNER_TEMP/dck-visual"
+          git rev-parse HEAD > "$RUNNER_TEMP/dck-visual/commit.txt"
+          DCK_VISUAL_DIR="$RUNNER_TEMP/dck-visual" npx playwright test browser/smoke.spec.js --project="${{ matrix.project }}" --workers=1 --reporter=line --grep 'surface to guild induction and backpack|central sanctuary television is usable|basic refuge provides only food and washing'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gameplay-visual-evidence-${{ matrix.engine }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/dck-visual/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 14

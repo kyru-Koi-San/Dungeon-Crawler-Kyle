@@ -1,4 +1,25 @@
 const {test,expect}=require('@playwright/test');
+const fs=require('node:fs'),path=require('node:path');
+async function captureVisualEvidence(page,name){
+ const dir=process.env.DCK_VISUAL_DIR;if(!dir)return;
+ fs.mkdirSync(dir,{recursive:true});
+ // Capture the actual rendered room rather than a just-mounted blank canvas.
+ if(/^(02|03|04|05|06|12)-/.test(name)){
+  await expect.poll(()=>page.locator('#game').evaluate(c=>{
+   const g=c.getContext('2d'),w=c.width,h=c.height;
+   if(!g||!w||!h)return 0;
+   const data=g.getImageData(0,0,w,h).data,colors=new Set();
+   let bright=0;
+   for(let y=8;y<h;y+=12)for(let x=8;x<w;x+=12){
+    const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+    if(data[i+3]&&Math.max(r,g,b)>60){bright++;colors.add((r>>4)*256+(g>>4)*16+(b>>4))}
+   }
+   return bright>=40?colors.size:0;
+  }),{timeout:10000,message:'Gameplay canvas should contain a rendered environment before '+name}).toBeGreaterThan(8);
+ }
+ await page.screenshot({path:path.join(dir,name+'.png'),animations:'disabled',fullPage:true});
+}
+
 
 async function openUnderfloorIntroduction(page) {
  await page.emulateMedia({reducedMotion: 'reduce'});
@@ -349,7 +370,10 @@ test('surface to guild induction and backpack',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await expect(page.locator('#surfaceFilm')).toBeVisible();
+ if(process.env.DCK_VISUAL_DIR){await page.waitForTimeout(1400);await captureVisualEvidence(page,'01a-seattle-prologue');await page.locator('#filmNext').click();await page.locator('#skipSurvey').click();await expect(page.locator('#surfaceFilm')).toBeVisible();await page.waitForTimeout(2500);await captureVisualEvidence(page,'01b-seattle-collapse')}
  await page.locator('#filmSkip').click();
+ await captureVisualEvidence(page,'02-seattle-street');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
  const assertNoForcedAccessories=async()=>{const p=await saved();for(const id of ['odd-toe-ring','odd-button']){expect([...p.inventory,...(p.storage||[]),...(p.tradeInventory||[])].some(i=>i.id===id&&i.qty>0)).toBe(false);expect(Object.values(p.equipment||{})).not.toContain(id)}};
  await assertNoForcedAccessories();
@@ -360,6 +384,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await expect.poll(async()=> (await saved()).chapter).toBe('descent');
  const stairStart = await saved();
  expect(stairStart).toMatchObject({x: 5, y: 2});
+ await captureVisualEvidence(page,'03-descent-entry');
  // The sidewall blocks further travel. Returning to the center opens all three flights.
  await page.keyboard.down('ArrowLeft');
  try {
@@ -383,6 +408,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await expect.poll(async () => (await saved()).y).toBeLessThan(15);
  await page.waitForTimeout(400);
  const midway = await saved();
+ await captureVisualEvidence(page,'04-descent-stairs');
  expect(midway.y).toBeGreaterThan(stairStart.y);
  await page.reload();
  await expect.poll(async () => (await saved()).chapter).toBe('descent');
@@ -408,6 +434,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
  await assertNoForcedAccessories();
  for(let i=0;i<10&&await page.locator('#awardScreen').isVisible();i++)await page.locator('#awardSkip').click();
+ await captureVisualEvidence(page,'05-guild-induction');
  await page.locator('#packBtn').click();
  await expect(page.locator('[data-bag-section="general"]')).toBeVisible();
  await page.locator('[data-bag-section="boxes"]').click();
@@ -2043,7 +2070,10 @@ test('central sanctuary television is usable without entering a separate lounge'
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:250,rowanIntroduced:true,identityLocked:true,recapAlertFloor:1,hall:{index:0,x:8,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
  const tv=page.getByRole('button',{name:'Interact: Watch TV'});
  await expect(tv).toBeVisible();await expect(page.locator('#goals')).toContainText('central broadcast TV');
- await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();await page.getByRole('button',{name:'Return to your crawl'}).click();
+ await captureVisualEvidence(page,'06-central-broadcast-tv');
+ await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
+ if(process.env.DCK_VISUAL_DIR){for(const [title,name] of [['BOSS ENCOUNTER','07-recap-boss'],['SIGNAL LOST','08-recap-lost-signal'],['LAST SECOND ESCAPE','09-recap-escape'],['HIDDEN CHAMBER','10-recap-discovery'],['AUDIENCE FAVORITE','11-recap-achievement']]){await expect(page.locator('#recapMontageCaption')).toContainText(title,{timeout:10000});await page.waitForTimeout(1000);await captureVisualEvidence(page,name)}}
+ await page.getByRole('button',{name:'Return to your crawl'}).click();
  await page.reload({waitUntil:'domcontentloaded'});await expect(tv).toBeVisible();
  const h=(await readRunEndingSave(page)).state.hall;expect(h.x).toBe(8);expect(h.y).toBe(3);expect(h.wing??null).toBeNull();
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
@@ -2054,6 +2084,7 @@ test('basic refuge provides only food and washing and keeps services used after 
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
  const read=async()=> (await readRunEndingSave(page)).state;
  await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+ await captureVisualEvidence(page,'12-basic-refuge');
  await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
  await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
  await expect(page.locator('#kitchenFree')).toHaveCount(0);
