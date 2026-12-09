@@ -360,7 +360,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.5 (browser offline reload; physical iPhone remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [x] 25.03 🟢 Tested and verified — Latest syntax, automated regression and WebSocket tests
-- [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
+- [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression Visual capture run 48256134105 passed both browser jobs, but iPhone contact sheet showed dark descent entry and blank central TV/basic-refuge captures. Separate render-readiness candidate reduces entry fade opacity to 0.38, repaints after canvas dimension resets, and tests both mechanisms. Blank frames not yet proven to be a persistent runtime defect; independent readiness capture and new candidate CI pending. Preserve passing release head until verified.
 - [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
 - [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
 - [x] 25.07 🟢 Tested and verified — Latest Pages deployment and asset validation
@@ -828,3 +828,7 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Combined candidate stabilization — December 8, 2026
 - PR #113 initial merge `cb1e1768` regression run 48252826387: 164/166 passed on Node 22; Node 24 matrix job cancelled by fail-fast. Two isolated test VM fixtures omitted the newly shared `basicRefuge` predicate; runtime helper exists. Corrections `9298a2f` and `415c78b` evaluate the actual production predicate, not a stub, and assert basic refuges neither stage residents nor grant wardrobe access. Existing full-refuge and legacy tests retained. Both offline/save upgrade jobs in mobile workflow 48252826409 passed on the original merge; browser smoke results and corrected-head CI pending. No requirement promoted and no deployment.
+
+
+### Release candidate visual readiness integration — December 9, 2026
+- Exact heads #113 e9e49bc, #114 ad19202, #115 6119355, #116 a108ab4 and #117 53a5f3e each passed Node and mobile workflows. Preview package run 48254744613 passed both dedicated origin-isolation browser jobs and packaging. Visual readiness run 48256890923 passed both engines; reviewed iPhone artifact 16261547509: descent entry, central TV and basic refuge are visibly rendered after readiness polling on the original runtime. Earlier blank captures were not reproduced; no persistent rendering defect established. Integrate #117's independently passing readable entry fade and resize repaint with #114–115 packaging/capture tooling on an isolated release branch. Keep #116's expanded recap for the next update, avoid new feature additions. Combined exact-head CI, updated artifact and actual hardware/hosted acceptance still required. No production deployment or checklist promotion.
