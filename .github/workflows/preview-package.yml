@@ -4,8 +4,18 @@ on:
     paths:
       - 'scripts/package-preview.cjs'
       - '.github/workflows/preview-package.yml'
-      - 'browser/preview-package.spec.js'
+      - 'browser/**'
       - 'test/preview-package.test.js'
+      - 'test/release.test.js'
+      - '*.js'
+      - '*.css'
+      - '*.html'
+      - '*.png'
+      - '*.svg'
+      - '*.webmanifest'
+      - 'assets/**'
+      - 'package*.json'
+      - 'playwright.config.*'
   workflow_dispatch:
 permissions:
   contents: read
