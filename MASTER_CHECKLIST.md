@@ -110,7 +110,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 06. Enemy design and artificial intelligence
 
 - [ ] 06.01 🟡 In development — Floor-specific mob sprites and species Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending.
-- [ ] 06.02 🟡 In development — Enemy attack animations Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending.
+- [ ] 06.02 🟡 In development — Enemy attack animations Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending. Additional candidate: dedicated mire-leprechaun raised-staff casting poses and restrained crystal glow, connected to field and duel presentation; hostile flood grubs now use existing mandible-strike art in field attacks. Passive grubs and reduced-motion field rendering retain normal poses. No combat rules changed; visual/device acceptance outstanding.
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
@@ -799,3 +799,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Creature art — early-floor dingo — December 8, 2026
 - Replace legacy four-pose dingo fallback in ordinary field/duel/corpse paths with original dedicated 80×64 canine art and twelve walking poses, asymmetric fur shading, separate bite jaw and foreleg reach. Retain movement, HP, encounter rules, and existing dimensions. Added focused pose/cache regressions; mobile visual and CI acceptance pending. No verified promotion or deployment.
+
+### Early creature attack presentation — December 8, 2026
+- Add bounded leprechaun casting pose variants (raised staff, brighter gem, small pixel motes) and route existing hostile grub strike art into field attacks. Preserve passive grub visuals, reduced-motion field behavior, current combat effects and stats. Focused renderer regression added, full CI and physical visual acceptance pending. All 246 IDs retained; no deployment or verified promotion.
