@@ -111,7 +111,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 06.01 🟡 In development — Floor-specific mob sprites and species Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending.
 - [ ] 06.02 🟡 In development — Enemy attack animations Graphics-first candidate: dedicated 80×64 dingo sprite with three stable fur/ear variants, twelve articulated diagonal walking poses and a distinct bite posture, shared across field and duel render paths; bounded art cache. Automated and physical visual acceptance pending. Additional candidate: dedicated mire-leprechaun raised-staff casting poses and restrained crystal glow, connected to field and duel presentation; hostile flood grubs now use existing mandible-strike art in field attacks. Passive grubs and reduced-motion field rendering retain normal poses. No combat rules changed; visual/device acceptance outstanding.
-- [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
+- [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences Graphics-first candidate: separate rat, dingo, goblin, mire leprechaun and grub defeat silhouettes, bounded dust/mote traces, recognizable settled bodies, immediate reduced-motion/reload settle. Existing loot and encounter rules untouched; full CI and physical visual acceptance pending.
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
 - [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
 - [x] 06.06 🟢 Tested and verified — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
@@ -802,3 +802,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Early creature attack presentation — December 8, 2026
 - Add bounded leprechaun casting pose variants (raised staff, brighter gem, small pixel motes) and route existing hostile grub strike art into field attacks. Preserve passive grub visuals, reduced-motion field behavior, current combat effects and stats. Focused renderer regression added, full CI and physical visual acceptance pending. All 246 IDs retained; no deployment or verified promotion.
+
+### Species-specific defeat presentation — December 8, 2026
+- Five early mob species get distinct subsecond collapse/settle animation profiles and restrained visual traces; retain existing settled sprite identity and no timing dependency for loot. Other creature families and guardians retain prior styles. Reduced motion and loaded bodies settle immediately. Focused regression coverage added; no verified promotion or deployment. Parent graphics candidates #99–#102 passed Node and mobile CI at their exact heads; physical visual review remains open.
