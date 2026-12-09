@@ -6241,7 +6241,59 @@ function earlyCreatureArt(kind,frame){
  }
  return retainArt(customEnemyArt,key,c,96);
 }
+// Original cage guardian: independent pose parameters and layered salvage armor.
+function pipGuardianPose(frame=0,attackPose=0){
+ const phase=((Math.floor(Number.isFinite(frame)?frame:0)%4)+4)%4;
+ const pose=Math.max(0,Math.min(3,Math.floor(Number.isFinite(attackPose)?attackPose:0)));
+ return {phase,pose,step:[0,2,0,-2][phase],bob:[0,-1,1,1][phase],
+  lean:[0,2,-3,1][pose],armX:[0,4,-6,-2][pose],armY:[0,-8,3,1][pose],angle:[-.12,-.62,.78,.25][pose]};
+}
+function pipGuardianArt(frame=0,attackPose=0){
+ const p=pipGuardianPose(frame,attackPose),key='pip-guardian-v5/'+p.phase+'/'+p.pose;
+ const old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=112;const g=c.getContext('2d');
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ const P=(points,col)=>{g.fillStyle=col;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const d='#191b22',iron='#55585b',edge='#b2ada0',shade='#353c41',brass='#b79a60',skin='#82905e',lit='#b2b67d';
+ for(const [x,step] of [[37,p.step],[64,-p.step]]){
+  P([[x-3,75],[x+13,75],[x+14,86+step],[x+12,97+step],[x+18,101+step],[x-6,101+step],[x-6,95+step],[x-2,85+step]],d);
+  P([[x,78],[x+10,78],[x+10,86+step],[x+8,95+step],[x,95+step]],iron);
+  R(x+1,82+step,8,2,edge);R(x+2,87+step,6,2,shade);R(x-3,97+step,16,2,brass);
+ }
+ g.save();g.translate(p.lean,p.bob);
+ // Ragged coat under overlapping steel plates.
+ P([[32,37],[72,37],[85,53],[80,72],[69,83],[61,80],[51,86],[41,79],[30,83],[25,64],[25,49]],d);
+ P([[34,40],[70,40],[79,54],[74,70],[66,79],[59,75],[51,82],[42,75],[33,79],[29,63]],'#6a5646');
+ P([[37,41],[67,41],[74,55],[67,69],[45,69],[33,55]],shade);
+ for(let i=0;i<4;i++){const x=37+i*2,y=44+i*6,w=31-i*4;P([[x,y],[x+w,y],[x+w-2,y+6],[x+2,y+6]],iron);R(x+2,y+1,w-4,1,edge);R(x+2,y+5,w-4,1,d);}
+ R(47,49,4,20,brass);R(48,50,1,18,'#ddc18a');R(34,69,40,5,d);R(49,68,10,7,brass);R(52,70,4,3,d);
+ for(const x of [32,69]){P([[x-6,40],[x+7,37],[x+12,47],[x+6,55],[x-5,52]],d);P([[x-4,41],[x+6,40],[x+9,47],[x+5,51],[x-3,49]],iron);R(x-2,42,8,2,edge);R(x+3,48,2,2,brass)}
+ P([[28,46],[19+p.armX,52+p.armY],[16+p.armX,65+p.armY],[23+p.armX,73+p.armY],[30+p.armX,66+p.armY],[35,55]],d);
+ P([[27,49],[21+p.armX,54+p.armY],[19+p.armX,64+p.armY],[24+p.armX,68+p.armY],[27+p.armX,63+p.armY],[32,55]],skin);
+ R(18+p.armX,62+p.armY,11,7,iron);R(20+p.armX,63+p.armY,7,2,edge);
+ P([[77,48],[89,52],[92,64],[86,74],[79,70],[78,62],[72,55]],d);P([[77,51],[86,55],[89,64],[85,70],[81,67],[81,61],[75,55]],skin);
+ R(80,64,9,7,iron);R(81,65,6,2,edge);
+ // Asymmetrical ears, crooked cage-bar crown and scarred cheek.
+ P([[32,19],[19,13],[23,27],[34,34],[41,42],[62,42],[72,34],[85,25],[91,12],[74,18],[68,9],[43,9]],d);
+ P([[34,21],[23,17],[26,25],[36,30],[43,38],[61,38],[69,31],[82,24],[86,17],[73,22],[66,12],[44,12]],skin);
+ P([[37,20],[44,15],[62,15],[70,20],[61,19],[53,22],[44,19]],lit);
+ P([[35,27],[42,28],[45,36],[39,33]],'#586444');P([[71,26],[65,29],[63,36],[69,33]],'#586444');
+ R(39,22,11,4,d);R(59,22,10,4,d);R(43,23,3,1,'#ffc36d');R(63,23,3,1,'#ffc36d');
+ P([[54,23],[51,30],[58,32],[60,29]],lit);R(44,34,19,2,d);R(46,33,2,4,'#ded0a7');R(59,33,2,4,'#ded0a7');
+ R(38,17,2,4,'#685143');R(39,19,1,6,'#685143');R(69,29,3,2,brass);
+ P([[32,17],[31,5],[41,10],[44,3],[53,9],[61,2],[68,10],[77,6],[75,17]],d);
+ P([[35,15],[34,9],[42,13],[45,7],[53,12],[61,6],[67,13],[74,10],[72,15]],brass);
+ R(39,14,29,2,'#e0c187');R(52,11,4,4,'#695641');
+ // Club pivot follows the moving wrist.
+ g.save();g.translate(23+p.armX,64+p.armY);g.rotate(p.angle);
+ R(-3,-25,7,40,d);R(-1,-24,3,37,'#7b6045');
+ P([[-10,-29],[8,-30],[11,-23],[8,-15],[-10,-15],[-12,-23]],d);
+ P([[-8,-27],[6,-27],[8,-23],[6,-18],[-8,-18],[-9,-23]],iron);R(-7,-26,13,2,edge);R(-5,-21,9,2,brass);g.restore();
+ for(let i=0;i<3;i++){const x=83+i*3,y=73+i*4;R(x,y,4,5,d);R(x+1,y+1,2,3,edge)}
+ g.restore();return retainArt(customEnemyArt,key,c,96);
+}
 function guardianSprite(floor,frame=0,attackPose=0){
+ if(floor===3)return pipGuardianArt(frame,attackPose);
  if(![3,6,9,12,15,18].includes(floor))return null;
  const phase=((frame%4)+4)%4,pose=Math.max(0,Math.min(3,Math.floor(attackPose)||0)),key='guardian-v4/'+floor+'/'+phase+'/'+pose,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),d='#171923',step=[0,2,0,-2][phase],reach=[0,-5,9,3][pose],lift=[0,6,-8,2][pose];

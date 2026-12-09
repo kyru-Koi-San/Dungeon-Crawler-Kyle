@@ -128,7 +128,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [x] 07.01 🟢 Tested and verified — Six guardians on floors 3, 6, 9, 12, 15, 18
 - [ ] 07.02 🔵 Implemented — verification outstanding — Multiple boss types, hidden bosses and dedicated chambers
-- [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
+- [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue Graphics-first candidate: Pip, Keeper of the Cage, dedicated original 112×112 guardian artwork with salvaged cage armor, broken crown, articulated limbs and four attack poses; other guardian renderers retained. Full CI and physical visual acceptance pending.
 - [x] 07.04 🟢 Tested and verified — Flashing red Get Ready To Battle warning
 - [x] 07.05 🟢 Tested and verified — Boss bar only in fight room
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
@@ -805,3 +805,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Species-specific defeat presentation — December 8, 2026
 - Five early mob species get distinct subsecond collapse/settle animation profiles and restrained visual traces; retain existing settled sprite identity and no timing dependency for loot. Other creature families and guardians retain prior styles. Reduced motion and loaded bodies settle immediately. Focused regression coverage added; no verified promotion or deployment. Parent graphics candidates #99–#102 passed Node and mobile CI at their exact heads; physical visual review remains open.
+
+### Floor 3 guardian art — December 8, 2026
+- Dedicated Pip sprite with 16 distinct cached gait/attack combinations, original layered iron armor and goblin anatomy. Uses existing guardian field and duel routing; no HP, difficulty, reward, hit timing or collision changes. Prior #103 Node and mobile CI passed; new candidate CI and actual iPhone visual acceptance pending. All 246 IDs preserved, no verified promotion or deployment.
