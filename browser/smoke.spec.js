@@ -3,6 +3,20 @@ const fs=require('node:fs'),path=require('node:path');
 async function captureVisualEvidence(page,name){
  const dir=process.env.DCK_VISUAL_DIR;if(!dir)return;
  fs.mkdirSync(dir,{recursive:true});
+ // Capture the actual rendered room rather than a just-mounted blank canvas.
+ if(/^(02|03|04|05|06|12)-/.test(name)){
+  await expect.poll(()=>page.locator('#game').evaluate(c=>{
+   const g=c.getContext('2d'),w=c.width,h=c.height;
+   if(!g||!w||!h)return 0;
+   const data=g.getImageData(0,0,w,h).data,colors=new Set();
+   let bright=0;
+   for(let y=8;y<h;y+=12)for(let x=8;x<w;x+=12){
+    const i=(y*w+x)*4,r=data[i],g=data[i+1],b=data[i+2];
+    if(data[i+3]&&Math.max(r,g,b)>60){bright++;colors.add((r>>4)*256+(g>>4)*16+(b>>4))}
+   }
+   return bright>=40?colors.size:0;
+  }),{timeout:10000,message:'Gameplay canvas should contain a rendered environment before '+name}).toBeGreaterThan(8);
+ }
  await page.screenshot({path:path.join(dir,name+'.png'),animations:'disabled',fullPage:true});
 }
 
