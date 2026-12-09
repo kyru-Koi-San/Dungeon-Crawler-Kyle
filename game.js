@@ -1573,20 +1573,53 @@ function stairMotion(fromY,toY,progress){
  const tread=p*4,phase=tread-Math.floor(tread);
  return {active:true,lift:Math.sin(phase*Math.PI)*1.8,frame:Math.round(p*64)%16};
 }
-function entranceTile(x,y,t){
- const px=x*TILE,py=y*TILE,fill=(a,b,w,h,col)=>{ctx.fillStyle=col;ctx.fillRect(px+a,py+b,w,h)};
- fill(0,0,32,32,t===2?'#080c12':'#20252b');
- if(t===2){fill(0,15,32,1,'#151b23');fill((y%2)*16,0,1,15,'#171d25');return}
- fill(0,31,32,1,'#11171e');fill(31,0,1,32,'#171d23');
- // Three stair flights separated by flat landings; continuous walkable geometry.
- const stairs=entranceFlight(y)>0;
- if(stairs&&t===1){
-  for(let k=0;k<4;k++){const top=k*8;fill(0,top,32,5,'#45464a');fill(0,top,32,1,'#73716a');fill(0,top+5,32,3,'#171a20');fill((x*13+y*7+k*5)%27,top+2,4,1,'#35383d')}
-  if(x===3||x===7){const rail=x===3?3:26;fill(rail,0,3,32,'#302b25');fill(rail,0,1,32,'#a08a64');}
- }else if(t===1){fill(0,0,32,2,'#696259');fill(0,29,32,2,'#36312b');if(x===5&&[2,13,25,37].includes(y)){fill(3,9,26,14,'#2d3336');fill(4,10,24,12,'#575047');const n=[2,13,25,37].indexOf(y)+1;for(let i=0;i<n;i++)fill(9+i*4,14,2,4,'#dfb773');}}
-
- if((x===3||x===7)&&y%6===3){fill(9,5,14,19,'#3d352c');fill(11,7,10,13,'#584737');fill(14,9,4,7,'#d9ad65')}
- if(t===3){fill(0,0,32,32,'#392e2d');fill(2,1,28,29,'#786348');fill(5,4,22,23,'#211f24');fill(15,4,2,23,'#aa8e57');fill(10,15,3,3,'#e6c47d')}
+// Progressively cooler, darker masonry as the crawler descends. Visual only.
+function entranceMaterial(y){
+ const flight=entranceFlight(y),depth=y<15?0:y<27?1:2;
+ const palettes=[
+ {wall:'#262d34',mortar:'#131a21',floor:'#45464a',edge:'#858078',riser:'#24262b',rail:'#b49a70',light:'#ecc58a'},
+ {wall:'#202830',mortar:'#10171e',floor:'#393f46',edge:'#6d7475',riser:'#1b222b',rail:'#94866b',light:'#d3ab78'},
+ {wall:'#19212b',mortar:'#0d141d',floor:'#303740',edge:'#59656d',riser:'#141c25',rail:'#7b766b',light:'#b8a18c'}];
+ return {...palettes[depth],flight,depth};
+}
+function paintEntranceTile(g,x,y,t){
+ const px=x*32,py=y*32,m=entranceMaterial(y);
+ const R=(a,b,w,h,c)=>{g.fillStyle=c;g.fillRect(px+a,py+b,w,h)};
+ R(0,0,32,32,t===2?m.wall:'#20252b');
+ if(t===2){
+  for(let row=0;row<2;row++){R(0,row*16+15,32,1,m.mortar);R((y+row)%2*16,row*16,1,15,m.mortar);R(1,row*16+1,30,1,'#a2a59a12')}
+  if(x===2||x===8){const inner=x===2?26:0;R(inner,0,6,32,'#111820');R(inner+(x===2?0:5),0,1,32,m.edge)}
+  return;
+ }
+ R(0,31,32,1,'#11171e');R(31,0,1,32,'#171d23');
+ if(m.flight&&t===1){
+  for(let k=0;k<4;k++){const top=k*8;R(0,top,32,5,m.floor);R(0,top,32,1,m.edge);R(0,top+5,32,3,m.riser);R(0,top+6,32,1,'#090e1555');R((x*13+y*7+k*5)%27,top+2,4,1,'#1b242d44')}
+  if(x===3||x===7){const rail=x===3?3:26;R(rail-1,0,5,32,'#11151b88');R(rail,0,3,32,'#302b25');R(rail,0,1,32,m.rail);if(y%2===0){R(rail-1,5,5,4,'#55534b');R(rail,5,3,1,m.rail)}}
+ }else if(t===1){
+  R(0,0,32,2,m.edge);R(0,29,32,2,m.riser);
+  R(3,8,26,1,'#a2a59a20');R(3,23,26,1,'#11182066');
+  if(x===5&&[2,13,25,37].includes(y)){R(3,9,26,14,'#2d3336');R(4,10,24,12,'#575047');const n=[2,13,25,37].indexOf(y)+1;for(let i=0;i<n;i++)R(9+i*4,14,2,4,m.light)}
+ }
+ if((x===3||x===7)&&y%6===3){R(9,5,14,19,'#23242a');R(11,7,10,13,'#584737');R(14,9,4,7,m.light);R(13,8,6,1,'#b0a28b')}
+ if(t===3){R(0,0,32,32,'#392e2d');R(2,1,28,29,'#786348');R(5,4,22,23,'#211f24');R(15,4,2,23,'#aa8e57');R(10,15,3,3,'#e6c47d');R(3,1,26,2,'#c1a479');R(3,28,26,3,'#a18c70')}
+}
+function entranceTile(x,y,t){paintEntranceTile(ctx,x,y,t)}
+function entranceLightPlan(y,now,reduced=false){
+ const m=entranceMaterial(y),clock=Number.isFinite(now)?now:0;
+ return {radius:56-m.depth*6,alpha:(.21-m.depth*.025)*(reduced?1:.94+.06*Math.sin(clock/900+y)),depth:m.depth};
+}
+function paintEntranceLighting(g,visible,now,reduced=false){
+ g.save();
+ try{
+  for(let y=3;y<39;y+=6)for(const x of [3,7]){
+   if(!visible(x,y))continue;
+   const a=entranceLightPlan(y,now,reduced),px=x*32+16,py=y*32+14;
+   const glow=g.createRadialGradient(px,py,1,px,py,a.radius);
+   glow.addColorStop(0,'rgba(232,178,105,'+a.alpha+')');glow.addColorStop(1,'rgba(232,178,105,0)');
+   g.fillStyle=glow;g.fillRect(px-a.radius,py-a.radius,a.radius*2,a.radius*2);
+  }
+  if(visible(5,39)){const x=176,y=39*32+16,glow=g.createRadialGradient(x,y,1,x,y,68);glow.addColorStop(0,'rgba(193,161,112,.25)');glow.addColorStop(1,'rgba(193,161,112,0)');g.fillStyle=glow;g.fillRect(x-68,y-68,136,136)}
+ }finally{g.restore()}
 }
 let surfaceQuakeUntil=0,surfaceQuakeStarted=0;
 function surfaceAftershock(){
@@ -7662,6 +7695,7 @@ drawRelay();
 drawAmbient(camX,camY,zoom,now,zoomY);
 drawEnvironmentWeather(camX,camY,zoom,now,zoomY);
 const viewLeft=Math.floor(camX/TILE)-2,viewTop=Math.floor(camY/TILE)-2,viewRight=Math.ceil((camX+canvas.width/zoom)/TILE)+2,viewBottom=Math.ceil((camY+canvas.height/zoomY)/TILE)+2;const visible=(x,y)=>x>=viewLeft&&x<=viewRight&&y>=viewTop&&y<=viewBottom&&fieldSight(x,y);
+if(state.chapter==='descent')paintEntranceLighting(ctx,visible,now,ambientMotion.matches);
 const depthQueue=[],enqueue=(y,paint)=>depthQueue.push({y,order:depthQueue.length,paint});
 if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]){
  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
