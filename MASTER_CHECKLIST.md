@@ -360,7 +360,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 25.01 🟢 Tested and verified — Mobile cache version 0.48.5 (browser offline reload; physical iPhone remains under 25.05)
 - [ ] 25.02 🟡 In development — Frame-rate and dense-floor optimization
 - [x] 25.03 🟢 Tested and verified — Latest syntax, automated regression and WebSocket tests
-- [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression
+- [ ] 25.04 🟠 Testing required — Mobile WebKit/Chromium visual regression Visual capture run 48256134105 passed both browser jobs, but iPhone contact sheet showed dark descent entry and blank central TV/basic-refuge captures. Separate render-readiness candidate reduces entry fade opacity to 0.38, repaints after canvas dimension resets, and tests both mechanisms. Blank frames not yet proven to be a persistent runtime defect; independent readiness capture and new candidate CI pending. Preserve passing release head until verified.
 - [ ] 25.05 🟠 Testing required — Physical iPhone Safari/Home Screen/offline testing
 - [ ] 25.06 🟠 Testing required — Full campaign and co-op acceptance
 - [x] 25.07 🟢 Tested and verified — Latest Pages deployment and asset validation
