@@ -281,7 +281,7 @@ test('guest physical strikes respect the target defensive stance',()=>{
 
 test('rat, llama and goblin have separate reusable attack sprite canvases',()=>{
  const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
- const start=source.indexOf('function realisticLlamaArt('),end=source.indexOf('function realisticMireArt(',start);
+ const start=source.indexOf('const llamaLooks='),end=source.indexOf('function realisticMireArt(',start);
  assert.ok(start>=0&&end>start);
  const cache=new Map(),state={floor:1};
  let draws=0;
