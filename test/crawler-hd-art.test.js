@@ -106,3 +106,18 @@ test('human facial silhouettes distinguish profile, front and rear without chang
  }
  assert.ok(api.walkArt.size<=160);
 });
+
+test('equipped charms retain directional chain visibility and distinct pendant colors',()=>{
+ const colors={glass:'#78e5f2',iron:'#a6a8b7',mercylight:'#a6e8b6',bell:'#e0aa41'};
+ for(const [charm,color] of Object.entries(colors))for(const frame of [0,4,12])for(const mode of ['walk','run','jump']){
+  const back=api.baseCrawlerPose('up',frame,character,{charm},mode);
+  assert.ok(back.ops.some(o=>o[0]==='rect'&&o[1]===10&&o[2]===10.75&&o[5]==='#ad945f'));
+  assert.ok(!back.ops.some(o=>o[0]==='fill'&&o[1]===color));
+  for(const dir of ['down','side']){
+   const art=api.baseCrawlerPose(dir,frame,character,{charm},mode);
+   assert.ok(art.ops.some(o=>o[0]==='fill'&&o[1]===color));
+   assert.equal(art.ops.some(o=>o[0]==='scale'&&o[1]===.85&&o[2]===1),dir==='side');
+  }
+ }
+ assert.ok(api.walkArt.size<=160);
+});
