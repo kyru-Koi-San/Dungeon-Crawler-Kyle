@@ -203,3 +203,20 @@ test('directional crawler shadows follow light direction and stay clipped to the
  assert.deepEqual(clips,[[32,32,32,32]]);
  assert.equal(ellipses[0][0],57);assert.equal(ellipses[1][0],50);
 });
+
+
+test('wall light fixture art animates deterministically and respects reduced motion',()=>{
+ const frame=animationHelper('wallFixtureFrame'),paint=animationHelper('paintWallFixture');
+ for(const kind of ['flame','crystal','lamp']){
+  const renders=[];
+  for(const reduced of [false,true])for(const time of [0,125,250,375]){
+   const pose=frame(kind,time,0,0,reduced),{g,ops}=animationCanvas();
+   paint(g,32,64,kind,'#c6b08a',pose);
+   assert.ok(ops.length>5);
+   assert.ok(ops.every(o=>o[0]!=='fillRect'||(o[1]>=32&&o[2]>=64&&o[1]+o[3]<=64&&o[2]+o[4]<=96)));
+   if(reduced)assert.equal(JSON.stringify(pose),JSON.stringify(frame(kind,0,0,0,true)));
+   else renders.push(JSON.stringify(pose));
+  }
+  assert.equal(new Set(renders).size,4);
+ }
+});
