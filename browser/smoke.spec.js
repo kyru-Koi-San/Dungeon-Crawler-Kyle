@@ -968,13 +968,24 @@ for (const landscape of [false,true]) {
   await page.locator('#packBtn').tap();
   await expect(arrow).toHaveAccessibleName('Back');
   await expect(arrow.locator('svg path')).toBeVisible();
-  const hitBox=await arrow.boundingBox();
-  expect(hitBox.width).toBeGreaterThanOrEqual(44);
-  expect(hitBox.height).toBeGreaterThanOrEqual(44);
+  async function assertBackStyle(control){
+   await expect(control).toHaveCSS('background-color','rgb(9, 12, 16)');
+   await expect(control).toHaveCSS('color','rgb(255, 225, 162)');
+   const hitBox=await control.boundingBox();
+   expect(hitBox.width).toBeGreaterThanOrEqual(44);
+   expect(hitBox.height).toBeGreaterThanOrEqual(44);
+   await page.keyboard.press('Tab');
+   await control.focus();
+   await expect(control).toHaveCSS('outline-style','solid');
+   await expect(control).toHaveCSS('outline-width','2px');
+  }
+  await assertBackStyle(arrow);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
-  await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
-  await inspect.getByRole('button',{name:'Back'}).tap();
+  const inspectBack=inspect.getByRole('button',{name:'Back',exact:true});
+  await expect(inspectBack.locator('svg path')).toBeVisible();
+  await assertBackStyle(inspectBack);
+  await inspectBack.tap();
   await expect(inspect).toBeHidden();
   await expect(page.locator('.bag-layout')).toBeVisible();
 

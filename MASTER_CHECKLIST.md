@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 74
-- 🟡 In development: 29
-- ⚪ Pending / not confirmed: 62
+- 🔵 Implemented — verification outstanding: 72
+- 🟡 In development: 28
+- ⚪ Pending / not confirmed: 61
 - 🟠 Testing required: 23
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 56
+- 🟢 Tested and verified: 60
 - Total tracked requirements: 246
 
 
@@ -111,7 +111,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
 - [x] 06.12 🟢 Tested and verified — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries. Automated verification: sprint alerts a nearby enemy, not distant or sealed enemies, and is suppressed in sanctuaries (December 10 follow-up).
-- [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
+- [x] 06.13 🟢 Tested and verified — Strong enemies pursue after retreat, with an initial safe movement window; weak enemies back off, walls and sanctuaries block pursuit, and pursuit expires upon losing the trail. Guardians retain the no-retreat rule. Node executes the actual retreat and enemy simulation.
 - [ ] 06.14 ⚪ Pending / not confirmed — Predator tracking by scent and blood trails: selected species follow injured crawlers or recent trail rather than omniscient pursuit; communicate threat, allow concealment/treatment/escape and respect sanctuary boundaries.
 
 ## 07. Boss encounters and guardians
@@ -262,10 +262,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 18. Crafting and resource gathering
 
-- [ ] 18.01 🔵 Implemented — verification outstanding — Crafting tables after Floor 2
-- [ ] 18.02 🟡 In development — Grub communities with supplies and crafting materials
+- [x] 18.01 🟢 Tested and verified — Crafting tables start after Floor 2. Site generation makes no workshops on Floor 1, places grub communities on Floor 2 and places workshops on reachable corridor tiles on Floors 3–18; repeated site generation does not reroll a floor.
+- [x] 18.02 🟢 Tested and verified — Four Floor 2 grub-community variants supply distinct materials, exchange food for components, and accept a medical donation. Hostile mobs block transactions; completed transactions cannot be repeated after reload.
 - [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling
-- [ ] 18.04 🟠 Testing required — Crafting costs and progression
+- [x] 18.04 🟢 Tested and verified — Crafting charges exact material costs, checks stock, and tracks Engineering, Alchemy and Blacksmithing independently. Solo mastery thresholds reduce common component costs, progress survives reload, and co-op retains its host-only crafting and undiscounted cost rules.
 
 ## 19. Vehicles and transportation
 
@@ -323,7 +323,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly. 0.49.2 back arrow deployed in #51; PR #52 clears status-origin input lock and stale loot callbacks; Node passed, previous browser 98/100 with two ambiguous selector failures, corrected head 493c146 awaiting exact-head mobile results. Corrected #52 passed push and PR Node/mobile; #56 combined 102/102 mobile and 99/99 Node 22, Node 24 successful; deployed 0.49.3. Physical acceptance outstanding.
 - [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
 - [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets. 0.49.7 development: mobile Interact now shows short contextual action text while preserving the full accessible label; shared field-action dispatch rejects modal, status, paused, dead, encounter and recovery states. Browser regression extends sealed/unsealed stair and native audio-dialog coverage. CI, physical touch and remaining target coverage pending.
-- [ ] 23.10 ⚪ Pending / not confirmed — Change the visible menu Back arrow control from a white background to black (or near-black matching game UI) with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
+- [ ] 23.10 🟠 Testing required — Near-black backgrounds, contrasting light vector arrows and a visible keyboard-focus outline on the outer and inventory-inspection Back buttons; both have at least a 44px touch target. Existing navigation callbacks are unchanged. Enhanced portrait/landscape mobile browser cases must pass before closing this row; physical acceptance for overall navigation stays under 23.07.
 - [ ] 23.11 ⚪ Pending / not confirmed — Add visible LB/RB-style shoulder buttons to the mobile controller layout and support corresponding physical gamepad bindings when available. Default proposal: LB universal minor heal (05.12), RB assignable additional shortcut, existing X Hot List retained. Show ready/cooldown and remaining time for heal, accessible labels and 44px targets; do not obscure the joystick, canvas, existing controls or safe areas. Support portrait/landscape and independent simultaneous touch inputs; disable invalid context actions and preserve encounter turn rules. Allow bumper assignments to be changed in Controls settings (23.12).
 - [ ] 23.12 ⚪ Pending / not confirmed — Add Controls settings for player-configurable action bindings across touch buttons (including LB/RB), keyboard and supported physical gamepads; retain default scheme, offer reset to defaults, preview current assignments, detect and resolve conflicts, preserve mandatory movement/interact/menu access. Persist preferences locally across refresh, save changes and new campaigns; update action labels and accessibility names to match assignments. Remapping must not bypass cooldowns, duplicate actions or permit input through modal overlays. Validate single/multitouch, held controls, keyboard, gamepad connection/disconnection, portrait/landscape and actual iPhone usability.
 - [ ] 23.13 ⚪ Pending / not confirmed — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op.
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10 fourth pass — retreat, workshops and mobile Back controls
+
+- Four new Node regressions verify 06.13, 18.01, 18.02 and 18.04. The proposed count rises from 56 to 60 of 246. Tests use production combat and crafting routines with controlled maps, storage, and co-op permissions; they are not a hosted or physical-device test.
+- 23.10 has a shared near-black Back style for the outer modal and nested inspection. Its browser tests now assert both computed colors, both hit areas, keyboard focus and existing back navigation in portrait and landscape. That row is awaiting the exact browser runs; 23.07 and 05.09 keep their physical acceptance gates.
 
 ### December 10 third pass — retired spell, motorbikes and achievement rewards
 

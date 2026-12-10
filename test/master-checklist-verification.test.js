@@ -12,6 +12,7 @@ function harness(random=Math.random){
  const math=Object.create(Math);math.random=random;
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const document={querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:()=>[],addEventListener(){},createElement:make};
+ const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
  crawlerPose=()=>({});render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;}
@@ -20,8 +21,10 @@ function harness(random=Math.random){
  tier:id=>state.inventory.find(i=>i.id===id)?.qty??0,
  hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
- renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn}};})()`,
- {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:{matchMedia:()=>({matches:false}),addEventListener(){}},performance:{now:()=>0}});
+ renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn},
+ populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
+ setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net}};})()`,
+ {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
  return {api,storage,node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
@@ -221,4 +224,103 @@ test('21.02 / 21.04 named achievement broadcasts describe real loot tiers and ca
   assert.match(api.achievementEntry(name),new RegExp(tier+' loot box'));
  }
  assert.equal(node('#awardScreen').open,false);
+});
+
+test('18.01 Floor 2 has communities, while Floor 3 onward places reachable workshop tiles',()=>{
+ const {api}=harness(()=>.5);
+ for(let floor=1;floor<=18;floor++){
+  api.fixture(floor);api.populateWorksites();
+  const st=api.state(),sites=st.worksites;
+  assert.equal(sites.length,floor===1?0:floor===2?8:6,'floor '+floor);
+  for(const site of sites){
+   assert.equal(site.kind,floor===2?'grub':'craft');
+   assert.equal(api.tiles()[site.y][site.x],1);
+   assert.ok(Math.hypot(site.x-st.x,site.y-st.y)>8);
+  }
+  assert.equal(new Set(sites.map(v=>v.x+','+v.y)).size,sites.length);
+  api.populateWorksites();assert.equal(st.worksites,sites,'workshops must not re-roll on the same floor');
+ }
+});
+
+test('18.04 workshop costs, independent mastery and material checks survive reload',()=>{
+ const {api}=harness(()=>.5);api.fixture(4);
+ const st=api.state(),site={x:9,y:8,kind:'craft'};
+ st.worksiteFloor=4;st.worksites=[site];
+ st.inventory=Object.entries({scrap:60,wire:40,fuel:30,rubber:20,food:15,tonic:10}).map(([id,qty])=>({id,name:id,qty}));
+ const recipe=id=>api.craftRecipes.find(r=>r.id===id);
+ const cost=(id)=>({...api.actualCraftCost(recipe(id))});
+ const amounts=()=>Object.fromEntries(api.state().inventory.map(i=>[i.id,i.qty]));
+ assert.deepEqual(cost('bike'),{scrap:5,rubber:3,wire:2,fuel:2});
+ for(let i=0;i<5;i++)assert.equal(api.craftAt(site,'torch'),true);
+ assert.equal(api.craftingLevel(st.craftingXP.Engineering),2);
+ assert.equal(st.craftingXP.Alchemy,undefined);
+ const before=amounts();assert.equal(api.craftAt(site,'rail-hammer-2'),true);
+ assert.equal(api.tier('scrap'),before.scrap-7);assert.equal(st.craftingXP.Blacksmithing,5);
+ assert.equal(api.craftAt(site,'tonic'),true);
+ assert.equal(st.craftingXP.Alchemy,2);assert.equal(st.craftingXP.Engineering,10);
+ st.craftingXP.Engineering=25;assert.deepEqual(cost('bike'),{scrap:4,rubber:3,wire:2,fuel:2});
+ st.craftingXP.Engineering=90;assert.deepEqual(cost('bike'),{scrap:4,rubber:2,wire:2,fuel:2});
+ api.writeCampaign();api.fixture(4);assert.equal(api.load(),true);
+ const restoredSite=api.state().worksites[0];
+ assert.deepEqual({...api.state().craftingXP},{Engineering:90,Blacksmithing:5,Alchemy:2});
+ api.installParty({inRoom:true,isHost:false});const guestStock=amounts();
+ assert.equal(api.craftAt(restoredSite,'bike'),false);assert.deepEqual(amounts(),guestStock);
+ api.installParty({inRoom:true,isHost:true});
+ assert.deepEqual(cost('bike'),{scrap:5,rubber:3,wire:2,fuel:2});
+ api.installParty(null);
+ api.state().inventory.find(i=>i.id==='fuel').qty=1;
+ const shortStock=amounts();assert.equal(api.craftAt(restoredSite,'bike'),false);
+ assert.deepEqual(amounts(),shortStock);assert.equal(api.state().bike,undefined);
+});
+
+test('06.13 fleeing strong enemies gives a movement window, respects walls and sanctuary protection, and pursuit expires',async()=>{
+ const {api}=harness(()=>.5);api.fixture(2);
+ const st=api.state();
+ const make=(atk,boss=false)=>({x:9,y:8,hp:100,max:100,alive:true,atk,cool:1,boss,type:'enemy',name:'Sentry',sprite:'goblin'});
+ const reengaged=[];api.setEncounterProbe(e=>reengaged.push(e));
+ let foe=make(1);api.battle(foe);await api.animateTurn('retreat');
+ assert.equal(api.encounter(),null);assert.equal(foe.pursuit,0);assert.equal(foe.avoid,8);
+ api.enemyTick(.2);assert.equal(reengaged.length,0);
+ api.fixture(2);const runner=api.state();
+ foe=make(8);api.battle(foe);await api.animateTurn('retreat');
+ assert.equal(api.encounter(),null);assert.equal(foe.pursuit,10);assert.equal(runner.retreatGrace,2);
+ api.enemyTick(.2);assert.equal(reengaged.length,0);assert.equal(runner.hp,100);
+ runner.x=6;runner.y=8;
+ for(let i=0;i<8;i++)api.enemyTick(.2);
+ assert.ok(foe.x<9,'a clear lane lets the strong enemy follow');
+ const wallX=5;for(let y=0;y<17;y++)api.tiles()[y][wallX]=2;
+ runner.x=3;runner.y=8;runner.sanctuaries=[{room:{x:2,y:7,w:3,h:3},door:{x:6,y:7}}];
+ api.enemyTick(.2);assert.equal(runner.hp,100);assert.ok(foe.x>wallX);
+ runner.sanctuaries=[];
+ for(let i=0;i<80;i++)api.enemyTick(.2);
+ assert.ok(foe.x>wallX);assert.ok(foe.pursuit<=0);assert.equal(foe.lastSeen,undefined);assert.equal(reengaged.length,0);
+ api.fixture(2);foe=make(8,true);api.battle(foe);await api.animateTurn('retreat');
+ assert.equal(api.encounter().e,foe);
+});
+
+test('18.02 all four grub communities grant distinct supplies and enforce one-time safe transactions',()=>{
+ const {api}=harness(()=>.5);
+ const names=new Set();
+ for(let type=0;type<4;type++){
+  api.fixture(2);const st=api.state(),site={x:9,y:8,kind:'grub',campType:type};
+  st.worksites=[site];st.worksiteFloor=2;
+  st.inventory=[{id:'food',name:'Trail ration',qty:10},{id:'tonic',name:'Health potion',qty:2}];
+  const profile=api.grubCampProfile(site);names.add(profile.name);
+  const danger={x:10,y:8,alive:true,type:'enemy',sprite:'goblin'};
+  api.addEnemy(danger);assert.equal(api.grubCampAction(site,'claim'),false);
+  danger.alive=false;
+  assert.equal(api.grubCampAction(site,'claim'),true);
+  for(const [id,n] of Object.entries(profile.reward))assert.equal(api.tier(id),({food:10,tonic:2}[id]??0)+n);
+  assert.equal(api.grubCampAction(site,'claim'),false);
+  const food=api.tier('food'), traded=api.tier(profile.trade);
+  assert.equal(api.grubCampAction(site,'trade'),true);assert.equal(api.tier('food'),food-2);assert.equal(api.tier(profile.trade),traded+3);
+  const tonic=api.tier('tonic');
+  const resident={x:9,y:9,alive:true,type:'enemy',sprite:'flood-grub',passiveGrub:true,community:true,hp:4,max:10};
+  api.addEnemy(resident);assert.equal(api.grubCampAction(site,'donate'),true);assert.equal(resident.hp,9);assert.equal(api.tier('tonic'),tonic-1);
+  api.fixture(2);assert.equal(api.load(),true);
+  const restored=api.state().worksites[0];
+  for(const action of ['claim','trade','donate'])assert.equal(api.grubCampAction(restored,action),false);
+  assert.equal(api.tier('food'),food-2);assert.equal(api.tier('tonic'),tonic-1);
+ }
+ assert.equal(names.size,4);
 });
