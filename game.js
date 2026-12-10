@@ -6220,6 +6220,7 @@ function castFieldMinorHeal(){
  const before={hp:state.hp,wounds:state.wounds,minorHealUntil:state.minorHealUntil};
  const result=applyMinorHeal(state);if(!result)return;
  try{writeCampaign()}catch{Object.assign(state,before);notify('Save failed. Minor heal not cast.');return}
+ fieldHealVisualAt=performance.now();
  render();updateMinorHealControls();notify('Minor heal · +'+result.heal+' HP'+(result.cleared?' · Bleeding cleared':''));
  window.dungeonActionEffect?.('heal');
 }
@@ -6567,6 +6568,21 @@ function crawlerJumpVisual(elapsed,duration){
  const recovery=elapsed-duration;if(recovery>=150)return null;
  return {airborne:false,frame:0,squash:1-.14*Math.sin(Math.PI*(1-recovery/150)/2)};
 }
+let fieldHealVisualAt=-Infinity;
+function drawFieldHealVisual(g,x,y,elapsed,reduced=false){
+ if(!Number.isFinite(elapsed)||elapsed<0||elapsed>=900)return;
+ const p=elapsed/900;
+ g.save();
+ g.globalAlpha=(1-p)*.8;
+ g.strokeStyle='#81e9b0';g.lineWidth=1;
+ g.beginPath();g.ellipse(x,y,8+(reduced?0:p*12),3+(reduced?0:p*4),0,0,Math.PI*2);g.stroke();
+ if(!reduced)for(let i=0;i<8;i++){
+  const a=i*Math.PI/4+p*1.5,rx=10+3*p;
+  const px=Math.round(x+Math.cos(a)*rx),py=Math.round(y-5-p*26+Math.sin(a)*3);
+  g.fillStyle=i%2?'#d7ffe1':'#62d9a0';g.fillRect(px-2,py,5,1);g.fillRect(px,py-2,1,5);
+ }
+ g.restore();
+}
 function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers(x,y);
   if(state.pet&&!orphanedPet()&&!state.cityInterior){const pet=petPosition(x,y);if(pet)drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing)}}
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
@@ -6591,6 +6607,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
   }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){ctx.drawImage(pose,-12,-32,24,32)}else if(jumpPose&&!jumpPose.airborne){ctx.save();ctx.scale(1+(1-jumpPose.squash)*.5,jumpPose.squash);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
+  if(withFollowers)drawFieldHealVisual(ctx,px,ground,now-fieldHealVisualAt,ambientMotion.matches);
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
 
@@ -8253,7 +8270,7 @@ function resetStick(){
   $('#joyKnob').style.transform='';
 }
 function clearMovement(){
-  jumpStarted=-Infinity;resetStick();runPointer=null;keys={};updatePace();clearInterval(touchMove);
+  jumpStarted=-Infinity;fieldHealVisualAt=-Infinity;resetStick();runPointer=null;keys={};updatePace();clearInterval(touchMove);
 }
 function bindMovementControls(){
   const joy=$('#joystick'),run=$('#runButton'),knob=$('#joyKnob');
