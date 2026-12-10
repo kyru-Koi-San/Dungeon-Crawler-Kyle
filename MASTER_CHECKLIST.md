@@ -23,13 +23,13 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.8 development, expanded campaign backlog)
-- 🔵 Implemented — verification outstanding: 94
+## Candidate counts (December 10 verification pass)
+- 🔵 Implemented — verification outstanding: 84
 - 🟡 In development: 29
 - ⚪ Pending / not confirmed: 62
-- 🟠 Testing required: 29
+- 🟠 Testing required: 26
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 30
+- 🟢 Tested and verified: 43
 - Total tracked requirements: 246
 
 
@@ -67,7 +67,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 04. Character movement and animation
 
-- [ ] 04.01 🔵 Implemented — verification outstanding — Virtual joystick and camera follow
+- [x] 04.01 🟢 Tested and verified — Virtual joystick and camera follow Automated verification: mobile touch joystick plus portrait/landscape camera anchoring (`cddf7ed`; see December 10 evidence).
 - [ ] 04.02 🟡 In development — Natural Pokémon-style walking, directional movement and collision
 - [ ] 04.03 🔵 Implemented — verification outstanding — Running and idle animations, planted feet and dust
 - [ ] 04.04 🔵 Implemented — verification outstanding — Jump animation and mechanics; fix jumping while walking or sprinting with simultaneous independent joystick, run and jump touch contacts. Preserve direction, stamina, wall collision, and keyboard controls. Verify actual mobile multitouch. Sprint/jump WebKit failure in #59 passed unchanged on rerun; combined 0.49.5 mobile passed. Original intermittent cause and physical multitouch acceptance remain open.
@@ -123,7 +123,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 07.05 🟢 Tested and verified — Boss bar only in fight room
 - [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
 - [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
-- [ ] 07.08 🟠 Testing required — Guardian combat and progression
+- [x] 07.08 🟢 Tested and verified — Guardian combat and progression Automated verification: guardian battle, victory and loot in both browser profiles; 18-floor guardian gates and final-guardian combat in Node (`cddf7ed`; see December 10 evidence).
 - [ ] 07.09 🟡 In development — Award one visible star beside the crawler's name per distinct boss victory. Current crawlerTitle counts guardianRecord only; verify requested local/hidden boss scope, duplicate prevention and save/co-op display. Do not silently equate all bosses with guardians.
 - [ ] 07.10 ⚪ Pending / not confirmed — Disguised local boss rooms, including some appearing to be guilds; distinguish genuine protected sanctuaries from disguised encounter entrances, provide fair discovery cues and preserve safe-room guarantees. Hidden bosses already tracked under 07.02, disguise acceptance unconfirmed.
 - [ ] 07.11 ⚪ Pending / not confirmed — Increase the number and variety of optional low-level bosses/minibosses scattered throughout dungeon floors, including Floor 1. Use floor-themed named creatures, small lairs, roaming champions and hidden encounters with distinct attacks and stronger rewards than ordinary mobs, but lower difficulty than major floor guardians. Suggested first-pass density: 2–4 optional bosses on early floors, distributed across different reachable regions; tune counts to floor area, difficulty and exploration time rather than forcing a fixed quota on all 18 floors. Provide fair warning cues, avoid spawning near the initial landing, required routes, sanctuary entrances or guardian arenas; preserve retreat options, protected safe rooms and a viable first-floor path for an unarmed human. Optional bosses must not gate floor descent or replace the six major guardians. Track distinct boss victories for 07.09, preserve earned loot and defeated state across reload, and support authoritative solo/co-op encounters without duplicate rewards. Verify seeded placement, varied species, accessibility, difficulty, reward balance and save migration; do not respawn defeated bosses on existing floors.
@@ -131,7 +131,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 08. All 18 dungeon floors
 
-- [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
+- [x] 08.01 🟢 Tested and verified — 18 progressively smaller and harder floors Automated verification: all 18 generated areas shrink; patrol density and guardian scaling tested; not human difficulty signoff (`cddf7ed`; see December 10 evidence).
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
 - [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
@@ -147,8 +147,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
-- [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
-- [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
+- [x] 09.08 🟢 Tested and verified — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies. Automated verification: remembered terrain shading across 18 floors; masked fog and hidden enemies (`cddf7ed`; see December 10 evidence).
+- [x] 09.09 🟢 Tested and verified — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules. Automated verification: both map entry points, near-full width, close, crawler position and fog (`cddf7ed`; see December 10 evidence).
 - [ ] 09.10 🔵 Implemented — verification outstanding — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending. Deployed in 0.49.0; combined mobile canvas regression passed. Remaining old-city visit history, guest ownership and physical visual acceptance stay open. PR #58 personal co-op guest city landmarks passed all four workflows; integrated into 0.49.5 candidate. Hosted acceptance remains outstanding. 0.49.5 personal guest markers deployed; combined and post-merge CI passed. Actual hosted acceptance remains outstanding.
 - [ ] 09.11 ⚪ Pending / not confirmed — Escalating environmental disasters: dynamic floods, spreading fires, cave-ins, toxic clouds and collapsing bridges that alter traversal over time; readable forecasts and hazards, alternate reachable routes, deterministic saved/co-op changes. Build on existing hazards, not duplicate them; never strand required exits.
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
@@ -157,14 +157,14 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 10. Safe rooms and sanctuaries
 
-- [ ] 10.01 🔵 Implemented — verification outstanding — Random physical safe rooms with entry and exit
-- [ ] 10.02 🔵 Implemented — verification outstanding — Protection from attacks
+- [x] 10.01 🟢 Tested and verified — Random physical safe rooms with entry and exit Automated verification: generated sanctuary floor routes, entry and exit on reload (`cddf7ed`; see December 10 evidence).
+- [x] 10.02 🟢 Tested and verified — Protection from attacks Automated verification: pursuing enemy stays outside; no combat inside (`cddf7ed`; see December 10 evidence).
 - [ ] 10.03 🔵 Implemented — verification outstanding — Expanded multiroom safe rooms with beds, lockers, lounge, kitchen and washroom. Distinct walkable layouts remain open. Safe rooms must be visually and spatially distinct, not only recolored copies; preserve access to required services. #62 expands to six generated partition variants, tests 35 wing/layout combinations for access, preserves saved geometry and synchronizes supported variants to guests. All four independent workflows passed; integrated into 0.49.6 candidate.
 - [ ] 10.04 🔵 Implemented — verification outstanding — Animated safe-room residents
 - [ ] 10.05 🔵 Implemented — verification outstanding — Guild Master Rowan and services
-- [ ] 10.06 🟠 Testing required — Safe-room protection and persistence
-- [ ] 10.07 🔵 Implemented — verification outstanding — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves.
-- [ ] 10.08 🔵 Implemented — verification outstanding — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted.
+- [x] 10.06 🟢 Tested and verified — Safe-room protection and persistence Automated verification: sanctuary position, health and protection persist through reload (`cddf7ed`; see December 10 evidence).
+- [x] 10.07 🟢 Tested and verified — P0 — Allow crawler clothing changes at physical safe rooms; preserve appearance and clothing-dependent item effects across saves. Automated verification: sanctuary-only wardrobe, saved look and conditional kick/shield effects after exit and reload (`cddf7ed`; see December 10 evidence).
+- [x] 10.08 🟢 Tested and verified — Revamp sanctuary design; initial safe rooms empty of ordinary crawlers, except required guild master; later arrivals paced by progression and persisted. Automated verification: empty initial sanctuaries, staggered residents, trust and arrivals persist (`cddf7ed`; see December 10 evidence).
 - [ ] 10.09 🟠 Testing required — Increase safe-room access on newly generated floors by adding entrances in gaps between existing refuges. Keep existing floors, the first guild, protection, and entry/return behavior unchanged. Verify on a physical iPhone and in hosted co-op. 0.49.2 integrated and deployed; combined tests and post-merge tests passed, physical and hosted acceptance pending.
 - [ ] 10.10 ⚪ Pending / not confirmed — User playtest feedback: rearrange whole sanctuary interiors, including entry hall and room/service placement, so refuges have distinct recognizable layouts rather than repeating a common floor plan with recolored furniture. Use deterministic seeded layouts, keep entrances/exits accessible, preserve resident schedules and existing saves/co-op geometry. Extend 10.03; verify visual and walkable differences across multiple new safe rooms on the same floor and across floors.
 - [ ] 10.11 ⚪ Pending / not confirmed — Add bare-bones safe-room archetypes with only food and a bathroom, no default guild master, wardrobe, beds, crafting, merchants, or full lounge services. Keep full-service guild sanctuaries available, including mandatory induction/identity and recap-arrival locations; all refuge types retain attack protection and legal exits. Preserve access to required services and safe checkpoints; validate map/service labeling, solo/co-op reload and layouts.
@@ -251,10 +251,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
-- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
+- [x] 17.07 🟢 Tested and verified — Loot-box opening, transfer, comparison and refresh persistence Automated verification: loot-box open, same-slot comparison, keep/equip/leave quantities and refresh persistence (`cddf7ed`; see December 10 evidence).
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
-- [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate.
+- [x] 17.10 🟢 Tested and verified — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate. Automated verification: reversible sorting, rank ties, pocket separation, pagination, identity, ownership and reload (`cddf7ed`; see December 10 evidence).
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
 - [ ] 17.12 ⚪ Pending / not confirmed — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence.
 - [ ] 17.13 ⚪ Pending / not confirmed — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
@@ -335,7 +335,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.02 🔵 Implemented — verification outstanding — Private parties up to four, host-synchronized world/combat, trading, shared loot and reconnect foundation (README)
 - [ ] 24.03 ⚪ Pending / not confirmed — Hosted secure relay and real remote device verification
 - [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart
-- [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
+- [x] 24.05 🟢 Tested and verified — Offline shell and compatible save keys Automated verification: service-worker-controlled offline restart preserves the save; prior 0.49.6 upgrade passed (`cddf7ed`; see December 10 evidence).
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
 - [ ] 24.08 🔵 Implemented — verification outstanding — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI. Deployed in 0.49.0 with browser rollback/reload regression; quota, pending transactions and physical-device acceptance still open. PR #59 adds snapshot transaction/recursion guards and quota-failure retry regression. Node workflows and push mobile passed; PR mobile 109/110, pre-existing sprint/jump test stopped at x7 rather than x8 on WebKit. Exact-head retry requested; no assertion relaxation. Combined CI and repeat run pending. #59 exact-head rerun passed, #60 combined 112/112 mobile and 107/107 Node 22; 0.49.5 deployed and post-merge CI passed. Real-device storage and hosted acceptance remain open.
@@ -357,6 +357,16 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10, 2026 — master-checklist verification
+
+- Baseline `cddf7ed6b54ca46e5df591ae251ae0ab5dd526d1` (same gameplay as main at review). [Node 22/24](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595645510): 110/110 on each. [Mobile browser](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595645247): 120/120 across iPhone-profile WebKit and Android-profile Chromium, 2/2 startup, 2/2 save upgrades from 0.49.6. The test sources are `test/dungeon.test.js`, `test/balance.test.js`, `test/exploration-camera.test.js`, `test/bag-organization.test.js`, `test/release.test.js`, `browser/smoke.spec.js` and `browser/upgrade-0489.spec.js`.
+- Independent local Node 24 checks on `cddf7ed`: six targeted camera, fog, sanctuary staging, inventory sorting and cache tests passed. A separate generation sweep passed all 18 floor area checks and all 17 adjacent transitions for patrol density, group damage and reinforcement scaling.
+- New complete checklist rows on the baseline: 04.01, 07.08, 08.01, 09.08, 09.09, 10.01, 10.02, 10.06, 10.07, 10.08, 17.07, 17.10, 24.05. This is verification of the behavior in each row, not hardware, release, or whole-campaign acceptance.
+- Separate draft #144 `db13d6a`, tested at PR merge ref `2c26acd`: [mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48491596857) 85/85 per engine and 8/8 upgrade checks across two prior releases; [Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48491596948) 186/186 per version; package isolation and visual-evidence jobs also passed. The unchanged Chromium rerun passed the earlier guest crossing/guardian bar failure. One rerun does not identify its cause or establish hosted co-op readiness.
+- Separate draft #152: [Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595672571) and [mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595672615) passed; toad visuals are not promoted under 06.01/06.02 or the mob realism supplement without device acceptance.
+- 05.11 stays open: `game.js` still contains the achievement description “Cast five Arc Pulse attacks.” Verify the legacy wording policy separately. 10.09, 12.05, 21.08, 23.07, 24.08, 25.05, and 25.06 keep their device/hosting or broader acceptance gates. No gameplay, release, or deployment changes.
+
 
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
