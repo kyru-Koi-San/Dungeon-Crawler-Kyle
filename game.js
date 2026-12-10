@@ -4788,6 +4788,19 @@ function paintElementalImpact(g,kind,color,progress,reduced=false){
   }
  }finally{g.restore()}
 }
+function paintCombatShield(g,color,progress,reduced=false){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const t=reduced?.4:p,alpha=reduced?.8:1-p;
+ g.save();
+ try{
+  const outline=()=>{g.beginPath();g.moveTo(-23,-20);g.lineTo(0,-28);g.lineTo(23,-20);g.lineTo(20,9);g.lineTo(0,25);g.lineTo(-20,9);g.closePath()};
+  g.fillStyle=color;g.globalAlpha=alpha*.13;outline();g.fill();
+  g.strokeStyle=color;g.lineWidth=3;g.globalAlpha=alpha*.35;outline();g.stroke();
+  g.strokeStyle='#dff5ff';g.lineWidth=1;g.globalAlpha=alpha*.85;outline();g.stroke();
+  g.strokeStyle=color;g.globalAlpha=alpha*.6;g.beginPath();g.ellipse(0,0,29+4*t,31+4*t,0,0,Math.PI*2);g.stroke();
+  if(!reduced){g.fillStyle='#dff5ff';for(let i=0;i<6;i++){const a=i*Math.PI/3+t*1.2,x=Math.round(Math.cos(a)*27),y=Math.round(Math.sin(a)*29);g.fillRect(x-1,y-1,3,3)}}
+ }finally{g.restore()}
+}
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve()}
@@ -4795,7 +4808,7 @@ function combatEffect(stage,theme,target,battle,duration=420){
  const paint=p=>{g.clearRect(0,0,240,120);g.save();g.translate(tx,ty);g.strokeStyle=color;g.fillStyle=color;g.globalAlpha=Math.max(.05,1-p);g.lineWidth=2;
  const ring=(r)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()};
  if(kind==='fire'||kind==='frost'){ring(10+20*p)}
- else if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
+ else if(kind==='shield'){paintCombatShield(g,color,p,reduced)}
  else if(kind==='slash'){g.lineWidth=4;g.beginPath();g.arc(0,0,27,-2.4+p,0.6+p);g.stroke();g.lineWidth=1;g.beginPath();g.arc(0,0,32,-2.4+p,0.6+p);g.stroke()}
  else if(kind==='arrow'){const direction=target==='hero'?-1:1;for(let i=0;i<3;i++){const x=direction*(-95*(1-p)-i*12),y=-12+i*9;g.fillRect(x,y,20,2);g.fillRect(x+(direction===1?17:0),y-3,4,8)}}
  else if(kind==='lightning'){for(let i=0;i<3;i++){const x=-16+i*15,shift=Math.sin(p*13+i)*5;g.beginPath();g.moveTo(x,-70);g.lineTo(x+6+shift,-42);g.lineTo(x-8,-33);g.lineTo(i*12-12,0);g.lineWidth=5;g.globalAlpha=(1-p)*.25;g.stroke();g.globalAlpha=1-p;g.lineWidth=2;g.stroke();g.strokeStyle='#e7f6ff';g.lineWidth=1;g.stroke();g.strokeStyle=color;g.beginPath();g.moveTo(x-8,-33);g.lineTo(x+12,-20);g.lineTo(x+5,-8);g.stroke()}ring(15+20*p)}
