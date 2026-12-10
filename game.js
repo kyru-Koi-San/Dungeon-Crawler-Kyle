@@ -6695,7 +6695,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
   }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(jumpPose&&!jumpPose.airborne){ctx.save();ctx.scale(1+(1-jumpPose.squash)*.5,jumpPose.squash);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
-  if(withFollowers)drawFieldHealVisual(ctx,px,ground,now-fieldHealVisualAt,ambientMotion.matches);
+  drawFieldHealVisual(ctx,px,ground,now-fieldHealVisualAt,ambientMotion.matches);
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
 
