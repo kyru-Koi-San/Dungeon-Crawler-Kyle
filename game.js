@@ -4952,58 +4952,25 @@ function gearModifiers(piece){
   if(!piece)return {};
   return piece.mods||{[piece.slot==='weapon'?'power':'armor']:piece.bonus||0};
 }
-function lootComparisonMarkup(item){
+function lootComparisonMarkup(item,owned=false,showArt=true){
   if(!item?.slot)return '<p class="muted">Not equipment · No equipped slot to compare.</p>';
   const worn=state.inventory.find(i=>i.qty>0&&i.id===state.equipment?.[item.slot]);
-  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'}[item.slot]||'Empty slot';
+  const empty={weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'}[item.slot]||'Empty slot';
   const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
   const a=gearModifiers(item),b=gearModifiers(worn);
   const rows=Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'}).filter(([key])=>key in a||key in b).map(([key,title])=>{
     const delta=(a[key]||0)-(b[key]||0);
     return '<tr><th scope="row">'+title+'</th><td>'+Number(b[key]||0)+'</td><td>'+Number(a[key]||0)+'</td><td class="'+(delta>0?'gain':delta<0?'loss':'')+'">'+(delta>0?'+':'')+delta+'</td></tr>';
   }).join('');
-  return '<div class="loot-comparison"><table aria-label="Equipped versus incoming loot" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+safeAttr(worn?label(worn):empty)+'</th><th>Found<br>'+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
+  const picture=i=>showArt&&i?'<img alt="" width="32" height="32" src="item-art.svg#'+safeAttr(itemArt(i))+'"><br>':'';
+  const current=owned&&worn?.id===item.id;
+  return '<div class="loot-comparison"><table aria-label="'+(owned?'Equipped versus selected item':'Equipped versus incoming loot')+'" style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>Stat</th><th>Equipped<br>'+picture(worn)+safeAttr(worn?label(worn):empty)+'</th><th>'+(owned?(current?'Selected (equipped)':'Selected'):'Found')+'<br>'+picture(item)+safeAttr(label(item))+'</th><th>Change</th></tr></thead><tbody>'+rows+'<tr><th scope="row">Ability</th><td>'+safeAttr(worn?.ability||'—')+'</td><td>'+safeAttr(item.ability||'—')+'</td><td>—</td></tr></tbody></table></div>';
 }
 function showComparison(item){
   const panel=$('#itemCompare');panel.replaceChildren();
-  if(item.art!==undefined||item.id.startsWith('box-')||item.id==='gold')return;
-  const gear=!!item.slot;
-  const peers=state.inventory.filter(other=>other.qty>0&&other.id!==item.id&&
-    (gear?other.slot===item.slot:!other.slot&&!other.id.startsWith('box-')));
-  if(!gear&&!peers.length)return;
-  const worn=state.equipment?.[item.slot],choices=gear?[null,...peers]:peers;
-  const label=i=>i.name+(i.rank?' · Rank '+i.rank:'');
-  const select=document.createElement('select');select.setAttribute('aria-label','Compare with');
-  choices.forEach((other,i)=>{
-    const name=other?label(other)+(gear&&other.id===worn?' (equipped)':''):(({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'})[item.slot]||'Empty slot');
-    select.add(new Option(name,String(i)));
-  });
-  select.selectedIndex=gear?Math.max(0,choices.findIndex(i=>i&&i.id===worn)):0;
-  if(gear&&item.id===worn&&peers.length)select.selectedIndex=1;
-  const caption=document.createElement('label');caption.append('Compare with ',select);panel.append(caption);
-  const table=document.createElement('table');panel.append(table);
-  function draw(){
-    const other=choices[select.selectedIndex];table.replaceChildren();
-    const head=table.createTHead().insertRow();
-    for(const title of [gear?'Stat':'Item',other?label(other):select.selectedOptions[0].textContent,label(item),...(gear?['Change']:[])]){
-      const cell=document.createElement('th');cell.textContent=title;head.append(cell);
-    }
-    const body=table.createTBody();
-    const row=(values,delta=0)=>{const tr=body.insertRow();for(const value of values)tr.insertCell().textContent=value;if(delta)tr.lastChild.className=delta>0?'gain':'loss'};
-    if(gear){
-      const a=gearModifiers(item),b=gearModifiers(other);
-      for(const [key,title] of Object.entries({power:'Power',armor:'Armor',spellBonus:'Spell bonus'})){
-        if(!(key in a)&&!(key in b))continue;
-        const delta=(a[key]||0)-(b[key]||0);
-        row([title,b[key]||0,a[key]||0,(delta>0?'+':'')+delta],delta);
-      }
-    }else{
-      const effect=i=>supplies[i.id]?.desc||(i.id==='shard'?'Restores 20 mana.':i.desc)||'No listed effect.';
-      row(['Effect',effect(other),effect(item)]);
-      row(['In pack',quantity(other.id),quantity(item.id)]);
-    }
-  }
-  select.onchange=draw;draw();
+  // Ordinary supplies have no equipped counterpart. Never present a native selector.
+  if(!item?.slot||item.art!==undefined||item.id?.startsWith('box-')||item.id==='gold')return;
+  panel.innerHTML=lootComparisonMarkup(item,true);
 }
 
 function inspectItem(item,label,action,lootOptions=null){
@@ -5047,7 +5014,7 @@ function rewardComparison(reward){
  const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
  const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
  const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
- return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward)+'</section>';
+ return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward,false,false)+'</section>';
 }
 function revealBoxReward(tier,reward,received){
  if(!reward||received<1)return;
