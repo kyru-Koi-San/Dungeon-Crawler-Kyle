@@ -1718,6 +1718,53 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
 });
 
 
+test('09.03 secret wall clue respects sight and disappears after the passage is opened and reloaded', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await page.addInitScript(() => {
+  const context = CanvasRenderingContext2D.prototype;
+  const fillRect = context.fillRect;
+  window.secretClueDraws = new Set();
+  context.fillRect = function(x, y, w, h) {
+   if (this.canvas.id === 'game' && this.fillStyle === '#b4a17e' && w === 1 && h === 5) {
+    window.secretClueDraws.add(x + ',' + y);
+   }
+   return fillRect.call(this, x, y, w, h);
+  };
+ });
+ const walls = Array.from({length: 25}, (_, i) => [6 + i % 5, 3 + Math.floor(i / 5)]);
+ // A second solid wall is in range but blocked by the north wall, even on remembered terrain.
+ walls.push([5, 4], [5, 3]);
+ await startRunEndingFixture(page, {
+  floor: 2, walls,
+  player: {
+   rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   secrets: [
+    {id: '2-secret-0', kind: 'vault', x: 6, y: 5, cx: 8, cy: 5, dx: 1, dy: 0, approachX: 5, approachY: 5, opened: false},
+    {id: '2-secret-1', kind: 'hideout', x: 5, y: 3, cx: 5, cy: 1, dx: 0, dy: -1, opened: false}
+   ]
+  }
+ });
+ const drawn = (x, y) => page.evaluate(([x, y]) => window.secretClueDraws.has((x * 32 + 9) + ',' + (y * 32 + 6)), [x, y]);
+ await expect.poll(() => drawn(6, 5)).toBe(true);
+ expect(await drawn(5, 3)).toBe(false);
+ const interact = page.locator('.pad-interact');
+ await expect(interact).toHaveAccessibleName(/Inspect cracked wall/);
+ await interact.tap();
+ await expect.poll(async () => (await readRunEndingSave(page)).state.secrets[0].opened).toBe(true);
+ const saved = await readRunEndingSave(page);
+ expect(saved.tiles[5][6]).toBe(1);
+ expect(saved.entities.filter(entity => entity.name === 'Concealed treasure chest')).toHaveLength(1);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#game')).toBeVisible();
+ await expect(interact).not.toHaveAccessibleName(/Inspect cracked wall/);
+ await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+ expect(await drawn(6, 5)).toBe(false);
+ expect(await drawn(5, 3)).toBe(false);
+ expect((await readRunEndingSave(page)).entities.filter(entity => entity.name === 'Concealed treasure chest')).toHaveLength(1);
+ expect(errors).toEqual([]);
+});
+
 test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
  test.setTimeout(90000);
  const walls = Array.from({length: 14}, (_, i) => [6, i + 1]);
