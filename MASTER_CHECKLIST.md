@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 62
+- 🔵 Implemented — verification outstanding: 60
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
-- 🟠 Testing required: 22
+- 🟠 Testing required: 21
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 71
+- 🟢 Tested and verified: 74
 - Total tracked requirements: 246
 
 
@@ -220,9 +220,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [x] 15.01 🟢 Tested and verified — Floor 4 guild tutorial before race/class selection
 - [x] 15.02 🟢 Tested and verified — Eight races, six classes, twelve subclasses reported in README Automated verification: all eight ancestry selections persist; all six class and twelve subclass paths exercised (December 10 follow-up).
-- [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
-- [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
-- [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
+- [x] 15.03 🟢 Tested and verified — The expanding foundation, class, and racial branches show earned ranks and enforce prerequisites, point costs and caps. Training and rank display survive reload.
+- [x] 15.04 🟢 Tested and verified — The actual Skills preparation buttons enforce three learned spells, support removal and replacement, persist the loadout, and show only those spells with their costs in combat.
+- [x] 15.05 🟢 Tested and verified — Existing respec behavior verified: switching provisional class refunds spent ranks without healing or stacking stat bonuses. Once race and class are confirmed, they are permanent, including after reload; no post-registration respec is implemented.
 - [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately.
 - [ ] 15.07 ⚪ Pending / not confirmed — Make each upgrade visibly increase the corresponding skill rank/level, including basic stat training, racial and class branches, and learned attack skills. Show current rank, next rank benefit, point cost, prerequisites and maximum rank before spending; update immediately after a successful upgrade and persist through reload/floor changes. Migrate existing trained ranks and stats without duplicating bonuses or silently resetting progress. Distinguish character level, purchased skill rank and earned attack mastery. Verify spent/unspent points and save/co-op consistency.
 - [ ] 15.08 ⚪ Pending / not confirmed — Use-based attack mastery: crawlers gain proficiency specifically in attacks they successfully use (e.g., punch, kick, stomp, weapon-specific attacks and spells), independently of general character XP and spendable skill points. Display each attack's mastery level and progress to next level; improve that attack's strength or effectiveness as proficiency rises. Track individual move identifiers, not generic combat wins, and preserve proficiency when equipment changes. Proposed balance: credit resolved meaningful attacks once, no XP for blocked/invalid commands or animation replays, bounded gradual bonuses and safeguards against farming trivial targets or repeated network messages. Persist per crawler across floors, saves and reconnect; verify solo/host/guest authoritative resolution, distinct attacks, mastery rank-ups, class restrictions and conditional gear effects. Exact XP curve and bonus values to be tuned.
@@ -357,6 +357,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10 seventh pass — skill branches, spell preparation and permanent identity
+
+- Three new executable checks for 15.03–15.05 verify skill prerequisites, ranks and point caps; the actual ability preparation handlers plus the generated battle menu; and class changes before confirmation versus identity lock afterward. These tests exercise existing behavior; they do not add a post-registration respec. Proposed total: 74 of 246. No runtime change in this pass, merge, or deployment.
 
 ### December 10 sixth pass — Rowan and companions
 

@@ -18,6 +18,7 @@ function harness(random=Math.random){
  const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
+ const originalBackpack=backpack;
  crawlerPose=()=>({});drawAnimal=()=>{};render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;activeLoot=null;remoteLoot=null;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
@@ -29,6 +30,9 @@ function harness(random=Math.random){
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
  setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
  floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
+ skillsPanel,trainRace,spellLoadoutPanel,
+ renderSpellCommands:()=>encounterScreen(true),
+ openActualSkillBag:(()=>{return ()=>{backpack=originalBackpack;drawOutfit=()=>{};bagSection='skills';backpack()}})(),
  guildMaster, setDialogueProbe:fn=>{dialogueFrame=fn}, placeAnimal,meetAnimal,petVictory,petStats,companionMenu,
  recruitRival,recruitedCrawlers,allyReaction,allyMood,partyBond,mediateParty,changeAllyLoyalty,
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
@@ -501,4 +505,52 @@ test('20.07 strays join once, rare Pet boxes transform them, and the menu tracks
  assert.match(body.innerHTML,/Level 2.*5 victories to next level/);
  api.state().pet.level=30;api.state().pet.wins=145;api.petVictory();api.companionMenu();
  assert.equal(api.state().pet.level,30);assert.match(body.innerHTML,/Max level/);assert.doesNotMatch(body.innerHTML,/Progress to next level/);
+});
+
+test('15.03 the class and racial skill tree gates ranks, shows learned levels, and survives reload',()=>{
+ const {api}=harness();api.fixture(4);const st=api.state();st.identityLocked=false;st.skillPoints=10;
+ api.chooseClass('Vanguard');st.identityLocked=true;
+ let html=api.skillsPanel();assert.match(html,/data-path="Foundations" open/);assert.match(html,/data-path="Vanguard"/);assert.match(html,/Requires Fortitude 2\/3/);
+ api.trainBranch('Bulwark');api.trainBranch('Reservoir');api.trainRace(1);assert.equal(st.skillPoints,10);
+ api.trainBranch('Fortitude');api.trainBranch('Fortitude');api.trainBranch('Bulwark');
+ api.trainRace(0);api.trainRace(0);api.trainRace(1);
+ assert.deepEqual({...st.branches},{Fortitude:2,Bulwark:1});assert.deepEqual(Array.from(st.racialRanks),[2,1]);assert.equal(st.skillPoints,4);
+ html=api.skillsPanel();for(const label of ['Fortitude · 2/3','Bulwark · 1/3','Racial abilities','4 SP available'])assert.ok(html.includes(label));
+ api.trainBranch('Fortitude');api.trainBranch('Fortitude');assert.equal(st.branches.Fortitude,3);assert.equal(st.skillPoints,3);
+ api.writeCampaign();api.fixture(4);assert.equal(api.load(),true);assert.match(api.skillsPanel(),/Fortitude · 3\/3/);
+});
+
+test('15.04 the real prep controls cap spell slots, save changes and build the combat menu from learned spells',()=>{
+ const {api,node,lists}=harness();api.fixture(12);
+ const st=api.state();st.identityLocked=false;api.chooseClass('Arcanist');st.identityLocked=true;
+ const spells=['mend','bell','lunge','tide','brace'];
+ const controls=Object.fromEntries(spells.map(id=>{const n=node('spell-'+id);n.dataset.prepare=id;return [id,n]}));
+ lists.set('[data-prepare]',Object.values(controls));
+ let html='';api.setModal(v=>{html=v});api.openActualSkillBag();
+ for(const id of ['mend','bell','lunge'])controls[id].onclick();
+ assert.deepEqual(Array.from(api.prepared()),['mend','bell','lunge']);assert.match(html,/3\/3 prepared/);
+ assert.match(html,/data-prepare="tide" aria-pressed="false" disabled/);
+ controls.tide.onclick();controls.brace.onclick();assert.deepEqual(Array.from(api.prepared()),['mend','bell','lunge']);
+ controls.bell.onclick();controls.tide.onclick();assert.deepEqual(Array.from(api.prepared()),['mend','lunge','tide']);
+ api.fixture(12);assert.equal(api.load(),true);assert.deepEqual(Array.from(api.prepared()),['mend','lunge','tide']);
+ const enemy=api.floorEnemy(12,0,9,8);api.battle(enemy);
+ const commands=api.captureModal(api.renderSpellCommands);
+ for(const id of ['mend','lunge','tide','back'])assert.ok(commands.includes('data-boss="'+id+'"'));
+ assert.doesNotMatch(commands,/data-boss="(?:bell|brace)"/);
+});
+
+test('15.05 changing class before registration refunds ranks without healing, but confirmed identity is permanent',()=>{
+ const {api,node}=harness();api.fixture(4);
+ const st=api.state();st.identityLocked=false;st.skillPoints=5;
+ api.chooseClass('Vanguard');st.hp-=19;
+ api.trainBranch('Fortitude');api.trainBranch('Fortitude');api.trainBranch('Bulwark');
+ assert.equal(st.skillPoints,2);assert.equal(st.maxHp-st.hp,19);
+ api.chooseClass('Arcanist');assert.equal(st.skillPoints,5);assert.equal(st.maxHp-st.hp,19);
+ assert.equal(st.armor,0);assert.equal(st.maxMp,20);assert.deepEqual({...st.branches},{});
+ api.guildIdentity();node('#ascRace').value='Elf';node('#ascClass').value='Arcanist';node('#ascConfirm').onclick();
+ const lock=node('#ascLock').onclick;lock();
+ const snapshot=JSON.stringify(st);lock();api.chooseClass('Reaver');api.guildIdentity();
+ assert.equal(JSON.stringify(st),snapshot);assert.equal(st.specialization,'Arcanist');assert.equal(st.character.race,'Elf');
+ api.fixture(4);assert.equal(api.load(),true);api.chooseClass('Sentinel');
+ assert.equal(api.state().specialization,'Arcanist');assert.equal(api.state().character.race,'Elf');
 });
