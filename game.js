@@ -6561,6 +6561,12 @@ function drawCrawlerGroundShadow(g,x,y,shape){
  if(shape.contact>0){g.fillStyle='rgba(0,0,0,'+shape.contact+')';g.beginPath();g.ellipse(x,y,shape.rx*.68,shape.ry*.52,0,0,Math.PI*2);g.fill()}
  g.restore();
 }
+function crawlerJumpVisual(elapsed,duration){
+ if(!Number.isFinite(elapsed)||elapsed<0||duration<=0)return null;
+ if(elapsed<duration){const p=elapsed/duration;return {airborne:true,frame:Math.min(15,Math.floor(p*16)),squash:1}}
+ const recovery=elapsed-duration;if(recovery>=150)return null;
+ return {airborne:false,frame:0,squash:1-.14*Math.sin(Math.PI*(1-recovery/150)/2)};
+}
 function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers(x,y);
   if(state.pet&&!orphanedPet()&&!state.cityInterior){const pet=petPosition(x,y);if(pet)drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing)}}
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
@@ -6571,7 +6577,8 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   const airborne=mounted?0:jumpHeight(now-jumpStarted),jumpLift=ambientMotion.matches?0:airborne;
   const stair=state.chapter==='descent'&&!state.hall&&step?stairMotion(step.y,step.ny,p):null;
   const bob=step&&!ambientMotion.matches&&!mounted&&!airborne?(stair?.active?stair.lift:Math.sin(p*Math.PI)*(running?2.5:1.15)):0;
-  const frame=step&&!ambientMotion.matches?(stair?.active?stair.frame:Math.round(phase*16)%16):0;
+  const jumpPose=ambientMotion.matches||mounted?null:crawlerJumpVisual(now-jumpStarted,JUMP_MS);
+  const frame=jumpPose?.airborne?jumpPose.frame:step&&!ambientMotion.matches?(stair?.active?stair.frame:Math.round(phase*16)%16):0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
   drawCrawlerGroundShadow(ctx,px,ground,crawlerGroundShadow(jumpLift,running,mounted));
@@ -6582,7 +6589,7 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
-  }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
+  }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){ctx.drawImage(pose,-12,-32,24,32)}else if(jumpPose&&!jumpPose.airborne){ctx.save();ctx.scale(1+(1-jumpPose.squash)*.5,jumpPose.squash);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
   ctx.restore();
   if(state.chapter==='mine'&&!state.hall){drawBikeAndThought(px,ground,now)}
 }
