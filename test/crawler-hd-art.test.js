@@ -93,3 +93,16 @@ test('armor shoulders follow the gait and material details vary by viewing direc
  }
  assert.ok(api.walkArt.size<=160);
 });
+
+test('human facial silhouettes distinguish profile, front and rear without changing sprite dimensions',()=>{
+ for(const gender of ['Man','Woman'])for(const skin of [0,1,2])for(const hair of ['Shaved','Crop','Bob','Ponytail','Braid','Curls','Pixie']){
+  const profile={...character,gender,skin,hair};
+  const side=api.baseCrawlerPose('side',0,profile,{}),front=api.baseCrawlerPose('down',0,profile,{}),back=api.baseCrawlerPose('up',0,profile,{});
+  const eyes=art=>art.ops.filter(o=>o[0]==='rect'&&o[5]==='#312c2a'&&o[2]===6).length;
+  assert.equal(eyes(side),1);assert.equal(eyes(front),2);assert.equal(eyes(back),0);
+  assert.ok(side.ops.some(o=>o[0]==='line'&&o[1]===17&&o[2]===7));
+  assert.ok(!front.ops.some(o=>o[0]==='line'&&o[1]===17&&o[2]===7));
+  for(const art of [side,front,back]){assert.equal(art.width,96);assert.equal(art.height,128)}
+ }
+ assert.ok(api.walkArt.size<=160);
+});
