@@ -121,3 +121,23 @@ test('equipped charms retain directional chain visibility and distinct pendant c
  }
  assert.ok(api.walkArt.size<=160);
 });
+
+test('ground shadows attenuate with jump height and retain positive bounded geometry',()=>{
+ const a=source.indexOf('function crawlerGroundShadow('),b=source.indexOf('function drawHero(',a);
+ assert.ok(a>=0&&b>a);
+ const shadow=vm.runInNewContext(source.slice(a,b)+';({crawlerGroundShadow,drawCrawlerGroundShadow})');
+ for(const running of [false,true])for(const mounted of [false,true]){
+  const ground=shadow.crawlerGroundShadow(0,running,mounted),air=shadow.crawlerGroundShadow(12,running,mounted);
+  assert.ok(air.rx<ground.rx&&air.ry<ground.ry&&air.alpha<ground.alpha);
+  assert.equal(air.contact,0);
+  for(const h of [-10,0,3,6,9,12,100,NaN]){
+   const shape=shadow.crawlerGroundShadow(h,running,mounted);
+   assert.ok(shape.rx>0&&shape.ry>0&&shape.alpha>=0&&shape.contact>=0);
+   const calls=[],g={save(){},restore(){},beginPath(){},fill(){},ellipse(...args){calls.push(args)}};
+   shadow.drawCrawlerGroundShadow(g,20,30,shape);
+   assert.ok(calls.every(c=>c[0]===20&&c[1]===30));
+   assert.equal(calls.length,shape.contact>0?2:1);
+  }
+ }
+ assert.ok(shadow.crawlerGroundShadow(0,true).rx>shadow.crawlerGroundShadow().rx);
+});
