@@ -6318,7 +6318,7 @@ function crawlerWeaponGrip(dir,gait,woman,kind){
  const y=12+Math.round(pose.swing)-(gait.mode==='jump'?1:0);
  return {x:x+1.5,y:y+7,localY:kind==='bow'?15:kind==='staff'?20:21};
 }
-function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v6',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
+function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v7',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -6408,9 +6408,14 @@ if(look.weapon){
  g.restore();
  rect(grip.x-.75,grip.y-.75,1.5,1.5,shade(skin,.9));
 }
+if(look.charm&&back){
+ // Only the necklace chain and clasp are visible from behind.
+ rect(10,10.75,4,.5,'#ad945f');rect(11.5,11.25,1,.5,'#dec789');
+}
 if(look.charm&&!back){
  const charm=look.charm,col=charm==='glass'?'#78e5f2':charm==='iron'?'#a6a8b7':charm==='mercylight'?'#a6e8b6':'#e0aa41';
- const pendantSway=Math.round(stride*2)/2;g.save();g.translate(pendantSway,Math.round(Math.abs(stride)*2)/2);
+ const pendantSway=Math.round(stride*2)/2;g.save();g.translate(pendantSway+(side?3:0),Math.round(Math.abs(stride)*2)/2);
+ if(side){g.translate(1.875,0);g.scale(.85,1);}
  rect(10.5,12,1,.5,'#dec789');rect(13,12,1,.5,'#dec789');rect(11,12.5,1,1,'#ad945f');rect(13,12.5,1,1,'#ad945f');
  poly([[12.5,13],[14.5,15],[14,18],[11,18],[10.5,15]],'#534b3b');poly([[12.5,13.5],[14,15],[13.5,17.5],[11.5,17.5],[11,15]],col);rect(12,14.5,1,1,Math.abs(stride)>.7?'#fff9dd':'#fff0c6');g.restore();
 }
