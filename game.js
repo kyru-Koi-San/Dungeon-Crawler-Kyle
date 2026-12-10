@@ -2640,7 +2640,31 @@ function discoveryMenu(d){
  if(kind==='mana'){state.mp=Math.min(state.maxMp,state.mp+20+state.floor*2);message='Stored mana absorbed.'}
  feed(safeAttr(name)+': '+safeAttr(message));notify(message);persistCampaign();sendPartyWorld();render()};
 }
-function paintDiscovery(d){const x=d.x*TILE,y=d.y*TILE;ctx.save();ctx.globalAlpha=d.used?.35:1;ctx.fillStyle='#15242a';ctx.fillRect(x+7,y+8,18,17);ctx.strokeStyle=d.used?'#77807b':'#e4bf73';ctx.lineWidth=2;ctx.strokeRect(x+7,y+8,18,17);ctx.fillStyle=d.used?'#87918b':'#e4bf73';ctx.font='bold 13px monospace';ctx.textAlign='center';ctx.fillText(({cache:'+',salvage:'×',map:'◇',disable:'!',lore:'§',mana:'✦',region:'◇',event:'?',landmark:'★'})[d.kind],x+16,y+21);ctx.restore()}
+const discoveryArt={
+ cache:{glyph:'+',rects:[[5,15,18,11,'#533c30'],[4,13,20,5,'#a87849'],[6,14,16,2,'#d2ab6b'],[7,19,14,1,'#2e2525'],[13,17,3,5,'#ceb26c']]},
+ salvage:{glyph:'×',rects:[[5,17,17,9,'#424148'],[7,12,14,6,'#766763'],[5,16,17,2,'#a58568'],[9,21,10,2,'#26282e'],[6,25,4,3,'#29272a'],[18,25,4,3,'#29272a']]},
+ map:{glyph:'◇',rects:[[6,12,16,13,'#514833'],[8,11,13,12,'#b9a774'],[10,13,1,7,'#5c6a60'],[11,18,7,1,'#5c6a60'],[17,15,1,3,'#5c6a60'],[19,12,2,11,'#d6c692']]},
+ disable:{glyph:'!',rects:[[7,22,14,4,'#4c5755'],[12,13,4,10,'#717d74'],[7,12,14,3,'#a46a4a'],[9,9,10,3,'#bc8756'],[7,10,3,4,'#68453d'],[18,10,3,4,'#68453d']]},
+ lore:{glyph:'§',rects:[[5,14,18,11,'#4a3038'],[6,12,7,10,'#bba573'],[14,12,8,10,'#d2bc85'],[13,13,1,10,'#797057'],[8,15,4,1,'#746655'],[16,17,4,1,'#746655']]},
+ mana:{glyph:'✦',rects:[[7,24,15,3,'#485366'],[10,13,9,12,'#5f6f99'],[12,10,5,4,'#a0aec9'],[13,12,3,11,'#c0a7e5'],[9,17,3,3,'#8c74b7'],[15,15,3,2,'#eadbee']]},
+ region:{glyph:'◇',rects:[[4,21,18,6,'#58483a'],[7,16,12,8,'#6c7862'],[5,16,15,3,'#a09168'],[7,19,11,2,'#c2ad80'],[17,17,2,7,'#4d534b'],[5,24,5,1,'#917a5b']]},
+ event:{glyph:'?',rects:[[6,16,15,10,'#4d4540'],[8,14,11,3,'#827463'],[10,17,7,2,'#b0986a'],[7,22,12,2,'#282a30']]},
+ landmark:{glyph:'★',rects:[[5,24,18,4,'#555b65'],[8,12,12,13,'#65707a'],[10,9,8,4,'#87969a'],[11,13,6,8,'#39494e'],[13,15,2,4,'#b3b998']]}
+};
+function paintDiscovery(d){
+ const x=d.x*TILE,y=d.y*TILE,art=Object.hasOwn(discoveryArt,d.kind)?discoveryArt[d.kind]:discoveryArt.event;
+ const rect=(a,b,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x+a,y+b,w,h)};
+ ctx.save();
+ ctx.globalAlpha=d.used?.35:1;
+ rect(4,24,21,4,'#161c22');
+ for(const [a,b,w,h,color] of art.rects)rect(a,b,w,h,color);
+ rect(20,4,10,13,d.used?'#77807b':'#e4bf73');
+ rect(21,5,8,11,'#15242a');
+ ctx.fillStyle=d.used?'#a2aba5':'#f3d596';
+ ctx.font='bold 11px monospace';ctx.textAlign='center';
+ ctx.fillText(art.glyph,x+25,y+14);
+ ctx.restore();
+}
 const scenerySalvageKinds=['barricade','broken desk','stone effigy','rusted cabinet','cracked cache wall','ore deposit'];
 function breakableKind(floor,index){
  const original=['crate','urn','barrel','supply chest'];
