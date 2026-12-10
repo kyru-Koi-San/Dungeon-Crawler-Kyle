@@ -4775,6 +4775,10 @@ function paintElementalImpact(g,kind,color,progress,reduced=false){
     g.fillRect(x-2,y-4,3,5);g.fillRect(x,y,3,3);g.fillRect(x-1,y+3,2,4);
     g.fillStyle='#e5f7ff';g.fillRect(x-1,y-3,1,3);g.fillStyle=color;
    }
+   }else if(kind==='fire'){
+   for(let i=0;i<9;i++){const x=(i%5-2)*7,y=Math.round(12-p*34-i%3*5);g.fillStyle='#e87835';g.fillRect(x-3,y,6,8);g.fillStyle='#ffd17a';g.fillRect(x-1,y-3,3,7)}
+  }else if(kind==='frost'){
+   for(let i=0;i<6;i++){const a=i*Math.PI/3,r=15+12*p,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r);g.fillStyle='#91d9ff';g.fillRect(x-1,y-5,3,11);g.fillRect(x-5,y-1,11,3);g.fillStyle='#e8faff';g.fillRect(x-1,y-1,3,3)}
   }else if(kind==='burst'){
    for(let i=0;i<8;i++){
     const a=i*Math.PI/4,r=8+24*p,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r*.75);
@@ -4790,7 +4794,8 @@ function combatEffect(stage,theme,target,battle,duration=420){
  const point=battleTargetPoint(stage,target),tx=point.x,ty=point.y,reduced=ambientMotion.matches;
  const paint=p=>{g.clearRect(0,0,240,120);g.save();g.translate(tx,ty);g.strokeStyle=color;g.fillStyle=color;g.globalAlpha=Math.max(.05,1-p);g.lineWidth=2;
  const ring=(r)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()};
- if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
+ if(kind==='fire'||kind==='frost'){ring(10+20*p)}
+ else if(kind==='shield'){g.beginPath();g.moveTo(-18,-23);g.lineTo(18,-23);g.lineTo(15,9);g.lineTo(0,23);g.lineTo(-15,9);g.closePath();g.stroke();ring(24+7*p)}
  else if(kind==='slash'){g.lineWidth=4;g.beginPath();g.arc(0,0,27,-2.4+p,0.6+p);g.stroke();g.lineWidth=1;g.beginPath();g.arc(0,0,32,-2.4+p,0.6+p);g.stroke()}
  else if(kind==='arrow'){const direction=target==='hero'?-1:1;for(let i=0;i<3;i++){const x=direction*(-95*(1-p)-i*12),y=-12+i*9;g.fillRect(x,y,20,2);g.fillRect(x+(direction===1?17:0),y-3,4,8)}}
  else if(kind==='lightning'){for(let i=0;i<3;i++){const x=-16+i*15,shift=Math.sin(p*13+i)*5;g.beginPath();g.moveTo(x,-70);g.lineTo(x+6+shift,-42);g.lineTo(x-8,-33);g.lineTo(i*12-12,0);g.lineWidth=5;g.globalAlpha=(1-p)*.25;g.stroke();g.globalAlpha=1-p;g.lineWidth=2;g.stroke();g.strokeStyle='#e7f6ff';g.lineWidth=1;g.stroke();g.strokeStyle=color;g.beginPath();g.moveTo(x-8,-33);g.lineTo(x+12,-20);g.lineTo(x+5,-8);g.stroke()}ring(15+20*p)}
@@ -4799,7 +4804,7 @@ function combatEffect(stage,theme,target,battle,duration=420){
  else if(kind==='poison'){for(let i=0;i<12;i++){const angle=i*2.4,rad=8+28*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad-12*p,5,5)}}
  else {ring(7+35*p);if(kind==='impact'){g.globalAlpha=(1-p)*.5;g.beginPath();g.ellipse(0,9,10+39*p,4+12*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p}for(let i=0;i<14;i++){const angle=i*Math.PI/7,rad=8+32*p;g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad),4-i%3,2+i%2)}}
  paintCombatAccents(g,kind,color,p,reduced);
- if(kind==='lightning'||kind==='burst')paintElementalImpact(g,kind,color,p,reduced);
+ if(['lightning','burst','fire','frost'].includes(kind))paintElementalImpact(g,kind,color,p,reduced);
  g.restore()};
  return battleFrames(reduced?1:duration,p=>paint(reduced?.4:p),()=>bossFight===battle&&stage.isConnected).finally(()=>c.remove())
 }
@@ -5035,7 +5040,14 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(projectile){setTimeout(()=>{if(valid())animateCounterProjectile(stage,battle,fx,projectile,Math.round(duration*.38),valid).then(arrived=>{if(arrived&&valid())combatEffect(stage,[fx.color,projectile==='arrow'?'burst':fx.kind],fx.target,battle,380)})},Math.round(duration*.30))}
  else setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
 }
-function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;const point=battleTargetPoint(stage,kind==='hero-hit'?'hero':'enemy');tag.style.left=(point.x/240*100)+'%';tag.style.top=(Math.max(2,point.y/120*100-19))+'%';tag.style.bottom='auto';stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss){show(enemyLoss,'enemy-hit');if(!ambientMotion.matches)stage.querySelector('.opponent img')?.animate?.([{opacity:1},{opacity:.65,filter:'brightness(1.7)'},{opacity:1}],{duration:220})}if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
+function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind;tag.textContent='−'+value;const point=battleTargetPoint(stage,kind==='hero-hit'?'hero':'enemy');tag.style.left=(point.x/240*100)+'%';tag.style.top=(Math.max(2,point.y/120*100-19))+'%';tag.style.bottom='auto';stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss){show(enemyLoss,'enemy-hit');if(!ambientMotion.matches)stage.querySelector('.opponent img')?.animate?.([{opacity:1},{opacity:.65,filter:'brightness(1.7)'},{opacity:1}],{duration:220})}if(bossFight.turn>priorTurn&&enemy.alive){
+ const log=String(bossFight.log||'');
+ if(!window.DCKNet?.inRoom){
+  if(enemyLoss&&/(?:Burn:|FIRE \+)/.test(log))combatEffect(stage,['#f4a04e','fire'],'enemy',bossFight,420).catch(()=>{});
+  if(/Frost ward absorbed [1-9]/.test(log))combatEffect(stage,['#91d9ff','frost'],'hero',bossFight,420).catch(()=>{});
+ }
+ presentCreatureCounter(stage,bossFight,enemy,intent,1);
+}if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function presentFieldVictory(enemy){
  if(state.dead||bossFight||state.hall||state.cityInterior||state.chapter!=='mine')return;
  const text=enemy.localBoss?'LOCAL BOSS DEFEATED':enemy.chief?'MINIBOSS DEFEATED':'ENCOUNTER WON';
