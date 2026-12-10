@@ -4014,9 +4014,44 @@ function cityServiceInteract(site,skipInterview=false){
  recordMapCityVisit(state,site);persistCampaign();
  if(site.id==='market')cityMarket();else if(site.id==='guild')factionBoard();else if(site.id==='tavern')cityTavern(site);else if(site.id==='supplies')citySupplyMenu(site);else if(site.id==='forge'||site.id==='shadow')cityGearMenu(site);else if(site.id==='pit')cityPitMenu(site);
 }
+const cityFacadeTrim={
+ market:[[-4,4,39,3,'#e5bd75'],[-4,7,39,5,'#b08142'],[0,7,4,5,'#e7c38a'],[9,7,4,5,'#e7c38a'],[18,7,4,5,'#e7c38a'],[27,7,4,5,'#e7c38a'],[0,24,13,4,'#a37749']],
+ guild:[[6,-4,22,4,'#b7a7c5'],[2,0,30,5,'#746485'],[0,10,3,19,'#a39aa7'],[30,10,3,19,'#8a8191'],[11,7,12,2,'#cfbecd'],[16,3,3,4,'#dac797']],
+ tavern:[[-5,2,42,4,'#684236'],[-3,6,38,4,'#bb8250'],[1,11,12,10,'#87573b'],[3,13,8,6,'#f0c17e'],[6,13,1,6,'#87573b'],[30,13,4,7,'#efb368']],
+ supplies:[[-4,6,39,4,'#8ba390'],[0,22,12,7,'#9f7952'],[1,23,10,1,'#d0a477'],[1,27,10,1,'#6d543e'],[4,20,6,2,'#b18b5f'],[30,17,5,12,'#6e8779']],
+ forge:[[25,-6,8,13,'#493c3a'],[24,-6,10,2,'#827068'],[28,-4,3,8,'#5e4a44'],[2,13,10,11,'#54352d'],[4,15,6,7,'#da794c'],[5,19,4,2,'#ffbf72'],[-2,27,16,3,'#67514a']],
+ shadow:[[-3,3,38,6,'#2b2837'],[1,10,12,17,'#392c47'],[3,12,8,11,'#51415d'],[5,14,4,2,'#8d719c'],[2,25,10,2,'#65536f'],[29,9,2,10,'#584563']],
+ pit:[[-5,1,5,29,'#655047'],[32,1,5,29,'#53423c'],[-5,1,5,3,'#b08262'],[32,1,5,3,'#b08262'],[1,9,30,3,'#ae6453'],[3,14,8,2,'#ad8265'],[4,18,6,9,'#75615a']]
+};
+function paintCityFacade(g,x,y,id,color){
+ const rect=(dx,dy,w,h,shade)=>{g.fillStyle=shade;g.fillRect(x+dx,y+dy,w,h)};
+ rect(-3,27,38,4,'#17171e');
+ rect(-3,3,38,24,'#433a37');
+ rect(-3,3,3,24,'#554741');
+ rect(32,3,3,24,'#2c2629');
+ rect(-3,3,38,6,color);
+ rect(-3,9,38,2,'#29242b');
+ rect(2,13,11,10,'#251e23');
+ rect(3,14,8,7,'#d8b47a');
+ for(const [dx,dy,w,h,shade] of cityFacadeTrim[id])rect(dx,dy,w,h,shade);
+ rect(16,12,12,18,'#241e24');
+ rect(17,12,11,2,'#745c50');
+ rect(17,14,2,14,'#4f3d38');
+ rect(16,29,12,2,'#806a59');
+}
 function drawCityServices(visible){
  if(state.chapter!=='mine'||state.cityServiceFloor!==state.floor)return;
- for(const p of state.cityServices||[]){if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;const x=p.x*TILE,y=p.y*TILE,a=cityServices[p.id];ctx.save();ctx.fillStyle='#332e2c';ctx.fillRect(x-3,y+3,38,28);ctx.fillStyle=a.color;ctx.fillRect(x-3,y+3,38,7);ctx.fillStyle='#d8b47a';ctx.fillRect(x+3,y+14,8,8);ctx.fillStyle='#211d20';ctx.fillRect(x+16,y+12,12,19);ctx.fillStyle=a.color;if(p.id==='forge'){ctx.fillRect(x+26,y-6,7,17);ctx.fillStyle='#e7a35b';ctx.fillRect(x+5,y+15,5,5)}else if(p.id==='tavern'){ctx.fillRect(x-5,y+3,42,5);ctx.fillStyle='#dbbc77';ctx.fillRect(x+3,y+12,8,8)}else if(p.id==='pit'){ctx.fillRect(x-5,y+1,5,29);ctx.fillRect(x+32,y+1,5,29)}else if(p.id==='guild'){ctx.fillRect(x+1,y-5,30,7)}else if(p.id==='shadow'){ctx.fillStyle='#262331';ctx.fillRect(x-3,y+3,38,7)}else{ctx.fillRect(x-4,y+7,39,4)}ctx.font='9px monospace';ctx.textAlign='center';ctx.fillStyle='#e7d8b6';ctx.fillText(a.name.toUpperCase(),x+16,y-8);const district=cityDistrict(p);if(district){ctx.fillStyle=factionCampArt[district].color;ctx.fillRect(x-7,y+8,4,16);ctx.fillRect(x-7,y+8,9,6)}ctx.restore()}
+ for(const p of state.cityServices||[]){
+  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
+  const x=p.x*TILE,y=p.y*TILE,service=cityServices[p.id];
+  ctx.save();
+  paintCityFacade(ctx,x,y,p.id,service.color);
+  ctx.font='9px monospace';ctx.textAlign='center';ctx.fillStyle='#e7d8b6';
+  ctx.fillText(service.name.toUpperCase(),x+16,y-8);
+  const district=cityDistrict(p);
+  if(district){ctx.fillStyle=factionCampArt[district].color;ctx.fillRect(x-7,y+8,4,16);ctx.fillRect(x-7,y+8,9,6)}
+  ctx.restore();
+ }
 }
 function cityMarket(){
  const stock=(state.tradeInventory||[]).filter(i=>i.qty>0);
