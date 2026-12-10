@@ -232,3 +232,15 @@ test('foreground wall extensions add bounded opaque masonry above the existing c
   assert.ok(ops.every(o=>o[1]>=32&&o[1]+o[3]<=64&&o[2]>=52&&o[2]+o[4]<=56));
  }
 });
+
+
+test('cached floor material relief remains deterministic and inside tile bounds',()=>{
+ const paint=animationHelper('paintTerrainMaterial');
+ for(const kind of ['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell'])for(let variant=0;variant<12;variant++){
+  const a=animationCanvas(),b=animationCanvas();
+  paint(a.g,kind,variant,'#bca27a');paint(b.g,kind,variant,'#bca27a');
+  assert.deepEqual(a.ops,b.ops);
+  assert.ok(a.ops.length>=3&&a.ops.length<=6);
+  assert.ok(a.ops.every(o=>o[0]==='fillRect'&&o[1]>=0&&o[2]>=0&&o[1]+o[3]<=32&&o[2]+o[4]<=32));
+ }
+});
