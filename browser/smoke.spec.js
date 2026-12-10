@@ -1943,6 +1943,7 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
   const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
   Object.assign(save.state, {
    floor: 3, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
+   steps: 49, achievements: ['Suspiciously Competent Wandering'],
    collapseLeft: 900, arena: {x: 6, y: 3, w: 6, h: 6, gates: []},
    sanctuaries: [], safe: null, scenery: [], rivals: [],
    patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3
@@ -1988,11 +1989,28 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  const bar = page.locator('#bossbar');
  await expect(bar).toBeHidden();
 
- await page.keyboard.press('ArrowRight');
+ // Start just after a position packet so the award opens between packets.
+ await page.evaluate(() => new Promise(resolve => {
+  const sendState = window.DCKNet.sendState;
+  window.DCKNet.sendState = function(position) {
+   sendState.call(this, position);
+   window.DCKNet.sendState = sendState;
+   document.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+   document.dispatchEvent(new KeyboardEvent('keyup', {key: 'ArrowRight', bubbles: true}));
+   resolve();
+  };
+ }));
+ const award = page.getByRole('dialog', {name: 'Congratulations, You Have Legs'});
+ await expect(award).toBeVisible();
  await expect.poll(guestPosition).toBe(6);
+ await expect(award).toBeVisible();
  await expect(bar).toBeVisible();
  await expect(page.locator('#bossHpText')).toHaveText('32 / 45');
 
+ await page.keyboard.press('ArrowLeft');
+ await expect(award).toBeVisible();
+ await award.getByRole('button', {name: /Skip announcement/}).click();
+ await expect(award).toBeHidden();
  await page.keyboard.press('ArrowLeft');
  await expect.poll(guestPosition).toBe(5);
  await expect(bar).toBeHidden();
