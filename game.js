@@ -6644,7 +6644,18 @@ function crawlerGroundShadow(lift=0,running=false,mounted=false){
  const h=Math.max(0,Math.min(12,Number.isFinite(lift)?lift:0))/12;
  return {rx:(mounted?13:running?10:9)*(1-.28*h),ry:(mounted?4:3)*(1-.24*h),alpha:.42-.22*h,contact:.24*(1-h)};
 }
-function drawCrawlerGroundShadow(g,x,y,shape){
+function crawlerProjectedShadow(shape,light){
+ if(!light||!Number.isFinite(light.strength)||light.strength<=.05)return null;
+ const mag=Math.hypot(light.dx,light.dy);if(!Number.isFinite(mag)||mag<.01)return null;
+ const strength=Math.min(1,light.strength),reach=7*strength;
+ return {dx:light.dx/mag*reach,dy:light.dy/mag*reach,rx:shape.rx*(1+.25*strength),ry:shape.ry,angle:Math.atan2(light.dy,light.dx),alpha:.18*strength};
+}
+function drawCrawlerGroundShadow(g,x,y,shape,light=null,tileSize=32){
+ const projected=crawlerProjectedShadow(shape,light);
+ if(projected){
+  g.save();g.beginPath();g.rect(Math.floor(x/tileSize)*tileSize,Math.floor(y/tileSize)*tileSize,tileSize,tileSize);g.clip();
+  g.fillStyle='rgba(0,0,0,'+projected.alpha+')';g.beginPath();g.ellipse(x+projected.dx,y+projected.dy,projected.rx,projected.ry,projected.angle,0,Math.PI*2);g.fill();g.restore();
+ }
  g.save();
  g.fillStyle='rgba(0,0,0,'+shape.alpha+')';g.beginPath();g.ellipse(x,y,shape.rx,shape.ry,0,0,Math.PI*2);g.fill();
  if(shape.contact>0){g.fillStyle='rgba(0,0,0,'+shape.contact+')';g.beginPath();g.ellipse(x,y,shape.rx*.68,shape.ry*.52,0,0,Math.PI*2);g.fill()}
@@ -6685,7 +6696,8 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   const frame=jumpPose?.airborne?jumpPose.frame:step&&!ambientMotion.matches?(stair?.active?stair.frame:Math.round(phase*16)%16):0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
-  drawCrawlerGroundShadow(ctx,px,ground,crawlerGroundShadow(jumpLift,running,mounted));
+  const fieldLight=state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!withFollowers?creatureLightSample(state.x,state.y,now):null;
+  drawCrawlerGroundShadow(ctx,px,ground,crawlerGroundShadow(jumpLift,running,mounted),fieldLight,TILE);
   const land=now-jumpStarted-JUMP_MS;if(land>=0&&land<180&&!ambientMotion.matches&&!mounted){ctx.save();ctx.globalAlpha=(1-land/180)*.55;ctx.fillStyle='#a69a80';for(let i=0;i<6;i++){const d=3+land*.045+i%3;ctx.fillRect(Math.round(px+(i%2?1:-1)*d),Math.round(ground-2-i%3),2,1)}ctx.restore()}
   if(running&&!mounted&&!ambientMotion.matches&&p<.42){const dx=step.nx-step.x,dy=step.ny-step.y;ctx.save();ctx.globalAlpha=(1-p/.42)*.5;ctx.fillStyle=state.chapter==='surface'?'#a7a4a0':'#b5a68a';for(let i=0;i<3;i++)ctx.fillRect(Math.round(px-dx*(6+i*3+p*8)+(dy?i*3-3:0)),Math.round(ground-dy*(4+i*2+p*5)-i%2),2+i%2,1);ctx.restore()}
   ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob-jumpLift));
@@ -6694,9 +6706,8 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   // The local crawler shares the creature lighting model only in the main dungeon.
   // Sample the occupied tile, rather than a fractional animation coordinate.
   const hurt=now-hurtAt<160;
-  if(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!withFollowers){
-    const light=creatureLightSample(state.x,state.y,now);
-    ctx.filter=creatureSpriteFilter('none',light,hurt?'brightness(1.35) sepia(.35)':'');
+  if(fieldLight){
+    ctx.filter=creatureSpriteFilter('none',fieldLight,hurt?'brightness(1.35) sepia(.35)':'');
   }else if(hurt)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
