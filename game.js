@@ -5939,15 +5939,31 @@ function fieldLightArt(color){
  grad.addColorStop(0,color+'55');grad.addColorStop(.35,color+'25');grad.addColorStop(1,color+'00');g.fillStyle=grad;g.fillRect(0,0,96,96);
  return retainArt(fieldLightCache,color,c,20);
 }
+function wallFixtureFrame(kind,now,x,y,reduced=false){
+ const time=Number.isFinite(now)?now:0,phase=reduced?0:Math.floor(time/125+x*3+y*5)%4;
+ const frame=(phase+4)%4;
+ return {lean:kind==='flame'?[0,-1,0,1][frame]:0,tip:kind==='flame'?[3,2,4,3][frame]:3,glint:reduced?0:frame};
+}
+function paintWallFixture(g,px,py,kind,color,frame){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(px+x,py+y,w,h)};
+ R(5,10,8,5,'#29232b');R(7,13,4,5,'#353039');R(8,14,2,3,'#716052');
+ if(kind==='flame'){
+  R(5,10,8,2,'#82603e');R(6,8,6,3,'#b75d33');R(5,5,8,4,color);
+  R(7+frame.lean,frame.tip,3,7-frame.tip,'#ffe5ac');R(8,8,2,3,'#fff2c6');
+ }else if(kind==='crystal'){
+  R(7,3,4,9,color);R(5,6,8,4,color);R(8,2,2,2,'#e0f4ee');R(8,4,1,5,'#e0f4ee');R(10,7,2,3,'#374751');
+  R(6+frame.glint%3,6,1,2,'#f3fff5');
+ }else{
+  R(3,3,12,9,'#343841');R(4,4,10,7,color);R(4,3,10,1,'#8a8e91');R(6,5,1,5,'#20272e');R(11,5,1,5,'#20272e');
+  R(8,5,2,4,frame.glint===2?color:'#e3e7d6');
+ }
+}
 function paintWallLight(px,py,x,y){
- const {kind,color}=fieldLightProfile(state.floor),pulse=fieldLightPulse(performance.now(),x,y,ambientMotion.matches);
+ const {kind,color}=fieldLightProfile(state.floor),now=performance.now(),reduced=ambientMotion.matches,pulse=fieldLightPulse(now,x,y,reduced);
  // Keep light within revealed tiles; neighboring fog is never illuminated.
  ctx.save();ctx.beginPath();ctx.rect(px,py,32,32);ctx.clip();ctx.globalAlpha=pulse;
  ctx.drawImage(fieldLightArt(color),px-32,py-39,80,80);
- ctx.globalAlpha=1;ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);ctx.fillStyle=color;
- if(kind==='flame'){ctx.fillRect(px+7,py+7,3,6);ctx.fillRect(px+5,py+5,7,3);ctx.fillStyle='#ffe5ac';ctx.fillRect(px+8,py+3,2,5)}
- else if(kind==='crystal'){ctx.fillRect(px+7,py+3,4,9);ctx.fillRect(px+5,py+6,8,4);ctx.fillStyle='#e0f4ee';ctx.fillRect(px+8,py+4,1,5)}
- else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
+ ctx.globalAlpha=1;paintWallFixture(ctx,px,py,kind,color,wallFixtureFrame(kind,now,x,y,reduced));
  ctx.restore();
 }
 function wallFixtureReach(from,to,open){
