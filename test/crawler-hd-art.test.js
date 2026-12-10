@@ -75,3 +75,21 @@ test('carried gear follows the animated hand in each direction and motion',()=>{
  }
  assert.ok(api.walkArt.size<=160);
 });
+
+test('armor shoulders follow the gait and material details vary by viewing direction',()=>{
+ const palettes={steel:'#343c45',mail:'#293b50',oathkeeper:'#303c4e',coat:'#594326',wayfarer:'#263e38'};
+ for(const [armor,shadow] of Object.entries(palettes))for(const mode of ['walk','run','jump'])for(const woman of [false,true]){
+  const profile={...character,gender:woman?'Woman':'Man'};
+  for(const dir of ['up','down','side'])for(const frame of [0,4,12]){
+   const gait=api.crawlerGait(frame,mode),art=api.baseCrawlerPose(dir,frame,profile,{armor},mode);
+   for(let arm=0;arm<2;arm++){
+    const pose=gait.legs[arm],x=(arm?(woman?15:16):(woman?6:5))+(dir==='side'?-pose.arm:0),y=12+Math.round(pose.swing)-(mode==='jump'?1:0);
+    assert.ok(art.ops.some(o=>o[0]==='rect'&&o[1]===x&&o[2]===y&&o[3]===3&&o[4]===(['coat','wayfarer'].includes(armor)?3:2)&&o[5]===shadow));
+   }
+   assert.equal(art.width,96);assert.equal(art.height,128);
+  }
+  const front=api.baseCrawlerPose('down',0,profile,{armor},mode),back=api.baseCrawlerPose('up',0,profile,{armor},mode),side=api.baseCrawlerPose('side',0,profile,{armor},mode);
+  assert.notDeepEqual(front.ops,back.ops);assert.notDeepEqual(front.ops,side.ops);
+ }
+ assert.ok(api.walkArt.size<=160);
+});
