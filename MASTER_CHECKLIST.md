@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 77
+- 🔵 Implemented — verification outstanding: 74
 - 🟡 In development: 29
 - ⚪ Pending / not confirmed: 62
-- 🟠 Testing required: 26
+- 🟠 Testing required: 23
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 50
+- 🟢 Tested and verified: 56
 - Total tracked requirements: 246
 
 
@@ -93,7 +93,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 05.08 🔵 Implemented — verification outstanding — P0 — Weapon-specific selectable attacks: unarmed crawlers choose punch, kick or stomp; equipped weapons expose their own appropriate attack moves, animations, damage and costs. Kick-only item bonuses apply only to kick actions, not punches or stomps. Validate combat UI, equipment swaps, save and co-op synchronization.
 - [ ] 05.09 🔴 Bug or blocker — P0 — Prior playtest: fight action did not work and encounter could not be exited. Reproduce on current version; test valid attack resolution, regular retreat, stronger-mob pursuit, turn advancement, reload and return to field; retain mandatory guardian no-retreat rule. Distinct from ordinary menu close 23.07. Historical defect, current reproduction unconfirmed. PR #52 added punch, saved-turn reload and stronger-mob retreat tests that passed on both mobile engines in run 47536849261; historical freeze remains unconfirmed. Corrected #52 and combined #56 passed all automated workflows; production 0.49.3 deployed. Historical freeze and physical acceptance remain open. 0.49.7 candidate isolates cosmetic combat failures from turn resolution and rejects asynchronous frame errors instead of leaving a pending animation promise. Added fault-injection regression for audio and canvas failures, single-turn advancement, retreat, reload and touch movement. Historical physical freeze remains unconfirmed; exact-head CI pending. Additional 0.49.7 candidate: host round recovery checks current guest eligibility on the world update cadence, rather than relying only on a guest action or disconnect. Paused, recovering or already animating turns are not restarted. Simulated guest movement regression added; exact-head CI and hosted acceptance pending.
 - [ ] 05.10 🔵 Implemented — verification outstanding — Nearby mobs join existing fights (multiple targets, reinforcements and selection), with sight/room gating, caps and fair balance. Current encounterAllies implementation exists; verify enemy reinforcements and co-op parity across floors.
-- [ ] 05.11 🟠 Testing required — Remove the original Arc Pulse as a default combat action; X is a configurable item shortcut, not a compulsory spell. Regular human starts unarmed without magic; distinguish any later unlocked spell from old default action and remove obsolete achievement wording if applicable.
+- [x] 05.11 🟢 Tested and verified — New human crawlers start unarmed without default Arc Pulse; X consumes only an assigned item. Later learned class spells remain separate. Retain the earned legacy achievement and prize record, but retire its obsolete cast instruction. Node exercised the generated combat commands, actual X-use path, class preparation and an older award save.
 - [ ] 05.12 ⚪ Pending / not confirmed — Universal minor self-healing spell available to every crawler regardless of race, class, skill tree or equipment, starting with the initial human crawler after dungeon entry. Exactly 180 seconds cooldown per crawler; visible countdown, no repeat cast during cooldown, persist cooldown through reload, floor changes, save recovery and co-op reconnect. Heal a small amount capped at maximum HP and clear only low-severity ailments; never remove poison or disease/sickness, severe injuries or encounter poison. Suggested initial balance: 10% max HP and clear bleeding, retain broken arm, no MP cost, 180-second elapsed-time deadline; tune heal strength/cost and clarify cooldown behavior during paused/offline time in acceptance. No cooldown spent for invalid/no-effect casts. Support field use and turn-based combat (one action/turn, authoritative co-op resolution, no double-cast), no revival or bypass of tutorial/guardian restrictions. Preserve Arcanist Mend and class spells. User's universal healing request supersedes no-starting-magic restriction in 05.11 and 15.06 only for this minor heal.
 - [ ] 05.13 ⚪ Pending / not confirmed — Deployable traps and barricades: gather/craft and place tactical preparations before encounters; bounded duration, costs, placement, enemy responses and collision. Preserve turn authority, legal escape paths, safe-room protection and co-op synchronization.
 
@@ -269,10 +269,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 19. Vehicles and transportation
 
-- [ ] 19.01 🔵 Implemented — verification outstanding — Motorized bikes and goblin-crafted unreliable vehicles
-- [ ] 19.02 🔵 Implemented — verification outstanding — Durability and breakdown behavior
+- [x] 19.01 🟢 Tested and verified — Craftable goblin motorbikes provide faster mounted movement and can break down; workshop recipe and riding rules exercised in the Node regression.
+- [x] 19.02 🟢 Tested and verified — Normal mounted wear and random damage both consume durability. At zero the bike dismounts once and grants scrap once; the broken state survives save/reload.
 - [ ] 19.03 🟡 In development — Vehicle artwork and movement
-- [ ] 19.04 🟠 Testing required — Mount, dismount, repair and persistence
+- [x] 19.04 🟢 Tested and verified — Workshop mount, dismount and repair callbacks work; repair charges components and restored and mounted state survive reload.
 
 ## 20. Companions and pets
 
@@ -288,9 +288,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 21. Achievements and dungeon AI commentary
 
 - [ ] 21.01 🔵 Implemented — verification outstanding — Random original snarky AI commentary
-- [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
+- [x] 21.02 🟢 Tested and verified — Named achievement announcements show descriptions and awarded loot-box tiers; the journal preserves both after reload.
 - [x] 21.03 🟢 Tested and verified — Broadcast animation and skip Automated verification: broadcast animation wiring and Skip advance the award queue and restore field input (December 10 follow-up).
-- [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
+- [x] 21.04 🟢 Tested and verified — Named milestones award their loot only once; earned flags, prize tiers and stock survive reload. The retired Arc Pulse achievement does not re-award loot.
 - [ ] 21.05 🔵 Implemented — verification outstanding — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback. Deployed in 0.48.8; opt-in speech/captions regression coverage exists, physical listening/hosted acceptance still open. Upcoming survey integration needs full retest.
 - [ ] 21.06 🟡 In development — Action-specific sound effects: loot box open/latch and rarity reveal, body looting/item pickup, punch/kick/stomp, weapon swings and hit/miss/block, spell cast/impact by element, guard/dodge, movement/jump/landing, equipment/clothing, doors/stairs, level-up and achievement rewards. Original audio, independent effects volume/mute, no repeated effects on replay/load, reduced clutter alongside music and announcer, Safari activation and local/hosted co-op validation. PR #49 first pass: box opening, local loot opening, combat impact/slash/arrow, spell/heal/shield cues, bounded concurrency, effects toggle and hidden-page cleanup. Other action types, pickup vs opening, rarity, spell element, remote party turns, independent volume and device listening remain open. CI pending. PR #53 ports first-pass effects onto 0.49.2; push and PR Node/mobile workflows all passed (47537591299, 47537591326, 47537596233, 47537596314). Device listening, action coverage and hosted co-op remain outstanding. First-pass action audio deployed in 0.49.3; combined and post-merge CI passed. Physical listening and remaining cues/hosted co-op outstanding.
 - [ ] 21.07 🔵 Implemented — verification outstanding — Bold full-screen achievement interruptions: descriptive broadcast, visible associated loot-box reward, pause solo gameplay until Skip, handle queued awards without duplicate rewards or stuck pause. Existing award dialog and queue verified by source; mobile visual and co-op behavior open.
@@ -358,6 +358,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 10 third pass — retired spell, motorbikes and achievement rewards
+
+- Four new executable tests in `test/master-checklist-verification.test.js` verify six rows: 05.11, 19.01, 19.02, 19.04, 21.02 and 21.04. They exercise generated combat actions, the actual X item path, later learned spell preparation, workshop controls, both durability loss paths, repair, and award/vehicle save round trips. This is automated coverage with simulated DOM and storage, not a real-device or hosted acceptance run.
+- The only runtime edit changes the outdated Arc Pulse instruction on a legacy achievement; existing earned awards and recorded prizes are unchanged. The draft now proposes 56 of 246 verified. No merge or deployment.
+
 ### December 10 follow-up — targeted gameplay verification
 
 - Seven new executable regressions in `test/master-checklist-verification.test.js` run against the unchanged `cddf7ed` runtime. These exercise production gameplay functions and actual menu event callbacks in a Node harness with mocked browser storage, canvas and DOM. All seven passed. Existing matching [browser smoke evidence](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595645247) remains 120/120, plus 2/2 startup and 2/2 upgrade; it covers the touch stamina HUD, sprint and sanctuary pursuit, guardian combat, early wall/torch behavior, the Floor 4 identity flow and the campaign menu.
@@ -370,7 +375,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - New complete checklist rows on the baseline: 04.01, 07.08, 08.01, 09.08, 09.09, 10.01, 10.02, 10.06, 10.07, 10.08, 17.07, 17.10, 24.05. This is verification of the behavior in each row, not hardware, release, or whole-campaign acceptance.
 - Separate draft #144 `db13d6a`, tested at PR merge ref `2c26acd`: [mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48491596857) 85/85 per engine and 8/8 upgrade checks across two prior releases; [Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48491596948) 186/186 per version; package isolation and visual-evidence jobs also passed. The unchanged Chromium rerun passed the earlier guest crossing/guardian bar failure. One rerun does not identify its cause or establish hosted co-op readiness.
 - Separate draft #152: [Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595672571) and [mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595672615) passed; toad visuals are not promoted under 06.01/06.02 or the mob realism supplement without device acceptance.
-- 05.11 stays open: `game.js` still contains the achievement description “Cast five Arc Pulse attacks.” Verify the legacy wording policy separately. 10.09, 12.05, 21.08, 23.07, 24.08, 25.05, and 25.06 keep their device/hosting or broader acceptance gates. No gameplay, release, or deployment changes.
+- 05.11 was left open in the first pass because of the legacy Arc Pulse description; see the third pass above for the resolution. 10.09, 12.05, 21.08, 23.07, 24.08, 25.05, and 25.06 keep their device/hosting or broader acceptance gates. No gameplay, release, or deployment changes.
 
 
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.

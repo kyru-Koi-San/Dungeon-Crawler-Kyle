@@ -4872,7 +4872,7 @@ const achievementNotes={'A Debt Repaid':'Help a recruited companion defeat a per
   'The Neighborhood Is Quiet Now':'Defeated thirty dungeon enemies.',
   'Population Control Department':'Defeated one hundred dungeon enemies.',
   'Gravity Is a Suggestion':'Jumped ten times in the dungeon.',
-  'Unauthorized Indoor Fireworks':'Cast five Arc Pulse attacks.'
+  'Unauthorized Indoor Fireworks':'Legacy achievement from an earlier expedition.'
 };
 const historicPrizes={'Local Pest Control':'Bronze','Elevator Out of Service':'Silver','Estate Sale Enthusiast':'Silver','Unlicensed Exterminator':'Silver','The Dungeon Is Not a Treadmill':'Silver','Certified Corridor Enthusiast':'Legendary','Management Has Been Terminated':'Gold','The Neighborhood Is Quiet Now':'Gold','Population Control Department':'Celestial'};
 function achievementEntry(name){

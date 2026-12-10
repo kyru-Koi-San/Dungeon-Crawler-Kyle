@@ -2,13 +2,14 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('game.js','utf8'), boundary=source.indexOf("if('serviceWorker' in navigator");
 assert.ok(boundary>0);
-function harness(){
+function harness(random=Math.random){
  const make=()=>({
   children:[],open:false,disabled:false,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return true}},
   getContext:()=>({clearRect(){},drawImage(){}}),setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
   append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
  });
  const dom=new Map(),storage=new Map();let reloads=0;
+ const math=Object.create(Math);math.random=random;
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const document={querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:()=>[],addEventListener(){},createElement:make};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
@@ -16,8 +17,11 @@ function harness(){
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
  battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,
- tier:id=>state.inventory.find(i=>i.id===id)?.qty??0};})()`,
- {document,localStorage,location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:{matchMedia:()=>({matches:false}),addEventListener(){}},performance:{now:()=>0}});
+ tier:id=>state.inventory.find(i=>i.id===id)?.qty??0,
+ hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
+ captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
+ renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn}};})()`,
+ {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:{matchMedia:()=>({matches:false}),addEventListener(){}},performance:{now:()=>0}});
  return {api,storage,node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
@@ -135,4 +139,86 @@ test('21.03 broadcast animation is wired and Skip advances the real queue then r
  assert.equal(node('#awardName').textContent,'First blood');assert.match(node('#awardReward').textContent,/Gold loot box/);
  node('#awardSkip').onclick();assert.equal(node('#awardName').textContent,'Scavenger');assert.equal(api.isPaused(),true);assert.equal(node('#awardReward').hidden,true);
  node('#awardSkip').onclick();assert.equal(node('#awardScreen').open,false);assert.equal(api.isPaused(),false);
+});
+
+test('05.11 a fresh human fights unarmed, X uses only assigned stock, and later learned spells are separate',()=>{
+ const {api}=harness();api.fixture(1);
+ const st=api.state();
+ assert.equal(st.mp,0);assert.equal(st.maxMp,0);assert.equal(st.inventory.length,0);
+ assert.match(api.captureModal(api.hotUse),/No eligible items/);
+ const ration={id:'food',name:'Trail ration',qty:1};st.inventory.push(ration);st.hp=60;
+ assert.equal(api.assignHot(ration),true);assert.equal(ration.qty,1);
+ api.hotUse();assert.equal(ration.qty,0);assert.equal(st.hp,75);
+ assert.match(api.captureModal(api.hotUse),/No eligible items/);
+ assert.equal(st.mp,0);
+ const enemy={x:9,y:8,hp:10,max:10,alive:true,type:'enemy',name:'Rat',sprite:'sewer-rat'};
+ api.battle(enemy);
+ const floorOne=api.captureModal(api.renderEncounter);
+ for(const move of ['punch','kick','stomp'])assert.match(floorOne,new RegExp('data-boss="'+move+'"'));
+ assert.doesNotMatch(floorOne,/data-boss="(?:spells|focus)"|Arc Pulse/);
+ assert.equal(api.prepared().length,0);
+ api.fixture(4);api.state().identityLocked=false;api.chooseClass('Arcanist');api.state().identityLocked=true;
+ api.state().spellLoadout=['arcPulse','mend'];
+ assert.deepEqual(Array.from(api.prepared()),['mend']);
+ api.battle(enemy);
+ assert.match(api.captureModal(api.renderEncounter),/data-boss="spells"/);
+});
+
+test('05.11 saved owners retain the retired award and its recorded prize without the obsolete instruction',()=>{
+ const {api}=harness();const name='Unauthorized Indoor Fireworks';
+ api.fixture(1);api.state().achievements.push(name);api.state().achievementPrizes={[name]:'Silver'};
+ api.writeCampaign();api.fixture(1);assert.equal(api.load(),true);
+ assert.deepEqual(Array.from(api.state().achievements),[name]);
+ const journal=api.achievementEntry(name);
+ assert.match(journal,/Unauthorized Indoor Fireworks/);assert.match(journal,/Legacy achievement/);
+ assert.match(journal,/Silver loot box ×1/);assert.doesNotMatch(journal,/Arc Pulse/);
+ assert.equal(api.tier('box-Silver'),0);
+});
+
+test('19.01 / 19.02 / 19.04 craft, mount, move faster, dismount, break down once, repair and reload a goblin bike',()=>{
+ let random=.5;
+ const {api,node}=harness(()=>random);api.fixture(3);
+ const st=api.state(),site={x:9,y:8,kind:'craft'};
+ st.worksiteFloor=3;st.worksites=[site];
+ st.inventory=Object.entries({scrap:7,rubber:3,wire:3,fuel:2}).map(([id,qty])=>({id,name:id,qty}));
+ const walk=api.strideDuration();let html='';api.setModal(v=>{html=v});
+ assert.equal(api.craftAt({...site},'bike'),false);
+ api.worksiteMenu(site);assert.match(html,/GOBLIN WORKSHOP/);
+ node('#recipe-bike').onclick();assert.equal(st.bike.durability,100);assert.equal(st.bike.mounted,false);
+ for(const [id,n] of Object.entries({scrap:2,rubber:0,wire:1,fuel:0}))assert.equal(api.tier(id),n);
+ assert.equal(api.craftAt(site,'bike'),false);
+ assert.match(html,/Mount bike · 100%/);node('#bikeMount').onclick();
+ assert.equal(st.bike.mounted,true);assert.ok(api.strideDuration()<walk);
+ api.rideWear();assert.equal(st.bike.durability,99);
+ random=.01;api.rideWear();assert.equal(st.bike.durability,87);
+ api.worksiteMenu(site);assert.match(html,/Dismount bike/);node('#bikeMount').onclick();
+ assert.equal(st.bike.mounted,false);assert.equal(api.strideDuration(),walk);api.rideWear();assert.equal(st.bike.durability,87);
+ api.worksiteMenu(site);node('#bikeMount').onclick();for(let i=0;i<8;i++)api.rideWear();
+ assert.equal(st.bike.durability,0);assert.equal(st.bike.mounted,false);assert.equal(api.tier('scrap'),4);
+ api.rideWear();assert.equal(api.tier('scrap'),4);
+ api.fixture(3);assert.equal(api.load(),true);assert.equal(api.state().bike.durability,0);
+ const restoredSite=api.state().worksites[0];
+ api.worksiteMenu(restoredSite);assert.doesNotMatch(html,/Mount bike/);node('#recipe-repair').onclick();
+ assert.equal(api.state().bike.durability,100);assert.equal(api.tier('scrap'),2);assert.equal(api.tier('wire'),0);
+ node('#bikeMount').onclick();api.fixture(3);assert.equal(api.load(),true);
+ assert.equal(api.state().bike.mounted,true);assert.ok(api.strideDuration()<walk);
+});
+
+test('21.02 / 21.04 named achievement broadcasts describe real loot tiers and cannot re-award after reload',()=>{
+ const {api,node}=harness();api.fixture();
+ const rows=[['Local Pest Control','Bronze',/first dungeon enemy/],['Estate Sale Enthusiast','Silver',/fifteen loot containers/],['Population Control Department','Celestial',/one hundred dungeon enemies/]];
+ for(const [name,tier,description] of rows){
+  api.ridiculous(name,tier);api.ridiculous(name,tier);
+  assert.equal(node('#awardName').textContent,name);assert.match(node('#awardDescription').textContent,description);
+  assert.match(node('#awardReward').textContent,new RegExp(tier+' loot box'));
+  assert.equal(api.tier('box-'+tier),1);node('#awardSkip').onclick();
+ }
+ assert.equal(node('#awardScreen').open,false);
+ api.writeCampaign();api.fixture();assert.equal(api.load(),true);
+ for(const [name,tier,description] of rows){
+  api.ridiculous(name,tier);assert.equal(api.tier('box-'+tier),1);
+  assert.equal(api.state().achievements.filter(n=>n===name).length,1);assert.match(api.achievementEntry(name),description);
+  assert.match(api.achievementEntry(name),new RegExp(tier+' loot box'));
+ }
+ assert.equal(node('#awardScreen').open,false);
 });
