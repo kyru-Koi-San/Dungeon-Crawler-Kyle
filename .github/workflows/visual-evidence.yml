@@ -3,6 +3,16 @@ on:
   pull_request:
     paths:
       - '.github/workflows/visual-evidence.yml'
+      - '*.js'
+      - '*.css'
+      - '*.html'
+      - '*.png'
+      - '*.svg'
+      - '*.webmanifest'
+      - 'assets/**'
+      - 'browser/**'
+      - 'package*.json'
+      - 'playwright.config.*'
   workflow_dispatch:
 permissions:
   contents: read
