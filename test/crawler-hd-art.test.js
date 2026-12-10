@@ -232,3 +232,137 @@ test('foreground wall extensions add bounded opaque masonry above the existing c
   assert.ok(ops.every(o=>o[1]>=32&&o[1]+o[3]<=64&&o[2]>=52&&o[2]+o[4]<=56));
  }
 });
+
+
+test('cached floor material relief remains deterministic and inside tile bounds',()=>{
+ const paint=animationHelper('paintTerrainMaterial');
+ for(const kind of ['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell'])for(let variant=0;variant<12;variant++){
+  const a=animationCanvas(),b=animationCanvas();
+  paint(a.g,kind,variant,'#bca27a');paint(b.g,kind,variant,'#bca27a');
+  assert.deepEqual(a.ops,b.ops);
+  assert.ok(a.ops.length>=3&&a.ops.length<=6);
+  assert.ok(a.ops.every(o=>o[0]==='fillRect'&&o[1]>=0&&o[2]>=0&&o[1]+o[3]<=32&&o[2]+o[4]<=32));
+ }
+});
+
+
+test('wall fixture rendering clips glow and preserves stable reduced-motion artwork',()=>{
+ const a=source.indexOf('function wallFixtureFrame('),b=source.indexOf('function wallFixtureReach(',a);
+ assert.ok(a>=0&&b>a);
+ for(const kind of ['flame','crystal','lamp']){
+  const render=(time,reduced,x,y)=>{
+   const ops=[],stack=[],color='#c6b08a';
+   const ctx={globalAlpha:.7,fillStyle:'#123456',save(){stack.push([this.globalAlpha,this.fillStyle])},restore(){[this.globalAlpha,this.fillStyle]=stack.pop()},beginPath(){},rect(...v){ops.push(['rect',...v])},clip(){ops.push(['clip'])},drawImage(_,...v){ops.push(['glow',this.globalAlpha,...v])},fillRect(...v){ops.push(['art',this.fillStyle,this.globalAlpha,...v])}};
+   const paint=vm.runInNewContext(source.slice(a,b)+';paintWallLight',{ctx,state:{floor:1},performance:{now:()=>time},ambientMotion:{matches:reduced},fieldLightProfile:()=>({kind,color}),fieldLightPulse:(t,u,v,r)=>r?.85:.85+.15*Math.sin(t/160+u*7+v*3),fieldLightArt:()=>({})});
+   paint(x*32,y*32,x,y);
+   assert.deepEqual(ops.slice(0,2),[['rect',x*32,y*32,32,32],['clip']]);
+   assert.equal(ops[2][0],'glow');assert.ok(ops[2][1]>=.7&&ops[2][1]<=1);
+   for(const [, ,alpha,px,py,w,h] of ops.filter(o=>o[0]==='art')){
+    assert.equal(alpha,1);assert.ok(w>0&&h>0&&px>=x*32&&py>=y*32&&px+w<=(x+1)*32&&py+h<=(y+1)*32);
+   }
+   assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,.7);assert.equal(ctx.fillStyle,'#123456');
+   return ops;
+  };
+  for(const [x,y] of [[0,0],[2,7],[9,3]]){
+   const still=render(0,true,x,y),frames=[];
+   for(const t of [0,125,250,375,500]){
+    assert.deepEqual(render(t,true,x,y),still);
+    frames.push(JSON.stringify(render(t,false,x,y).filter(o=>o[0]==='art')));
+   }
+   assert.ok(new Set(frames).size>=2,kind);assert.equal(frames[0],frames[4],kind);
+  }
+ }
+});
+
+test('foreground wall extension respects discovered approach and map edge',()=>{
+ const a=source.indexOf('function wallCapProfile('),b=source.indexOf('function drawFieldLoot(',a);
+ assert.ok(a>=0&&b>a);
+ const kinds=['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell'];
+ for(let i=0;i<kinds.length;i++)for(const discovered of [false,true])for(const y of [0,1,2]){
+  const ops=[],seen=Array.from({length:3},()=>[false,false,false]);
+  if(y>0)seen[y-1][1]=discovered;
+  const ctx={fillRect(...v){ops.push(v)}};
+  const paint=vm.runInNewContext(source.slice(a,b)+';paintForegroundWall',{ctx,state:{floor:i+1},floorArchitecture:kinds.map(k=>[k]),seen,TILE:32});
+  paint(1,y);
+  assert.ok(ops.some(o=>o[0]===32&&o[1]===y*32-8&&o[2]===32&&o[3]===8));
+  assert.equal(ops.some(o=>o[1]<y*32-8),discovered&&y>0);
+ }
+});
+
+
+test('inventory-only gear does not change the crawler sprite or cache key',()=>{
+ const a=source.indexOf('function drawCrawlerSlice('),b=source.indexOf('function smoothPhase(',a);
+ const local={...state,chapter:'mine',hp:100,maxHp:100,wounds:{},equipment:{},inventory:[]};
+ const render=vm.runInNewContext(source.slice(a,b)+';({gearLook,crawlerPose})',{...context,state:local});
+ const items=[{id:'contract-breaker-17',slot:'weapon',look:'knife'},{id:'wayfarer-coat-3',slot:'armor',look:'steel'},{id:'mercy-lantern-8',slot:'charm',look:'bell'},{id:'spare-bow',slot:'weapon',look:'bow'}];
+ for(const dir of ['up','down','side'])for(const motion of ['walk','run','jump']){
+  local.equipment={};local.inventory=[];
+  const bare=render.crawlerPose(dir,4,local.character,undefined,motion);
+  local.inventory=items.slice();
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  local.equipment={weapon:items[0].id,armor:items[1].id,charm:items[2].id};
+  assert.equal(JSON.stringify(render.gearLook()),JSON.stringify({weapon:'contractblade',armor:'wayfarer',charm:'mercylight'}));
+  const equipped=render.crawlerPose(dir,4,local.character,undefined,motion);
+  assert.notDeepEqual(equipped.ops,bare.ops);
+  local.inventory=items.slice().reverse();
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),equipped);
+  local.equipment={weapon:'missing-id'};
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  local.equipment={weapon:items[0].id};
+  for(const chapter of ['surface','create']){
+   local.chapter=chapter;
+   assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  }
+  local.chapter='mine';
+ }
+});
+test('projected shadows stay bounded and preserve canvas state while walking, running and jumping',()=>{
+ const a=source.indexOf('function crawlerGroundShadow('),b=source.indexOf('function drawHero(',a);
+ const api=vm.runInNewContext(source.slice(a,b)+';({crawlerGroundShadow,crawlerProjectedShadow,drawCrawlerGroundShadow})');
+ for(const running of [false,true])for(const mounted of [false,true])for(const lift of [0,6,12])for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1]])for(const strength of [.1,.5,1,2]){
+  const shape=api.crawlerGroundShadow(lift,running,mounted),light={dx,dy,strength},p=api.crawlerProjectedShadow(shape,light);
+  assert.ok(Math.abs(Math.hypot(p.dx,p.dy)-7*Math.min(1,strength))<1e-8);
+  assert.ok(p.dx*dx+p.dy*dy>0&&p.alpha<=.18&&p.rx>0&&p.ry>0);
+  const stack=[],ops=[],g={fillStyle:'#abcdef',save(){stack.push(this.fillStyle)},restore(){this.fillStyle=stack.pop()},beginPath(){},fill(){},clip(){ops.push(['clip'])},rect(...v){ops.push(['rect',...v])},ellipse(...v){assert.ok(v.every(Number.isFinite));ops.push(['ellipse',...v])}};
+  api.drawCrawlerGroundShadow(g,63,63,shape,light,32);
+  assert.deepEqual(ops.slice(0,2),[['rect',32,32,32,32],['clip']]);
+  assert.equal(ops.filter(o=>o[0]==='ellipse').length,shape.contact>0?3:2);
+  assert.equal(stack.length,0);assert.equal(g.fillStyle,'#abcdef');
+ }
+});
+
+
+test('duel animation renders the selected weapon and move with finite geometry and balanced canvas state',()=>{
+ const a=source.indexOf('function drawCrawlerSlice('),b=source.indexOf('let allyTrail=',a);
+ assert.ok(a>=0&&b>a);
+ const moves=[[null,'punch'],[null,'kick'],[null,'stomp'],['knife','stab'],['knife','cut'],['sword','slash'],['sword','thrust'],['hammer','smash'],['hammer','overhead'],['contractblade','slash'],['staff','staffstrike'],['staff','staffsweep'],['bow','quickshot'],['bow','aimedshot']];
+ const local={...state,chapter:'mine',hp:100,maxHp:100,wounds:{},equipment:{},inventory:[]},battle={};
+ const run=(weapon,action,reduced)=>{
+  local.inventory=weapon?[{id:'fixture',slot:'weapon',look:weapon}]:[];
+  local.equipment=weapon?{weapon:'fixture'}:{};
+  let frames=[],ops=[],stack=[],requested=0;
+  const g={globalAlpha:1,fillStyle:'#abcdef',save(){stack.push([this.globalAlpha,this.fillStyle])},restore(){assert.ok(stack.length>0);[this.globalAlpha,this.fillStyle]=stack.pop()}};
+  for(const name of ['clearRect','translate','rotate','beginPath','moveTo','lineTo','closePath','stroke','fill','arc','fillRect']){
+   g[name]=(...args)=>{assert.ok(args.every(Number.isFinite),name);assert.ok(g.globalAlpha>=0&&g.globalAlpha<=1,name);ops.push([name,...args,g.fillStyle]);};
+  }
+  g.drawImage=(img,...args)=>{assert.ok(img.width===96&&img.height===128);assert.ok(args.every(Number.isFinite));ops.push(['image',...args]);};
+  const stage={isConnected:true,querySelector:()=>({getContext:()=>g})};
+  const env={...context,state:local,bossFight:battle,window:{matchMedia:()=>({matches:reduced})},battleFrames:(duration,draw,valid)=>{
+   requested=duration;assert.ok(valid());stage.isConnected=false;assert.equal(valid(),false);stage.isConnected=true;
+   for(const phase of reduced?[0,1]:[0,.2,.35,.5,.65,.8,1]){ops=[];draw(phase);assert.equal(stack.length,0);assert.equal(g.globalAlpha,1);assert.equal(g.fillStyle,'#abcdef');assert.ok(ops.some(o=>o[0]==='image'));frames.push(JSON.stringify(ops));}
+  }};
+  const api=vm.runInNewContext(source.slice(a,b)+';({playDuelStrike,crawlerStrikeTiming})',env);
+  const timing=api.crawlerStrikeTiming(weapon||undefined,action);
+  api.playDuelStrike(stage,battle,action);
+  assert.equal(requested,reduced?1:timing.duration);
+  assert.ok(timing.contact>0&&timing.contact<1);
+  if(reduced)assert.equal(frames[0],frames[1]);else assert.ok(new Set(frames).size>=3);
+  return frames;
+ };
+ const rendered=new Map();
+ for(const [weapon,action] of moves)for(const reduced of [false,true]){
+  const frames=run(weapon,action,reduced);
+  if(!reduced)rendered.set((weapon||'bare')+'/'+action,frames);
+ }
+ for(const [a,b] of [['bare/punch','bare/kick'],['bare/kick','bare/stomp'],['knife/stab','knife/cut'],['sword/slash','hammer/smash'],['hammer/smash','hammer/overhead'],['staff/staffstrike','staff/staffsweep'],['bow/quickshot','bow/aimedshot']])assert.notDeepEqual(rendered.get(a),rendered.get(b));
+});

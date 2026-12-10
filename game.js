@@ -5883,6 +5883,31 @@ function paintFloorDetail(g,biome,variant,wall){
  case 'bell sigil':R(x+4,y+1,6,3,c);R(x+2,y+4,10,7,c);R(x,y+11,14,2,c);R(x+6,y+13,2,1,c);break;
  }
 }
+// Small material relief is baked into the terrain cache, never drawn per frame.
+function paintTerrainMaterial(g,kind,variant,accent){
+ const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const x=3+(variant*7)%18,y=4+(variant*5)%19;
+ if(['water','lock','channel'].includes(kind)){
+  R(x,y,9,1,'#c6efed33');R(x+2,y+2,5,1,'#91d9cc33');
+  R(x,y+3,6,1,'#153b4133');
+ }else if(['rail','circuit','copper','platform'].includes(kind)){
+  R(x,y,5,3,'#12171e55');R(x,y,5,1,'#b5c0c02e');
+  R(x+1,y+1,1,1,accent);R(x+3,y+1,1,1,accent);
+ }else if(['archive','plank'].includes(kind)){
+  R(x,y,9,1,'#18151044');R(x+2,y+2,7,1,'#e0b98b22');
+  R(x+1,y+4,4,1,'#18151033');
+ }else if(['furnace','ash'].includes(kind)){
+  R(x,y,5,2,'#20131555');R(x+1,y+2,4,1,'#9c5e3533');
+  R(x+3,y+4,2,1,'#d5a06a33');
+ }else if(['mirror','salt','tribunal','watch','crypt','bell'].includes(kind)){
+  R(x,y,6,1,'#ffffff22');R(x+1,y+1,4,1,'#ffffff15');
+  R(x+4,y+2,3,1,'#10152233');
+ }else{
+  R(x,y,5,1,'#161b2355');R(x+4,y+1,1,3,'#161b2355');
+  R(x+5,y+3,3,1,'#161b2355');R(x+1,y-1,4,1,'#e1d4b42b');
+  if(variant%3===0){R(x,y+5,4,2,'#536a4055');R(x+2,y+4,3,1,'#81965b44')}
+ }
+}
 function terrainArt(biome,variant,wall){
  const key=[biome,variant,wall].join(':');const cached=cachedArt(terrainCache,key);if(cached)return cached;
  const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),r=rng(1009+biome*997+variant*53+(wall?9999:0)),pal=terrainPalettes[biome]||terrainPalettes[0],[kind,accent]=floorArchitecture[biome]||floorArchitecture[0];
@@ -5924,6 +5949,7 @@ function terrainArt(biome,variant,wall){
  }
  for(let j=0;j<19;j++)f(Math.floor(r()*30),Math.floor(r()*30),1+j%2,1,r()<.5?'#ffffff12':'#00000022');
  }
+ if(!wall)paintTerrainMaterial(g,kind,variant,accent);
  paintFloorDetail(g,biome,variant,wall);return retainArt(terrainCache,key,c,72);
 }
 const fieldLightCache=new Map();
