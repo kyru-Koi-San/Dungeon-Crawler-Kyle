@@ -1,0 +1,134 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync('game.js','utf8'), boundary=source.indexOf("if('serviceWorker' in navigator");
+assert.ok(boundary>0);
+function harness(){
+ const make=()=>({
+  children:[],open:false,disabled:false,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return true}},
+  getContext:()=>({clearRect(){},drawImage(){}}),setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
+  append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
+ });
+ const dom=new Map(),storage=new Map();let reloads=0;
+ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ const document={querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:()=>[],addEventListener(){},createElement:make};
+ const api=vm.runInNewContext(source.slice(0,boundary)+ `
+ crawlerPose=()=>({});render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
+ function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;}
+ return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
+ battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,
+ tier:id=>state.inventory.find(i=>i.id===id)?.qty??0};})()`,
+ {document,localStorage,location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:{matchMedia:()=>({matches:false}),addEventListener(){}},performance:{now:()=>0}});
+ return {api,storage,node:document.querySelector,reloads:()=>reloads};
+}
+test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
+ const {api}=harness();api.fixture();const st=api.state();
+ assert.equal(api.staminaAmount(st),100);while(api.canSprint(st))api.updateStamina(st,true,.1);
+ assert.equal(st.stamina,0);assert.equal(st.runExhausted,true);
+ for(let i=0;i<15;i++)api.updateStamina(st,false,.1);
+ const recovered=st.stamina;assert.ok(recovered>0&&recovered<25);assert.equal(api.canSprint(st),false);
+ api.writeCampaign();api.fixture();assert.equal(api.load(),true);const reloaded=api.state();
+ assert.equal(reloaded.stamina,recovered);assert.equal(api.canSprint(reloaded),false);
+ for(let i=0;i<10;i++)api.updateStamina(reloaded,false,.1);
+ assert.equal(api.canSprint(reloaded),true);
+ for(let i=0;i<100;i++)api.updateStamina(reloaded,false,.1);
+ assert.equal(reloaded.stamina,100);
+});
+test('09.05 torch consumes exactly one, reveals extra tiles but not through masonry, and survives reload',()=>{
+ const {api}=harness();api.fixture();
+ api.state().inventory=[{id:'torch',name:'Torch',qty:2}];
+ api.tiles()[7][8]=2;
+ assert.equal(api.fieldSight(14,8),false);
+ assert.equal(api.fieldSight(8,4),false);
+ api.useItem('torch',true);
+ assert.equal(api.tier('torch'),1);
+ assert.equal(api.state().torchTurns,40);
+ assert.equal(api.fieldSight(14,8),true);
+ assert.equal(api.seen()[8][14],true);
+ assert.equal(api.torchReaches(8,4),false);
+ assert.equal(api.seen()[4][8],false);
+ assert.ok(api.lightShade(5,7,0)<api.lightShade(5,5,0));
+ api.fixture();assert.equal(api.load(),true);
+ assert.equal(api.tier('torch'),1);assert.equal(api.state().torchTurns,40);
+ assert.equal(api.fieldSight(14,8),true);assert.equal(api.fieldSight(8,4),false);
+});
+test('15.02 eight playable ancestries, six classes and twelve distinct subclass paths',()=>{
+ const {api,node}=harness();assert.equal(new Set(api.ancestries).size,8);
+ for(const race of api.ancestries){
+  api.fixture(4);api.state().identityLocked=false;
+  api.guildIdentity();node('#ascRace').value=race;node('#ascConfirm').onclick();node('#ascLock').onclick();
+  assert.equal(api.state().character.race,race);assert.equal(api.state().identityLocked,true);
+  api.fixture(4);assert.equal(api.load(),true);assert.equal(api.state().character.race,race);
+ }
+ const jobs=Object.keys(api.skillPaths);assert.equal(jobs.length,6);
+ assert.deepEqual(Object.keys(api.subclasses).sort(),jobs.slice().sort());
+ const chosen=[];
+ for(const job of jobs)for(let choice=0;choice<2;choice++){
+  api.fixture(4);const st=api.state();st.identityLocked=false;st.skillPoints=25;
+  api.chooseClass(job);assert.equal(st.specialization,job);
+  st.identityLocked=true;api.chooseSubclass(choice);assert.equal(st.subclass,undefined);
+  st.floor=8;api.chooseSubclass(choice);assert.equal(st.subclass,undefined);
+  for(const [branch] of api.skillPaths[job].nodes){api.trainBranch(branch);api.trainBranch(branch);}
+  api.chooseSubclass(choice);assert.equal(st.subclass,api.subclasses[job][choice][0]);chosen.push(st.subclass);
+ }
+ assert.equal(new Set(chosen).size,12);
+});
+test('24.04 all three manual slots use actual menu actions, Cancel is non-destructive, and restart preserves slots',()=>{
+ const {api,storage,node,reloads}=harness();api.fixture(1);
+ const autosave=()=>JSON.parse(storage.get(api.saveKey));
+ const slot=i=>JSON.parse(storage.get(api.slotKey(i)));
+ const actions=i=>node('#saveSlots').children[i-1].children.slice(2);
+ const confirmation=label=>node('#campaignNotice').children.find(x=>x.textContent===label);
+ api.persistCampaign();assert.equal(autosave().state.gold,0);
+ api.campaignMenu();assert.equal(actions(1)[1].disabled,true);
+ for(let i=1;i<=3;i++){
+  api.state().gold=i*11;actions(i)[0].onclick();assert.equal(slot(i).state.gold,i*11);
+ }
+ api.state().gold=99;api.persistCampaign();assert.equal(autosave().state.gold,99);
+ actions(2)[0].onclick();confirmation('Cancel').onclick();assert.equal(slot(2).state.gold,22);
+ actions(2)[0].onclick();confirmation('Confirm').onclick();assert.equal(slot(2).state.gold,99);
+ actions(1)[1].onclick();confirmation('Cancel').onclick();assert.equal(reloads(),0);assert.equal(autosave().state.gold,99);
+ actions(3)[1].onclick();confirmation('Confirm').onclick();assert.equal(reloads(),1);assert.equal(autosave().state.gold,33);
+ api.fixture(1);assert.equal(api.load(),true);assert.equal(api.state().gold,33);
+ api.campaignMenu();node('#freshCampaign').onclick();confirmation('Cancel').onclick();assert.equal(reloads(),1);
+ node('#freshCampaign').onclick();confirmation('Confirm').onclick();assert.equal(reloads(),2);assert.equal(storage.has(api.saveKey),false);
+ assert.deepEqual([1,2,3].map(i=>slot(i).state.gold),[11,99,33]);
+});
+test('07.06 six guardian victories award guaranteed premium tiers, appropriate relics and bonus gold',()=>{
+ const {api}=harness();
+ for(const floor of [3,6,9,12,15,18]){
+  api.fixture(floor);const st=api.state();st.power=100;st.achievements.push('Management Has Been Terminated');
+  const e={x:9,y:8,hp:1,max:1,atk:1,armor:0,xp:1,type:'enemy',name:'Guardian '+floor,boss:true,alive:true,sprite:'bone-champion'};
+  api.battle(e);api.bossTurn('attack',100,'punch');
+  const tier=floor===18?'Celestial':floor>=9?'Legendary':'Gold';
+  assert.equal(e.alive,false,'floor '+floor);
+  assert.equal(api.guardianRewardTier(floor),tier);
+  assert.equal(api.tier('box-Gold'),tier==='Gold'?2:1);
+  if(tier!=='Gold')assert.equal(api.tier('box-'+tier),1);
+  assert.ok(st.gold>=250+floor*50);
+  assert.equal(api.tier(api.guardianGem(floor)),1);
+  const relic=api.guardianRelic(floor);
+  if(relic)assert.equal(api.tier(relic),1);
+ }
+});
+
+test('06.12 running noise reaches nearby enemies around corners, respects distance and walls, and is disabled in sanctuaries',()=>{
+ const {api}=harness();api.fixture();
+ const enemy=(x,y)=>({x,y,type:'enemy',sprite:'sewer-rat',alive:true});
+ const near=enemy(10,8),sealed=enemy(8,5),far=enemy(15,15);
+ for(const [x,y] of [[8,4],[7,5],[9,5],[8,6]])api.tiles()[y][x]=2;
+ for(const e of [near,sealed,far])api.addEnemy(e);
+ api.emitRunningNoise(8,8);assert.ok(near.pursuit>0);assert.equal(near.lastSeen.x,8);
+ assert.equal(sealed.lastSeen,undefined);assert.equal(far.lastSeen,undefined);
+ api.fixture();const outside=enemy(10,8);api.addEnemy(outside);
+ api.state().hall={index:0,x:6,y:6};
+ api.emitRunningNoise(8,8);assert.equal(outside.lastSeen,undefined);
+});
+test('21.03 broadcast animation is wired and Skip advances the real queue then restores field input',()=>{
+ const {api,node}=harness();api.fixture();
+ const css=fs.readFileSync('style.css','utf8');assert.match(css,/animation:awardGlow/);assert.match(css,/@keyframes awardGlow/);assert.match(css,/prefers-reduced-motion:reduce/);
+ api.achievementBanner('First blood','Gold');api.achievementBanner('Scavenger',null);
+ assert.equal(node('#awardScreen').open,true);assert.equal(api.isPaused(),true);
+ assert.equal(node('#awardName').textContent,'First blood');assert.match(node('#awardReward').textContent,/Gold loot box/);
+ node('#awardSkip').onclick();assert.equal(node('#awardName').textContent,'Scavenger');assert.equal(api.isPaused(),true);assert.equal(node('#awardReward').hidden,true);
+ node('#awardSkip').onclick();assert.equal(node('#awardScreen').open,false);assert.equal(api.isPaused(),false);
+});

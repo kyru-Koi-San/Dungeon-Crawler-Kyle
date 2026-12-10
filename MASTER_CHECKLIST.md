@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 84
+- 🔵 Implemented — verification outstanding: 77
 - 🟡 In development: 29
 - ⚪ Pending / not confirmed: 62
 - 🟠 Testing required: 26
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 43
+- 🟢 Tested and verified: 50
 - Total tracked requirements: 246
 
 
@@ -74,7 +74,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 04.05 🔵 Implemented — verification outstanding — Unique equipment animations
 - [x] 04.06 🟢 Tested and verified — Joystick synchronization, reversal and indoor movement
 - [ ] 04.07 🔵 Implemented — verification outstanding — Classic Pokémon-inspired fixed north-up three-quarter exploration camera, direct smooth tile movement tracking, readable mobile framing, actor foot-depth ordering and foreground wall overlap. Retain original dark pixel art, field visibility rules, collision, minimap geometry and dedicated battle/sanctuary views; verify portrait and landscape, transitions, joystick and co-op.
-- [ ] 04.08 🔵 Implemented — verification outstanding — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility.
+- [x] 04.08 🟢 Tested and verified — Running stamina: visible meter, drain only while running, recovery while resting/walking, exhaustion prevents sprinting, save compatibility. Automated verification: touch HUD drain and recovery in both browser profiles; exhaustion and stamina survive save/reload (December 10 follow-up).
 - [ ] 04.09 🟠 Testing required — Regression: crawler must not become stuck after descending. Clear stale movement/camera/input/dialogue locks, place at a legal landing, and resume joystick/interact after required induction; test multiple floor transitions, reload and guest/host descent. 0.49.7 candidate resets held movement, interpolation, camera and attack cooldown at floor generation. Extended browser regression covers consecutive guest descents, a held joystick across the second transition and fresh touch exit after recap. Exact-head CI, physical iPhone and hosted acceptance pending.
 - [ ] 04.10 ⚪ Pending / not confirmed — Add a visible Hunger meter directly below Stamina, representing remaining fullness (100 = well fed, 0 = hungry). Slowly decrease during active dungeon play, not rapidly like sprint stamina. Proposed initial tuning: 1 point per active minute, with no offline or paused-menu drain; adjust after playtesting. Rations and sanctuary meals replenish hunger even at full HP, preserving existing food healing, limited meal servings and inventory quantities. Persist bounded hunger across save/reload, floor descent, checkpoint recovery and individual co-op reconnect; legacy saves initialize full. Provide accessible meter labels and low-hunger feedback without overcrowding mobile controls. No starvation damage, sprint penalties or faster running drain until separately approved. Verify elapsed-time handling, pause/recap transitions, food at full HP, no duplicate consumption, migration, portrait/landscape and co-op independence.
 - [ ] 04.11 ⚪ Pending / not confirmed — Rest and exhaustion system: gradual fatigue during extended active exploration, meaningful sanctuary rest, clear warnings and recovery; avoid repetitive upkeep, offline drain or mandatory waiting. Balance against hunger, stamina, collapse and recap holds.
@@ -110,7 +110,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
-- [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
+- [x] 06.12 🟢 Tested and verified — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries. Automated verification: sprint alerts a nearby enemy, not distant or sealed enemies, and is suppressed in sanctuaries (December 10 follow-up).
 - [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
 - [ ] 06.14 ⚪ Pending / not confirmed — Predator tracking by scent and blood trails: selected species follow injured crawlers or recent trail rather than omniscient pursuit; communicate threat, allow concealment/treatment/escape and respect sanctuary boundaries.
 
@@ -121,7 +121,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 07.03 🟡 In development — Unique boss room environments, identities, abilities and dialogue
 - [x] 07.04 🟢 Tested and verified — Flashing red Get Ready To Battle warning
 - [x] 07.05 🟢 Tested and verified — Boss bar only in fight room
-- [ ] 07.06 🔵 Implemented — verification outstanding — Higher-value boss loot
+- [x] 07.06 🟢 Tested and verified — Higher-value boss loot Automated verification: all six guardian victory paths grant bonus gold, a gemstone and guaranteed premium boxes; designated floors grant relics (December 10 follow-up).
 - [ ] 07.07 🔵 Implemented — verification outstanding — Cinematic boss entrances
 - [x] 07.08 🟢 Tested and verified — Guardian combat and progression Automated verification: guardian battle, victory and loot in both browser profiles; 18-floor guardian gates and final-guardian combat in Node (`cddf7ed`; see December 10 evidence).
 - [ ] 07.09 🟡 In development — Award one visible star beside the crawler's name per distinct boss victory. Current crawlerTitle counts guardianRecord only; verify requested local/hidden boss scope, duplicate prevention and save/co-op display. Do not silently equate all bosses with guardians.
@@ -144,7 +144,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
 - [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
 - [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
-- [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
+- [x] 09.05 🟢 Tested and verified — Inventory torches and field lighting Automated verification: one torch consumed, wider visible area, masonry still blocks light, and active duration survives reload (December 10 follow-up).
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
 - [x] 09.08 🟢 Tested and verified — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies. Automated verification: remembered terrain shading across 18 floors; masked fog and hidden enemies (`cddf7ed`; see December 10 evidence).
@@ -219,7 +219,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 15. Race, class and skill progression
 
 - [x] 15.01 🟢 Tested and verified — Floor 4 guild tutorial before race/class selection
-- [ ] 15.02 🔵 Implemented — verification outstanding — Eight races, six classes, twelve subclasses reported in README
+- [x] 15.02 🟢 Tested and verified — Eight races, six classes, twelve subclasses reported in README Automated verification: all eight ancestry selections persist; all six class and twelve subclass paths exercised (December 10 follow-up).
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
 - [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
@@ -289,7 +289,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 21.01 🔵 Implemented — verification outstanding — Random original snarky AI commentary
 - [ ] 21.02 🔵 Implemented — verification outstanding — Achievement announcements, descriptions and associated loot-box rewards
-- [ ] 21.03 🔵 Implemented — verification outstanding — Broadcast animation and skip
+- [x] 21.03 🟢 Tested and verified — Broadcast animation and skip Automated verification: broadcast animation wiring and Skip advance the award queue and restore field input (December 10 follow-up).
 - [ ] 21.04 🟠 Testing required — Unique rewards, duplicate prevention and persistence
 - [ ] 21.05 🔵 Implemented — verification outstanding — Original robotic game-show AI spoken commentary, opt-in voice controls, captions, interruption and browser fallback. Deployed in 0.48.8; opt-in speech/captions regression coverage exists, physical listening/hosted acceptance still open. Upcoming survey integration needs full retest.
 - [ ] 21.06 🟡 In development — Action-specific sound effects: loot box open/latch and rarity reveal, body looting/item pickup, punch/kick/stomp, weapon swings and hit/miss/block, spell cast/impact by element, guard/dodge, movement/jump/landing, equipment/clothing, doors/stairs, level-up and achievement rewards. Original audio, independent effects volume/mute, no repeated effects on replay/load, reduced clutter alongside music and announcer, Safari activation and local/hosted co-op validation. PR #49 first pass: box opening, local loot opening, combat impact/slash/arrow, spell/heal/shield cues, bounded concurrency, effects toggle and hidden-page cleanup. Other action types, pickup vs opening, rarity, spell element, remote party turns, independent volume and device listening remain open. CI pending. PR #53 ports first-pass effects onto 0.49.2; push and PR Node/mobile workflows all passed (47537591299, 47537591326, 47537596233, 47537596314). Device listening, action coverage and hosted co-op remain outstanding. First-pass action audio deployed in 0.49.3; combined and post-merge CI passed. Physical listening and remaining cues/hosted co-op outstanding.
@@ -334,7 +334,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.01 🔵 Implemented — verification outstanding — Solo and private co-op target
 - [ ] 24.02 🔵 Implemented — verification outstanding — Private parties up to four, host-synchronized world/combat, trading, shared loot and reconnect foundation (README)
 - [ ] 24.03 ⚪ Pending / not confirmed — Hosted secure relay and real remote device verification
-- [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart
+- [x] 24.04 🟢 Tested and verified — Autosave, manual save slots, load and restart Automated verification: autosave plus all three manual slots exercised; confirm/cancel, load and restart preserve unrelated slots (December 10 follow-up).
 - [x] 24.05 🟢 Tested and verified — Offline shell and compatible save keys Automated verification: service-worker-controlled offline restart preserves the save; prior 0.49.6 upgrade passed (`cddf7ed`; see December 10 evidence).
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10 follow-up — targeted gameplay verification
+
+- Seven new executable regressions in `test/master-checklist-verification.test.js` run against the unchanged `cddf7ed` runtime. These exercise production gameplay functions and actual menu event callbacks in a Node harness with mocked browser storage, canvas and DOM. All seven passed. Existing matching [browser smoke evidence](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48595645247) remains 120/120, plus 2/2 startup and 2/2 upgrade; it covers the touch stamina HUD, sprint and sanctuary pursuit, guardian combat, early wall/torch behavior, the Floor 4 identity flow and the campaign menu.
+- New verified rows: 04.08, 06.12, 07.06, 09.05, 15.02, 21.03, 24.04. This raises the proposed counts from 43 to 50 of 246. The runtime and publication state are unchanged. No physical iPhone, hosted co-op, visual quality or complete manual campaign signoff.
 
 ### December 10, 2026 — master-checklist verification
 
