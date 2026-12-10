@@ -6234,16 +6234,33 @@ function humanoidAnatomy(e){
  const h=e.appearanceSeed>>>0;
  return {shape:(h>>>24)%3,accessory:(h>>>27)%3,side:(h>>>30)&1};
 }
+const llamaLooks=[
+ {fur:'#bbab91',light:'#e0cfb4',ear:[70,6,80,5],bag:[27,33,23,20],leather:'#805b43',flap:'#b08962',strap:'#d0ad76'},
+ {fur:'#a28c73',light:'#c2a988',ear:[68,5,78,7],bag:[22,36,25,21],leather:'#5b6a58',flap:'#8d9a76',strap:'#c2ab79'},
+ {fur:'#d0c0a8',light:'#e9ddc6',ear:[72,8,83,5],bag:[29,29,21,24],leather:'#725560',flap:'#9f7880',strap:'#d0b89b'}
+];
 function realisticLlamaArt(e,frame=0,attack=false){
- creatureAppearance(e);const variant=(e.appearanceSeed>>>23)%3,phase=((frame%12)+12)%12,key='llama-real/'+variant+'/'+phase+'/'+Number(attack),old=cachedArt(customEnemyArt,key);if(old)return old;
- const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#272529',fur=['#bbab91','#a28c73','#d0c0a8'][variant],hi=['#e0cfb4','#c2a988','#e9ddc6'][variant];
+ creatureAppearance(e);const variant=(e.appearanceSeed>>>23)%llamaLooks.length,phase=((frame%12)+12)%12,key='llama-real/'+variant+'/'+phase+'/'+Number(attack),old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#272529';
+ const {fur,light:hi,ear:[earX,earY,farEarX,farEarY],bag:[bagX,bagY,bagW,bagH],leather,flap,strap}=llamaLooks[variant];
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)},P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
  for(let i=0;i<4;i++){const x=[23,31,55,63][i],a=Math.round(Math.sin(t+(i%2?Math.PI:0))*5),lift=attack&&i===3?12:Math.round(Math.max(0,Math.cos(t+i*Math.PI))*3);P([[x-4,58],[x+5,58],[x+3+a,72-lift],[x+5+a,84-lift],[x-3+a,84-lift],[x-4+a,73-lift]],d);P([[x-2,60],[x+3,60],[x+1+a,72-lift],[x+3+a,80-lift],[x-1+a,80-lift]],i%2?fur:'#8d7764');R(x-3+a,81-lift,8,3,'#514642')}
- P([[12,42],[20,33],[51,34],[61,27],[65,13],[70,6],[74,16],[80,5],[82,17],[90,24],[91,30],[82,36],[72,35],[65,58],[56,65],[23,65],[13,57]],d);
- P([[15,44],[23,36],[51,37],[63,30],[67,15],[71,12],[75,20],[79,11],[80,21],[87,25],[88,29],[80,33],[72,32],[63,56],[55,62],[24,62],[16,55]],fur);
+ P([[12,42],[20,33],[51,34],[61,27],[65,13],[earX,earY],[74,16],[farEarX,farEarY],[84,17],[90,24],[91,30],[82,36],[72,35],[65,58],[56,65],[23,65],[13,57]],d);
+ P([[15,44],[23,36],[51,37],[63,30],[67,15],[earX+1,earY+5],[75,20],[farEarX,farEarY+6],[81,21],[87,25],[88,29],[80,33],[72,32],[63,56],[55,62],[24,62],[16,55]],fur);
+ P([[68,16],[earX+1,earY+5],[73,18],[71,20]],'#967665');
  P([[62,32],[68,23],[72,27],[70,37],[65,51],[60,55]],hi);
  for(let i=0;i<15;i++){const x=18+(i*7)%42,y=40+(i*11)%17;R(x,y,5,2,hi);R(x+1,y+2,3,1,'#8d7764')}
- P([[26,34],[49,34],[55,39],[51,57],[26,57],[22,42]],'#483a32');R(27,37,21,17,'#826047');R(29,38,3,16,'#bfa373');R(43,38,3,16,'#bfa373');R(32,42,8,7,'#51463a');R(33,43,6,2,'#d1b47e');
+ // The blanket anchors the pack to the body. Each saved coat variant carries its own fitted bag.
+ P([[24,35],[51,34],[56,39],[52,59],[24,59],[21,42]],'#483a32');
+ R(24,55,27,2,strap);
+ R(bagX-2,bagY-2,bagW+4,bagH+4,d);
+ R(bagX,bagY,bagW,bagH,leather);
+ R(bagX,bagY+2,bagW,5,flap);
+ R(bagX+2,bagY+4,3,bagH-4,strap);
+ R(bagX+bagW-5,bagY+4,3,bagH-4,strap);
+ R(bagX+9,bagY+7,6,5,d);
+ R(bagX+10,bagY+8,4,2,strap);
+ for(let i=0;i<4;i++)R(bagX+5+i*4,bagY+bagH-3,2,1,flap);
  R(77,24,3,2,d);R(78,24,1,1,'#d7c6a7');R(85,28,4,2,'#685349');if(attack){R(86,32,5,2,'#5f4c44');R(90,33,3,1,'#d8c9b1')}
  return retainArt(customEnemyArt,key,c,96);
 }
