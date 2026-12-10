@@ -8,14 +8,14 @@ function harness(random=Math.random){
   getContext:()=>({clearRect(){},drawImage(){}}),setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
   append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
  });
- const dom=new Map(),storage=new Map();let reloads=0;
+ const dom=new Map(),storage=new Map(),lists=new Map();let reloads=0;
  const math=Object.create(Math);math.random=random;
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
- const document={querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:()=>[],addEventListener(){},createElement:make};
+ const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
  crawlerPose=()=>({});render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
- function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;}
+ function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;activeLoot=null;remoteLoot=null;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
  battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,
  tier:id=>state.inventory.find(i=>i.id===id)?.qty??0,
@@ -23,9 +23,11 @@ function harness(random=Math.random){
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
  renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn},
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
- setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net}};})()`,
+ setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
+ floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
+ entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
  {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
- return {api,storage,node:document.querySelector,reloads:()=>reloads};
+ return {api,storage,lists,node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
  const {api}=harness();api.fixture();const st=api.state();
@@ -323,4 +325,87 @@ test('18.02 all four grub communities grant distinct supplies and enforce one-ti
   assert.equal(api.tier('food'),food-2);assert.equal(api.tier('tonic'),tonic-1);
  }
  assert.equal(names.size,4);
+});
+
+test('06.05 Floor 1 llama cargo goes from the corpse to a city sale, never duplicates',()=>{
+ const {api,lists,node}=harness(()=>.8);api.fixture(1);
+ const llama=api.floorEnemy(1,4,9,8);assert.equal(llama.sprite,'pack-llama');
+ assert.equal(llama.contents.find(x=>x.id==='meth-cargo').qty,1);
+ assert.notEqual(api.floorEnemy(2,4,9,8).sprite,'pack-llama');
+ llama.alive=false;llama.hp=0;api.addEnemy(llama);
+ api.consumeRealLoot(llama);assert.equal(api.tier('meth-cargo'),1);assert.equal(api.state().gold,5);
+ assert.equal(llama.looted,true);assert.equal(llama.contents.length,0);
+ api.consumeRealLoot(llama);assert.equal(api.tier('meth-cargo'),1);assert.equal(api.state().gold,5);
+ const st=api.state();st.tradeInventory=[];assert.equal(api.moveStack(st.inventory,st.tradeInventory,st.inventory.find(i=>i.id==='meth-cargo'),1),true);
+ st.floor=6;api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ const exchange=api.state(),cargo=exchange.tradeInventory[0];
+ assert.deepEqual([6,12,18].map(f=>api.marketResale(cargo,f)),[30,60,90]);
+ const sell=node('market sale');sell.dataset.sell='0';lists.set('[data-sell]',[sell]);
+ let html='';api.setModal(v=>{html=v});api.cityMarket();assert.match(html,/Sealed meth cargo.*30 gold each/);
+ sell.onclick();sell.onclick();assert.equal(exchange.gold,35);assert.equal(cargo.qty,0);
+ assert.match(html,/Move items to For sale/);
+});
+
+test('06.07 leprechaun mist is telegraphed, blocked by guard, and curable after reload',()=>{
+ const {api}=harness(()=>.8);
+ for(const guard of [true,false]){
+  api.fixture(2);
+  const leprechaun=api.floorEnemy(2,1,9,8);assert.equal(leprechaun.sprite,'mire-leprechaun');
+  const near=api.floorEnemy(2,0,10,8),far=api.floorEnemy(2,0,14,8);
+  const nearHp=near.hp,farHp=far.hp;
+  api.battle(leprechaun);api.addEnemy(near);api.addEnemy(far);
+  api.encounter().turn=2;assert.equal(api.bossIntent(api.encounter()),'SICKENING MIST');
+  api.bossTurn(guard?'guard':'attack',guard?0:1);
+  assert.equal(!!api.state().wounds?.sick,!guard);
+  assert.equal(near.budded,true);assert.equal(near.hp,nearHp-3);
+  assert.equal(!!far.budded,false);assert.equal(far.hp,farHp);
+  if(!guard){
+   api.receiveLoot({tonic:1});api.writeCampaign();api.fixture(2);assert.equal(api.load(),true);
+   assert.equal(api.state().wounds.sick,true);
+   api.useItem('tonic',true);assert.equal(!!api.state().wounds.sick,false);assert.equal(api.tier('tonic'),0);
+  }
+ }
+});
+
+test('06.08 cage dingos appear in the Floor 3 roster and coordinate only with a living dingo',()=>{
+ const {api}=harness(()=>.8);api.fixture(3);
+ const roster=f=>Array.from({length:14},(_,i)=>api.floorEnemy(f,i,9,8));
+ const alpha=roster(3).find(e=>e.sprite==='dingo'),partner=api.floorEnemy(3,2,10,8);
+ assert.ok(alpha);assert.equal(partner.sprite,'dingo');
+ for(const f of [1,2,4])assert.equal(roster(f).some(e=>e.sprite==='dingo'),false);
+ api.battle(alpha);api.addEnemy(partner);
+ api.encounter().turn=3;api.encounter().group=[1];
+ assert.equal(api.bossIntent(api.encounter()),'PACK STRIKE');
+ partner.alive=false;assert.notEqual(api.bossIntent(api.encounter()),'PACK STRIKE');
+});
+
+test('18.03 actual scenery salvage feeds recipes and dismantling protects the last equipped copy',()=>{
+ const {api}=harness(()=>.8);api.fixture(6);
+ const st=api.state(),ore={x:9,y:8,kind:'ore deposit',hp:2},cabinet={x:8,y:9,kind:'rusted cabinet',hp:1};
+ st.breakables=[ore,cabinet];
+ assert.equal(api.strikeBreakable(),true);assert.equal(api.entities().length,0);
+ assert.equal(api.strikeBreakable(),true);assert.equal(ore.broken,true);
+ api.consumeRealLoot(api.entities()[0]);assert.equal(api.tier('scrap'),3);assert.equal(api.tier('tempered-alloy'),1);
+ assert.equal(api.strikeBreakable(),true);api.consumeRealLoot(api.entities()[1]);assert.equal(api.tier('wire'),2);assert.equal(api.tier('rubber'),1);
+ assert.equal(api.strikeBreakable(),false);
+ const workshop={x:9,y:8,kind:'craft'},forge={x:8,y:9,id:'forge'};
+ st.worksites=[workshop];st.cityServices=[forge];
+ assert.equal(api.craftAt(workshop,'tonic'),true);assert.equal(api.tier('tonic'),1);assert.equal(api.tier('scrap'),2);assert.equal(api.tier('wire'),1);
+ api.receiveLoot({'rail-hammer-2':2});
+ const hammer=st.inventory.find(i=>i.id==='rail-hammer-2');assert.ok(hammer);
+ st.equipment={weapon:hammer.id};
+ assert.equal(api.dismantleGear(forge,hammer),true);assert.equal(hammer.qty,1);assert.equal(api.tier('scrap'),4);assert.equal(api.tier('wire'),2);
+ assert.equal(api.dismantleGear(forge,hammer),false);assert.equal(hammer.qty,1);
+});
+
+test('17.05 loot credits gold and stacks supplies; only usable supplies are consumed',()=>{
+ const {api}=harness(()=>.8);api.fixture(2);const st=api.state();
+ const cache={x:8,y:9,type:'loot',name:'Supplies',alive:true,contents:[{id:'gold',qty:17},{id:'tonic',qty:2},{id:'torch',qty:1},{id:'food',qty:2},{id:'wire',qty:3}]};
+ api.addEnemy(cache);api.consumeRealLoot(cache);
+ assert.equal(st.gold,17);assert.equal(cache.alive,false);assert.equal(api.tier('wire'),3);
+ api.useItem('tonic',true);assert.equal(api.tier('tonic'),2);
+ st.hp=40;api.useItem('food',true);assert.equal(api.tier('food'),1);assert.equal(st.hp,55);
+ api.useItem('tonic',true);assert.equal(api.tier('tonic'),1);assert.ok(st.hp>55);
+ api.useItem('torch',true);assert.equal(api.tier('torch'),0);assert.equal(st.torchTurns,40);
+ api.writeCampaign();api.fixture(2);assert.equal(api.load(),true);assert.equal(api.state().gold,17);assert.equal(api.tier('wire'),3);assert.equal(api.tier('tonic'),1);
 });

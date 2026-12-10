@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 72
+- 🔵 Implemented — verification outstanding: 67
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
-- 🟠 Testing required: 23
+- 🟠 Testing required: 22
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 60
+- 🟢 Tested and verified: 66
 - Total tracked requirements: 246
 
 
@@ -103,10 +103,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.02 🟡 In development — Enemy attack animations
 - [ ] 06.03 🟡 In development — More frightening creatures and unique death sequences
 - [ ] 06.04 🔵 Implemented — verification outstanding — Increased mob difficulty and survival tension
-- [ ] 06.05 🔵 Implemented — verification outstanding — Floor 1 pack llamas with tradeable contraband
+- [x] 06.05 🟢 Tested and verified — Floor 1 pack llama bodies contain one parcel of tradeable contraband. The real loot and exchange routines transfer and sell it once, including after save/reload; prices are 30/60/90 gold on city floors 6/12/18.
 - [x] 06.06 🟢 Tested and verified — Floor 2 grubs spawn three per corpse, no duplicate spawn, cap 500 living grubs
-- [ ] 06.07 🔵 Implemented — verification outstanding — Disease-spreading leprechauns
-- [ ] 06.08 🔵 Implemented — verification outstanding — Floor 3 dingos
+- [x] 06.07 🟢 Tested and verified — Floor 2 mire leprechauns announce Sickening Mist on the tested turn. Unguarded crawlers become sick; guard protects the crawler while nearby grubs still stop budding. Sickness survives reload and a health potion cures it.
+- [x] 06.08 🟢 Tested and verified — Cage dingos occur in the Floor 3 roster and not in the neighboring early-floor rosters. A living dingo reinforcement enables a pack strike; a defeated one cannot. Visual likeness is tracked separately.
 - [ ] 06.09 🟡 In development — Mobs interact and fight each other
 - [ ] 06.10 🟠 Testing required — Dense-floor ecology and balance
 - [x] 06.11 🟢 Tested and verified — P0 — Rebalance floor 1 for an unequipped human: threatening ordinary mobs, meaningful unarmed combat and survival decisions; preserve a viable route to first equipment and sanctuary.
@@ -249,7 +249,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 17.02 🟢 Tested and verified — Body looting, dropped bags and recovery
 - [x] 17.03 🟢 Tested and verified — Separate for-sale inventory and loot-box section
 - [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
-- [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
+- [x] 17.05 🟢 Tested and verified — Actual loot transfer credits gold and adds potions, torches, rations and salvage. Healing and light consume the correct stock; a full-health potion attempt does not waste a potion. Gold and stock survive reload.
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
 - [x] 17.07 🟢 Tested and verified — Loot-box opening, transfer, comparison and refresh persistence Automated verification: loot-box open, same-slot comparison, keep/equip/leave quantities and refresh persistence (`cddf7ed`; see December 10 evidence).
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
@@ -264,7 +264,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [x] 18.01 🟢 Tested and verified — Crafting tables start after Floor 2. Site generation makes no workshops on Floor 1, places grub communities on Floor 2 and places workshops on reachable corridor tiles on Floors 3–18; repeated site generation does not reroll a floor.
 - [x] 18.02 🟢 Tested and verified — Four Floor 2 grub-community variants supply distinct materials, exchange food for components, and accept a medical donation. Hostile mobs block transactions; completed transactions cannot be repeated after reload.
-- [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling
+- [x] 18.03 🟢 Tested and verified — Break and loot ore and cabinets, consume their salvage in a recipe, and dismantle spare gear for materials without sacrificing the last equipped copy.
 - [x] 18.04 🟢 Tested and verified — Crafting charges exact material costs, checks stock, and tracks Engineering, Alchemy and Blacksmithing independently. Solo mastery thresholds reduce common component costs, progress survives reload, and co-op retains its host-only crafting and undiscounted cost rules.
 
 ## 19. Vehicles and transportation
@@ -323,7 +323,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly. 0.49.2 back arrow deployed in #51; PR #52 clears status-origin input lock and stale loot callbacks; Node passed, previous browser 98/100 with two ambiguous selector failures, corrected head 493c146 awaiting exact-head mobile results. Corrected #52 passed push and PR Node/mobile; #56 combined 102/102 mobile and 99/99 Node 22, Node 24 successful; deployed 0.49.3. Physical acceptance outstanding.
 - [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
 - [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets. 0.49.7 development: mobile Interact now shows short contextual action text while preserving the full accessible label; shared field-action dispatch rejects modal, status, paused, dead, encounter and recovery states. Browser regression extends sealed/unsealed stair and native audio-dialog coverage. CI, physical touch and remaining target coverage pending.
-- [ ] 23.10 🟠 Testing required — Near-black backgrounds, contrasting light vector arrows and a visible keyboard-focus outline on the outer and inventory-inspection Back buttons; both have at least a 44px touch target. Existing navigation callbacks are unchanged. Enhanced portrait/landscape mobile browser cases must pass before closing this row; physical acceptance for overall navigation stays under 23.07.
+- [x] 23.10 🟢 Tested and verified — The outer and item-inspection Back controls use near-black backgrounds and light vector arrows, visible keyboard focus and at least 44px touch targets. Portrait and landscape nested navigation/style passed in both mobile browser engines in [run 48621240283](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48621240283), exact source head `5387d6f`. Physical iPhone acceptance remains open under 23.07.
 - [ ] 23.11 ⚪ Pending / not confirmed — Add visible LB/RB-style shoulder buttons to the mobile controller layout and support corresponding physical gamepad bindings when available. Default proposal: LB universal minor heal (05.12), RB assignable additional shortcut, existing X Hot List retained. Show ready/cooldown and remaining time for heal, accessible labels and 44px targets; do not obscure the joystick, canvas, existing controls or safe areas. Support portrait/landscape and independent simultaneous touch inputs; disable invalid context actions and preserve encounter turn rules. Allow bumper assignments to be changed in Controls settings (23.12).
 - [ ] 23.12 ⚪ Pending / not confirmed — Add Controls settings for player-configurable action bindings across touch buttons (including LB/RB), keyboard and supported physical gamepads; retain default scheme, offer reset to defaults, preview current assignments, detect and resolve conflicts, preserve mandatory movement/interact/menu access. Persist preferences locally across refresh, save changes and new campaigns; update action labels and accessibility names to match assignments. Remapping must not bypass cooldowns, duplicate actions or permit input through modal overlays. Validate single/multitouch, held controls, keyboard, gamepad connection/disconnection, portrait/landscape and actual iPhone usability.
 - [ ] 23.13 ⚪ Pending / not confirmed — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op.
@@ -358,10 +358,15 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 10 fifth pass — Back controls, floor enemies, and loot
+
+- [Exact Back styling browser run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48621240283) checked out `01d621e`, a merge of the unchanged runtime source and browser tests at `5387d6f` into `cddf7ed`. Both mobile engines ran 120 smoke cases combined, including all four portrait/landscape Back cases, plus two startup and two save-upgrade tests. Close 23.10 only; do not close physical or hosted acceptance.
+- Five new Node regressions confirm 06.05, 06.07, 06.08, 17.05 and 18.03. They exercise the real loot transfer, exchange callback, combat turn logic, workshop and dismantle routines with controlled browser/storage state. Proposed total: 66 of 246; no new runtime change, merge or deployment.
+
 ### December 10 fourth pass — retreat, workshops and mobile Back controls
 
 - Four new Node regressions verify 06.13, 18.01, 18.02 and 18.04. The proposed count rises from 56 to 60 of 246. Tests use production combat and crafting routines with controlled maps, storage, and co-op permissions; they are not a hosted or physical-device test.
-- 23.10 has a shared near-black Back style for the outer modal and nested inspection. Its browser tests now assert both computed colors, both hit areas, keyboard focus and existing back navigation in portrait and landscape. That row is awaiting the exact browser runs; 23.07 and 05.09 keep their physical acceptance gates.
+- 23.10 has a shared near-black Back style for the outer modal and nested inspection. Its browser tests now assert both computed colors, both hit areas, keyboard focus and existing back navigation in portrait and landscape. Its exact mobile browser results are recorded in the fifth pass above; 23.07 and 05.09 keep their physical acceptance gates.
 
 ### December 10 third pass — retired spell, motorbikes and achievement rewards
 
