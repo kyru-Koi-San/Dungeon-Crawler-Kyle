@@ -184,3 +184,22 @@ test('combat effect painters balance canvas state and render finite geometry at 
   }
  }
 });
+
+
+test('directional crawler shadows follow light direction and stay clipped to the ground tile',()=>{
+ const project=animationHelper('crawlerProjectedShadow');
+ const shape={rx:9,ry:3,alpha:.42,contact:.24};
+ assert.equal(project(shape,null),null);assert.equal(project(shape,{dx:0,dy:0,strength:1}),null);
+ assert.equal(project(shape,{dx:1,dy:0,strength:.01}),null);
+ for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1]]){
+  const p=project(shape,{dx,dy,strength:1});
+  assert.ok(Math.abs(Math.hypot(p.dx,p.dy)-7)<.0001);
+  assert.ok(p.dx*dx+p.dy*dy>0);assert.ok(p.rx>shape.rx);
+ }
+ const a=source.indexOf('function crawlerGroundShadow('),b=source.indexOf('function drawHero(',a);
+ const draw=vm.runInNewContext(source.slice(a,b)+';drawCrawlerGroundShadow');
+ const clips=[],ellipses=[],g={save(){},restore(){},beginPath(){},fill(){},clip(){},rect(...args){clips.push(args)},ellipse(...args){ellipses.push(args)}};
+ draw(g,50,60,shape,{dx:1,dy:0,strength:1},32);
+ assert.deepEqual(clips,[[32,32,32,32]]);
+ assert.equal(ellipses[0][0],57);assert.equal(ellipses[1][0],50);
+});
