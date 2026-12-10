@@ -125,7 +125,11 @@ test('06.12 running noise reaches nearby enemies around corners, respects distan
 });
 test('21.03 broadcast animation is wired and Skip advances the real queue then restores field input',()=>{
  const {api,node}=harness();api.fixture();
- const css=fs.readFileSync('style.css','utf8');assert.match(css,/animation:awardGlow/);assert.match(css,/@keyframes awardGlow/);assert.match(css,/prefers-reduced-motion:reduce/);
+ const css=fs.readFileSync('style.css','utf8'), html=fs.readFileSync('index.html','utf8');
+ assert.match(html,/<dialog id="awardScreen"[\s\S]*?<div class="award-medal"/);
+ assert.match(css,/\.award-medal\{[^}]*animation:medal-sway/);
+ assert.match(css,/@keyframes medal-sway/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.award-medal\{animation:none/);
  api.achievementBanner('First blood','Gold');api.achievementBanner('Scavenger',null);
  assert.equal(node('#awardScreen').open,true);assert.equal(api.isPaused(),true);
  assert.equal(node('#awardName').textContent,'First blood');assert.match(node('#awardReward').textContent,/Gold loot box/);
