@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 60
+- 🔵 Implemented — verification outstanding: 56
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
 - 🟠 Testing required: 21
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 74
+- 🟢 Tested and verified: 78
 - Total tracked requirements: 246
 
 
@@ -229,10 +229,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 16. Weapons, armor and enchantments
 
-- [ ] 16.01 🔵 Implemented — verification outstanding — Equipment slots and visible gear
-- [ ] 16.02 🔵 Implemented — verification outstanding — Ranked loot, rarity, modifiers, durability and special abilities
+- [x] 16.01 🟢 Tested and verified — Owned gear changes stats and field appearance only when equipped. Weapon, armor and charm slots operate independently, swaps correctly remove prior modifiers, and reload preserves the equipped set. Surface gear remains hidden. Existing mobile smoke covers weapon changes and combat after reload.
+- [x] 16.02 🟢 Tested and verified — Loot rank is capped by floor and rarity, positive modifiers scale without removing drawbacks, and worn gear keeps its condition through swaps and reload. Forge repairs spend the quoted materials and gold. Verified low-health Last Light and once-per-encounter Last Stand effects.
 - [ ] 16.03 🟡 In development — Enchantment and signature rewards
-- [ ] 16.04 🔵 Implemented — verification outstanding — Scarcer weapons and armor, limited supplies
+- [x] 16.04 🟢 Tested and verified — Verified current loot scarcity rules with 4,000 seeded rolls: ranked gear is rare in Floor 1 Bronze boxes, appears more often in higher tiers, and ordinary supplies arrive in small stacks. This checks the implemented distribution, not subjective difficulty tuning.
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 - [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
 - [ ] 16.07 🔵 Implemented — verification outstanding — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Check legacy save migration, loot, sale, storage, co-op and mobile UI.
@@ -287,7 +287,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 21. Achievements and dungeon AI commentary
 
-- [ ] 21.01 🔵 Implemented — verification outstanding — Random original snarky AI commentary
+- [x] 21.01 🟢 Tested and verified — Actual movement randomly selects among unique authored Underfloor quips, leaves ordinary steps quiet, and uses the ambient caption channel. The separate audio-frequency and physical listening gate remains under 21.08.
 - [x] 21.02 🟢 Tested and verified — Named achievement announcements show descriptions and awarded loot-box tiers; the journal preserves both after reload.
 - [x] 21.03 🟢 Tested and verified — Broadcast animation and skip Automated verification: broadcast animation wiring and Skip advance the award queue and restore field input (December 10 follow-up).
 - [x] 21.04 🟢 Tested and verified — Named milestones award their loot only once; earned flags, prize tiers and stock survive reload. The retired Arc Pulse achievement does not re-award loot.
@@ -358,6 +358,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 10 eighth pass — equipment, loot scarcity and ambient commentary
+
+- Four new executable cases verify 16.01, 16.02, 16.04 and 21.01. They exercise actual equipment/loot/repair routines, two relic effects, the tiered loot distribution over 4,000 seeded draws (ranked equipment in 37 Bronze, 84 Silver, 333 Gold, and 948 Celestial draws out of 1,000 each), and random ambient commentary after walking. The proposed count is 78 of 246. No new runtime change, merge or deployment.
+- [Mobile run 48671435521](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48671435521) checked out `75e16fa`, the merge of draft `3b0df48` into `cddf7ed`: 122/122 smoke, including the new companion progression and gear-reload case on both engines, plus 2/2 startup and 2/2 save upgrades. Physical iPhone and hosted co-op are not included.
+
 ### December 10 seventh pass — skill branches, spell preparation and permanent identity
 
 - Three new executable checks for 15.03–15.05 verify skill prerequisites, ranks and point caps; the actual ability preparation handlers plus the generated battle menu; and class changes before confirmation versus identity lock afterward. These tests exercise existing behavior; they do not add a post-registration respec. Proposed total: 74 of 246. No runtime change in this pass, merge, or deployment.
@@ -365,7 +370,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 ### December 10 sixth pass — Rowan and companions
 
 - Five new executable cases in `test/master-checklist-verification.test.js` cover 14.06, 20.01, 20.02, 20.04 and 20.07, including actual gear/menu callbacks, safe recruitment and loyalty, the Pet box probability boundary, and save round trips. Proposed total: 71 of 246. Physical iPhone and hosted co-op remain open.
-- Fixed the Companions panel's old four-win progress counter to match the actual five-win rule and show accurate turn-based attack power and the level cap. A stale befriend action now cannot mint a second Pet box. A new browser case covers the Companions panel and persistence; check its exact-head mobile results before release. No merge or deployment.
+- Fixed the Companions panel's old four-win progress counter to match the actual five-win rule and show accurate turn-based attack power and the level cap. A stale befriend action now cannot mint a second Pet box. A new browser case covers the Companions panel and persistence; its green mobile run is recorded in the eighth pass above. No merge or deployment.
 
 ### December 10 fifth pass — Back controls, floor enemies, and loot
 

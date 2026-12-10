@@ -18,7 +18,7 @@ function harness(random=Math.random){
  const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
- const originalBackpack=backpack;
+ const originalBackpack=backpack, originalAi=ai;
  crawlerPose=()=>({});drawAnimal=()=>{};render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;activeLoot=null;remoteLoot=null;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
@@ -35,6 +35,8 @@ function harness(random=Math.random){
  openActualSkillBag:(()=>{return ()=>{backpack=originalBackpack;drawOutfit=()=>{};bagSection='skills';backpack()}})(),
  guildMaster, setDialogueProbe:fn=>{dialogueFrame=fn}, placeAnimal,meetAnimal,petVictory,petStats,companionMenu,
  recruitRival,recruitedCrawlers,allyReaction,allyMood,partyBond,mediateParty,changeAllyLoyalty,
+ gearLook,rollReward,equippedCondition,wearEquipped,wornPenalty,forgeRepair,relicOffense,relicDefense,finishStep,
+ probeQuips:fn=>{caption=fn;ai=originalAi;return quips.slice()},
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
  {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
  return {api,storage,lists,node:document.querySelector,reloads:()=>reloads};
@@ -553,4 +555,77 @@ test('15.05 changing class before registration refunds ranks without healing, bu
  assert.equal(JSON.stringify(st),snapshot);assert.equal(st.specialization,'Arcanist');assert.equal(st.character.race,'Elf');
  api.fixture(4);assert.equal(api.load(),true);api.chooseClass('Sentinel');
  assert.equal(api.state().specialization,'Arcanist');assert.equal(api.state().character.race,'Elf');
+});
+
+test('16.01 only equipped gear affects field appearance and stats; slots swap and persist independently',()=>{
+ const {api}=harness();api.fixture(6);const st=api.state();
+ api.receiveLoot({'dock-knife-1':1,'rail-hammer-2':1,'raincoat-2':1,'storm-glass-2':1});
+ assert.deepEqual({...api.gearLook()},{});
+ api.useItem('dock-knife-1',true);api.useItem('raincoat-2',true);api.useItem('storm-glass-2',true);
+ assert.deepEqual({...api.gearLook()},{weapon:'knife',armor:'coat',charm:'glass'});
+ assert.deepEqual([st.power,st.armor,st.spellBonus],[9,5,7]);
+ api.useItem('rail-hammer-2',true);
+ assert.deepEqual({...api.gearLook()},{weapon:'hammer',armor:'coat',charm:'glass'});
+ assert.deepEqual([st.power,st.armor,st.spellBonus],[14,3,7]);assert.equal(api.tier('dock-knife-1'),1);
+ st.chapter='surface';assert.deepEqual({...api.gearLook()},{});st.chapter='mine';
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ api.useItem('rail-hammer-2',true);assert.deepEqual({...api.gearLook()},{armor:'coat',charm:'glass'});
+ assert.deepEqual([api.state().power,api.state().armor,api.state().spellBonus],[6,5,7]);
+});
+
+test('16.02 loot ranks scale positive modifiers; durability and special relic effects follow equipped gear',()=>{
+ const {api}=harness(()=>.14);
+ for(const [floor,expected] of [[1,1],[4,2],[7,3],[10,4],[13,5],[18,5]]){
+  api.fixture(floor);assert.equal(api.rollReward('Celestial').rank,expected);
+ }
+ api.fixture(9);const st=api.state();
+ api.receiveLoot({'rail-hammer-3':1,'raincoat-3':1,'last-light-blade-3':1,'bastion-of-echoes-3':1,scrap:4});
+ const hammer=st.inventory.find(i=>i.id==='rail-hammer-3');
+ assert.deepEqual({...hammer.mods},{power:10,armor:-2});
+ api.useItem(hammer.id,true);api.wearEquipped('weapon',110);
+ assert.equal(api.equippedCondition('weapon'),0);assert.equal(api.wornPenalty('weapon'),5);
+ api.useItem('last-light-blade-3',true);
+ const foe={hp:31,max:100};
+ assert.equal(api.relicOffense(foe,'attack',20,false).bonus,0);
+ foe.hp=30;assert.equal(api.relicOffense(foe,'attack',20,false).bonus,5);
+ api.useItem('bastion-of-echoes-3',true);const battle={};st.hp=11;
+ assert.equal(api.relicDefense(battle,13).hit,10);assert.equal(api.relicDefense(battle,13).hit,13);
+ api.useItem(hammer.id,true);assert.equal(api.equippedCondition('weapon'),0);
+ const forge={id:'forge',x:9,y:8};st.cityServices=[forge];st.gold=40;
+ api.writeCampaign();api.fixture(9);assert.equal(api.load(),true);
+ assert.equal(api.equippedCondition('weapon'),0);
+ assert.equal(api.forgeRepair(api.state().cityServices[0],'weapon'),true);
+ assert.equal(api.equippedCondition('weapon'),100);assert.equal(api.wornPenalty('weapon'),0);
+ assert.equal(api.state().gold,0);assert.equal(api.tier('scrap'),0);
+});
+
+test('16.04 seeded loot draws keep starting gear scarce and premium boxes more likely to award equipment',()=>{
+ let seed=0x34ad2f6;
+ const {api}=harness(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32});
+ const counts={};
+ for(const [floor,tier] of [[1,'Bronze'],[4,'Silver'],[7,'Gold'],[13,'Celestial']]){
+  api.fixture(floor);
+  const out=counts[tier]={gear:0,limitedSupply:0};
+  for(let i=0;i<1000;i++){
+   api.state().inventory=[];
+   const r=api.rollReward(tier);
+   if(['weapon','armor','charm'].includes(r.slot)&&Number.isInteger(r.rank)){out.gear++;assert.ok(r.rank<=Math.min(1+Math.floor((floor-1)/3),5));assert.equal(!!r.factionExclusive,false);}
+   if(['food','torch','scrap','wire','tonic'].includes(r.id)){out.limitedSupply++;assert.equal(r.qty,tier==='Gold'?3:2);}
+  }
+ }
+ assert.ok(counts.Bronze.gear<60&&counts.Bronze.limitedSupply>450);
+ assert.ok(counts.Bronze.gear<counts.Silver.gear&&counts.Silver.gear<counts.Gold.gear&&counts.Gold.gear<counts.Celestial.gear);
+ assert.equal(counts.Celestial.limitedSupply,0);
+});
+
+test('21.01 walking randomly selects original ambient Underfloor lines without making every step speak',()=>{
+ let rolls=[];const {api,node}=harness(()=>rolls.shift()??.9);api.fixture(2);
+ const captions=[];const quips=api.probeQuips((speaker,line,persist,kind)=>captions.push({speaker,line,persist,kind}));
+ assert.equal(new Set(quips).size,quips.length);assert.ok(quips.length>=8);
+ rolls=[.9,.8];api.finishStep(9,8);assert.equal(captions.length,0);
+ rolls=[.9,.04,0];api.finishStep(10,8);
+ rolls=[.9,.04,.999];api.finishStep(11,8);
+ assert.deepEqual(captions.map(m=>m.line),[quips[0],quips.at(-1)]);
+ assert.ok(captions.every(m=>m.speaker==='Underfloor'&&m.kind==='ambient'&&m.persist===false));
+ assert.ok(node('#aiLine').textContent.includes(quips.at(-1)));
 });
