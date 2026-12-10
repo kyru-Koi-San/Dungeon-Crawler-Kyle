@@ -399,8 +399,16 @@ test('surface to guild induction and backpack',async({page})=>{
  }
  if(!await page.locator('[data-conversation="0"]').isVisible())await page.keyboard.press('e');
  await expect(page.getByRole('button',{name:'Continue listening'})).toBeVisible();
- for(let i=0;i<2;i++)await page.getByRole('button',{name:'Continue listening'}).click();
+ const rowan = page.locator('.conversation');
+ await expect(rowan.getByRole('heading', {name: 'Guild Master Rowan'})).toBeVisible();
+ await expect(rowan.getByText('Ratfolk · Guild master', {exact: true})).toBeVisible();
+ await expect(rowan.locator('#conversationLine')).toContainText('cannot tell you what lies ahead');
+ await rowan.getByRole('button', {name: 'Continue listening'}).click();
+ await expect(rowan.locator('#conversationLine')).toContainText('I reached floor thirteen, but I never made it past it.');
+ await expect.poll(async () => (await saved()).rowanIntroPage).toBe(1);
+ await rowan.getByRole('button', {name: 'Continue listening'}).click();
  await page.getByRole('button',{name:'Thank you, Rowan'}).click();
+ await expect.poll(async () => (await saved()).rowanIntroduced).toBe(true);
  for(let i=0;i<3;i++)await page.locator('[data-conversation="0"]').click();
  await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
