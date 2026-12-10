@@ -6690,7 +6690,14 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   if(running&&!mounted&&!ambientMotion.matches&&p<.42){const dx=step.nx-step.x,dy=step.ny-step.y;ctx.save();ctx.globalAlpha=(1-p/.42)*.5;ctx.fillStyle=state.chapter==='surface'?'#a7a4a0':'#b5a68a';for(let i=0;i<3;i++)ctx.fillRect(Math.round(px-dx*(6+i*3+p*8)+(dy?i*3-3:0)),Math.round(ground-dy*(4+i*2+p*5)-i%2),2+i%2,1);ctx.restore()}
   ctx.save();ctx.translate(Math.round(px),Math.round(ground-bob-jumpLift));
   if(state.facing==='left')ctx.scale(-1,1);
-  ctx.imageSmoothingEnabled=false;if(now-hurtAt<160)ctx.filter='brightness(1.35) sepia(.35)';
+  ctx.imageSmoothingEnabled=false;
+  // The local crawler shares the creature lighting model only in the main dungeon.
+  // Sample the occupied tile, rather than a fractional animation coordinate.
+  const hurt=now-hurtAt<160;
+  if(state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!withFollowers){
+    const light=creatureLightSample(state.x,state.y,now);
+    ctx.filter=creatureSpriteFilter('none',light,hurt?'brightness(1.35) sepia(.35)':'');
+  }else if(hurt)ctx.filter='brightness(1.35) sepia(.35)';
   if(attackCooldown>0&&now-attackStarted<480){
     drawStrike(ctx,Math.max(0,(now-attackStarted)/480),dir,dir==='up'?-Math.PI/2:dir==='down'?Math.PI/2:0);
   }else {const motion=ambientMotion.matches||mounted?'walk':jumpLift>0?'jump':running?'run':'walk';const pose=crawlerPose(dir,frame,undefined,undefined,motion);if(jumpLift>0){drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32,24,20);drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,9)}else if(jumpPose&&!jumpPose.airborne){ctx.save();ctx.scale(1+(1-jumpPose.squash)*.5,jumpPose.squash);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(running&&!mounted&&!ambientMotion.matches){ctx.save();if(dir==='side')ctx.transform(1,0,-.16,1,0,0);else ctx.scale(1.03,.97);ctx.drawImage(pose,-12,-32,24,32);ctx.restore()}else if(!step&&idleBreath&&!ambientMotion.matches){drawCrawlerSlice(ctx,pose,0,40,48,24,-12,-12,24,12);drawCrawlerSlice(ctx,pose,0,0,48,40,-12,-32-idleBreath,24,20+idleBreath)}else ctx.drawImage(pose,-12,-32,24,32);}
