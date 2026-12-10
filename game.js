@@ -6318,7 +6318,7 @@ function crawlerWeaponGrip(dir,gait,woman,kind){
  const y=12+Math.round(pose.swing)-(gait.mode==='jump'?1:0);
  return {x:x+1.5,y:y+7,localY:kind==='bow'?15:kind==='staff'?20:21};
 }
-function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v4',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
+function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v5',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -6372,7 +6372,24 @@ if(pants==='Pixelated nude'){for(let j=0;j<3;j++)for(let i=0;i<5;i++)rect(7+i*2,
  if(coat){poly([[7,19],[17,19],[17+hem,23],[7+hem,23]],base);rect(7.5+hem,22,9,.5,edge);rect(9,13.5,1,8,edge);rect(14,13.5,1,8,shadow);rect(11.5,13,1,9,shadow);for(let j=0;j<4;j++)rect(12.5,14+j*2,.5,.5,trim);rect(7.5,20,2.5,1.5,shadow);rect(14,20,2.5,1.5,shadow)}
  else if(mail){for(let j=0;j<5;j++)for(let k=0;k<6;k++){let x=7.5+k*1.5+(j%2)*.5,y=14+j;rect(x,y,1,.5,edge);rect(x+.5,y+.5,1,.5,shadow)}}
  else{poly([[6,12],[9,12],[10,14],[8,15],[5.5,14]],edge);poly([[15,12],[18,12],[18.5,14],[16,15],[14,14]],edge);rect(9,14,6,1,edge);rect(9,16,6,.5,shadow);rect(8,18,8,1,shadow);rect(11.5,15,1,3,trim);if(oath){rect(11,13.5,2,5,trim);rect(9.5,15.5,5,1,trim)}}
- if(back){rect(9,14,6,4,shadow);rect(10,14.5,4,2.5,base);rect(11.5,15,1,1.5,trim)}
+ // Direction-specific construction: rear fastenings, side profile and front plates.
+ if(back){
+  rect(8,13,8,coat?8:6,base);
+  if(coat){rect(11.5,13,1,8,shadow);rect(8.5,18,7,1,trim);rect(10.5,18,3,1.5,shadow);rect(11,18.25,2,.75,edge)}
+  else if(mail){for(let j=0;j<5;j++)for(let k=0;k<5;k++){const x=8.5+k*1.5+(j%2)*.5;rect(x,14+j,1,.5,edge);rect(x+.5,14.5+j,1,.5,shadow)}rect(11.5,13,.5,6,shadow)}
+  else{poly([[8,13],[16,13],[15,18],[9,18]],shadow);poly([[9,13.5],[15,13.5],[14.5,17],[9.5,17]],base);rect(10,14,4,.5,edge);rect(11.5,14.5,1,3,trim);rect(8,18,8,1,shadow)}
+ }else if(side){
+  rect(7,13,3,coat?8:6,shadow);rect(9,13,1,coat?8:6,base);
+  rect(15,13,2,coat?8:6,edge);rect(16,14,1,coat?7:5,base);
+  if(!coat&&!mail){poly([[14,12],[17,12],[18,14],[16,15],[14,14]],shadow);rect(15,12.5,2,.5,edge);rect(15,14,2,.5,trim)}
+  if(coat){rect(15,18,2,1,shadow);rect(15,19,1,2,trim)}
+ }else if(!coat&&!mail){rect(9,17,6,.5,edge);rect(8,19,8,1,shadow);rect(11,19,2,1,trim)}
+ // Shoulder and sleeve articulation follows the existing arm gait.
+ for(let arm=0;arm<2;arm++){
+  const pose=gait.legs[arm],x=(arm?(woman?15:16):(woman?6:5))+(side?-pose.arm:0),y=12+Math.round(pose.swing)-(gait.mode==='jump'?1:0);
+  if(coat){rect(x,y,3,3,shadow);rect(x+.5,y,2,2.5,base);rect(x+.5,y+2.5,2,.5,trim)}
+  else{rect(x,y,3,2,shadow);rect(x+.5,y,2,1.5,base);rect(x+.5,y,2,.5,edge)}
+ }
 }
 if(look.weapon){
  const grip=crawlerWeaponGrip(dir,gait,woman,look.weapon);
