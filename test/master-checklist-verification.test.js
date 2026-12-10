@@ -4,6 +4,10 @@ const source=fs.readFileSync('game.js','utf8'), boundary=source.indexOf("if('ser
 assert.ok(boundary>0);
 function harness(random=Math.random){
  const make=()=>({
+  elements:{petName:{value:''}},subnodes:new Map(),_html:'',
+  set innerHTML(v){this._html=v;this.children=[]},get innerHTML(){return this._html},
+  querySelector(k){if(!this.subnodes.has(k))this.subnodes.set(k,make());return this.subnodes.get(k)},
+  add(v){this.children.push(v)},appendChild(v){this.children.push(v)},
   children:[],open:false,disabled:false,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return true}},
   getContext:()=>({clearRect(){},drawImage(){}}),setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
   append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
@@ -14,7 +18,7 @@ function harness(random=Math.random){
  const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
- crawlerPose=()=>({});render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
+ crawlerPose=()=>({});drawAnimal=()=>{};render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;activeLoot=null;remoteLoot=null;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
  battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,
@@ -25,8 +29,10 @@ function harness(random=Math.random){
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
  setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
  floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
+ guildMaster, setDialogueProbe:fn=>{dialogueFrame=fn}, placeAnimal,meetAnimal,petVictory,petStats,companionMenu,
+ recruitRival,recruitedCrawlers,allyReaction,allyMood,partyBond,mediateParty,changeAllyLoyalty,
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
- {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
+ {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
  return {api,storage,lists,node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
@@ -408,4 +414,91 @@ test('17.05 loot credits gold and stacks supplies; only usable supplies are cons
  api.useItem('tonic',true);assert.equal(api.tier('tonic'),1);assert.ok(st.hp>55);
  api.useItem('torch',true);assert.equal(api.tier('torch'),0);assert.equal(st.torchTurns,40);
  api.writeCampaign();api.fixture(2);assert.equal(api.load(),true);assert.equal(api.state().gold,17);assert.equal(api.tier('wire'),3);assert.equal(api.tier('tonic'),1);
+});
+
+test('14.06 Rowan remains Ratfolk and his old Floor 13 story resumes after reload',()=>{
+ const {api}=harness();api.fixture(1);
+ const messages=[];api.setDialogueProbe((speaker,line,profile,choices)=>messages.push({speaker,line,profile,choices}));
+ api.guildMaster();assert.equal(messages.length,0);
+ api.state().hall={index:0,x:6,y:6};
+ api.guildMaster();const first=messages.at(-1);
+ assert.equal(first.speaker,'Guild Master Rowan');assert.equal(first.profile.ratMaster,true);assert.equal(first.profile.race,'Ratfolk');
+ assert.match(first.line,/different dungeon.*cannot tell you/);
+ first.choices[0].run();assert.equal(api.state().rowanIntroPage,1);
+ api.fixture(1);assert.equal(api.load(),true);api.guildMaster();
+ const second=messages.at(-1);assert.match(second.line,/floor thirteen.*never made it past/);
+ second.choices[0].run();messages.at(-1).choices[0].run();
+ assert.equal(api.state().rowanIntroduced,true);assert.equal(api.state().rowanIntroPage,undefined);
+ assert.ok(messages.at(-1).choices.some(x=>x.label==='Guild services'));
+});
+
+test('20.01 companion recruitment requires trust and room, and actual menu controls assign roles and equipment',()=>{
+ const {api,node}=harness();api.fixture(3);
+ const make=(id,temper='friendly',trust=2)=>({id,trust,profile:{name:id,level:2,temper,gear:{}}});
+ const alice=make('Alice'),bob=make('Bob');
+ assert.equal(api.recruitRival(make('Wary','wary')),false);
+ assert.equal(api.recruitRival(make('New', 'friendly',1)),false);
+ api.installParty({inRoom:true,isHost:false});assert.equal(api.recruitRival(alice),false);api.installParty(null);
+ assert.equal(api.recruitRival(alice),true);assert.equal(api.recruitRival(alice),false);
+ assert.equal(api.recruitRival(bob),true);assert.equal(api.recruitRival(make('Third')),false);
+ api.receiveLoot({'rail-hammer-2':1});
+ api.companionMenu();const body=node('#companionBody'),area=body.children.at(-1);
+ assert.match(area.innerHTML,/Recruited crawlers · 2\/2/);
+ const card=area.children[0];const role=card.querySelector('select');role.value='Guardian';role.onchange();
+ const equip=card.children.find(b=>b.textContent?.startsWith('Equip '));assert.ok(equip);equip.onclick();
+ assert.equal(api.tier('rail-hammer-2'),0);
+ api.fixture(3);assert.equal(api.load(),true);
+ assert.equal(api.recruitedCrawlers()[0].role,'Guardian');
+ assert.equal(api.recruitedCrawlers()[0].gear.weapon.id,'rail-hammer-2');
+ api.companionMenu();const restoredCard=body.children.at(-1).children[0];
+ restoredCard.children.find(b=>b.textContent?.startsWith('Return ')).onclick();
+ assert.equal(api.tier('rail-hammer-2'),1);assert.equal(api.recruitedCrawlers()[0].gear.weapon,undefined);
+});
+
+test('20.02 personalities respond differently to retreat and challenges; loyalty and mediation persist',()=>{
+ const {api}=harness();api.fixture(4);
+ for(const id of ['I','M'])assert.equal(api.recruitRival({id,trust:2,profile:{name:id,temper:'friendly',level:2,gear:{}}}),true);
+ let [ideal,merc]=api.recruitedCrawlers();ideal.personality='Idealist';merc.personality='Mercenary';
+ api.allyReaction('challenge');
+ assert.deepEqual([ideal.loyalty,merc.loyalty],[53,67]);assert.ok(api.partyBond().score<0);
+ ideal.personality='Survivor';api.allyReaction('retreat');assert.deepEqual([ideal.loyalty,merc.loyalty],[56,63]);
+ assert.equal(api.mediateParty(),true);assert.equal(api.mediateParty(),false);
+ api.changeAllyLoyalty(ideal,-999,'Test lower bound');assert.equal(ideal.loyalty,0);assert.equal(api.allyMood(ideal),'Ready to leave');
+ api.changeAllyLoyalty(merc,999,'Test upper bound');assert.equal(merc.loyalty,100);assert.equal(api.allyMood(merc),'Devoted');
+ api.writeCampaign();api.fixture(4);assert.equal(api.load(),true);
+ [ideal,merc]=api.recruitedCrawlers();assert.deepEqual([ideal.personality,merc.personality,ideal.loyalty,merc.loyalty],['Survivor','Mercenary',0,100]);
+ assert.equal(api.mediateParty(),false);
+});
+
+test('20.04 pet gear can be given, equipped, and returned without duplicating it, with benefits from the real stats',()=>{
+ const {api,node}=harness();api.fixture(1);
+ api.state().pet={species:'dog',crawler:true,level:1,wins:0};
+ api.receiveLoot({'rail-hammer-2':1});
+ api.companionMenu();const body=node('#companionBody');
+ const button=(prefix)=>body.children[0].children.find(x=>x.textContent?.startsWith(prefix));
+ const before=api.petStats().power;
+ button('Give ').onclick();assert.equal(api.tier('rail-hammer-2'),0);assert.equal(api.state().pet.pack.length,1);
+ button('Equip ').onclick();assert.equal(api.state().pet.pack.length,0);assert.equal(api.petStats().power,before+6);
+ api.fixture(1);assert.equal(api.load(),true);assert.equal(api.petStats().power,before+6);
+ api.companionMenu();button('Unequip ').onclick();button('Return ').onclick();
+ assert.equal(api.petStats().power,before);assert.equal(api.tier('rail-hammer-2'),1);assert.equal(api.state().pet.pack.length,0);
+});
+
+test('20.07 strays join once, rare Pet boxes transform them, and the menu tracks the real five-win progression',()=>{
+ let random=.2;const {api,node}=harness(()=>random);api.fixture(1);
+ api.placeAnimal();const animal=api.state().wildAnimal;assert.ok(animal);assert.ok(['cat','dog','rabbit'].includes(animal.species));
+ api.meetAnimal();const befriend=node('#befriend').onclick;befriend();befriend();
+ assert.equal(api.state().pet.species,animal.species);assert.equal(api.state().pet.crawler,false);assert.equal(api.tier('box-Pet'),1);
+ random=.08;api.useItem('box-Pet',true);assert.equal(api.tier('biscuit'),0);assert.equal(api.tier('food'),1);
+ random=.079;api.receiveLoot({'box-Pet':1});api.useItem('box-Pet',true);assert.equal(api.tier('biscuit'),1);
+ api.companionMenu();node('#feedCompanion').onclick();assert.equal(api.tier('biscuit'),0);assert.equal(api.state().pet.crawler,true);
+ const body=node('#companionBody');
+ assert.match(body.innerHTML,/Level 1.*5 victories to next level/);
+ for(let i=0;i<4;i++)api.petVictory();
+ api.companionMenu();assert.match(body.innerHTML,/1 victory to next level/);assert.match(body.innerHTML,/value="4" max="5"/);
+ api.petVictory();api.writeCampaign();api.fixture(1);assert.equal(api.load(),true);api.companionMenu();
+ assert.equal(api.state().pet.level,2);assert.equal(api.state().pet.species,animal.species);
+ assert.match(body.innerHTML,/Level 2.*5 victories to next level/);
+ api.state().pet.level=30;api.state().pet.wins=145;api.petVictory();api.companionMenu();
+ assert.equal(api.state().pet.level,30);assert.match(body.innerHTML,/Max level/);assert.doesNotMatch(body.innerHTML,/Progress to next level/);
 });

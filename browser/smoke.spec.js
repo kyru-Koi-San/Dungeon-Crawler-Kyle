@@ -806,6 +806,26 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('Companions show one win remaining and keep equipped pet gear after reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:850,
+  pet:{name:'Scout',species:'dog',crawler:true,level:1,wins:4,hp:30},
+  inventory:[{id:'rail-hammer-2',name:'Rail hammer',slot:'weapon',rank:2,qty:1}],equipment:{}}});
+ const panel=page.getByRole('dialog',{name:'Companions'});
+ const open=()=>page.locator('.bottom-tabs [data-tab="companions"]').tap();
+ await open();
+ await expect(panel.getByText('Scout',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Turn-based strike assist +2 · 1 victory to next level',{exact:true})).toBeVisible();
+ await expect(panel.getByRole('progressbar',{name:'Progress to next level'})).toHaveAttribute('max','5');
+ await panel.getByRole('button',{name:'Give Rail hammer',exact:true}).tap();
+ await panel.getByRole('button',{name:'Equip Rail hammer',exact:true}).tap();
+ await expect(panel.getByText('Turn-based strike assist +8 · 1 victory to next level',{exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Back',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await open();
+ await expect(panel.getByRole('button',{name:'Unequip Rail hammer',exact:true})).toBeVisible();
+ await expect(panel.getByText('Turn-based strike assist +8 · 1 victory to next level',{exact:true})).toBeVisible();
+});
+
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
  const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');

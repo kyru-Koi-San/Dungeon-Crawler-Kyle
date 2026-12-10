@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 67
+- 🔵 Implemented — verification outstanding: 62
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
 - 🟠 Testing required: 22
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 66
+- 🟢 Tested and verified: 71
 - Total tracked requirements: 246
 
 
@@ -212,7 +212,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 14.03 🔵 Implemented — verification outstanding — Friendly, wary, hostile and deceptive crawlers
 - [ ] 14.04 🟡 In development — Betrayal and relationship consequences
 - [ ] 14.05 🟠 Testing required — No future-floor knowledge or early equipment
-- [ ] 14.06 🔵 Implemented — verification outstanding — Guild Master Rowan backstory Retain rat-like guild master Rowan and his failed Floor 13 backstory.
+- [x] 14.06 🟢 Tested and verified — Rowan is still Ratfolk. His three-part dialogue explicitly places the failed Floor 13 run in a different dungeon; it resumes from its saved page and leads back to guild topics.
 - [ ] 14.07 ⚪ Pending / not confirmed — Introduce an original race of humanoid fish people wearing tailored business suits as recurring non-hostile audience and faction representatives. The fish people work for the corporation that operates the dungeon, establishes its rules and changes them during the crawl (13.06, 11.07). Suggested working name: Finfolk Bureau (not final). Distinct fish heads, fins/gills, suits, animated walking/arrival and expressive portraits; professional, slick, bureaucratic personalities contrasting with Rowan. Have representatives physically arrive in a suitable full-service safe room after initial guild induction and before the crawler is expected to use the audience terminal or faction contracts. Prompt a nearby optional interactive tutorial, persist introduction and allow later review; defer until a suitable refuge if necessary. Avoid cluttering minimal food/bathroom refuges, blocking TV/doors, premature services, future-floor spoilers or repeated pop-ins after reload. Preserve previously requested initially empty safe rooms and Rowan's tutorial; NPC species only, playable race not requested. Coordinate with 21.10 and 22.06, open sanctuary redesign and guest/host access.
 - [ ] 14.08 ⚪ Pending / not confirmed — Persistent recurring crawler cast and rivalries: competitors progress independently, form alliances, develop personalities/reputations, become celebrities, enemies or recruitable companions; meaningful re-encounters and delayed consequences (e.g., rescue on Floor 2 leads to aid on Floor 8). Deaths and accomplishments reflected in broadcasts; preserve continuity across seeds, floors and saves.
 
@@ -276,13 +276,13 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 20. Companions and pets
 
-- [ ] 20.01 🔵 Implemented — verification outstanding — Recruitable crawlers, companion management menu and equipment
-- [ ] 20.02 🔵 Implemented — verification outstanding — Loyalty and personality
+- [x] 20.01 🟢 Tested and verified — Recruit up to two friendly crawlers after earning trust. The Companions menu can change their role and transfer gear in or out without duplication; tested through actual handlers and save/reload.
+- [x] 20.02 🟢 Tested and verified — Idealists and mercenaries react differently to initiating conflict, survivors react differently to retreat, and floor-limited mediation and bounded loyalty persist.
 - [ ] 20.03 🟡 In development — Betrayal and rescue events
-- [ ] 20.04 🔵 Implemented — verification outstanding — Animal companions and pet gear
+- [x] 20.04 🟢 Tested and verified — Animals have an equipment inventory: give, equip, unequip and return a weapon, with the actual attack benefit and ownership checks preserved after reload.
 - [ ] 20.05 🟠 Testing required — Companion behavior, combat and save recovery
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
-- [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
+- [x] 20.07 🟢 Tested and verified — Reachable stray animals can join once. Pet boxes award the enchanted biscuit only below the 8% threshold; consuming it transforms the companion. Level progression is five victories per level, capped at 30, with matching menu text and save/reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
 
 ## 21. Achievements and dungeon AI commentary
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10 sixth pass — Rowan and companions
+
+- Five new executable cases in `test/master-checklist-verification.test.js` cover 14.06, 20.01, 20.02, 20.04 and 20.07, including actual gear/menu callbacks, safe recruitment and loyalty, the Pet box probability boundary, and save round trips. Proposed total: 71 of 246. Physical iPhone and hosted co-op remain open.
+- Fixed the Companions panel's old four-win progress counter to match the actual five-win rule and show accurate turn-based attack power and the level cap. A stale befriend action now cannot mint a second Pet box. A new browser case covers the Companions panel and persistence; check its exact-head mobile results before release. No merge or deployment.
 
 ### December 10 fifth pass — Back controls, floor enemies, and loot
 
