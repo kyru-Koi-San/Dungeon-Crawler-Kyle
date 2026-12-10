@@ -330,3 +330,39 @@ test('projected shadows stay bounded and preserve canvas state while walking, ru
   assert.equal(stack.length,0);assert.equal(g.fillStyle,'#abcdef');
  }
 });
+
+
+test('duel animation renders the selected weapon and move with finite geometry and balanced canvas state',()=>{
+ const a=source.indexOf('function drawCrawlerSlice('),b=source.indexOf('let allyTrail=',a);
+ assert.ok(a>=0&&b>a);
+ const moves=[[null,'punch'],[null,'kick'],[null,'stomp'],['knife','stab'],['knife','cut'],['sword','slash'],['sword','thrust'],['hammer','smash'],['hammer','overhead'],['contractblade','slash'],['staff','staffstrike'],['staff','staffsweep'],['bow','quickshot'],['bow','aimedshot']];
+ const local={...state,chapter:'mine',hp:100,maxHp:100,wounds:{},equipment:{},inventory:[]},battle={};
+ const run=(weapon,action,reduced)=>{
+  local.inventory=weapon?[{id:'fixture',slot:'weapon',look:weapon}]:[];
+  local.equipment=weapon?{weapon:'fixture'}:{};
+  let frames=[],ops=[],stack=[],requested=0;
+  const g={globalAlpha:1,fillStyle:'#abcdef',save(){stack.push([this.globalAlpha,this.fillStyle])},restore(){assert.ok(stack.length>0);[this.globalAlpha,this.fillStyle]=stack.pop()}};
+  for(const name of ['clearRect','translate','rotate','beginPath','moveTo','lineTo','closePath','stroke','fill','arc','fillRect']){
+   g[name]=(...args)=>{assert.ok(args.every(Number.isFinite),name);assert.ok(g.globalAlpha>=0&&g.globalAlpha<=1,name);ops.push([name,...args,g.fillStyle]);};
+  }
+  g.drawImage=(img,...args)=>{assert.ok(img.width===96&&img.height===128);assert.ok(args.every(Number.isFinite));ops.push(['image',...args]);};
+  const stage={isConnected:true,querySelector:()=>({getContext:()=>g})};
+  const env={...context,state:local,bossFight:battle,window:{matchMedia:()=>({matches:reduced})},battleFrames:(duration,draw,valid)=>{
+   requested=duration;assert.ok(valid());stage.isConnected=false;assert.equal(valid(),false);stage.isConnected=true;
+   for(const phase of reduced?[0,1]:[0,.2,.35,.5,.65,.8,1]){ops=[];draw(phase);assert.equal(stack.length,0);assert.equal(g.globalAlpha,1);assert.equal(g.fillStyle,'#abcdef');assert.ok(ops.some(o=>o[0]==='image'));frames.push(JSON.stringify(ops));}
+  }};
+  const api=vm.runInNewContext(source.slice(a,b)+';({playDuelStrike,crawlerStrikeTiming})',env);
+  const timing=api.crawlerStrikeTiming(weapon||undefined,action);
+  api.playDuelStrike(stage,battle,action);
+  assert.equal(requested,reduced?1:timing.duration);
+  assert.ok(timing.contact>0&&timing.contact<1);
+  if(reduced)assert.equal(frames[0],frames[1]);else assert.ok(new Set(frames).size>=3);
+  return frames;
+ };
+ const rendered=new Map();
+ for(const [weapon,action] of moves)for(const reduced of [false,true]){
+  const frames=run(weapon,action,reduced);
+  if(!reduced)rendered.set((weapon||'bare')+'/'+action,frames);
+ }
+ for(const [a,b] of [['bare/punch','bare/kick'],['bare/kick','bare/stomp'],['knife/stab','knife/cut'],['sword/slash','hammer/smash'],['hammer/smash','hammer/overhead'],['staff/staffstrike','staff/staffsweep'],['bow/quickshot','bow/aimedshot']])assert.notDeepEqual(rendered.get(a),rendered.get(b));
+});
