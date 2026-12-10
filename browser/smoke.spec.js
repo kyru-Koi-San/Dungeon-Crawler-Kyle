@@ -1285,6 +1285,30 @@ test('universal minor heal restores only minor injuries and retains cooldown on 
  expect((await read()).hp).toBe(80);
 });
 
+test('field healing and combat shield draw during actual gameplay',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hp:70,maxHp:100,power:10,armor:8,wounds:{bleed:true},inventory:[],equipment:{}},enemy:{name:'Visual test sentry',hp:150,max:150,atk:8,cool:0}});
+ await page.evaluate(()=>{
+  const original=CanvasRenderingContext2D.prototype.ellipse;
+  window.dckVisualChecks={fieldHeal:false,shield:false};
+  CanvasRenderingContext2D.prototype.ellipse=function(...args){
+   if(this.canvas.id==='game'&&this.strokeStyle.toLowerCase()==='#81e9b0'&&args[2]===8&&args[3]===3)window.dckVisualChecks.fieldHeal=true;
+   if(this.canvas.width===240&&this.canvas.height===120&&this.canvas.getAttribute('aria-hidden')==='true'&&Math.abs(args[2]-30.6)<.001&&Math.abs(args[3]-32.6)<.001)window.dckVisualChecks.shield=true;
+   return original.apply(this,args);
+  };
+ });
+ await page.locator('#minorHealField').tap();
+ await expect.poll(()=>page.evaluate(()=>window.dckVisualChecks.fieldHeal)).toBe(true);
+ await captureVisualEvidence(page,'13-field-healing');
+ await page.keyboard.press('Space');
+ const turn=page.locator('.duel small').first();
+ await expect(turn).toContainText('TURN 1');
+ await page.getByRole('button',{name:'Guard',exact:true}).tap();
+ await expect(turn).toContainText('TURN 2');
+ await expect.poll(()=>page.evaluate(()=>window.dckVisualChecks.shield)).toBe(true);
+ await captureVisualEvidence(page,'14-combat-after-guard');
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
