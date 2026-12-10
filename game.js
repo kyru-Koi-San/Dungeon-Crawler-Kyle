@@ -4746,6 +4746,23 @@ function paintCombatAccents(g,kind,color,progress,reduced=false){
   for(const m of a.motes){g.globalAlpha=a.alpha*(m.bright?.8:.48);g.fillStyle=m.bright?'#e9f4df':color;g.fillRect(m.x,m.y,m.size,m.size);if(m.bright&&kind==='heal')g.fillRect(m.x-1,m.y+1,5,1)}
  }finally{g.restore()}
 }
+function paintCombatHealing(g,color,progress,reduced=false){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ const t=reduced?.4:p,fade=reduced?.8:1-p;
+ g.save();
+ try{
+  g.strokeStyle=color;g.lineWidth=1;g.globalAlpha=fade*.8;
+  for(const r of [0,5]){g.beginPath();g.ellipse(0,14,18+r+7*t,5+r*.35+2*t,0,0,Math.PI*2);g.stroke()}
+  g.fillStyle=color;
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,x=Math.round(Math.cos(a)*(20+7*t)),y=14+Math.round(Math.sin(a)*(6+2*t));g.fillRect(x-1,y-1,3,2)}
+  g.globalAlpha=fade*.85;g.fillStyle='#e3fff0';
+  if(reduced){g.fillRect(-4,-10,9,3);g.fillRect(-1,-13,3,9);return}
+  for(let i=0;i<8;i++){
+   const a=i*Math.PI/4+t*2,x=Math.round(Math.cos(a)*(12+7*t)),y=Math.round(12-39*t+Math.sin(a)*5-i%2*8);
+   g.fillStyle=i%2?color:'#e3fff0';g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,5);
+  }
+ }finally{g.restore()}
+}
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve()}
@@ -4757,7 +4774,7 @@ function combatEffect(stage,theme,target,battle,duration=420){
  else if(kind==='arrow'){const direction=target==='hero'?-1:1;for(let i=0;i<3;i++){const x=direction*(-95*(1-p)-i*12),y=-12+i*9;g.fillRect(x,y,20,2);g.fillRect(x+(direction===1?17:0),y-3,4,8)}}
  else if(kind==='lightning'){for(let i=0;i<3;i++){const x=-16+i*15,shift=Math.sin(p*13+i)*5;g.beginPath();g.moveTo(x,-70);g.lineTo(x+6+shift,-42);g.lineTo(x-8,-33);g.lineTo(i*12-12,0);g.lineWidth=5;g.globalAlpha=(1-p)*.25;g.stroke();g.globalAlpha=1-p;g.lineWidth=2;g.stroke();g.strokeStyle='#e7f6ff';g.lineWidth=1;g.stroke();g.strokeStyle=color;g.beginPath();g.moveTo(x-8,-33);g.lineTo(x+12,-20);g.lineTo(x+5,-8);g.stroke()}ring(15+20*p)}
  else if(kind==='vortex'){for(let i=0;i<24;i++){const angle=i*.78+p*9,rad=(35*(1-p)+5)*(i%2?.65:1);g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad*.8),2+i%3,2)}ring(10+20*(1-p));g.globalAlpha=(1-p)*.45;ring(18+22*(1-p));g.fillRect(-3,-3,6,6)}
- else if(kind==='heal'){g.globalAlpha=(1-p)*.55;g.beginPath();g.ellipse(0,14,22+7*p,7+2*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p;for(let i=0;i<9;i++){const x=-24+i*6+Math.sin(p*5+i)*3,y=14-45*p+(i%3)*7;g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,5)}}
+ else if(kind==='heal'){paintCombatHealing(g,color,p,reduced)}
  else if(kind==='poison'){for(let i=0;i<12;i++){const angle=i*2.4,rad=8+28*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad-12*p,5,5)}}
  else {ring(7+35*p);if(kind==='impact'){g.globalAlpha=(1-p)*.5;g.beginPath();g.ellipse(0,9,10+39*p,4+12*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p}for(let i=0;i<14;i++){const angle=i*Math.PI/7,rad=8+32*p;g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad),4-i%3,2+i%2)}}
  paintCombatAccents(g,kind,color,p,reduced);
