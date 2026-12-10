@@ -288,3 +288,45 @@ test('foreground wall extension respects discovered approach and map edge',()=>{
   assert.equal(ops.some(o=>o[1]<y*32-8),discovered&&y>0);
  }
 });
+
+
+test('inventory-only gear does not change the crawler sprite or cache key',()=>{
+ const a=source.indexOf('function drawCrawlerSlice('),b=source.indexOf('function smoothPhase(',a);
+ const local={...state,chapter:'mine',hp:100,maxHp:100,wounds:{},equipment:{},inventory:[]};
+ const render=vm.runInNewContext(source.slice(a,b)+';({gearLook,crawlerPose})',{...context,state:local});
+ const items=[{id:'contract-breaker-17',slot:'weapon',look:'knife'},{id:'wayfarer-coat-3',slot:'armor',look:'steel'},{id:'mercy-lantern-8',slot:'charm',look:'bell'},{id:'spare-bow',slot:'weapon',look:'bow'}];
+ for(const dir of ['up','down','side'])for(const motion of ['walk','run','jump']){
+  local.equipment={};local.inventory=[];
+  const bare=render.crawlerPose(dir,4,local.character,undefined,motion);
+  local.inventory=items.slice();
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  local.equipment={weapon:items[0].id,armor:items[1].id,charm:items[2].id};
+  assert.equal(JSON.stringify(render.gearLook()),JSON.stringify({weapon:'contractblade',armor:'wayfarer',charm:'mercylight'}));
+  const equipped=render.crawlerPose(dir,4,local.character,undefined,motion);
+  assert.notDeepEqual(equipped.ops,bare.ops);
+  local.inventory=items.slice().reverse();
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),equipped);
+  local.equipment={weapon:'missing-id'};
+  assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  local.equipment={weapon:items[0].id};
+  for(const chapter of ['surface','create']){
+   local.chapter=chapter;
+   assert.equal(render.crawlerPose(dir,4,local.character,undefined,motion),bare);
+  }
+  local.chapter='mine';
+ }
+});
+test('projected shadows stay bounded and preserve canvas state while walking, running and jumping',()=>{
+ const a=source.indexOf('function crawlerGroundShadow('),b=source.indexOf('function drawHero(',a);
+ const api=vm.runInNewContext(source.slice(a,b)+';({crawlerGroundShadow,crawlerProjectedShadow,drawCrawlerGroundShadow})');
+ for(const running of [false,true])for(const mounted of [false,true])for(const lift of [0,6,12])for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1]])for(const strength of [.1,.5,1,2]){
+  const shape=api.crawlerGroundShadow(lift,running,mounted),light={dx,dy,strength},p=api.crawlerProjectedShadow(shape,light);
+  assert.ok(Math.abs(Math.hypot(p.dx,p.dy)-7*Math.min(1,strength))<1e-8);
+  assert.ok(p.dx*dx+p.dy*dy>0&&p.alpha<=.18&&p.rx>0&&p.ry>0);
+  const stack=[],ops=[],g={fillStyle:'#abcdef',save(){stack.push(this.fillStyle)},restore(){this.fillStyle=stack.pop()},beginPath(){},fill(){},clip(){ops.push(['clip'])},rect(...v){ops.push(['rect',...v])},ellipse(...v){assert.ok(v.every(Number.isFinite));ops.push(['ellipse',...v])}};
+  api.drawCrawlerGroundShadow(g,63,63,shape,light,32);
+  assert.deepEqual(ops.slice(0,2),[['rect',32,32,32,32],['clip']]);
+  assert.equal(ops.filter(o=>o[0]==='ellipse').length,shape.contact>0?3:2);
+  assert.equal(stack.length,0);assert.equal(g.fillStyle,'#abcdef');
+ }
+});
