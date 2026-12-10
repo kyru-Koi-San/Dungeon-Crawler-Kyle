@@ -4763,6 +4763,27 @@ function paintCombatHealing(g,color,progress,reduced=false){
   }
  }finally{g.restore()}
 }
+// Distinct energy silhouettes for existing electrical and explosive magic.
+function paintElementalImpact(g,kind,color,progress,reduced=false){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));
+ g.save();
+ try{
+  g.globalAlpha=reduced?.7:(1-p)*.85;g.fillStyle=color;
+  if(kind==='lightning'){
+   for(let i=0;i<6;i++){
+    const a=i*Math.PI/3,r=12+18*p,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r*.75);
+    g.fillRect(x-2,y-4,3,5);g.fillRect(x,y,3,3);g.fillRect(x-1,y+3,2,4);
+    g.fillStyle='#e5f7ff';g.fillRect(x-1,y-3,1,3);g.fillStyle=color;
+   }
+  }else if(kind==='burst'){
+   for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,r=8+24*p,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r*.75);
+    g.fillStyle=color;g.fillRect(x-3,y-2,6,4);g.fillRect(x-1,y-4,2,8);
+    g.fillStyle='#fff0bd';g.fillRect(x-1,y-1,2,2);
+   }
+  }
+ }finally{g.restore()}
+}
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve()}
@@ -4778,6 +4799,7 @@ function combatEffect(stage,theme,target,battle,duration=420){
  else if(kind==='poison'){for(let i=0;i<12;i++){const angle=i*2.4,rad=8+28*p;g.fillRect(Math.cos(angle)*rad,Math.sin(angle)*rad-12*p,5,5)}}
  else {ring(7+35*p);if(kind==='impact'){g.globalAlpha=(1-p)*.5;g.beginPath();g.ellipse(0,9,10+39*p,4+12*p,0,0,Math.PI*2);g.stroke();g.globalAlpha=1-p}for(let i=0;i<14;i++){const angle=i*Math.PI/7,rad=8+32*p;g.fillRect(Math.round(Math.cos(angle)*rad),Math.round(Math.sin(angle)*rad),4-i%3,2+i%2)}}
  paintCombatAccents(g,kind,color,p,reduced);
+ if(kind==='lightning'||kind==='burst')paintElementalImpact(g,kind,color,p,reduced);
  g.restore()};
  return battleFrames(reduced?1:duration,p=>paint(reduced?.4:p),()=>bossFight===battle&&stage.isConnected).finally(()=>c.remove())
 }
