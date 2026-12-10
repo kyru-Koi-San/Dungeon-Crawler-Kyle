@@ -141,3 +141,46 @@ test('ground shadows attenuate with jump height and retain positive bounded geom
  }
  assert.ok(shadow.crawlerGroundShadow(0,true).rx>shadow.crawlerGroundShadow().rx);
 });
+
+
+function animationHelper(name){
+ const a=source.indexOf('function '+name+'('),b=source.indexOf('\n}',a)+2;
+ assert.ok(a>=0&&b>a,name);
+ return vm.runInNewContext(source.slice(a,b)+';'+name);
+}
+function animationCanvas(){
+ const ops=[];let depth=0;
+ const g={globalAlpha:1,save(){depth++},restore(){depth--;assert.ok(depth>=0)}};
+ for(const name of ['beginPath','closePath','moveTo','lineTo','ellipse','fill','stroke','fillRect']){
+  g[name]=(...args)=>{assert.ok(args.every(Number.isFinite),name);assert.ok(g.globalAlpha>=0&&g.globalAlpha<=1,name);ops.push([name,...args]);};
+ }
+ return {g,ops,depth:()=>depth};
+}
+test('jump visual progresses through sixteen frames and bounded landing recovery',()=>{
+ const jump=animationHelper('crawlerJumpVisual');
+ assert.equal(jump(-1,400),null);assert.equal(jump(NaN,400),null);assert.equal(jump(0,0),null);
+ for(let i=0;i<16;i++){const p=jump(i*25,400);assert.equal(p.frame,i);assert.equal(p.airborne,true);assert.equal(p.squash,1)}
+ assert.equal(jump(400,400).airborne,false);
+ assert.ok(jump(400,400).squash<jump(500,400).squash);
+ assert.equal(jump(550,400),null);
+});
+test('field healing renders anchored finite shapes only during its effect window',()=>{
+ const paint=animationHelper('drawFieldHealVisual');
+ for(const reduced of [false,true])for(const elapsed of [-Infinity,-1,0,450,899,900]){
+  const {g,ops,depth}=animationCanvas();paint(g,50,60,elapsed,reduced);assert.equal(depth(),0);
+  if(elapsed<0||elapsed>=900){assert.equal(ops.length,0);continue}
+  assert.ok(ops.some(o=>o[0]==='ellipse'&&o[1]===50&&o[2]===60));
+  assert.equal(ops.filter(o=>o[0]==='fillRect').length,reduced?0:16);
+ }
+});
+test('combat effect painters balance canvas state and render finite geometry at progress boundaries',()=>{
+ const names=['paintCombatHealing','paintCombatShield','paintCombatPoison','paintLegendaryRelic','paintElementalImpact'];
+ for(const name of names){
+  const paint=animationHelper(name),kinds=name==='paintElementalImpact'?['fire','frost','lightning','burst']:[null];
+  for(const kind of kinds)for(const reduced of [false,true])for(const p of [-1,0,.25,.5,.99,1,2,NaN]){
+   const {g,ops,depth}=animationCanvas();
+   if(kind)paint(g,kind,'#abcdef',p,reduced);else paint(g,'#abcdef',p,reduced);
+   assert.equal(depth(),0,name);assert.ok(ops.length>0,name);
+  }
+ }
+});
