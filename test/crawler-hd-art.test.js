@@ -244,3 +244,47 @@ test('cached floor material relief remains deterministic and inside tile bounds'
   assert.ok(a.ops.every(o=>o[0]==='fillRect'&&o[1]>=0&&o[2]>=0&&o[1]+o[3]<=32&&o[2]+o[4]<=32));
  }
 });
+
+
+test('wall fixture rendering clips glow and preserves stable reduced-motion artwork',()=>{
+ const a=source.indexOf('function wallFixtureFrame('),b=source.indexOf('function wallFixtureReach(',a);
+ assert.ok(a>=0&&b>a);
+ for(const kind of ['flame','crystal','lamp']){
+  const render=(time,reduced,x,y)=>{
+   const ops=[],stack=[],color='#c6b08a';
+   const ctx={globalAlpha:.7,fillStyle:'#123456',save(){stack.push([this.globalAlpha,this.fillStyle])},restore(){[this.globalAlpha,this.fillStyle]=stack.pop()},beginPath(){},rect(...v){ops.push(['rect',...v])},clip(){ops.push(['clip'])},drawImage(_,...v){ops.push(['glow',this.globalAlpha,...v])},fillRect(...v){ops.push(['art',this.fillStyle,this.globalAlpha,...v])}};
+   const paint=vm.runInNewContext(source.slice(a,b)+';paintWallLight',{ctx,state:{floor:1},performance:{now:()=>time},ambientMotion:{matches:reduced},fieldLightProfile:()=>({kind,color}),fieldLightPulse:(t,u,v,r)=>r?.85:.85+.15*Math.sin(t/160+u*7+v*3),fieldLightArt:()=>({})});
+   paint(x*32,y*32,x,y);
+   assert.deepEqual(ops.slice(0,2),[['rect',x*32,y*32,32,32],['clip']]);
+   assert.equal(ops[2][0],'glow');assert.ok(ops[2][1]>=.7&&ops[2][1]<=1);
+   for(const [, ,alpha,px,py,w,h] of ops.filter(o=>o[0]==='art')){
+    assert.equal(alpha,1);assert.ok(w>0&&h>0&&px>=x*32&&py>=y*32&&px+w<=(x+1)*32&&py+h<=(y+1)*32);
+   }
+   assert.equal(stack.length,0);assert.equal(ctx.globalAlpha,.7);assert.equal(ctx.fillStyle,'#123456');
+   return ops;
+  };
+  for(const [x,y] of [[0,0],[2,7],[9,3]]){
+   const still=render(0,true,x,y),frames=[];
+   for(const t of [0,125,250,375,500]){
+    assert.deepEqual(render(t,true,x,y),still);
+    frames.push(JSON.stringify(render(t,false,x,y).filter(o=>o[0]==='art')));
+   }
+   assert.ok(new Set(frames).size>=2,kind);assert.equal(frames[0],frames[4],kind);
+  }
+ }
+});
+
+test('foreground wall extension respects discovered approach and map edge',()=>{
+ const a=source.indexOf('function wallCapProfile('),b=source.indexOf('function drawFieldLoot(',a);
+ assert.ok(a>=0&&b>a);
+ const kinds=['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell'];
+ for(let i=0;i<kinds.length;i++)for(const discovered of [false,true])for(const y of [0,1,2]){
+  const ops=[],seen=Array.from({length:3},()=>[false,false,false]);
+  if(y>0)seen[y-1][1]=discovered;
+  const ctx={fillRect(...v){ops.push(v)}};
+  const paint=vm.runInNewContext(source.slice(a,b)+';paintForegroundWall',{ctx,state:{floor:i+1},floorArchitecture:kinds.map(k=>[k]),seen,TILE:32});
+  paint(1,y);
+  assert.ok(ops.some(o=>o[0]===32&&o[1]===y*32-8&&o[2]===32&&o[3]===8));
+  assert.equal(ops.some(o=>o[1]<y*32-8),discovered&&y>0);
+ }
+});
