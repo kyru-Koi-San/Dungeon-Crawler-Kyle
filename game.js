@@ -2392,9 +2392,33 @@ function buildRiskShortcuts(){
 }
 function installShortcutHazards(){for(const p of state.shortcuts||[]){const {x,y}=p.hazard;state.hazards[y*W+x]={x,y,kind:p.kind,phase:0,shortcut:true}}}
 function paintShortcutTile(x,y,px,py){
- const p=(state.shortcuts||[]).find(p=>p.cells.some(c=>c.x===x&&c.y===y)||p.a.x===x&&p.a.y===y||p.b.x===x&&p.b.y===y);if(!p)return;
- ctx.fillStyle='#8b6b492e';ctx.fillRect(px,py,32,32);ctx.fillStyle='#bb965b';ctx.fillRect(px+2,py+2,4,4);ctx.fillRect(px+26,py+26,4,4);
- if(p.a.x===x&&p.a.y===y||p.b.x===x&&p.b.y===y){ctx.save();ctx.font='bold 9px monospace';ctx.textAlign='center';ctx.fillStyle='#edc680';ctx.fillText('RISK',px+16,py+18);ctx.restore()}
+ const at=point=>point.x===x&&point.y===y;
+ const route=(state.shortcuts||[]).find(p=>at(p.a)||at(p.b)||p.cells.some(at));
+ if(!route)return;
+ const vertical=route.a.x===route.b.x;
+ const rail=(along,across,length,width,color)=>{
+  ctx.fillStyle=color;
+  if(vertical)ctx.fillRect(px+across,py+along,width,length);
+  else ctx.fillRect(px+along,py+across,length,width);
+ };
+ // Keep the center clear for the hazard overlay painted after the route.
+ ctx.save();
+ for(const edge of [0,30]){
+  rail(0,edge,32,2,'#372c27');
+  rail(0,edge,32,1,'#937757');
+  for(const rivet of [4,26])rail(rivet,edge,2,2,'#b99466');
+ }
+ if(at(route.a)||at(route.b)){
+  ctx.fillStyle='#251e1c';
+  ctx.fillRect(px+3,py+9,26,14);
+  ctx.fillStyle='#886441';
+  ctx.fillRect(px+3,py+9,26,1);
+  ctx.fillStyle='#edc680';
+  ctx.font='bold 9px monospace';
+  ctx.textAlign='center';
+  ctx.fillText('RISK',px+16,py+19);
+ }
+ ctx.restore();
 }
 function populateHazards(){
  if(state.chapter!=='mine'||state.hazardFloor===state.floor)return;
