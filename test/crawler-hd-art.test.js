@@ -220,3 +220,15 @@ test('wall light fixture art animates deterministically and respects reduced mot
   assert.equal(new Set(renders).size,4);
  }
 });
+
+
+test('foreground wall extensions add bounded opaque masonry above the existing crown',()=>{
+ const a=source.indexOf('function wallCapProfile('),b=source.indexOf('function paintForegroundWall(',a);
+ assert.ok(a>=0&&b>a);
+ const paint=vm.runInNewContext(source.slice(a,b)+';paintForegroundWallExtension');
+ for(const kind of ['brick','water','rail','circuit','archive','copper','lock','plank','mirror','furnace','platform','ash','salt','watch','tribunal','channel','crypt','bell'])for(const variant of [0,1]){
+  const {g,ops}=animationCanvas();paint(g,32,64,kind,variant);
+  assert.ok(ops.some(o=>o[0]==='fillRect'&&o[1]===32&&o[2]===52&&o[3]===32&&o[4]===4));
+  assert.ok(ops.every(o=>o[1]>=32&&o[1]+o[3]<=64&&o[2]>=52&&o[2]+o[4]<=56));
+ }
+});

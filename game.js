@@ -8107,8 +8107,18 @@ function paintWallCrown(g,px,py,kind,variant){
  else if(detail==='inlay'){R(4,-5,24,1,light)}
  else{R(variant%2?12:19,-7,1,5,dark);R(3+variant%5,-6,4,1,light)}
 }
+function paintForegroundWallExtension(g,px,py,kind,variant){
+ const [dark,mid,light]=wallCapProfile(kind);
+ const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(px+x,py+y,w,h)};
+ // Four extra pixels of opaque upper masonry, beneath the original crown art.
+ R(0,-12,32,4,dark);R(0,-12,32,2,mid);R(0,-12,32,1,light);
+ R(variant%2?9:21,-10,1,2,dark);
+}
 function paintForegroundWall(x,y){
- paintWallCrown(ctx,x*TILE,y*TILE,floorArchitecture[(state.floor-1)%18][0],(x+y)%12);
+ const kind=floorArchitecture[(state.floor-1)%18][0],variant=(x+y)%12;
+ // Extend the silhouette only into a discovered approach; never paint over fog.
+ if(seen[y-1]?.[x])paintForegroundWallExtension(ctx,x*TILE,y*TILE,kind,variant);
+ paintWallCrown(ctx,x*TILE,y*TILE,kind,variant);
 }
 
 function drawFieldLoot(e){
