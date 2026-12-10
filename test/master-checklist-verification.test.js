@@ -37,6 +37,8 @@ function harness(random=Math.random){
  recruitRival,recruitedCrawlers,allyReaction,allyMood,partyBond,mediateParty,changeAllyLoyalty,
  gearLook,rollReward,equippedCondition,wearEquipped,wornPenalty,forgeRepair,relicOffense,relicDefense,finishStep,
  probeQuips:fn=>{caption=fn;ai=originalAi;return quips.slice()},
+ citySupplyMenu,cityGearStock,cityGearBuy,factionBoard,factionShop,factionRecord,changeFaction,recordReputation,campaignRecord,
+ factionStoryMenu,factionStoryResolve,tickFactionAmbush,factionPatrols,tickFactionPatrols,campDefenseMenu,
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
  {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
  return {api,storage,lists,node:document.querySelector,reloads:()=>reloads};
@@ -628,4 +630,108 @@ test('21.01 walking randomly selects original ambient Underfloor lines without m
  assert.deepEqual(captions.map(m=>m.line),[quips[0],quips.at(-1)]);
  assert.ok(captions.every(m=>m.speaker==='Underfloor'&&m.kind==='ambient'&&m.persist===false));
  assert.ok(node('#aiLine').textContent.includes(quips.at(-1)));
+});
+
+test('22.02 city merchants honor reputation, charge once and preserve stock and sale inventory on reload',()=>{
+ const {api,node,lists}=harness(()=>.25);api.fixture(6);
+ const st=api.state(),supplies={id:'supplies',x:9,y:8},forge={id:'forge',x:8,y:9},exchange={id:'market',x:7,y:8};
+ st.cityServices=[supplies,forge,exchange];st.cityServiceFloor=6;st.cityServiceVersion=3;st.gold=300;
+ api.recordReputation('help',8,'Trusted in town');
+ const tonic=node('test-buy-tonic');tonic.dataset.cityBuy='tonic';lists.set('[data-city-buy]',[tonic]);
+ let html='';api.setModal(v=>{html=v});api.citySupplyMenu(supplies);
+ assert.match(html,/Health tonic · 17 gold · 5 left/);
+ api.installParty({inRoom:true,isHost:false});tonic.onclick();assert.equal(api.tier('tonic'),0);
+ api.installParty(null);
+ for(let i=0;i<6;i++)tonic.onclick();
+ assert.equal(api.tier('tonic'),5);assert.equal(supplies.stock.tonic,0);assert.equal(st.gold,215);
+ const item=api.cityGearStock(forge)[0];assert.equal(item.id,'rail-hammer-2');
+ assert.equal(api.cityGearBuy(forge,item.id),true);assert.equal(api.cityGearBuy(forge,item.id),false);assert.equal(st.gold,135);
+ st.tradeInventory=[];assert.equal(api.moveStack(st.inventory,st.tradeInventory,st.inventory.find(i=>i.id===item.id),1),true);
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ const saved=api.state(),restoredForge=saved.cityServices.find(s=>s.id==='forge');
+ assert.equal(saved.cityServices.find(s=>s.id==='supplies').stock.tonic,0);
+ assert.equal(api.cityGearBuy(restoredForge,item.id),false);
+ const sell=node('test-sell-hammer');sell.dataset.sell='0';lists.set('[data-sell]',[sell]);
+ api.cityMarket();assert.match(html,/17 gold each/);
+ sell.onclick();sell.onclick();assert.equal(saved.gold,152);assert.equal(saved.tradeInventory[0].qty,0);
+});
+
+test('22.03 all faction contracts gate eligibility and pay once; rival standing, gear and loyalty rewards persist',()=>{
+ const {api,node,lists}=harness();api.fixture(6);const st=api.state();st.gold=200;
+ const nodes=['rescue','station','survey'].map(id=>{const e=node('contract-'+id);e.dataset.factionContract=id;return e});
+ lists.set('[data-faction-contract]',nodes);api.factionBoard();
+ for(const n of nodes)n.onclick();
+ assert.deepEqual({...st.factionContracts},{'6-station':'accepted'});
+ api.recordReputation('known-helper',8,'Helped three crews');
+ nodes[0].onclick();nodes[2].onclick();
+ for(const n of nodes)n.onclick();
+ assert.equal(st.gold,200);
+ Object.assign(api.campaignRecord(),{kills:3,finds:2});st.relay={used:true};
+ for(const n of nodes){n.onclick();n.onclick()}
+ assert.equal(st.gold,275);
+ assert.deepEqual(['salvage','night','lantern'].map(id=>api.factionRecord(id).standing),[1,1,2]);
+ api.changeFaction('salvage','ally',5);
+ const buy=node('faction-gear');buy.dataset.factionGear='salvage-bulwark';lists.set('[data-faction-gear]',[buy]);
+ api.factionShop();buy.onclick();buy.onclick();
+ assert.equal(api.tier('salvage-bulwark-2'),1);assert.equal(st.gold,190);
+ api.changeFaction('salvage','loyal',4);
+ const loyalty=node('faction-loyalty');loyalty.dataset.loyalty='salvage';lists.set('[data-loyalty]',[loyalty]);
+ api.factionBoard();loyalty.onclick();
+ assert.equal(api.tier('box-Silver'),1);assert.equal(st.gold,220);
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ api.factionBoard();for(const n of nodes)n.onclick();loyalty.onclick();api.factionShop();buy.onclick();
+ assert.equal(api.state().gold,220);assert.equal(api.tier('box-Silver'),1);assert.equal(api.tier('salvage-bulwark-2'),1);
+});
+
+test('13.02 the contested-cache story offers three irreversible branches with distinct lasting outcomes',()=>{
+ const expected={salvage:[35,4,-3,0],night:[80,-3,4,0],lantern:[45,1,1,4]};
+ const {api,node,lists}=harness();
+ for(const [choice,values] of Object.entries(expected)){
+  api.fixture(6);const st=api.state();assert.equal(api.factionStoryResolve(choice),false);
+  const b=node('cache-'+choice);b.dataset.cacheChoice=choice;lists.set('[data-cache-choice]',[b]);
+  let html='';api.setModal(v=>{html=v});api.factionStoryMenu();
+  node('#acceptCache').onclick();
+  b.onclick();assert.equal(st.factionStory.choice,undefined);
+  st.relay={used:true};api.factionStoryMenu();
+  for(const label of ['rescue crews','Night Shift','Lantern Pact'])assert.ok(html.includes(label));
+  b.onclick();
+  assert.deepEqual([st.gold,...['salvage','night','lantern'].map(id=>api.factionRecord(id).standing)],values);
+  assert.equal(st.factionStory.choice,choice);assert.equal(st.factionStory.completedFloor,6);assert.equal(st.xp,35);
+  api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+  assert.equal(api.factionStoryResolve(choice),false);assert.equal(api.state().gold,values[0]);
+ }
+ api.fixture(6);const expired=api.state();
+ expired.factionStory={accepted:true,floor:5};expired.relay={used:true};
+ assert.equal(api.factionStoryResolve('lantern'),false);
+});
+
+test('22.04 territory slice: patrol defeat contests a camp, and the defense mission can reclaim it only once',()=>{
+ const {api,node}=harness(()=>.9);api.fixture(6);const st=api.state();
+ const camp={id:'salvage',x:9,y:8},rival={id:'night',x:10,y:8};
+ st.campFloor=6;st.factionCamps=[camp,rival];
+ const [a,b]=api.factionPatrols();a.hp=1;
+ api.tickFactionPatrols(.1);assert.equal(a.hp,0);assert.ok(b.hp>0);assert.equal(camp.owner,'night');assert.equal(camp.contested,true);
+ api.changeFaction('salvage','allied',3);api.campDefenseMenu(camp);node('#campDefenseAction').onclick();
+ assert.equal(camp.defenseAccepted,true);
+ st.relay={used:true};api.campaignRecord().kills=2;node('#campDefenseAction').onclick();assert.equal(camp.owner,'night');
+ api.campaignRecord().kills=3;node('#campDefenseAction').onclick();node('#campDefenseAction').onclick();
+ assert.equal(camp.owner,'salvage');assert.equal(camp.contested,false);assert.equal(st.gold,41);assert.equal(a.hp,a.max);
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ assert.equal(api.state().factionCamps[0].owner,'salvage');assert.equal(api.state().factionCamps[0].defenseClaimed,true);
+});
+
+test('22.04 rival crew confrontation happens once per floor and restitution changes standing once',()=>{
+ const {api}=harness(()=>.8);api.fixture(6);const st=api.state();
+ st.gold=50;st.collapseLeft=600;const scenes=[];
+ api.setDialogueProbe((speaker,line,profile,choices,title)=>scenes.push({speaker,line,profile,choices,title}));
+ api.changeFaction('night','rival-route',-4);assert.equal(api.tickFactionAmbush(),false);
+ api.changeFaction('night','lost-cache',-1);assert.equal(api.tickFactionAmbush(),true);
+ assert.match(scenes[0].speaker,/Night Shift enforcer/);
+ const pay=scenes[0].choices.find(c=>c.label.startsWith('Pay restitution'));
+ assert.ok(pay);pay.run();pay.run();
+ assert.equal(st.gold,25);assert.equal(api.factionRecord('night').standing,-3);
+ assert.equal(st.factionAmbushes[6].result,'paid');
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ api.changeFaction('night','another-rival-choice',-3);
+ assert.equal(api.tickFactionAmbush(),false);assert.equal(api.state().gold,25);
 });

@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 56
+- 🔵 Implemented — verification outstanding: 53
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
 - 🟠 Testing required: 21
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 78
+- 🟢 Tested and verified: 81
 - Total tracked requirements: 246
 
 
@@ -194,7 +194,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 13. Campaign and story progression
 
 - [ ] 13.01 🟡 In development — Long campaign with objectives, rewards and cutscenes
-- [ ] 13.02 🔵 Implemented — verification outstanding — Branching decisions, factions and lasting consequences
+- [x] 13.02 🟢 Tested and verified — All three contested-cache outcomes have distinct gold and faction consequences. The field station gates the decision, the offer expires on descent, and the chosen branch survives reload without a second reward.
 - [ ] 13.03 🔵 Implemented — verification outstanding — Crawler internal monologue above head
 - [ ] 13.04 🟡 In development — Story continuity, global entrances and lore
 - [ ] 13.05 🟠 Testing required — Campaign balancing and full narrative playthrough
@@ -305,8 +305,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 22. Cities, merchants, factions and economy
 
 - [ ] 22.01 🟡 In development — Detailed cities, settlements and unique interiors
-- [ ] 22.02 🔵 Implemented — verification outstanding — Merchants, sale inventory and city exchanges
-- [ ] 22.03 🔵 Implemented — verification outstanding — Faction reputation, quests and unique rewards
+- [x] 22.02 🟢 Tested and verified — City supply prices respond to reputation, stock is limited, forge purchases are one per design, and items in the sale pocket can be sold once after reload. The tested merchant callbacks also reject guest supply purchases.
+- [x] 22.03 🟢 Tested and verified — All three faction contracts enforce the appropriate reputation and objectives, pay once, and adjust rival standing where applicable. Allied gear purchases and loyalty rewards remain one-time across saves.
 - [ ] 22.04 🟡 In development — Faction territories and betrayal events
 - [ ] 22.05 🟠 Testing required — Economy, trade and reward balance
 - [ ] 22.06 ⚪ Pending / not confirmed — Faction Contract tutorial with suited fish-person contract representative: explain existing Sound Salvage, Night Shift and Lantern Pact, reputation, eligibility, floor-specific objectives (kills/rescue, relay/signal, discoveries/survey), progress, rewards, rival standing and consequences of choices. Distinguish faction contracts from audience sponsor broadcast contracts. Guide crawler to actual faction board and show how to inspect, accept/decline where supported, track and claim without auto-enrollment, duplicate rewards or bypassed prerequisites. Teach only currently available content, explain unavailable contracts, persist and allow replay. Existing saves missing tutorial flags should get an appropriate introduction; verify solo, guest/host authority, contract state and safe-room return.
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 10 ninth pass — city merchants and faction decisions
+
+- Five new executable tests verify 13.02, 22.02 and 22.03, exercising all three cache branches, stock and exchange callbacks, contracts, faction equipment, and loyalty rewards. Proposed total: 81 of 246. No new runtime change, merge or deployment.
+- Partial 22.04 evidence: a patrol defeat changes camp ownership; the defense mission reclaims it after its station and kill gates are met, and a rival crew confrontation and restitution occur only once per floor. Territory and ambush slices pass; broader betrayal and economy balancing stay open.
 
 ### December 10 eighth pass — equipment, loot scarcity and ambient commentary
 
