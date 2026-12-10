@@ -1288,15 +1288,21 @@ test('universal minor heal restores only minor injuries and retains cooldown on 
 test('field healing and combat shield draw during actual gameplay',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hp:70,maxHp:100,power:10,armor:8,wounds:{bleed:true},inventory:[],equipment:{}},enemy:{name:'Visual test sentry',hp:150,max:150,atk:8,cool:0}});
- await page.evaluate(()=>{
-  const original=CanvasRenderingContext2D.prototype.ellipse;
+ await page.evaluate(capture=>{
+  const original=CanvasRenderingContext2D.prototype.ellipse,stroke=CanvasRenderingContext2D.prototype.stroke,pending=new WeakMap();
+  window.dckEffectFrames={};
+  CanvasRenderingContext2D.prototype.stroke=function(...args){
+   const result=stroke.apply(this,args),kind=pending.get(this);
+   if(kind){pending.delete(this);if(capture&&!window.dckEffectFrames[kind])window.dckEffectFrames[kind]=this.canvas.toDataURL('image/png');}
+   return result;
+  };
   window.dckVisualChecks={fieldHeal:false,shield:false};
   CanvasRenderingContext2D.prototype.ellipse=function(...args){
-   if(this.canvas.id==='game'&&this.strokeStyle.toLowerCase()==='#81e9b0'&&args[2]===8&&args[3]===3)window.dckVisualChecks.fieldHeal=true;
-   if(this.canvas.width===240&&this.canvas.height===120&&this.canvas.getAttribute('aria-hidden')==='true'&&Math.abs(args[2]-30.6)<.001&&Math.abs(args[3]-32.6)<.001)window.dckVisualChecks.shield=true;
+   if(this.canvas.id==='game'&&this.strokeStyle.toLowerCase()==='#81e9b0'&&args[2]===8&&args[3]===3){window.dckVisualChecks.fieldHeal=true;pending.set(this,'field-heal');}
+   if(this.canvas.width===240&&this.canvas.height===120&&this.canvas.getAttribute('aria-hidden')==='true'&&Math.abs(args[2]-30.6)<.001&&Math.abs(args[3]-32.6)<.001){window.dckVisualChecks.shield=true;pending.set(this,'combat-shield');}
    return original.apply(this,args);
   };
- });
+ },!!process.env.DCK_VISUAL_DIR);
  await page.locator('#minorHealField').tap();
  await expect.poll(()=>page.evaluate(()=>window.dckVisualChecks.fieldHeal)).toBe(true);
  await captureVisualEvidence(page,'13-field-healing');
@@ -1307,6 +1313,13 @@ test('field healing and combat shield draw during actual gameplay',async({page})
  await expect(turn).toContainText('TURN 2');
  await expect.poll(()=>page.evaluate(()=>window.dckVisualChecks.shield)).toBe(true);
  await captureVisualEvidence(page,'14-combat-after-guard');
+ if(process.env.DCK_VISUAL_DIR){
+  const frames=await page.evaluate(()=>window.dckEffectFrames);
+  for(const name of ['field-heal','combat-shield']){
+   expect(frames[name]).toMatch(/^data:image\/png;base64,/);
+   fs.writeFileSync(path.join(process.env.DCK_VISUAL_DIR,'effect-'+name+'.png'),Buffer.from(frames[name].split(',')[1],'base64'));
+  }
+ }
 });
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{

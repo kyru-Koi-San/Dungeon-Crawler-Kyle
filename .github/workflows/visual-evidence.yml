@@ -44,7 +44,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           mkdir -p "$RUNNER_TEMP/dck-visual"
           git rev-parse HEAD > "$RUNNER_TEMP/dck-visual/commit.txt"
-          DCK_VISUAL_DIR="$RUNNER_TEMP/dck-visual" npx playwright test browser/smoke.spec.js --project="${{ matrix.project }}" --workers=1 --reporter=line --grep 'surface to guild induction and backpack|central sanctuary television is usable|basic refuge provides only food and washing'
+          DCK_VISUAL_DIR="$RUNNER_TEMP/dck-visual" npx playwright test browser/smoke.spec.js --project="${{ matrix.project }}" --workers=1 --reporter=line --grep 'surface to guild induction and backpack|central sanctuary television is usable|basic refuge provides only food and washing|field healing and combat shield draw during actual gameplay'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
