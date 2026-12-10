@@ -5534,7 +5534,18 @@ function paintDungeonStory(x,y,px,py){
  if(kind===0){ // Discarded expedition pack, torn straps and ration wrappers.
   R(4,21,19,5,'#11182066');R(7,12,12,11,'#2b2424');R(8,13,10,8,'#655043');R(9,14,8,2,'#94755a');R(8,17,2,5,'#373238');R(16,17,2,7,'#3d3533');R(20,22,5,2,'#a89c80');R(23,25,3,2,'#7b786d');
  }else if(kind===1){ // Cold campfire, bedroll and scattered supplies.
-  R(4,8,10,13,'#3d3c3e');R(5,9,8,11,'#776e60');R(5,12,8,1,'#4d4944');R(5,17,8,1,'#4d4944');R(18,14,9,9,'#191b21');R(20,15,5,6,'#514743');R(19,17,7,2,'#81705b');R(22,13,2,9,'#312d2d');R(25,8,4,4,'#63574b');
+  const canvasColor=wet?'#536e6c':industrial?'#695e70':'#826d58';
+  const patchColor=wet?'#87978a':industrial?'#947d86':'#a68b6a';
+  R(3,21,13,5,'#15191e88');R(4,9,11,15,'#302b30');R(5,10,9,12,canvasColor);
+  R(5,10,9,3,patchColor);R(6,13,7,1,'#443e40');R(6,19,7,1,'#443e40');
+  R(8,16,4,2,patchColor);R(9,16,1,2,'#40393c');R(6,22,2,2,canvasColor);
+  // Cold ash and crossed charcoal inside the low stone ring.
+  R(18,14,9,11,'#17191c');R(16,17,13,5,'#17191c');
+  R(19,15,7,9,'#6a655c');R(17,18,11,3,'#6a655c');
+  R(19,17,7,6,'#353439');R(20,18,5,3,'#6f6c67');R(21,18,2,5,'#252329');
+  R(19,20,6,1,'#423a37');R(24,17,1,1,'#8d8981');
+  R(24,8,4,5,'#4c514d');R(25,7,2,1,'#9b8871');R(25,9,2,2,'#828277');
+  R(13,25,4,2,'#655346');R(14,25,2,1,'#a6967e');
  }else if(kind===2){ // Broken warning sign; no misleading directional arrows.
   R(7,9,18,10,'#26292d');R(8,10,16,7,'#73634c');R(11,11,2,4,'#d2b578');R(11,16,2,1,'#d2b578');R(16,12,5,1,'#af9b75');R(16,15,4,1,'#af9b75');R(14,19,3,7,'#51463b');R(19,23,6,2,'#625649');
  }else if(kind===3){ // Creature tracks and shed material, adapted to floor ecology.
