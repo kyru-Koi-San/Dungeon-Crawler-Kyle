@@ -2417,7 +2417,45 @@ function triggerHazard(x,y){
  const w=state.wounds??={};if(effect==='poison')w.poison=true;if(effect==='bleed')w.bleed=true;if(effect==='fracture')w.fracture=true;if(effect==='mana')state.mp=Math.max(0,state.mp-3-Math.floor(state.floor/3));
  hurtAt=performance.now();particles.push({x,y,t:0,kind:'hurt',text:'-'+damage});notify(name+' · '+damage+' damage');feed(safeAttr(name)+' strikes for '+damage+' damage.');if(state.hp<=0){state.dead=true;persistCampaign();openDeath()}else persistCampaign();return true;
 }
-function paintHazard(x,y,px,py){const h=hazardAt(x,y),type=hazardProfile(h,state.floor);if(!h||!type)return;const phase=hazardPhase(h,state.collapseLeft??900),active=phase==='active'||phase==='armed';ctx.save();ctx.globalAlpha=phase==='spent'?.25:active?.85:phase==='warning'?.7:.35;ctx.strokeStyle=phase==='warning'?'#f1ce76':type[1];ctx.lineWidth=2;ctx.strokeRect(px+3,py+3,26,26);ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 15px monospace';ctx.textAlign='center';ctx.fillText(phase==='spent'?'×':active?'!':phase==='warning'?'?':'·',px+16,py+21);ctx.restore()}
+// Tile-local silhouettes keep hazards recognizable even through their quiet phase.
+const hazardSilhouettes={
+ pool:[[5,10,5,3],[7,7,7,4],[19,8,6,3],[22,10,5,5],[5,20,5,3],[8,23,16,3],[24,18,3,6]],
+ rails:[[6,6,3,20],[23,6,3,20],[5,8,6,2],[21,8,6,2],[5,15,6,2],[21,15,6,2],[5,22,6,2],[21,22,6,2]],
+ seal:[[12,6,8,2],[8,8,4,2],[20,8,4,2],[6,10,2,12],[24,10,2,12],[8,22,4,2],[20,22,4,2],[12,24,8,2]],
+ vent:[[6,8,20,3],[6,21,20,3],[7,11,2,10],[23,11,2,10],[10,12,2,8],[20,12,2,8]],
+ shards:[[6,14,2,7],[8,11,3,6],[10,9,2,4],[19,22,3,3],[22,18,2,7],[24,15,2,6],[5,23,3,2]],
+ plate:[[7,7,18,2],[7,9,2,14],[23,9,2,14],[7,23,18,2],[10,10,2,2],[20,10,2,2],[10,20,2,2],[20,20,2,2]],
+ fracture:[[5,9,5,2],[9,11,3,3],[10,14,2,4],[7,17,4,2],[20,18,4,2],[23,20,2,3],[24,23,3,2]],
+ cloud:[[5,11,5,4],[8,8,5,6],[11,6,6,3],[19,7,6,5],[23,10,4,5],[5,20,4,4],[9,23,6,3],[20,23,5,3]],
+ arc:[[6,7,4,4],[9,10,3,2],[10,12,2,4],[6,16,6,2],[5,18,3,5],[20,16,6,2],[23,12,3,4],[25,8,2,4],[20,18,2,5]]
+};
+const hazardEffectSilhouette={poison:'pool',shock:'rails',mana:'seal',heat:'vent',bleed:'shards',fracture:'fracture'};
+const hazardKindSilhouette={plate:'plate',gas:'cloud',arc:'arc'};
+function paintHazardTile(g,px,py,h,profile,phase){
+ const [,color,effect]=profile;
+ const art=hazardSilhouettes[hazardKindSilhouette[h.kind]||hazardEffectSilhouette[effect]];
+ const active=phase==='active'||phase==='armed';
+ g.save();
+ g.globalAlpha=phase==='spent'?.25:active?.85:phase==='warning'?.7:.35;
+ g.strokeStyle=phase==='warning'?'#f1ce76':color;
+ g.lineWidth=2;
+ g.strokeRect(px+3,py+3,26,26);
+ g.fillStyle='#14191e';
+ for(const [x,y,w,height] of art)g.fillRect(px+x,py+y+1,w,height);
+ g.fillStyle=color;
+ for(const [x,y,w,height] of art)g.fillRect(px+x,py+y,w,height);
+ g.fillStyle='#14191e';
+ g.fillRect(px+12,py+10,8,13);
+ g.fillStyle=g.strokeStyle;
+ g.font='bold 15px monospace';
+ g.textAlign='center';
+ g.fillText(phase==='spent'?'×':active?'!':phase==='warning'?'?':'·',px+16,py+21);
+ g.restore();
+}
+function paintHazard(x,y,px,py){
+ const h=hazardAt(x,y),profile=hazardProfile(h,state.floor);
+ if(h&&profile)paintHazardTile(ctx,px,py,h,profile,hazardPhase(h,state.collapseLeft??900));
+}
 const discoveryThemes=[
  ['Sealed salvage crate','A brass lock holds a forgotten emergency cache.','cache'],['Floodgate wheel','The rusted wheel could isolate the toxic runoff.','disable'],['Abandoned mine cart','A cargo wagon rattles against its rusted brake.','salvage'],['Signal console','A flickering terminal shows a partial map of the tunnels.','map'],['Forbidden manuscript','A chained book whispers promises of knowledge.','lore'],['Copper capacitor','Residual energy hums within its copper coils.','mana'],['Pressure control valve','The valve could vent the pressure jets safely.','disable'],['Counterweight chest','A suspended chest balances against a broken mechanism.','salvage'],['Mirror reliquary','Something glimmers behind a fractured reflection.','cache'],['Emergency boiler cutoff','The cutoff switch can isolate the furnace vents.','disable'],['Lost luggage locker','An abandoned traveler left a locked locker.','salvage'],['Ashen offering altar','A bowl of warm ash surrounds a forgotten offering.','lore'],['Salt crystal cluster','A rare formation catches your torchlight.','cache'],['Watchtower survey lens','The lens records nearby rooms and passageways.','map'],['Tribunal evidence chest','Confiscated possessions lie behind a judgment seal.','cache'],['Blackwater sluice','A mechanical sluice controls the poisonous seepage.','disable'],['Ancient burial niche','The burial recess holds an untouched relic.','lore'],['Resonance console','A golden instrument hums with residual mana.','mana']
 ];
