@@ -6318,7 +6318,7 @@ function crawlerWeaponGrip(dir,gait,woman,kind){
  const y=12+Math.round(pose.swing)-(gait.mode==='jump'?1:0);
  return {x:x+1.5,y:y+7,localY:kind==='bow'?15:kind==='staff'?20:21};
 }
-function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v5',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
+function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v6',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
 const dark='#40312e',light='#795441',mid='#5d4136';
@@ -6340,8 +6340,18 @@ for(let arm=0;arm<2;arm++){
   poly([[x+.5,y],[x+2.5,y],[x+3,y+2],[x+2.5,y+7.5],[x+1,y+8],[x,y+6]],shade(skin,.72*tone));rect(x+.5,y+1,2,5.5,shade(skin,tone));rect(x+1,y+6.5,1.5,1,shade(skin,1.12*tone));if(!bare&&character?.shirt!=='Tank top'){const h=character?.shirt==='Long sleeve'?7:4;rect(x,y,3,h,shade(shirt,.72*tone));rect(x+1,y,2,h,shade(shirt,tone))}
 }
 if(!bare){rect(7,12,1,7,shade(shirt,.65));rect(16,12,1,7,shade(shirt,.72));rect(9,12,5,1,shade(shirt,1.24));rect(9,17,2,1,shade(shirt,.77));rect(14,19,2,1,shade(shirt,.75));if(character?.shirt==='Jacket'){rect(11,13,2,7,shade(shirt,.58));rect(9,14,1,4,shade(shirt,1.25));rect(14,17,2,1,shade(shirt,.55))}}
-poly([[10,3],[15,3],[16,4.5],[16,8],[14.5,10],[10.5,10],[9,8],[9,4.5]],shade(skin,.76));poly([[10,4],[14.5,4],[15.5,5],[15,8],[13.5,9.5],[11,9.5],[10,8]],skin);rect(10.5,4.5,3,.5,shade(skin,1.14));if(!back){rect(10.5,7.5,1.5,.5,shade(skin,1.08));rect(13.5,7.5,1,.5,shade(skin,.85));}if(!back)rect(side?15:12,8,1,1,shade(skin,.7));rect(woman?10:9,10,woman?5:7,1,shade(skin,.82));
-if(!back){rect(side?15:14,6,1,1,'#312c2a');if(!side)rect(10,6,1,1,'#312c2a')}
+// Profile silhouettes expose the nose and jaw only on the visible side.
+if(side){
+ poly([[9,3],[14.5,3],[16,4.5],[16,6],[17,7],[16,8],[15.5,9],[13.5,10],[10,9.5],[9,8]],shade(skin,.76));
+ poly([[10,4],[14.5,4],[15.5,5],[15.5,6.5],[16.5,7],[15.5,7.5],[15,8.5],[13.5,9.5],[10.5,9]],skin);
+ rect(10,6,1.5,2,shade(skin,.85));rect(10.5,6.5,.5,1,shade(skin,1.13));
+ rect(14.5,6,1,1,'#312c2a');rect(15,8,.75,.5,shade(skin,.72));
+}else{
+ poly([[10,3],[15,3],[16,4.5],[16,8],[14.5,10],[10.5,10],[9,8],[9,4.5]],shade(skin,.76));
+ poly([[10,4],[14.5,4],[15.5,5],[15,8],[13.5,9.5],[11,9.5],[10,8]],skin);
+ if(!back){rect(10.5,4.5,3,.5,shade(skin,1.14));rect(10.5,7.5,1.5,.5,shade(skin,1.08));rect(13.5,7.5,1,.5,shade(skin,.85));rect(12,7.5,.75,1,shade(skin,.8));rect(10,6,1,1,'#312c2a');rect(14,6,1,1,'#312c2a')}
+}
+rect(woman?10:9,10,woman?5:7,1,shade(skin,.82));
 if(hair!=='Shaved'){
   rect(8,3,9,3,dark);rect(9,2,7,2,mid);rect(10,2,4,1,light);
   if(back)rect(9,5,7,5,dark);else rect(8,5,2,3,dark);
