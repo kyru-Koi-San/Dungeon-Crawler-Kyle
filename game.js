@@ -4812,13 +4812,24 @@ function paintCombatPoison(g,color,progress,reduced=false){
   for(let i=0;i<12;i++){const a=i*2.399963,r=8+22*t,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r*.65-18*t);g.fillStyle=i%3===0?'#d0e69a':color;g.fillRect(x,y,2+i%3,3+i%2)}
  }finally{g.restore()}
 }
+function paintLegendaryRelic(g,color,progress,reduced=false){
+ const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0)),t=reduced?.4:p;
+ g.save();
+ try{
+  g.globalAlpha=reduced?.85:1-p;g.strokeStyle=color;g.lineWidth=1;
+  for(const r of [18,27]){g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4+t*.6,x=Math.cos(a)*r,y=Math.sin(a)*r;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.stroke()}
+  g.fillStyle='#fff0c1';g.fillRect(-2,-9,4,18);g.fillRect(-9,-2,18,4);
+  if(!reduced)for(let i=0;i<8;i++){const a=i*Math.PI/4,r=12+24*t,x=Math.round(Math.cos(a)*r),y=Math.round(Math.sin(a)*r);g.fillStyle=color;g.fillRect(x-2,y-2,4,4)}
+ }finally{g.restore()}
+}
 function combatEffect(stage,theme,target,battle,duration=420){
  const [color,kind]=theme,c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve()}
  const point=battleTargetPoint(stage,target),tx=point.x,ty=point.y,reduced=ambientMotion.matches;
  const paint=p=>{g.clearRect(0,0,240,120);g.save();g.translate(tx,ty);g.strokeStyle=color;g.fillStyle=color;g.globalAlpha=Math.max(.05,1-p);g.lineWidth=2;
  const ring=(r)=>{g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()};
- if(kind==='fire'||kind==='frost'){ring(10+20*p)}
+ if(kind==='relic'){paintLegendaryRelic(g,color,p,reduced)}
+ else if(kind==='fire'||kind==='frost'){ring(10+20*p)}
  else if(kind==='shield'){paintCombatShield(g,color,p,reduced)}
  else if(kind==='slash'){g.lineWidth=4;g.beginPath();g.arc(0,0,27,-2.4+p,0.6+p);g.stroke();g.lineWidth=1;g.beginPath();g.arc(0,0,32,-2.4+p,0.6+p);g.stroke()}
  else if(kind==='arrow'){const direction=target==='hero'?-1:1;for(let i=0;i<3;i++){const x=direction*(-95*(1-p)-i*12),y=-12+i*9;g.fillRect(x,y,20,2);g.fillRect(x+(direction===1?17:0),y-3,4,8)}}
@@ -5069,6 +5080,8 @@ function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn)
  if(!window.DCKNet?.inRoom){
   if(enemyLoss&&/(?:Burn:|FIRE \+)/.test(log))combatEffect(stage,['#f4a04e','fire'],'enemy',bossFight,420).catch(()=>{});
   if(/Frost ward absorbed [1-9]/.test(log))combatEffect(stage,['#91d9ff','frost'],'hero',bossFight,420).catch(()=>{});
+  if(/Last Light \+[1-9]/.test(log))combatEffect(stage,['#f5d58b','relic'],'enemy',bossFight,620).catch(()=>{});
+  if(/Stormheart restored [1-9]/.test(log)||log.includes('Last Stand prevented a lethal blow'))combatEffect(stage,['#f5d58b','relic'],'hero',bossFight,620).catch(()=>{});
  }
  presentCreatureCounter(stage,bossFight,enemy,intent,1);
 }if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
