@@ -2730,7 +2730,26 @@ function rareContainerMaterial(kind,floor,roll=Math.random){
 }
 function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor),special=scenerySalvage(kind,floor);if(special.length)return special;return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify((p.kind||'Container')+' destroyed — salvage exposed.')}else notify((p.kind||'Container')+' · '+p.hp+'/'+(p.maxHp||p.hp)+' integrity');persistCampaign();sendPartyWorld();render();return true}
-function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
+function paintSecret(p){
+ if(p.opened)return;
+ const x=p.x*TILE,y=p.y*TILE;
+ ctx.save();
+ // A recessed seam and chipped edges read as damaged stone without revealing the room type.
+ const rect=(a,b,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x+a,y+b,w,h)};
+ rect(10,6,3,5,'#242128');
+ rect(12,10,3,6,'#242128');
+ rect(11,15,3,6,'#242128');
+ rect(13,20,5,3,'#242128');
+ rect(16,22,4,4,'#242128');
+ rect(9,6,1,5,'#b4a17e');
+ rect(11,10,1,6,'#b4a17e');
+ rect(10,15,1,6,'#b4a17e');
+ rect(12,21,4,1,'#b4a17e');
+ rect(15,22,1,3,'#b4a17e');
+ rect(15,14,4,1,'#807568');
+ rect(19,25,3,1,'#807568');
+ ctx.restore();
+}
 function paintBreakable(p){
  const x=p.x*TILE,y=p.y*TILE,kind=p.kind||'crate',color=kind==='urn'?'#a79c8d':kind==='supply chest'?'#a28b58':'#936943';ctx.save();
  const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
