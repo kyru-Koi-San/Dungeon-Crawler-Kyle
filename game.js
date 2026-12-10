@@ -1914,7 +1914,7 @@ function chapterHUD(){
 }
 
 const worldEntrances=['Seattle, USA','Nairobi, Kenya','Accra, Ghana','Mexico City, Mexico','Tokyo, Japan','São Paulo, Brazil','Manila, Philippines','Cairo, Egypt','Berlin, Germany','Mumbai, India','Auckland, New Zealand','Toronto, Canada'];
-function fresh(){return {floor:1,origin:'Seattle, USA',x:15,y:9,hp:100,maxHp:100,hunger:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,coinsFound:0,facing:'down'};}
+function fresh(){return {floor:1,origin:'Seattle, USA',x:15,y:9,hp:100,maxHp:100,hunger:100,mp:0,maxMp:0,xp:0,nextXp:100,level:1,power:8,armor:0,gold:0,kills:0,steps:0,inventory:[],achievements:[],rooms:0,dead:false,feed:[],boss:null,stairs:false,torchTurns:0,weapon:null,skillPoints:0,foundationRanks:{power:0,armor:0},foundationRanksLegacy:false,coinsFound:0,facing:'down'};}
 function rng(seed){let x=seed>>>0;return()=>{x=(x*1664525+1013904223)>>>0;return x/4294967296}}
 const sceneryArt=new Image();sceneryArt.src='scenery.png';
 const sights=[
@@ -4311,6 +4311,49 @@ function physicalAttackChoices(weapon=gearLook().weapon){
  return ({knife:[['stab','Quick stab',1],['cut','Deep cut',1.15]],sword:[['slash','Slash',1],['thrust','Thrust',1.1]],contractblade:[['slash','Contract slash',1],['thrust','Piercing thrust',1.1]],hammer:[['smash','Smash',1],['overhead','Overhead strike',1.15]],bow:[['quickshot','Quick shot',1],['aimedshot','Aimed shot',1.1]],staff:[['staffstrike','Staff strike',1],['staffsweep','Staff sweep',.95]]})[weapon]||[['attack','Strike',1]];
 }
 // Resolve the same physical move rules for solo crawlers and party guests.
+const MASTERY_THRESHOLDS=Object.freeze([0,5,15,30,50]);
+function attackMasteryProfile(s,key){
+ const raw=s.attackMastery?.[key],xp=Number.isSafeInteger(raw)?Math.max(0,Math.min(50,raw)):0;
+ const rank=MASTERY_THRESHOLDS.filter(n=>xp>=n).length;
+ return {xp,rank,bonus:(rank-1)*5,next:MASTERY_THRESHOLDS[rank]??null};
+}
+function masteryDamage(s,key,damage){
+ if(!key||!(damage>0))return damage;
+ const bonus=attackMasteryProfile(s,key).bonus;
+ return damage+(bonus?Math.max(1,Math.floor(damage*bonus/100)):0);
+}
+function creditAttackMastery(s,target,key,damage){
+ if(!key||!target||!(damage>0)||!(target.xp>0)||target.passiveGrub||target.hatchling||(!target.boss&&!target.localBoss&&target.max<Math.max(10,s.maxHp*.1)))return null;
+ const before=attackMasteryProfile(s,key);
+ if(before.next===null)return null;
+ const credits=target.masteryCredits??={};
+ if((credits[key]||0)>=3)return null;
+ credits[key]=(credits[key]||0)+1;
+ (s.attackMastery??={})[key]=before.xp+1;
+ const after=attackMasteryProfile(s,key);
+ return {rank:after.rank,rankUp:after.rank>before.rank};
+}
+function masteryMoveKey(action,selected,weapon,race){
+ if(action==='attack')return physicalAttackChoices(weapon).some(([id])=>id===selected)?selected:null;
+ if(action!=='mend'&&Object.hasOwn(techniques,action))return action==='racial'?'racial:'+race:action;
+ return null;
+}
+function masteryMoveCatalog(){
+ const entries=new Map();
+ for(const weapon of [null,'knife','sword','contractblade','hammer','bow','staff'])for(const [id,name] of physicalAttackChoices(weapon))if(!entries.has(id))entries.set(id,name);
+ for(const [id,spell] of Object.entries(techniques))if(!['mend','racial'].includes(id))entries.set(id,spell.name);
+ for(const [race,moves] of Object.entries(racialMoves))entries.set('racial:'+race,moves[0]);
+ return entries;
+}
+function masteryPanel(){
+ const catalog=masteryMoveCatalog(),available=new Set(physicalAttackChoices().map(([id])=>id));
+ for(const id of Object.keys(techniques))if(id!=='mend'&&learned(id))available.add(id==='racial'?'racial:'+state.character?.race:id);
+ const rows=[...catalog].filter(([id])=>available.has(id)||attackMasteryProfile(state,id).xp>0).map(([id,name])=>{
+  const p=attackMasteryProfile(state,id);
+  return '<div class="skill-node"><div><b>'+safeAttr(name)+' · Mastery '+p.rank+'/5</b><small>'+ (p.next===null?'Maximum mastery':p.xp+'/'+p.next+' resolved hits')+' · +'+p.bonus+'% damage'+(available.has(id)?'':' · Not currently available')+'</small></div></div>';
+ }).join('');
+ return '<details class="skill-limb" data-path="Attack mastery" '+(openPaths.has('Attack mastery')?'open':'')+'><summary>Attack mastery <small>Earned through use · no SP cost</small></summary><div class="skill-stem"><p>Land meaningful attacks to train each move independently. Up to 3 credits per enemy per move; passive grubs, hatchlings and trivial targets do not grant progress. Solo and host combat only for now.</p>'+rows+'</div></details>';
+}
 function physicalStrikeDamage(action,weapon,base,target,flags={}){
  const move=physicalAttackChoices(weapon).find(([id])=>id===action);
  if(!move)return null;
@@ -4342,12 +4385,12 @@ function encounterScreen(spellMenu=false){
   const enemy=battle.e;
   battle.roundId??=crypto.randomUUID().replace(/-/g,'');battle.partyActions??={};
   const allies=encounterAllies(battle);
-  const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion']];
+  const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
   if(Object.keys(techniques).some(learned))moves.push(['spells','Spells']);
   if(enemy.boss)moves.push(['trap',battle.trapUsed?'Trap spent':'Spring trap']);
   if(spellMenu)moves.splice(0,moves.length,...prepared().map(id=>[id,moveName(id)+' · '+abilityCost(id)+' MP']),['back','Back']);
-  showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'Incoming: '+bossIntent(battle)+'</small><div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>'<button class="duel-command" data-boss="'+id+'" '+((techniques[id]&&state.mp<abilityCost(id))||(id==='mend'&&state.hp===state.maxHp&&!conditionText())||(id==='trap'&&battle.trapUsed)||(id==='heal'&&!quantity('tonic'))?'disabled':'')+'><i aria-hidden="true">'+(({attack:'⚔',guard:'⬟',heal:'✚',retreat:'↗',spells:'✧',trap:'⌖',back:'‹'})[id]||'✦')+'</i><span>'+label+'</span></button>').join('')+'</div></div>');
+  showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'Incoming: '+bossIntent(battle)+'</small><div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>'<button class="duel-command" data-boss="'+id+'" '+((techniques[id]&&state.mp<abilityCost(id))||(id==='mend'&&state.hp===state.maxHp&&!conditionText())||(id==='trap'&&battle.trapUsed)||(id==='heal'&&!quantity('tonic'))||(id==='minorheal'&&!minorHealEligible(state))?'disabled':'')+'><i aria-hidden="true">'+(({attack:'⚔',guard:'⬟',heal:'✚',minorheal:'✚',retreat:'↗',spells:'✧',trap:'⌖',back:'‹'})[id]||'✦')+'</i><span>'+label+'</span></button>').join('')+'</div></div>');
   $('#duelHero').src=crawlerPose('side',0).toDataURL();if(enemy.hostileCrawler&&enemy.profile)$ ('.fighter.opponent img').src=duelCreatureArt(enemy,crawlerPose('side',0,enemy.profile,enemy.profile.gear)).toDataURL();
   const stage=$('.duel-stage');for(const [i,a] of recruitedCrawlers().filter(a=>!allyCaptive(a)).entries()){const img=document.createElement('img');img.className='duel-crawler-ally';img.dataset.role=a.role;img.dataset.allyId=String(a.id);img.src=crawlerPose('side',0,a.profile,allyLook(a)).toDataURL();img.alt=a.profile.name;img.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:2%;width:42px;height:56px;image-rendering:pixelated;z-index:3;pointer-events:none';styleCompanionPose(img,a.hp,a.maxHp);stage.appendChild(img);const tag=document.createElement('span');tag.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:1%;font-size:9px;color:#e9ddc1;text-shadow:1px 1px #151219;z-index:4;pointer-events:none';tag.textContent=a.hp<=0?'DOWN':a.hp+'/'+a.maxHp;stage.appendChild(tag)}const pet=readyPet()||(!orphanedPet()&&state.pet?.crawler&&petStats()?{p:state.pet,stats:petStats()}:null);if(pet){const portrait=document.createElement('canvas');portrait.width=32;portrait.height=32;portrait.className='duel-companion';portrait.setAttribute('aria-label','Companion crawler');portrait.style.cssText='position:absolute;left:9%;bottom:9%;width:56px;height:56px;image-rendering:pixelated;pointer-events:none;z-index:3';drawAnimal(pet.p.species,0,0,true,false,portrait.getContext('2d'));styleCompanionPose(portrait,pet.p.hp,pet.stats.maxHp);stage.appendChild(portrait);const info=document.createElement('p');info.textContent=(pet.p.name||animalNames[pet.p.species])+' · '+pet.p.hp+'/'+pet.stats.maxHp+' HP · Attack '+pet.stats.power;stage.after(info)}if(allies.length){
  const roster=document.createElement('div');roster.className='group-roster enemy-target-roster';
@@ -4394,7 +4437,7 @@ function combatFxTheme(action,enemy=false){
  if(enemy)return ({
  'VENOM BITE':['#9dd35c','poison'],'SICKENING MIST':['#82b968','poison'],'MANA DRAIN':['#a8a1ff','vortex'],'SOUL SIPHON':['#c496ef','vortex'],'AIMED SHOT':['#e5c27e','arrow'],'ARMOR SHATTER':['#dfaf87','impact'],'DEVASTATING STRIKE':['#ec856b','impact'],'PACK STRIKE':['#ec856b','impact'],'DEFENSIVE STANCE':['#accee3','shield'],'ENRAGED ATTACK':['#f17868','slash']
  })[action]||['#e9a084','slash'];
- if(['heal','mend'].includes(action))return ['#83e2a9','heal'];
+ if(['heal','mend','minorheal'].includes(action))return ['#83e2a9','heal'];
  if(action==='guard')return ['#a0d7ed','shield'];
  if(['volley','deadeye','pathfinder'].includes(action))return ['#f4cc8a','arrow'];
  if(['bell','sage','racial'].includes(action))return ['#cdb0ff','vortex'];
@@ -4436,6 +4479,7 @@ async function animateTurn(action){
   if(window.DCKNet?.recovering)return;
   const battle=bossFight;
   if(!battle||animatingTurn||state.dead)return;
+  if(action==='minorheal'&&!minorHealEligible(state)){bossScreen();return}
   if(techniques[action]&&(!prepared().includes(action)||state.mp<abilityCost(action)))return;
   if(action==='retreat'){
     if(battle.e.boss)return;
@@ -4723,7 +4767,7 @@ function elementalReadout(e,b){
  return (parts.length?parts.join(' · '):'No elemental affinities')+(burn?' · Burning '+burn+' turns':'');
 }
 function resolvedStrike(d,e,intent,magical){if(d<=0)return 0;const armor=magical?Math.floor((e.armor||0)/3):e.armor||0;d=Math.max(1,d-armor);if(intent==='DEFENSIVE STANCE'&&!magical)d=Math.max(1,Math.floor(d*.5));if(magical&&['skeleton','bone-champion'].includes(e.sprite))d=Math.ceil(d*1.25);if(magical&&e.sprite==='wraith')d=Math.max(1,Math.floor(d*.75));return d}
-function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||state.dead)return;b.lastSelectedAction=selectedAction;let e=b.e,intent=bossIntent(b),d=0,guard=false;if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);}const magicRune=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));const elemental=elementalTurn(b,e,action,d,magicRune),relic=relicOffense(e,action,d,magicRune);const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=elemental.damage+relic.bonus+(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog=elemental.log+relic.log;if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog+=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d,action);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);finalizeEnemyDeaths([e]);state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
+function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||state.dead)return;b.lastSelectedAction=selectedAction;let e=b.e,intent=bossIntent(b),d=0,guard=false;const masteryKey=masteryMoveKey(action,selectedAction,gearLook().weapon||null,state.character?.race);if(techniques[action]&&action!=='mend'){if(!prepared().includes(action)||state.mp<abilityCost(action))return;state.mp-=abilityCost(action);d=strike;guard=action==='brace'||action==='bastion'||!!techniques[action].guard||(action==='racial'&&!!racialEffect().guard)}if(action==='guard')b.guards=(b.guards||0)+1;if(action==='attack')d=strike??(state.power+Math.floor(Math.random()*5));if(action==='trap'){if(b.trapUsed){b.log='The arena trap is spent.';bossScreen();return}b.trapUsed=true;d=25+state.level*3;guard=true}if(action==='guard')guard=true;if(action==='focus'){state.mp=Math.min(state.maxMp,state.mp+Math.max(5,Math.floor(state.maxMp*.12)));guard=true}if(action==='minorheal'&&!applyMinorHeal(state)){bossScreen();return}if(action==='mend'&&!mend())return;if(action==='heal'){let i=state.inventory.find(i=>i.id==='tonic'&&i.qty>0);if(!i){b.log='No health tonics left.';bossScreen();return}if(state.hp>=state.maxHp&&!conditionText()&&!b.poison){b.log='Health already full.';bossScreen();return}i.qty--;restoreHealth(tonicHealing())}if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);d=masteryDamage(state,masteryKey,d);}const masteryHit=Math.min(e.hp,d);const magicRune=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));const elemental=elementalTurn(b,e,action,d,magicRune),relic=relicOffense(e,action,d,magicRune);const healRatio=action==='racial'?racialEffect().heal:techniques[action]?.heal;if(healRatio)state.hp=Math.min(state.maxHp,state.hp+Math.floor(Math.min(e.hp,d)*healRatio));d+=elemental.damage+relic.bonus+(b.assist||0)+resolvePartyTargets(b);b.assist=0;const companion=readyPet();let petLog=elemental.log+relic.log;if(companion&&e.hp>d){const {p,stats}=companion;const damage=stats.power;d+=damage;petLog+=(p.name||animalNames[p.species]||'Companion')+' strikes for '+damage+'. ';}const assist=crawlerAssist(b,e,d,action);d+=assist.bonus;petLog+=assist.log;e.hp=Math.max(0,e.hp-d);const mastery=creditAttackMastery(state,e,masteryKey,masteryHit);if(mastery?.rankUp){const label=masteryMoveCatalog().get(masteryKey)||'Attack';feed(safeAttr(label)+' reached mastery '+mastery.rank+'.');notify(label+' · MASTERY '+mastery.rank)}if(e.boss&&e.hp>0&&e.hp<=e.max*.5&&!b.spokenHalf){b.spokenHalf=true;b.speech=guardianDialogue[state.floor]?.[1]||'You will regret that.'}else if(b.turn>1)b.speech=null;if(e.hp<=0){partyRoundDamage(b,e,true);finalizeEnemyDeaths([e]);state.kills++;petVictory();crawlerAllyVictory();if(!e.boss){
 state.xp+=e.xp;state.gold+=5+Math.floor(Math.random()*12)+Math.floor(state.floor/2);if(e.campRaid)finishCampRaid(e);if(e.cityPit)finishCityPit(e);if(e.allyNemesis)finishAllyNemesis(e);if(e.allyCaptor)finishAllyRescue(e);if(e.courierAmbush){const escort=activeCourier();if(escort){escort.ambushDefeated=true;highlight('Protected the missing courier from a pursuer.',25);notify('Pursuer defeated · Continue escort')}}if(e.courierGuard&&state.cityInvestigations?.[state.floor]){state.cityInvestigations[state.floor].guardDefeated=true;notify('Guard defeated · Free the captive courier')}if(e.ambushFaction&&state.factionAmbushes?.[state.floor]){state.factionAmbushes[state.floor].result='defeated';feed('Faction enforcer defeated. The grievance remains.')}if(e.localBoss){state.gold+=50+state.floor*15;awardBox(state.floor>=8?'Gold':'Silver');feed('Hidden local boss defeated. Premium loot awarded.')}const next=encounterAllies(b)[0];if(next){b.group=b.group.filter(i=>entities[i]!==next);b.e=next;b.partyActions={};b.turn++;b.log=e.name+' falls. '+next.name+' steps forward!';checkLevel();persistCampaign();bossScreen();render();return}bossFight=null;
 const milestones={10:['Unlicensed Exterminator','Silver'],30:['The Neighborhood Is Quiet Now','Gold'],100:['Population Control Department','Celestial']};
 if(milestones[state.kills])ridiculous(...milestones[state.kills]);
@@ -4860,7 +4904,35 @@ if(distanceSq<1.96){if(!partyGuest()&&(!modalOpen()||exposedBackpack())){enemyOc
 const chasing=!!tracking;
 const target=tracking||e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);let moved=false;for(let [ax,ay] of opts)if((ax||ay)&&!(e.x+ax===state.x&&e.y+ay===state.y)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!submerged(e.x+ax,e.y+ay)&&tile(e.x+ax,e.y+ay)!==3&&!state.sanctuaries?.some(q=>q.door?.x===e.x+ax&&q.door?.y===e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);moved=true;break}if(!moved&&pursuitBudget>0&&(dx||dy)){pursuitBudget--;release(e);pursueCrawler(e,target);occupy(e)}}}enemyOccupancy=null}
-function checkLevel(){while(state.xp>=state.nextXp){state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);state.maxHp+=12;restoreHealth(state.maxHp);if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}state.power+=2;state.skillPoints++;feed('<b>LEVEL UP!</b> You reached level '+state.level+'. Stats increased.');notify('LEVEL UP — LEVEL '+state.level+' · +1 SP · '+state.skillPoints+' AVAILABLE');unlock('Getting stronger');beep(660,.2,'sine')}}
+let progressionNotice=null;
+function checkLevel(){
+ let gained=0;
+ while(state.xp>=state.nextXp){
+  state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);
+  state.maxHp+=12;restoreHealth(state.maxHp);
+  if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}
+  state.power+=2;state.skillPoints++;gained++;
+ }
+ if(!gained)return;
+ const available=state.skillPoints;
+ const line='LEVEL '+state.level+' · +'+gained+' SP · '+available+' SP AVAILABLE';
+ progressionNotice={owner:state,level:state.level,gained,available,line,until:performance.now()+6500};
+ feed('<b>LEVEL UP!</b> '+line+'. Stats increased.');
+ notify(line);unlock('Getting stronger');beep(660,.2,'sine');
+ // Ambient voice respects mute, story priority, repetition and frequency limits.
+ window.dungeonHostVoice?.speak('Level '+state.level+'. '+gained+' skill '+(gained===1?'point':'points')+' earned. '+available+' available.','ambient');
+}
+function updateProgressionNotice(){
+ const banner=$('#levelNotice');
+ if(!banner)return;
+ const notice=progressionNotice;
+ if(!notice||notice.owner!==state||performance.now()>=notice.until||state.dead){
+  banner.hidden=true;if(banner.textContent)banner.textContent='';return
+ }
+ const line='LEVEL UP — '+notice.line;
+ if(banner.textContent!==line)banner.textContent=line;
+ banner.hidden=false;
+}
 const achievementNotes={'A Debt Repaid':'Help a recruited companion defeat a personal rival and recover signature equipment.','Someone Has Your Back':'Survive a lethal blow thanks to a devoted guardian companion.','Found Family':'Win at least ten battles with two companions who have become trusted friends.','More Than a Contract':'Complete a recruited crawler’s personal quest.',
  'Underwear Is Not Armor':'Enter the broadcast wearing underwear. Congratulations on your outstanding commitment to ventilation.',
  'No Shoes, No Service, No Survival Instinct':'Enter the broadcast barefoot. The dungeon regrets to inform you that the floor is not carpeted.',
@@ -5356,7 +5428,7 @@ localStorage.setItem(key,JSON.stringify(snapshot));
 function persistCampaign(){try{writeCampaign();flushPartyRounds()}catch{}}
 function save(){try{writeCampaign();notify('CAMPAIGN SAVED');}catch(e){notify('Save unavailable on this browser.')}}function validCampaign(o){if(!o?.state||!Number.isInteger(o.state.floor)||o.state.floor<1||o.state.floor>FINAL_FLOOR||!Number.isFinite(o.state.hp)||!Number.isFinite(o.state.maxHp)||o.state.maxHp<=0||!Number.isInteger(o.state.level)||o.state.level<1||!Array.isArray(o.state.inventory)||!Array.isArray(o.tiles)||!o.tiles.length||o.tiles.length>227||!Array.isArray(o.tiles[0])||!o.tiles[0].length||o.tiles[0].length>334||!Array.isArray(o.seen)||o.seen.length!==o.tiles.length||!Array.isArray(o.entities))return false;const width=o.tiles[0].length;return o.tiles.every(row=>Array.isArray(row)&&row.length===width&&row.every(t=>Number.isInteger(t)&&t>=0&&t<=3))&&o.seen.every(row=>Array.isArray(row)&&row.length===width)&&o.entities.every(e=>e&&Number.isFinite(e.x)&&Number.isFinite(e.y))}
 function readCampaign(raw){try{const data=JSON.parse(raw);return validCampaign(data)?data:null}catch{return null}}
-function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;state.hunger=hungerAmount(state);safeCheckpoint=checkpointEligible(o.safeCheckpoint,state)?o.safeCheckpoint:null;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
+function load(){try{let o=readCampaign(localStorage.getItem(saveKey));if(validCampaign(o)){bossFight=null;state=o.state;state.hunger=hungerAmount(state);normalizeFoundationRanks(state);safeCheckpoint=checkpointEligible(o.safeCheckpoint,state)?o.safeCheckpoint:null;tiles=o.tiles;W=tiles[0].length;H=tiles.length;state.collapseLeft??=900;state.warned??=[];seen=o.seen;entities=o.entities||[];normalizeOddAccessories();
 if(state.floor<4){
  if(state.character)state.character.race='Human';
  if(state.specialization)removeClass();
@@ -5778,6 +5850,50 @@ function tonicHealing(){return Math.max(35,Math.ceil(state.maxHp*.30))}
 function restoreHealth(amount){
   state.hp=Math.min(state.maxHp,state.hp+amount);state.wounds={};
   if(bossFight)bossFight.poison=0;
+}
+const MINOR_HEAL_COOLDOWN=180000;
+function minorHealRemaining(s,now=Date.now()){
+ const until=Number.isFinite(s?.minorHealUntil)?s.minorHealUntil:0;
+ return Math.max(0,Math.min(MINOR_HEAL_COOLDOWN,until-now));
+}
+function minorHealEligible(s,now=Date.now()){
+ return !!s&&s.chapter==='mine'&&s.guildTrained===true&&!s.dead&&!s.campaignWon&&s.hp>0&&minorHealRemaining(s,now)===0&&(s.hp<s.maxHp||!!s.wounds?.bleed);
+}
+function applyMinorHeal(s,now=Date.now()){
+ if(!minorHealEligible(s,now))return null;
+ const heal=Math.max(0,Math.min(s.maxHp-s.hp,Math.ceil(s.maxHp*.1)));
+ const cleared=!!s.wounds?.bleed;s.hp+=heal;
+ if(cleared){s.wounds={...s.wounds};delete s.wounds.bleed}
+ s.minorHealUntil=now+MINOR_HEAL_COOLDOWN;
+ return {heal,cleared};
+}
+function minorHealLabel(){
+ const seconds=Math.ceil(minorHealRemaining(state)/1000);
+ return seconds?'Minor heal · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):'Minor heal';
+}
+function fieldMinorHealBlocked(){
+ return fieldActionBlocked()||!!(partyGuest()&&partyEncounter?.roundId);
+}
+function castFieldMinorHeal(){
+ if(fieldMinorHealBlocked())return;
+ const before={hp:state.hp,wounds:state.wounds,minorHealUntil:state.minorHealUntil};
+ const result=applyMinorHeal(state);if(!result)return;
+ try{writeCampaign()}catch{Object.assign(state,before);notify('Save failed. Minor heal not cast.');return}
+ render();updateMinorHealControls();notify('Minor heal · +'+result.heal+' HP'+(result.cleared?' · Bleeding cleared':''));
+ window.dungeonActionEffect?.('heal');
+}
+function updateMinorHealControls(){
+ const field=$('#minorHealField'),battle=$('[data-boss="minorheal"]');
+ if(field){
+  field.hidden=state.chapter!=='mine'||personalMenusLocked()||state.dead||state.campaignWon;
+  field.disabled=!minorHealEligible(state)||fieldMinorHealBlocked();
+  const label=minorHealLabel();if(field.textContent!==label)field.textContent=label;
+ }
+ if(battle){
+  const label=minorHealLabel(),span=battle.querySelector('span');
+  if(span&&span.textContent!==label)span.textContent=label;
+  battle.disabled=!minorHealEligible(state)||animatingTurn||!!bossFight?.hostChoice||!!window.DCKNet?.recovering;
+ }
 }
 function canMend(){return state.floor>=4&&state.specialization==='Arcanist'}
 function mend(){
@@ -7428,7 +7544,7 @@ function bindExpandedMap(){
  $('#expandedMapClose').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});dialog.addEventListener('close',clearMovement);
 }function drawPortrait(){portrait.fillStyle='#0b1117';portrait.fillRect(0,0,96,96);if(state.character){portrait.imageSmoothingEnabled=false;portrait.drawImage(crawlerPose('down',0),12,0,72,96);return}const im=sprites['hero-front'];if(im?.complete&&im.naturalWidth){let h=88,w=h*im.naturalWidth/im.naturalHeight;portrait.drawImage(im,(96-w)/2,4,w,h)}else{portrait.fillStyle='#1c2b36';portrait.fillRect(18,16,60,65)}portrait.strokeStyle='#a98852';portrait.strokeRect(1,1,94,94)}
 function renderFeed(){let el=$('#feed');if(!el)return;const sig=JSON.stringify((state.feed||[]).slice(0,9));if(el.dataset.signature===sig)return;el.dataset.signature=sig;el.innerHTML=(state.feed||[]).slice(0,9).map(x=>`<div class="feed-line"><span class="time">${x.tm}</span>${x.s}</div>`).join('')||'<div class="feed-line">The dungeon is quiet. For now.</div>'}
-function render(){if(!state)return;for(const hot of document.querySelectorAll('[data-action="hot"]')){const label=hotName(state.hotItem),stock=state.inventory.some(i=>i.id===state.hotItem&&hotEligible(i));const small=hot.querySelector('small');if(small)small.textContent=label||'Hot list';hot.setAttribute('aria-label',label?(stock?'Use '+label:'Choose Hot List item — '+label+' depleted'):'Choose Hot List item');}let hud=$('#fieldHud');const hudSignature=JSON.stringify([crawlerTitle(),state.hp,state.maxHp,state.mp,state.maxMp,state.level,state.xp,state.nextXp,conditionText(),state.wallglassSteps||0,Math.floor(staminaAmount(state)),!!state.runExhausted,Math.ceil(hungerAmount(state))]);if(hud&&hud.dataset.signature!==hudSignature){hud.dataset.signature=hudSignature;hud.innerHTML=`<div class="field-stat crawler-hud-name">${safeAttr(crawlerTitle())}</div><div class="field-stat">HP ${state.hp}/${state.maxHp} ${conditionText()}<div class="bar hp"><i style="width:${100*state.hp/state.maxHp}%"></i></div></div><div class="field-stat">MP ${state.mp}/${state.maxMp}<div class="bar mp"><i style="width:${100*state.mp/Math.max(1,state.maxMp)}%"></i></div></div><div class="field-stat stamina-stat">STA ${Math.floor(staminaAmount(state))}/100${state.runExhausted?' · EXHAUSTED':''}<div class="bar stamina"><i style="width:${staminaAmount(state)}%"></i></div></div><div class="field-stat hunger-stat${hungerAmount(state)<=25?' low-hunger':''}">HUNGER ${Math.ceil(hungerAmount(state))}/100<div class="bar hunger" role="meter" aria-label="Hunger fullness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(hungerAmount(state))}"><i style="width:${Math.ceil(hungerAmount(state))}%"></i></div></div><div class="field-stat">LV ${state.level} · XP ${state.xp}/${state.nextXp}</div>${state.wallglassSteps>0?'<div class="field-stat" role="status">WALLGLASS · '+state.wallglassSteps+' steps remaining</div>':''}`;}$('#hpBar').style.width=100*state.hp/state.maxHp+'%';$('#mpBar').style.width=100*state.mp/Math.max(1,state.maxMp)+'%';$('#xpBar').style.width=100*state.xp/state.nextXp+'%';$('#hpText').textContent=`${state.hp}/${state.maxHp}`;$('#mpText').textContent=`${state.mp}/${state.maxMp}`;$('#xpText').textContent=`${state.xp}/${state.nextXp}`;$('#heroLevel').textContent=`LEVEL ${state.level} • ${state.level<4?'NOVICE':state.level<8?'DELVER':'VETERAN'}`;$('#powerStat').textContent=state.power;$('#armorStat').textContent=state.armor;$('#goldStat').textContent=state.gold;$('#depthStat').textContent=state.floor;$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();$('#coords').textContent=`X: ${String(state.x).padStart(2,'0')} / Y: ${String(state.y).padStart(2,'0')}`;const quick=$('#quickItems'),quickStock=state.inventory.filter(i=>i.qty>0).slice(0,4),quickSignature=JSON.stringify(quickStock.map(i=>[i.id,i.name,i.icon,i.qty]));if(quick.dataset.signature!==quickSignature){quick.dataset.signature=quickSignature;quick.innerHTML=quickStock.map(i=>`<button class="quick-slot" data-item="${safeAttr(i.id)}" title="${safeAttr(i.name)}">${safeAttr(i.icon)}<small>${i.qty}</small></button>`).join('')}const awardList=$('#achievements'),signature=JSON.stringify([state.achievements,state.achievementPrizes]);if(awardList.dataset.signature!==signature){awardList.dataset.signature=signature;awardList.innerHTML=state.achievements.map(achievementEntry).join('')||'<span class="muted">No accolades yet.</span>';}$('#goals').innerHTML=`<div class="goal"><em>◈</em> Explore the chamber and find the gold stairs.</div><div class="goal"><em>⚔</em> Enemies defeated: ${state.kills}</div><div class="goal"><em>✧</em> ${expeditionGoal(state.floor,entities.some(e=>e.boss&&e.alive),state.campaignWon,state.identityLocked)}</div>`;syncGuardianHud();const target=interactionTarget();
+function render(){if(!state)return;for(const hot of document.querySelectorAll('[data-action="hot"]')){const label=hotName(state.hotItem),stock=state.inventory.some(i=>i.id===state.hotItem&&hotEligible(i));const small=hot.querySelector('small');if(small)small.textContent=label||'Hot list';hot.setAttribute('aria-label',label?(stock?'Use '+label:'Choose Hot List item — '+label+' depleted'):'Choose Hot List item');}let hud=$('#fieldHud');const hudSignature=JSON.stringify([crawlerTitle(),state.hp,state.maxHp,state.mp,state.maxMp,state.level,state.xp,state.nextXp,conditionText(),state.wallglassSteps||0,Math.floor(staminaAmount(state)),!!state.runExhausted,Math.ceil(hungerAmount(state)),state.skillPoints,personalMenusLocked()]);if(hud&&hud.dataset.signature!==hudSignature){hud.dataset.signature=hudSignature;hud.innerHTML=`<div class="field-stat crawler-hud-name">${safeAttr(crawlerTitle())}</div><div class="field-stat">HP ${state.hp}/${state.maxHp} ${conditionText()}<div class="bar hp"><i style="width:${100*state.hp/state.maxHp}%"></i></div></div><div class="field-stat">MP ${state.mp}/${state.maxMp}<div class="bar mp"><i style="width:${100*state.mp/Math.max(1,state.maxMp)}%"></i></div></div><div class="field-stat stamina-stat">STA ${Math.floor(staminaAmount(state))}/100${state.runExhausted?' · EXHAUSTED':''}<div class="bar stamina"><i style="width:${staminaAmount(state)}%"></i></div></div><div class="field-stat hunger-stat${hungerAmount(state)<=25?' low-hunger':''}">HUNGER ${Math.ceil(hungerAmount(state))}/100<div class="bar hunger" role="meter" aria-label="Hunger fullness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.ceil(hungerAmount(state))}"><i style="width:${Math.ceil(hungerAmount(state))}%"></i></div></div><div class="field-stat">LV ${state.level} · XP ${state.xp}/${state.nextXp}</div><button type="button" id="minorHealField" class="field-stat minor-heal-button" hidden>Minor heal</button>${!personalMenusLocked()&&state.skillPoints>0?'<div class="field-stat skill-point-reminder" role="status">SKILL POINTS · '+state.skillPoints+' AVAILABLE</div>':''}${state.wallglassSteps>0?'<div class="field-stat" role="status">WALLGLASS · '+state.wallglassSteps+' steps remaining</div>':''}`;}$('#hpBar').style.width=100*state.hp/state.maxHp+'%';$('#mpBar').style.width=100*state.mp/Math.max(1,state.maxMp)+'%';$('#xpBar').style.width=100*state.xp/state.nextXp+'%';$('#hpText').textContent=`${state.hp}/${state.maxHp}`;$('#mpText').textContent=`${state.mp}/${state.maxMp}`;$('#xpText').textContent=`${state.xp}/${state.nextXp}`;$('#heroLevel').textContent=`LEVEL ${state.level} • ${state.level<4?'NOVICE':state.level<8?'DELVER':'VETERAN'}`;$('#powerStat').textContent=state.power;$('#armorStat').textContent=state.armor;$('#goldStat').textContent=state.gold;$('#depthStat').textContent=state.floor;$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();$('#coords').textContent=`X: ${String(state.x).padStart(2,'0')} / Y: ${String(state.y).padStart(2,'0')}`;const quick=$('#quickItems'),quickStock=state.inventory.filter(i=>i.qty>0).slice(0,4),quickSignature=JSON.stringify(quickStock.map(i=>[i.id,i.name,i.icon,i.qty]));if(quick.dataset.signature!==quickSignature){quick.dataset.signature=quickSignature;quick.innerHTML=quickStock.map(i=>`<button class="quick-slot" data-item="${safeAttr(i.id)}" title="${safeAttr(i.name)}">${safeAttr(i.icon)}<small>${i.qty}</small></button>`).join('')}const awardList=$('#achievements'),signature=JSON.stringify([state.achievements,state.achievementPrizes]);if(awardList.dataset.signature!==signature){awardList.dataset.signature=signature;awardList.innerHTML=state.achievements.map(achievementEntry).join('')||'<span class="muted">No accolades yet.</span>';}$('#goals').innerHTML=`<div class="goal"><em>◈</em> Explore the chamber and find the gold stairs.</div><div class="goal"><em>⚔</em> Enemies defeated: ${state.kills}</div><div class="goal"><em>✧</em> ${expeditionGoal(state.floor,entities.some(e=>e.boss&&e.alive),state.campaignWon,state.identityLocked)}</div>`;syncGuardianHud();const target=interactionTarget();
 hud?.querySelector('[data-party-hud]')?.remove();
 const encounter=partyGuest()?partyEncounter:null;
 if(hud&&(state.pendingPartyDrop||encounter)){
@@ -7455,7 +7571,7 @@ button.classList.toggle('available',!!target&&!state.dead);
 const label=target?.label||'Interact';if(button.title!==label){button.title=label;button.setAttribute('aria-label','Interact: '+label)}
 const short=button.querySelector('small');if(short){const text=interactionButtonLabel(target);if(short.textContent!==text)short.textContent=text}
 }
-document.body.classList.toggle('guild-locked',personalMenusLocked());updateSkillShortcuts();chapterHUD();updateCollapseDisplay();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
+document.body.classList.toggle('guild-locked',personalMenusLocked());updateSkillShortcuts();chapterHUD();updateProgressionNotice();updateMinorHealControls();updateCollapseDisplay();draw();drawMini();drawFieldMap();drawPortrait();renderFeed()}
 const classBonuses={Vanguard:{maxHp:15,armor:2},Arcanist:{maxMp:20},Reaver:{power:4},Ranger:{power:3,maxHp:8},Alchemist:{maxMp:12,spellBonus:3},Sentinel:{armor:4,maxHp:10}};
 const classTraining={Fortitude:['maxHp',10],Bulwark:['armor',2],Reservoir:['maxMp',8],Channeling:['spellBonus',5],Precision:['power',2],Ferocity:['power',3],Marksman:['power',3],Trailcraft:['maxHp',10],Catalyst:['spellBonus',4],'Elixir craft':['maxHp',8],'Iron wall':['armor',2],Retaliation:['power',3]};
 function applyClassBonus(name,sign){for(const [k,v] of Object.entries(classBonuses[name]||{})){state[k]=(state[k]||0)+sign*v;if(sign>0&&k==='maxHp')state.hp+=v;if(sign>0&&k==='maxMp')state.mp+=v}}
@@ -7621,6 +7737,7 @@ function sizePlayfield(){
   }
 }
 function bind(){
+$('#fieldHud').addEventListener('click',e=>{if(e.target.closest('#minorHealField'))castFieldMinorHeal()});
   for(const id of ['campaignPanel','companionPanel']){
     const dialog=document.getElementById(id);
     dialog.onclose=resumeInspectionClock;
@@ -7722,6 +7839,24 @@ function trainRace(index){
  state[stat]=(state[stat]||0)+amount;if(stat==='maxHp')state.hp+=amount;if(stat==='maxMp')state.mp+=amount;
  openPaths.add('Racial abilities');persistCampaign();render();backpack();
 }
+// Previous saves stored the stat bonuses but not the foundation purchases.
+function normalizeFoundationRanks(s){
+ const valid=s.foundationRanks&&['power','armor'].every(k=>Number.isSafeInteger(s.foundationRanks[k])&&s.foundationRanks[k]>=0);
+ if(!valid){s.foundationRanks={power:0,armor:0};s.foundationRanksLegacy=true}
+ return s.foundationRanks;
+}
+function trainFoundation(s,key){
+ if(!['power','armor'].includes(key)||s.guildTrained!==true||s.dead||!Number.isSafeInteger(s.skillPoints)||s.skillPoints<1)return false;
+ const ranks=normalizeFoundationRanks(s);
+ if(ranks[key]>=Number.MAX_SAFE_INTEGER)return false;
+ s.skillPoints--;ranks[key]++;
+ if(key==='power')s.power+=2;else{s.maxHp+=15;s.armor++}
+ return true;
+}
+function foundationRankLabel(s,key){
+ const rank=normalizeFoundationRanks(s)[key];
+ return s.foundationRanksLegacy?'Tracked rank '+rank:'Rank '+rank;
+}
 const openPaths=new Set(['Foundations']);
 function skillsPanel(){
   const points=state.skillPoints;
@@ -7729,13 +7864,13 @@ function skillsPanel(){
   const limb=(name,info,nodes)=>'<details class="skill-limb" data-path="'+name+'" '+(openPaths.has(name)?'open':'')+'><summary>'+name+'<small>'+info+'</small></summary><div class="skill-stem">'+nodes+'</div></details>';
   const cost=(attr,disabled=false)=>'<button class="smallbtn" '+attr+' '+(!points||disabled?'disabled':'')+'>Train · 1 SP</button>';
   let html='<div class="skill-tree"><div class="skill-root">Skill tree <b>'+points+' SP available</b></div>';
-  html+=limb('Foundations','All crawlers',node('Weapon mastery','+2 power',cost('data-up="power"'))+node('Iron constitution','+15 maximum health · +1 armor',cost('data-up="armor"')));
+  html+=limb('Foundations','All crawlers · No rank cap', (state.foundationRanksLegacy?'<p class="muted">Legacy training bonuses are preserved. Earlier foundation ranks were not recorded; tracked ranks count new training only.</p>':'')+node('Weapon mastery · '+foundationRankLabel(state,'power'),'Next rank: +2 power · 1 SP',cost('data-up="power"'))+node('Iron constitution · '+foundationRankLabel(state,'armor'),'Next rank: +15 maximum health · +1 armor · 1 SP',cost('data-up="armor"')));
   for(const [name,path] of Object.entries(skillPaths)){
     const active=state.specialization===name,locked=state.floor<4;
     let nodes=node(name,path.bonus,active?'':locked||state.identityLocked?'':'<button class="smallbtn" data-class="'+name+'">Choose class</button>');
     for(const [i,[skill,effect]] of path.nodes.entries()){
       const rank=active?(state.branches?.[skill]||0):0,requires=i&&(!active||(state.branches?.[path.nodes[0][0]]||0)<2);
-      nodes+=node(skill+' · '+rank+'/3',effect+' per rank'+(requires?' · Requires '+path.nodes[0][0]+' 2/3':''),rank===3?'':cost('data-branch="'+skill+'"',!active||locked||requires));
+      nodes+=node(skill+' · '+rank+'/3',(rank===3?'Maximum rank reached · '+effect+' per rank':'Next rank: '+effect+' · 1 SP')+(requires?' · Requires '+path.nodes[0][0]+' 2/3':''),rank===3?'':cost('data-branch="'+skill+'"',!active||locked||requires));
     }
     html+=limb(name,locked?'Unlocks on Floor 4':active?'Active class':'Class path',nodes);
   }
@@ -7745,8 +7880,8 @@ function skillsPanel(){
     html+=limb('Advanced subclass','Floor 8 · Both class skills rank 2 · 2 SP',options.map(([name,stat,bonus],i)=>node(name,'+'+bonus+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat),state.subclass?(state.subclass===name?'Selected':'Locked'):'<button class="smallbtn" data-subclass="'+i+'" '+(!available||points<2?'disabled':'')+'>Choose · 2 SP</button>')).join(''));
   }
   const race=state.character?.race,path=racialPaths[race],ranks=state.racialRanks||[0,0];
-  if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3','+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+' per rank'+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
-  return html+spellLoadoutPanel()+'</div>';
+  if(state.identityLocked&&path){html+=limb('Racial abilities',race,path.map(([name,stat,amount],i)=>node(name+' · '+ranks[i]+'/3',(ranks[i]>=3?'Maximum rank reached · ':'Next rank: ')+'+'+amount+' '+({maxHp:'maximum HP',maxMp:'maximum MP',spellBonus:'spell damage'}[stat]||stat)+(ranks[i]>=3?' per rank':' · 1 SP')+(i?' · requires first skill at rank 2':''),ranks[i]>=3?'':cost('data-racial="'+i+'"',i===1&&ranks[0]<2))).join('')+node(racialMoves[race][0],'Unlocks at racial second skill rank 2',''))}
+  return html+masteryPanel()+spellLoadoutPanel()+'</div>';
 }
 let bagSection='general', bagOrganized=null;
 const BAG_ORDER_KEY='dck-pack-organized';
@@ -7817,9 +7952,9 @@ function backpack(){
     };
     if($('#bagMend'))$('#bagMend').onclick=()=>{if(mend()){persistCampaign();render();backpack()}else notify('Mend requires injury and 8 mana.')};
     $$('[data-up]').forEach(button=>{button.disabled=state.skillPoints<1;button.onclick=()=>{
-      if(state.skillPoints<1)return;
-      state.skillPoints--;if(button.dataset.up==='power')state.power+=2;else{state.maxHp+=15;state.armor++}
-      feed('You train your '+button.dataset.up+'.');persistCampaign();render();backpack();
+      const key=button.dataset.up;if(!trainFoundation(state,key))return;
+      const name=key==='power'?'Weapon mastery':'Iron constitution';
+      feed(name+' upgraded · '+foundationRankLabel(state,key)+'.');persistCampaign();render();backpack();notify(name+' · '+foundationRankLabel(state,key));
     }});
   }
   if(bagSection!=='general'&&!boxes&&!trading&&!materials)return;
@@ -8130,7 +8265,7 @@ function collapseTick(dt){
  if(state.relay?.race==='live'&&state.relay.raceStart-state.collapseLeft>75){state.relay.race='lost';highlight('Night Shift reached the station first and took the purse.',4)}
  let n=Math.ceil(state.collapseLeft);updateCollapseDisplay();if(evacuationOpen(state.collapseLeft)&&state.recapAlertFloor!==state.floor){state.recapAlertFloor=state.floor;caption('UNDERFLOOR NETWORK','Five minutes until collapse. The recap is live on safe-room televisions. The stairs are now open.',true);notify('TV RECAP LIVE · STAIRS OPEN');beep(660,.2);persistCampaign()}for(let t of [60,10])if(n<=t&&!state.warned.includes(t)){state.warned.push(t);ai('Floor collapse in '+t+' seconds. Find the stairs, crawler.','priority');notify('COLLAPSE WARNING: '+t+'s')}if(n===0){bossFight=null;state.collapsed=true;state.dead=true;state.hp=0;save();openDeath()}}document.addEventListener('click',e=>{let b=e.target.closest('[data-class]');if(b)chooseClass(b.dataset.class);let t=e.target.closest('[data-branch]');if(t)trainBranch(t.dataset.branch)});function tick(ts){
 if(document.hidden){last=0;requestAnimationFrame(tick);return}
-updateArrivalRecap();updateCollapseDisplay();
+updateArrivalRecap();updateMinorHealControls();updateProgressionNotice();updateCollapseDisplay();
 if(window.DCKNet?.recovering){last=ts;requestAnimationFrame(tick);return}
 if(pauseStarted!==null){last=ts;requestAnimationFrame(tick);return}
 if(bossFight&&!window.DCKNet?.inRoom){last=ts;requestAnimationFrame(tick);return}
