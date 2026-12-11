@@ -1799,6 +1799,35 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
+for(const [kind,label,short,landscape] of [['basic','Enter basic refuge','Refuge',false],['guild','Enter guild sanctuary','Guild',true]]){
+ test('Interact identifies and opens the '+kind+' door without acting through settings',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  const room={x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true,
+   ...(kind==='basic'?{refugeKind:'basic'}:{})};
+  await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,identityLocked:true,sanctuaries:[room]}});
+  const read=async()=>(await readRunEndingSave(page)).state;
+  const enter=page.getByRole('button',{name:'Interact: '+label,exact:true});
+  await expect(enter).toBeVisible();
+  await expect(enter).toHaveAttribute('title',label);
+  await expect(enter.locator('small')).toHaveText(short);
+  await page.locator('#soundBtn').tap();
+  const settings=page.locator('#audioPanel');
+  await expect(settings).toBeVisible();
+  await enter.evaluate(el=>{el.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}))});
+  expect((await read()).hall).toBeNull();
+  await settings.getByRole('button',{name:'Done'}).click();
+  await enter.tap();
+  await expect.poll(async()=>(await read()).hall?.index).toBe(0);
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  if(kind==='basic')await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async()=>(await read()).hall).toBeNull();
+  await expect(enter).toBeVisible();
+ });
+}
+
 test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
  const world=require('../test/engine')();
  world.setup(1);world.generate();

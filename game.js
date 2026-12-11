@@ -2506,14 +2506,15 @@ function interactionTarget(){
   const site=state.scenery?.find(p=>p.art>=3&&near(p,1.6));
   if(site)return {kind:'site',label:site.art>=6?'Examine site':'Inspect hideout',site};
   const door=state.sanctuaries?.find(q=>Math.hypot((q.door||q).x-state.x,(q.door||q).y-state.y)<=1.1);
-  if(door)return {kind:'door',label:'Enter guild',door};
+  if(door)return {kind:'door',label:basicRefuge(door)?'Enter basic refuge':'Enter guild sanctuary',door};
   if(window.DCKNet?.inRoom&&state.chapter==='mine'&&!sanctuaryAt(state.x,state.y)&&entities.some(e=>e.type==='enemy'&&e.alive&&!e.passiveGrub&&(!e.boss||!state.arena||inArena(state.x,state.y))&&Math.hypot(e.x-state.x,e.y-state.y)<=2.15&&crawlerLineClear(e.x,e.y)))return {kind:'combat',label:'Engage'};
 }
 function fieldActionBlocked(){return !state||state.dead||bossFight||modalOpen()||activeLoot||remoteLoot||pauseStarted!==null||window.DCKNet?.recovering||document.body.classList.contains('status-open')||!!document.querySelector('dialog[open]')}
 function interactionButtonLabel(target){
  if(!target)return 'Interact';
  if(target.kind==='stairs')return target.label==='Descend'?'Descend':'Sealed';
- if(target.kind==='door'||target.kind==='cityService')return 'Enter';
+ if(target.kind==='door')return basicRefuge(target.door)?'Refuge':'Guild';
+ if(target.kind==='cityService')return 'Enter';
  if(target.kind==='combat')return 'Engage';
  if(target.kind==='allyRescue')return 'Rescue';
  if(target.kind==='animal')return 'Meet';
