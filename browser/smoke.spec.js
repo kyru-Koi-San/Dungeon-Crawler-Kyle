@@ -1084,18 +1084,33 @@ test('field torch lights a creature and its remains and projects the live shadow
  await page.emulateMedia({reducedMotion: 'reduce'});
  await page.addInitScript(() => {
   const context = CanvasRenderingContext2D.prototype;
+  const clearRect = context.clearRect;
+  const translate = context.translate;
   const drawImage = context.drawImage;
   const ellipse = context.ellipse;
   const sample = window.dckMobLight = {living: null, corpse: null, shadow: null};
+  let fieldTransform;
+  context.clearRect = function(x, y, w, h) {
+   if (this.canvas.id === 'game' && x === 0 && y === 0 &&
+       w === this.canvas.width && h === this.canvas.height) fieldTransform = null;
+   return clearRect.call(this, x, y, w, h);
+  };
+  context.translate = function(x, y) {
+   translate.call(this, x, y);
+   // The field camera applies its translation immediately after the frame clear.
+   if (this.canvas.id === 'game' && !fieldTransform) fieldTransform = this.getTransform();
+  };
   context.drawImage = function(image, ...args) {
-   if (this.canvas.id === 'game') {
-    const brightness = [...(this.filter || '').matchAll(/brightness\(([\d.]+)\)/g)];
-    if (brightness.length && args.length === 4 && args[0] < 0 && args[1] < 0) {
-     if (this.globalAlpha === 0.92 && /saturate\(0?\.65\)/.test(this.filter)) {
+   if (this.canvas.id === 'game' && fieldTransform && args.length === 4 && args[0] < 0 && args[1] < 0) {
+    const filter = this.filter || '';
+    const brightness = [...filter.matchAll(/brightness\(([\d.]+)\)/g)];
+    const {e: x, f: y} = fieldTransform.inverse().multiply(this.getTransform());
+    if (brightness.length) {
+     if (Math.abs(x - 176) < 0.01 && y >= 215 && y < 230 && /saturate\(0?\.65\)/.test(filter)) {
       // Ignore the appearance filter before lighting and the settled-corpse filter after it.
-      sample.corpse = Number(brightness.at(-2)?.[1]);
-     } else if (this.globalAlpha === 1) {
-      sample.living = Number(brightness.at(-1)[1]);
+      sample.corpse = {brightness: Number(brightness.at(-2)?.[1]), filter};
+     } else if (Math.abs(x - 208) < 0.01 && Math.abs(y - 187) < 0.01 && this.globalAlpha === 1) {
+      sample.living = {brightness: Number(brightness.at(-1)[1]), filter};
      }
     }
    }
@@ -1120,7 +1135,7 @@ test('field torch lights a creature and its remains and projects the live shadow
    alive: false, looted: false, hp: 0, max: 12, balanceVersion: 1, rosterVersion: 2}]
  });
  const sample = () => page.evaluate(() => window.dckMobLight);
- await expect.poll(sample).toEqual({living: 1, corpse: 1, shadow: null});
+ await expect.poll(sample).toMatchObject({living: {brightness: 1}, corpse: {brightness: 1}, shadow: null});
  await page.locator('#packBtn').tap();
  await page.locator('[data-bag-section="general"]').tap();
  await page.locator('.bag-slot[title="Torch"]').tap();
@@ -1129,8 +1144,7 @@ test('field torch lights a creature and its remains and projects the live shadow
  const lit = await readRunEndingSave(page);
  expect(lit.state.torchTurns).toBe(40);
  expect(lit.entities[0]).toMatchObject({x: 6, y: 5, alive: true});
- await expect.poll(async () => (await sample()).living).toBeGreaterThan(1);
- await expect.poll(async () => (await sample()).corpse).toBeGreaterThan(1);
+ await expect.poll(sample).toMatchObject({living: {brightness: 1.17}, corpse: {brightness: 1.17}});
  await expect.poll(async () => (await sample()).shadow?.x).toBeGreaterThan(208);
 });
 
