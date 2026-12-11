@@ -53,7 +53,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 01.06 🟡 In development — Opening cinematic and surface atmosphere Cinematic depth candidate preserves the existing three-page prologue and playable street route. Focused regression tests added; automated and actual-device visual acceptance pending.
 - [x] 01.07 🟢 Tested and verified — P0 — Physical playable Seattle-to-dungeon stairwell: player-controlled descent, collision, camera follow, stair-step animation and seamless arrival; not merely a cutscene. Graphics-first follow-up candidate adds three progressively darker masonry palettes, enhanced tread risers and rail supports, visibility-culled warm lighting and a brighter guild threshold. Prior verified playable descent is preserved; new artwork regression tests added, combined CI and physical visual acceptance pending.
 - [ ] 01.08 🔵 Implemented — verification outstanding — Seattle destruction audio: layered structural crashes, debris, distant alarms and ground rumble with effects toggle.
-- [ ] 01.09 🔵 Implemented — verification outstanding — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle.
+- [ ] 01.09 🔵 Implemented — verification outstanding — Original mysterious stair-descent music, seamless transition to the dungeon and music toggle. On the 0.49.9 release base `1a9384c`, `test/descent-score.test.js` exercises the game’s scene binding and production scheduler with a simulated audio context. It checks gesture activation, the descent phrase and delayed echo, the transition into Rowan’s hall on the same scheduler, and music toggle persistence. Audio continuity and listening quality on physical iPhone Safari remain open.
 
 ## 02. Character creation and customization
 
