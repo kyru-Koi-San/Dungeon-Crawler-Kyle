@@ -67,3 +67,30 @@ test('co-op crawlers have independent hunger and only cross the low threshold on
  const migrated=JSON.parse(JSON.stringify(guest.player));assert.equal(hungerAmount(migrated),guest.player.hunger);
  refillHunger(guest.player,25);guest.player.hunger=25.001;guest.step(4000);assert.equal(guest.warnings.length,2);
 });
+
+test('sanctuary kitchen rejects stale or blocked service and persists one free meal and one recipe',()=>{
+ const a=source.indexOf('const kitchenRecipes='),b=source.indexOf('function sanctuaryPartyEligible',a);
+ assert.ok(a>=0&&b>a);
+ const room={},state={hp:100,maxHp:100,hunger:20,chapter:'mine',armor:4,sanctuaries:[room],hall:{wing:'kitchen',index:0,x:3,y:3},inventory:[{id:'food',qty:2}]};
+ const buttons={},writes=[];let locked=false,guest=false;
+ const {sanctuaryKitchen}=vm.runInNewContext(source.slice(a,b)+';({sanctuaryKitchen})',{
+  state,showModal(){},button:(id,label,disabled)=>{buttons['#'+id]={label,disabled:!!disabled};return ''},$:selector=>buttons[selector],
+  safeAttr:s=>s,refillHunger,canEatMeal,closeModal(){},render(){},notify(){},partyGuest:()=>guest,personalMenusLocked:()=>locked,
+  quantity:id=>state.inventory.find(i=>i.id===id)?.qty??0,persistCampaign:()=>{writes.push(JSON.parse(JSON.stringify(state)))}
+ });
+ sanctuaryKitchen(room);
+ const serve=buttons['#kitchenFree'].onclick;
+ state.hall.x=8;serve();state.hall.x=3;
+ locked=true;serve();locked=false;
+ guest=true;serve();guest=false;
+ assert.equal(writes.length,0);
+ serve();serve();
+ assert.equal(state.hp,100);assert.equal(state.hunger,70);assert.equal(room.mealUsed,true);
+ assert.equal(writes.length,1);assert.equal(writes[0].hunger,70);assert.equal(writes[0].sanctuaries[0].mealUsed,true);
+ assert.equal(state.inventory[0].qty,2);
+ const cook=buttons['#cook-stew'].onclick;
+ cook();cook();
+ assert.equal(state.hunger,100);assert.equal(state.armor,6);assert.equal(state.inventory[0].qty,0);
+ assert.equal(writes.length,2);assert.equal(writes[1].sanctuaries[0].cooked,true);
+ assert.equal(writes[1].mealBuff.name,'Hearty stew');
+});

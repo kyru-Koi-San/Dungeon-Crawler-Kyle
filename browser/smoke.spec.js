@@ -134,7 +134,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
-   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   hall: null, x: 5, y: 5, collapseLeft: 306, hunger: 42, arena: null, sanctuaries: [],
    achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
@@ -184,7 +184,9 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
  expect(arrival.recapHold.fromFloor).toBe(1);
  expect(arrival.collapseLeft).toBe(900);
+ expect(Math.ceil(arrival.hunger)).toBe(42);
  await page.reload();
+ await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow','42');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
  await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
@@ -2088,8 +2090,10 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
  await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
  await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await expect(page.locator('#modal')).toContainText('up to 50 fullness, even at full health');
  await page.locator('#wingService').tap();
  expect((await read()).hp).toBe(70);
+ expect(Math.ceil((await read()).hunger)).toBe(90);
  expect((await read()).sanctuaries[0].mealUsed).toBe(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#roomName')).toHaveText('Basic refuge');
@@ -2100,6 +2104,42 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Wash up'}).tap();
  await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
  await page.locator('#wingBack').tap();
+});
+
+test('sanctuary kitchen feeds a full-health crawler and saves the one-serving limit',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true};
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:19,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hall:{index:0,wing:'kitchen',x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const station=page.getByRole('button',{name:'Interact: Hot meal'});
+ const meal=page.locator('#kitchenFree');
+ await station.tap();
+ await expect(meal).toBeEnabled();
+ await expect(meal).toContainText('50 fullness');
+ // Simulate a double tap delivered to the same button as the panel repaints.
+ await meal.evaluate(el=>{el.click();el.click()});
+ await expect(meal).toBeDisabled();
+ const served=await read();
+ expect(served.hp).toBe(100);
+ expect(Math.ceil(served.hunger)).toBe(69);
+ expect(served.inventory.find(it=>it.id==='food').qty).toBe(2);
+ expect(served.sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(meal).toHaveText('Hot meal already served');
+ const cook=page.locator('#cook-stew');
+ await expect(cook).toBeEnabled();
+ await cook.tap();
+ await expect(cook).toBeDisabled();
+ const cooked=await read();
+ expect(cooked.hunger).toBe(100);
+ expect(cooked.inventory.find(it=>it.id==='food')?.qty??0).toBe(0);
+ expect(cooked.mealBuff).toMatchObject({name:'Hearty stew',stat:'armor',bonus:2});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(cook).toBeDisabled();
+ await expect(page.locator('#modal')).toContainText('Active meal: Hearty stew');
 });
 
 test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
