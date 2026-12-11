@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 53
+- 🔵 Implemented — verification outstanding: 51
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 61
-- 🟠 Testing required: 21
+- 🟠 Testing required: 20
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 81
+- 🟢 Tested and verified: 84
 - Total tracked requirements: 246
 
 
@@ -141,11 +141,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## 09. Environmental diversity and exploration
 
 - [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
-- [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
-- [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
+- [x] 09.02 🟢 Tested and verified — Actual minimap draw calls show discovered terrain, red living enemies and white remains/passive grubs. Unseen terrain, wall-hidden threats and looted bodies are omitted; previously revealed terrain remains visible as the crawler moves on.
+- [x] 09.03 🟢 Tested and verified — Field cache and secret room each credit discovery and spawn rewards once. On connected path fixtures, procedural shortcuts shorten the route and install a working trap that cannot damage the crawler twice after being spent.
 - [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
 - [x] 09.05 🟢 Tested and verified — Inventory torches and field lighting Automated verification: one torch consumed, wider visible area, masonry still blocks light, and active duration survives reload (December 10 follow-up).
-- [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+- [x] 09.06 🟢 Tested and verified — A save round trip retains fog discovery and visited city/sanctuary indicators. Current group and body icons are recomputed from sight and disappear when the crawler moves out of range; static visits stay on the map.
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
 - [x] 09.08 🟢 Tested and verified — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies. Automated verification: remembered terrain shading across 18 floors; masked fog and hidden enemies (`cddf7ed`; see December 10 evidence).
 - [x] 09.09 🟢 Tested and verified — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules. Automated verification: both map entry points, near-full width, close, crawler position and fog (`cddf7ed`; see December 10 evidence).
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 11 tenth pass — minimap, discovery saves and risky shortcuts
+
+- Three executable regressions verify 09.02, 09.03, and 09.06. These invoke the actual minimap renderer with a canvas recorder, round-trip static and dynamic map indicators through a real save, and exercise the real cache, secret, shortcut generator and trap routines. Proposed count: 84 of 246. No new runtime change, merge or deployment.
+- The prior exact mobile run [48676848785](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48676848785) passed 122/122 smoke plus two startup and two save upgrades. Leave 09.10 open for its broader co-op, historical saves and physical display acceptance. 09.07 remains open for full co-op geometry and visuals.
 
 ### December 10 ninth pass — city merchants and faction decisions
 

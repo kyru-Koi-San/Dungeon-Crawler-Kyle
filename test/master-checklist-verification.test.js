@@ -9,11 +9,15 @@ function harness(random=Math.random){
   querySelector(k){if(!this.subnodes.has(k))this.subnodes.set(k,make());return this.subnodes.get(k)},
   add(v){this.children.push(v)},appendChild(v){this.children.push(v)},
   children:[],open:false,disabled:false,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return true}},
-  getContext:()=>({clearRect(){},drawImage(){}}),setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
+  getContext(){if(!this.ctx){this.ctx={
+   ops:[],clearRect(){},drawImage(){},
+   fillRect(...r){this.ops.push(['rect',this.fillStyle,...r])},
+   beginPath(){},arc(x,y){this.point=[x,y]},fill(){this.ops.push(['dot',this.fillStyle,...this.point])}
+  }}return this.ctx},setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
   append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
  });
  const dom=new Map(),storage=new Map(),lists=new Map();let reloads=0;
- const math=Object.create(Math);math.random=random;
+ const math=Object.create(Math);math.random=random;let now=1000;
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
  const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
@@ -39,9 +43,12 @@ function harness(random=Math.random){
  probeQuips:fn=>{caption=fn;ai=originalAi;return quips.slice()},
  citySupplyMenu,cityGearStock,cityGearBuy,factionBoard,factionShop,factionRecord,changeFaction,recordReputation,campaignRecord,
  factionStoryMenu,factionStoryResolve,tickFactionAmbush,factionPatrols,tickFactionPatrols,campDefenseMenu,
+ drawMini,reveal,expandedMapMarkers,recordMapCityVisit,discoveryMenu,openSecret,buildRiskShortcuts,installShortcutHazards,triggerHazard,
+ miniTerrainNode:()=>miniTerrain,
+ setMap:(w,h)=>{W=w;H=h;tiles=Array.from({length:h},()=>Array(w).fill(2));seen=tiles.map(r=>r.map(()=>false))},
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
- {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>0}});
- return {api,storage,lists,node:document.querySelector,reloads:()=>reloads};
+ {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>now}});
+ return {api,storage,lists,advance:ms=>{now+=ms},node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
  const {api}=harness();api.fixture();const st=api.state();
@@ -734,4 +741,67 @@ test('22.04 rival crew confrontation happens once per floor and restitution chan
  api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
  api.changeFaction('night','another-rival-choice',-3);
  assert.equal(api.tickFactionAmbush(),false);assert.equal(api.state().gold,25);
+});
+
+test('09.02 actual minimap paints remembered terrain and sight-limited red and white markers',()=>{
+ const {api,node,advance}=harness();api.fixture(2);
+ const mini=node('#minimap');mini.width=170;mini.height=170;
+ const mob=(x,y,extra={})=>({x,y,type:'enemy',alive:true,rosterVersion:2,...extra});
+ const live=mob(9,8),grub=mob(8,9,{passiveGrub:true}),body=mob(7,8,{alive:false}),hidden=mob(11,8),looted=mob(8,7,{alive:false,looted:true});
+ for(const e of [live,grub,body,hidden,looted])api.addEnemy(e);
+ api.tiles()[8][10]=2;api.reveal();
+ assert.equal(api.seen()[8][9],true);assert.equal(api.seen()[8][11],false);
+ api.drawMini();
+ const ops=mini.getContext('2d').ops,base=api.miniTerrainNode().getContext('2d').ops;
+ assert.ok(base.some(v=>v[1]==='#655e50'&&v[2]===90&&v[3]===80));
+ assert.ok(!base.some(v=>v[2]===110&&v[3]===80),'undiscovered floor cell remains dark');
+ assert.deepEqual(ops.filter(v=>v[1]==='#e34e4b'),[['dot','#e34e4b',95,85]]);
+ assert.deepEqual(ops.filter(v=>v[1]==='#eeeeee'||v[1]==='#eee'),[['dot','#eeeeee',85,95],['rect','#eee',73,83,3,3]]);
+ api.state().x=12;api.reveal();advance(180);ops.length=0;api.drawMini();
+ assert.ok(ops.some(v=>v[1]==='#e34e4b'&&v[2]===115));assert.ok(!ops.some(v=>v[1]==='#e34e4b'&&v[2]===95));
+ assert.equal(api.seen()[8][9],true,'moving away does not erase revealed terrain');
+});
+
+test('09.06 save/reload preserves map discovery and visited static indicators without keeping stale live markers',()=>{
+ const {api}=harness();api.fixture(6);const st=api.state();
+ const site={id:'market',x:9,y:8};st.cityServiceFloor=6;st.cityServices=[site];
+ st.sanctuaries=[{x:6,y:8,visitedGuild:true,door:{x:7,y:8},room:{x:5,y:7,w:2,h:3}}];
+ const foe={x:8,y:9,type:'enemy',alive:true,rosterVersion:2};
+ const fallen={x:9,y:9,type:'enemy',alive:false,rosterVersion:2};
+ api.addEnemy(foe);api.addEnemy({...foe,y:10});api.addEnemy(fallen);api.reveal();assert.equal(api.recordMapCityVisit(st,site),true);
+ const marks=()=>Array.from(api.expandedMapMarkers(api.state(),api.entities(),api.seen(),api.fieldSight),v=>v.kind).sort();
+ assert.deepEqual(marks(),['body','city','mobs','sanctuary']);
+ api.writeCampaign();api.fixture(6);assert.equal(api.load(),true);
+ assert.deepEqual(marks(),['body','city','mobs','sanctuary']);
+ assert.equal(api.seen()[8][9],true);assert.equal(api.seen()[14][14],false);
+ api.state().x=14;api.state().y=14;api.reveal();
+ assert.deepEqual(marks(),['city','sanctuary']);
+ assert.equal(api.seen()[8][9],true);
+});
+
+test('09.03 a field cache and secret reward are one-time, and procedural shortcuts carry working hazards',()=>{
+ const {api,node}=harness(()=>.9);
+ api.fixture(1);let st=api.state();
+ const cache={id:'1-0',kind:'cache',x:9,y:8,used:false};
+ st.discoveries=[cache];api.discoveryMenu(cache);
+ node('#discoverUse').onclick();node('#discoverUse').onclick();
+ assert.equal(cache.used,true);assert.equal(st.gold,16);assert.equal(api.tier('tonic'),1);assert.equal(api.campaignRecord().finds,1);
+ const secret={kind:'vault',x:9,y:8,cx:12,cy:8,dx:1,dy:0,approachX:8,approachY:8};
+ st.secrets=[secret];for(let y=6;y<=10;y++)for(let x=9;x<=14;x++)api.tiles()[y][x]=2;
+ api.openSecret(secret);api.openSecret(secret);
+ assert.equal(secret.opened,true);assert.equal(api.tiles()[8][9],1);assert.equal(api.tiles()[8][10],1);assert.equal(api.tiles()[8][12],1);
+ assert.equal(api.entities().filter(e=>e.type==='loot').length,1);assert.equal(api.campaignRecord().finds,2);
+ for(const floor of [2,3,4]){
+  api.fixture(floor);api.setMap(37,35);st=api.state();st.x=32;st.y=30;st.collapseLeft=800;
+  for(let y=2;y<=19;y++)for(const x of [2,3,4,9,10,11,16,17,18])api.tiles()[y][x]=1;
+  for(let x=2;x<=32;x++)api.tiles()[19][x]=1;
+  for(let y=19;y<=30;y++)api.tiles()[y][32]=1;
+  api.buildRiskShortcuts();if(st.shortcuts.length)break;
+ }
+ assert.ok(st.shortcuts.length>0);
+ const route=st.shortcuts[0];assert.ok(route.savedSteps>0);assert.ok(route.cells.every(p=>api.tiles()[p.y][p.x]===1));
+ st.hazards={};api.installShortcutHazards();
+ const {x,y}=route.hazard;assert.equal(st.hazards[y*37+x].shortcut,true);
+ assert.equal(api.triggerHazard(x,y),true);assert.ok(st.hp<100);assert.equal(st.hazards[y*37+x].spent,true);
+ assert.equal(api.triggerHazard(x,y),false);
 });
