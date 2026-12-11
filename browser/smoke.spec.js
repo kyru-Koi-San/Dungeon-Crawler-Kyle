@@ -178,8 +178,22 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  await expect(page.locator('#audioPanel')).toBeVisible();
  await page.locator('#audioPanel').getByRole('button',{name:'Done'}).click();
  await expect(page.locator('#audioPanel')).toBeHidden();
- await descend.click();
+ // A held contact and the descent action can arrive in the same frame.
+ await descend.evaluate(button => {
+  const joystick = document.querySelector('#joystick');
+  const bounds = joystick.getBoundingClientRect();
+  const touch = {
+   identifier: 86, target: joystick,
+   clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height * .85
+  };
+  const start = new Event('touchstart', {bubbles: true, cancelable: true});
+  Object.defineProperties(start, {touches: {value: [touch]}, changedTouches: {value: [touch]}});
+  joystick.dispatchEvent(start);
+  if (!document.querySelector('#joyKnob').style.transform) throw new Error('Descent needs an active joystick contact');
+  button.click();
+ });
  await expect.poll(readFloor, {timeout: 30000}).toBe(2);
+ await expect.poll(() => page.locator('#joyKnob').evaluate(el => el.style.transform)).toBe('');
  const arrival=await readState();
  expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
  expect(arrival.recapHold.fromFloor).toBe(1);
@@ -211,10 +225,15 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  },arrival.recapHold.endsAt);
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
  await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE /);
- await page.keyboard.press('ArrowDown');
+ const joystick = await page.locator('#joystick').boundingBox();
+ expect(joystick).not.toBeNull();
+ await page.touchscreen.tap(joystick.x + joystick.width / 2, joystick.y + joystick.height * .85);
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
  await expect.poll(async () => (await readState()).hall).toBeNull();
- expect((await readState()).recapHold).toBeUndefined();
+ const exited = await readRunEndingSave(page);
+ expect(exited.state).toMatchObject({floor: 2, x: arrival.hall.returnX, y: arrival.hall.returnY});
+ expect(exited.state.recapHold).toBeUndefined();
+ expect(exited.tiles[exited.state.y][exited.state.x]).toBe(1);
 });
 
 test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
