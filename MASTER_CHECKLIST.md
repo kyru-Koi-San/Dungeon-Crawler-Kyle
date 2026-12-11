@@ -358,6 +358,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 11 follow-up — narrow inventory action overflow
+
+- The [first mobile run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48697324310) passed both startup checks and 122 smoke cases, including the updated local-relay chest and reward-box comparisons, but the new owned-inventory comparison overflowed horizontally at 320px on both engines. The corpse path itself reached all assertions. Both Node versions passed 154/154.
+- The inspection layout now reserves a full row for optional inventory actions below Back/Equip and permits long action labels to wrap without shrinking their touch targets. The test retains the no-horizontal-overflow assertion and checks portrait and landscape, and the browser workflow runs this case before the full suite. Proposed total remains 86/246 until the corrected browser run. No deployment.
+
 ### December 11 twelfth pass — equipment comparisons and loot actions
 
 - Draft #153 fixes 17.04, 17.09 and 17.13: inventory gear, opened rewards, bodies and chests share a side-by-side comparison with both item images, each item's rank and ability, and same-slot stat differences. No gear comparison dropdown. Non-gear inventory comparison is optional; its controls remain collapsed until requested.

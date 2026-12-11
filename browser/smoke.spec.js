@@ -2499,7 +2499,10 @@ test('corpse loot and owned gear show paired artwork without opening a dropdown'
   await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
   await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
   await expect(inspect.locator('select')).toHaveCount(0);
-  await expect.poll(() => inspect.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+  await expect.poll(() => inspect.evaluate(dialog => ({
+   dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
+   toolbarOverflow: dialog.querySelector('.inspect-buttons').scrollWidth - dialog.querySelector('.inspect-buttons').clientWidth
+  }))).toEqual({dialogOverflow:0,toolbarOverflow:0});
  }
  await page.locator('[data-action="loot"]').tap();
  await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
@@ -2511,7 +2514,13 @@ test('corpse loot and owned gear show paired artwork without opening a dropdown'
  await page.locator('#packBtn').tap();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Dock knife'}).tap();
  await checkCards();
- await expect(inspect.getByRole('button',{name:'Equip',exact:true})).toBeVisible();
+ for (const label of ['Equip','Move 1 to For sale','Leave your shit in the dungeon (×1)']) {
+  const button=inspect.getByRole('button',{name:label,exact:true});
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await page.setViewportSize({width:568,height:320});
+ await checkCards();
  await page.reload({waitUntil:'domcontentloaded'});
  expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
  expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
