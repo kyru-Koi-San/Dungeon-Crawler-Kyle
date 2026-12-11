@@ -20,3 +20,44 @@ test('minor healing has no cost for invalid casts and never revives or bypasses 
  const s={...player(),hp:100};assert.equal(applyMinorHeal(s,1).heal,0);assert.equal(s.wounds.bleed,undefined);
  const t={...player(),hp:99};assert.equal(applyMinorHeal(t,1).heal,1);assert.equal(t.hp,100);
 });
+
+test('safe-room recovery restores health and hunger but never resets the active healing cooldown',()=>{
+ const from=source.indexOf('function restoreSafeCheckpoint()'),to=source.indexOf('function openDeath()',from);
+ assert.ok(from>=0&&to>from);
+ const before={...player(),hp:62,hunger:54,gold:11,hall:{index:0}};
+ const now=200000,spent={...player(),hp:60};
+ assert.ok(applyMinorHeal(spent,now-2000));
+ const dead={...spent,hp:0,dead:true,hunger:2,gold:99};
+ let stored,reloads=0,fail=false;
+ const save={state:before,tiles:[],seen:[],entities:[]},snapshot=JSON.stringify(save);
+ const notices=[];
+ const context={state:dead,safeCheckpoint:save,minorHealRemaining,Date:{now:()=>now},
+  canRestoreSafeCheckpoint:()=>true,readCampaign:JSON.parse,saveKey:'save',switchingCampaign:false,
+  localStorage:{setItem:(k,raw)=>{assert.equal(k,'save');if(fail)throw Error('Storage unavailable');stored=JSON.parse(raw)}},
+  location:{reload:()=>reloads++},notify:s=>notices.push(s)};
+ const restore=vm.runInNewContext(source.slice(from,to)+';restoreSafeCheckpoint',context);
+ fail=true;restore();assert.equal(stored,undefined);assert.equal(reloads,0);assert.match(notices.at(-1),/current save was retained/);
+ fail=false;restore();assert.equal(reloads,1);
+ assert.equal(stored.state.minorHealUntil,dead.minorHealUntil);
+ assert.equal(stored.state.hp,62);assert.equal(stored.state.hunger,54);assert.equal(stored.state.gold,11);
+ assert.equal(applyMinorHeal(stored.state,now+1000),null);
+ assert.equal(applyMinorHeal(stored.state,dead.minorHealUntil).heal,10);
+ assert.equal(JSON.stringify(save),snapshot);
+});
+
+test('field minor heal rolls back HP, wounds and the deadline if storage is unavailable',()=>{
+ const from=source.indexOf('function minorHealFeedback('),to=source.indexOf('function updateMinorHealControls(',from);
+ assert.ok(from>=0&&to>from);
+ const state=player(),before=state.wounds,notices=[],effects=[];
+ let reject=true,saved=null,redrawn=0;
+ const context={state,applyMinorHeal,minorHealRemaining,partyGuest:()=>false,fieldActionBlocked:()=>false,partyEncounter:null,
+  writeCampaign:()=>{if(reject)throw Error('Storage unavailable');saved=JSON.parse(JSON.stringify(state))},render:()=>redrawn++,
+  updateMinorHealControls(){},notify:v=>notices.push(v),window:{dungeonActionEffect:v=>effects.push(v)}};
+ const cast=vm.runInNewContext(source.slice(from,to)+';castFieldMinorHeal',context);
+ cast();assert.equal(state.hp,60);assert.equal(state.wounds,before);assert.equal(state.minorHealUntil,undefined);
+ assert.equal(saved,null);assert.equal(redrawn,0);assert.deepEqual(effects,[]);assert.match(notices.at(-1),/Save failed/);
+ reject=false;cast();assert.equal(saved.hp,70);assert.equal(saved.wounds.bleed,undefined);
+ assert.equal(saved.wounds.poison,true);assert.equal(saved.wounds.sick,true);assert.equal(saved.wounds.fracture,true);
+ assert.equal(redrawn,1);assert.deepEqual(effects,['heal']);assert.equal(notices.at(-1),'Minor heal · +10 HP · Bleeding cleared');
+ cast();assert.equal(state.hp,70);assert.equal(state.minorHealUntil,saved.minorHealUntil);assert.equal(redrawn,1);
+});

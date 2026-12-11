@@ -134,7 +134,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
-   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   hall: null, x: 5, y: 5, collapseLeft: 306, hunger: 42, minorHealUntil: Date.now()+180000, arena: null, sanctuaries: [],
    achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
@@ -162,6 +162,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
+ const initialDeadline=(await readState()).minorHealUntil;
 
  const descend = page.getByRole('button', {name: 'Interact: Descend'});
  await expect(descend).toBeVisible({timeout: 15000});
@@ -184,12 +185,16 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
  expect(arrival.recapHold.fromFloor).toBe(1);
  expect(arrival.collapseLeft).toBe(900);
+ expect(Math.ceil(arrival.hunger)).toBe(42);
+ expect(arrival.minorHealUntil).toBe(initialDeadline);
  await page.reload();
+ await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow','42');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
  await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
  await expect(page.locator('#goals')).toContainText('Watching is optional');
  expect((await readState()).recapHold).toEqual(arrival.recapHold);
+ expect((await readState()).minorHealUntil).toBe(initialDeadline);
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
  expect((await readState()).collapseLeft).toBe(900);
@@ -1285,6 +1290,30 @@ test('universal minor heal restores only minor injuries and retains cooldown on 
  expect((await read()).hp).toBe(80);
 });
 
+test('minor heal spends one combat turn, reports healing, and stays unavailable after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,sick:true},inventory:[],equipment:{}},enemy:{name:'Drain rat',sprite:'sewer-rat',small:true,hp:30,max:30,atk:1}});
+ await page.keyboard.press('j');
+ const heal=page.locator('[data-boss="minorheal"]'),duel=page.locator('.duel');
+ await expect(heal).toBeEnabled();
+ await heal.evaluate(el=>{el.click();el.click()});
+ await expect.poll(async()=> (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ await expect(duel).toContainText('Minor heal · +10 HP · Bleeding cleared');
+ await expect(heal).toBeDisabled();
+ const after=await readRunEndingSave(page);
+ expect(after.state.hp).toBeGreaterThan(60);
+ expect(after.state.hp).toBeLessThan(70);
+ expect(after.state.mp).toBe(0);
+ expect(after.state.wounds).toEqual({sick:true});
+ expect(after.entities[0].hp).toBe(30);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(heal).toBeDisabled();
+ const reloaded=await readRunEndingSave(page);
+ expect(reloaded.encounter.turn).toBe(2);
+ expect(reloaded.state.minorHealUntil).toBe(after.state.minorHealUntil);
+ expect(reloaded.state.hp).toBe(after.state.hp);
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
@@ -2088,8 +2117,10 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
  await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
  await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await expect(page.locator('#modal')).toContainText('up to 50 fullness, even at full health');
  await page.locator('#wingService').tap();
  expect((await read()).hp).toBe(70);
+ expect(Math.ceil((await read()).hunger)).toBe(90);
  expect((await read()).sanctuaries[0].mealUsed).toBe(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#roomName')).toHaveText('Basic refuge');
@@ -2100,6 +2131,42 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Wash up'}).tap();
  await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
  await page.locator('#wingBack').tap();
+});
+
+test('sanctuary kitchen feeds a full-health crawler and saves the one-serving limit',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true};
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:19,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hall:{index:0,wing:'kitchen',x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const station=page.getByRole('button',{name:'Interact: Hot meal'});
+ const meal=page.locator('#kitchenFree');
+ await station.tap();
+ await expect(meal).toBeEnabled();
+ await expect(meal).toContainText('50 fullness');
+ // Simulate a double tap delivered to the same button as the panel repaints.
+ await meal.evaluate(el=>{el.click();el.click()});
+ await expect(meal).toBeDisabled();
+ const served=await read();
+ expect(served.hp).toBe(100);
+ expect(Math.ceil(served.hunger)).toBe(69);
+ expect(served.inventory.find(it=>it.id==='food').qty).toBe(2);
+ expect(served.sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(meal).toHaveText('Hot meal already served');
+ const cook=page.locator('#cook-stew');
+ await expect(cook).toBeEnabled();
+ await cook.tap();
+ await expect(cook).toBeDisabled();
+ const cooked=await read();
+ expect(cooked.hunger).toBe(100);
+ expect(cooked.inventory.find(it=>it.id==='food')?.qty??0).toBe(0);
+ expect(cooked.mealBuff).toMatchObject({name:'Hearty stew',stat:'armor',bonus:2});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(cook).toBeDisabled();
+ await expect(page.locator('#modal')).toContainText('Active meal: Hearty stew');
 });
 
 test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
@@ -2278,7 +2345,7 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
 });
 
 test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
- await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,hunger:54,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
@@ -2288,6 +2355,12 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  expect(checkpoint.safeCheckpoint).toBeUndefined();
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const heal=page.locator('#minorHealField');
+ await expect(heal).toBeEnabled();
+ await heal.tap();
+ const usedHeal=await readRunEndingSave(page),deadline=usedHeal.state.minorHealUntil;
+ expect(usedHeal.state.hp).toBe(70);
+ expect(deadline).toBeGreaterThan(Date.now());
  await page.evaluate(key=>{
   const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
   sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
@@ -2300,10 +2373,13 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  const restored=await readRunEndingSave(page);
  for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
  expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.state.minorHealUntil).toBe(deadline);
+ expect(restored.state.hunger).toBeCloseTo(checkpoint.state.hunger,1);
  expect(restored.safeCheckpoint.state.gold).toBe(17);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  expect((await readRunEndingSave(page)).state.gold).toBe(17);
+ expect((await readRunEndingSave(page)).state.minorHealUntil).toBe(deadline);
 });
 
 test('checkpoint restore storage failure preserves dead run and permits retry',async({page})=>{
