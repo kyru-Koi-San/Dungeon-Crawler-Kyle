@@ -1080,6 +1080,74 @@ test('scenery ground shadows respect field sight and solid prop collision',async
  expect((await readRunEndingSave(page)).state.scenery).toEqual([{x:6,y:5,art:0},{x:5,y:7,art:0}]);
 });
 
+test('field torch lights a creature and its remains and projects the live shadow away', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await page.addInitScript(() => {
+  const context = CanvasRenderingContext2D.prototype;
+  const clearRect = context.clearRect;
+  const translate = context.translate;
+  const drawImage = context.drawImage;
+  const ellipse = context.ellipse;
+  const sample = window.dckMobLight = {living: null, corpse: null, shadow: null};
+  let fieldTransform;
+  context.clearRect = function(x, y, w, h) {
+   if (this.canvas.id === 'game' && x === 0 && y === 0 &&
+       w === this.canvas.width && h === this.canvas.height) fieldTransform = null;
+   return clearRect.call(this, x, y, w, h);
+  };
+  context.translate = function(x, y) {
+   translate.call(this, x, y);
+   // The field camera applies its translation immediately after the frame clear.
+   if (this.canvas.id === 'game' && !fieldTransform) fieldTransform = this.getTransform();
+  };
+  context.drawImage = function(image, ...args) {
+   if (this.canvas.id === 'game' && fieldTransform && args.length === 4 && args[0] < 0 && args[1] < 0) {
+    const filter = this.filter || '';
+    const brightness = [...filter.matchAll(/brightness\(([\d.]+)\)/g)];
+    const {e: x, f: y} = fieldTransform.inverse().multiply(this.getTransform());
+    if (brightness.length) {
+     if (Math.abs(x - 176) < 0.01 && y >= 215 && y < 230 && /saturate\(0?\.65\)/.test(filter)) {
+      // Ignore the appearance filter before lighting and the settled-corpse filter after it.
+      sample.corpse = {brightness: Number(brightness.at(-2)?.[1]), filter};
+     } else if (Math.abs(x - 208) < 0.01 && Math.abs(y - 187) < 0.01 && this.globalAlpha === 1) {
+      sample.living = {brightness: Number(brightness.at(-1)[1]), filter};
+     }
+    }
+   }
+   return drawImage.call(this, image, ...args);
+  };
+  context.ellipse = function(x, y, rx, ry, ...args) {
+   if (this.canvas.id === 'game' && y === 187 && x > 208 && x < 218 && rx < 16) {
+    sample.shadow = {x, y};
+   }
+   return ellipse.call(this, x, y, rx, ry, ...args);
+  };
+ });
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   torchTurns: 0, inventory: [{id: 'torch', name: 'Torch', qty: 1}],
+   // A passive grub can patrol while the backpack is open. Block its other
+   // three exits without adding sight-blocking walls. The crawler occupies the fourth.
+   scenery: [{x: 6, y: 4, art: 0}, {x: 7, y: 5, art: 0}, {x: 6, y: 6, art: 0}]},
+  enemy: {name: 'Passive grub', sprite: 'flood-grub', x: 6, y: 5, hp: 12, max: 12, passiveGrub: true},
+  extraEntities: [{type: 'enemy', name: 'Fallen grub', sprite: 'flood-grub', x: 5, y: 6,
+   alive: false, looted: false, hp: 0, max: 12, balanceVersion: 1, rosterVersion: 2}]
+ });
+ const sample = () => page.evaluate(() => window.dckMobLight);
+ await expect.poll(sample).toMatchObject({living: {brightness: 1}, corpse: {brightness: 1}, shadow: null});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await page.getByRole('button', {name: 'Use', exact: true}).tap();
+ await page.locator('#modalClose').tap();
+ const lit = await readRunEndingSave(page);
+ expect(lit.state.torchTurns).toBe(40);
+ expect(lit.entities[0]).toMatchObject({x: 6, y: 5, alive: true});
+ await expect.poll(sample).toMatchObject({living: {brightness: 1.17}, corpse: {brightness: 1.17}});
+ await expect.poll(async () => (await sample()).shadow?.x).toBeGreaterThan(208);
+});
+
 test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
