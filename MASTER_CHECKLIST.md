@@ -134,7 +134,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
-- [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
+- [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation. The default layout v5 generator is covered on all 18 floors for distinct themes, nine chamber footprints, and three- and four-tile connectors in both directions. Generated-floor reachability and legacy sanctuary layout preservation have separate regression coverage. Visual acceptance remains open.
 - [x] 08.05 🟢 Tested and verified — All stairs and required objectives reachable
 - [ ] 08.06 🟠 Testing required — Full 18-floor campaign
 
