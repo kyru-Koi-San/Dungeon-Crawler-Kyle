@@ -308,7 +308,7 @@ test('native touch joystick moves and resets after release',async({page})=>{
  await expect.poll(()=>knob.evaluate(el=>el.style.transform)).toBe('');
 });
 
-test('23.08 mobile field stays inside the viewport while long menus scroll', async ({page}) => {
+test('23.08 mobile field stays inside the viewport while long menus scroll', async ({page, browserName}) => {
  await startRunEndingFixture(page, {floor: 2, player: {rowanIntroduced: true,
   identityLocked: true, collapseLeft: 850, retreatGrace: 120}});
  const modal = page.locator('#modal');
@@ -333,8 +333,13 @@ test('23.08 mobile field stays inside the viewport while long menus scroll', asy
    await expect(control).toHaveCSS('touch-action', 'none');
    await control.tap();
   }
-  await field.hover();
-  await page.mouse.wheel(0, 600);
+  if (browserName === 'webkit') {
+   // Playwright mobile WebKit has no wheel input. Check the scroll boundary directly.
+   await page.evaluate(() => window.scrollBy(0, 600));
+  } else {
+   await field.hover();
+   await page.mouse.wheel(0, 600);
+  }
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(await documentScroll()).toEqual([0, 0]);
 
@@ -346,8 +351,12 @@ test('23.08 mobile field stays inside the viewport while long menus scroll', asy
    spacer.style.height = '1200px';
    body.append(spacer);
   });
-  await card.hover();
-  await page.mouse.wheel(0, 450);
+  if (browserName === 'webkit') {
+   await card.evaluate(el => el.scrollBy(0, 450));
+  } else {
+   await card.hover();
+   await page.mouse.wheel(0, 450);
+  }
   await expect.poll(() => card.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   expect(await documentScroll()).toEqual([0, 0]);
   await card.getByRole('button', {name: 'Back', exact: true}).tap();
