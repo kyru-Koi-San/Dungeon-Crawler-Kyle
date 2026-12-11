@@ -2278,7 +2278,7 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
 });
 
 test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
- await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,hunger:54,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
@@ -2288,6 +2288,12 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  expect(checkpoint.safeCheckpoint).toBeUndefined();
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const heal=page.locator('#minorHealField');
+ await expect(heal).toBeEnabled();
+ await heal.tap();
+ const usedHeal=await readRunEndingSave(page),deadline=usedHeal.state.minorHealUntil;
+ expect(usedHeal.state.hp).toBe(70);
+ expect(deadline).toBeGreaterThan(Date.now());
  await page.evaluate(key=>{
   const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
   sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
@@ -2300,10 +2306,13 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  const restored=await readRunEndingSave(page);
  for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
  expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.state.minorHealUntil).toBe(deadline);
+ expect(restored.state.hunger).toBeCloseTo(checkpoint.state.hunger,1);
  expect(restored.safeCheckpoint.state.gold).toBe(17);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  expect((await readRunEndingSave(page)).state.gold).toBe(17);
+ expect((await readRunEndingSave(page)).state.minorHealUntil).toBe(deadline);
 });
 
 test('checkpoint restore storage failure preserves dead run and permits retry',async({page})=>{

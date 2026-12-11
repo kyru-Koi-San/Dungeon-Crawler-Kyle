@@ -5635,7 +5635,11 @@ function canRestoreSafeCheckpoint(){return !!(state.dead&&!state.collapsed&&!che
 function restoreSafeCheckpoint(){
  if(!canRestoreSafeCheckpoint())return;
  try{
-  const raw=JSON.stringify({...safeCheckpoint,safeCheckpoint,savedAt:Date.now()});
+  const now=Date.now(),restoredState={...safeCheckpoint.state};
+  // Checkpoint progress rolls back; elapsed-time cooldowns must not.
+  const remaining=Math.max(minorHealRemaining(state,now),minorHealRemaining(restoredState,now));
+  if(remaining>0)restoredState.minorHealUntil=now+remaining;
+  const raw=JSON.stringify({...safeCheckpoint,state:restoredState,safeCheckpoint,savedAt:now});
   if(!readCampaign(raw))throw Error('Invalid checkpoint');
   localStorage.setItem(saveKey,raw);switchingCampaign=true;location.reload();
  }catch{notify('Checkpoint restore failed. Your current save was retained.')}

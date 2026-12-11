@@ -368,6 +368,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 11 — minor healing through safe-room recovery
+
+- 05.12: Found that the last safe-room checkpoint could erase a healing cooldown spent after entry. Restore no longer resets or restarts a running timer; it keeps the latest applicable deadline while continuing to roll back health, hunger, inventory and progress. The new Node regression failed before the correction and now passes with ordinary expiry and rejected-save behavior. Added a browser test that casts Minor heal, restores an earlier safe-room checkpoint, then reloads.
+- The two focused hunger checks also passed (migration, bounded and online-only drain, and one-time ration consumption). This does not close 04.10 or 05.12; mobile checks, other save/reconnect scenarios and guest turn-based healing remain separate. No public deployment.
+
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
