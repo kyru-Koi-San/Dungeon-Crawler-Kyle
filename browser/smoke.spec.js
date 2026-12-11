@@ -601,6 +601,74 @@ test('offline reload retains the created crawler',async({page,context})=>{
  }finally{await context.setOffline(false)}
 });
 
+test('manual campaign slots survive restart and only replace autosave after confirmation', async ({page}) => {
+ const panel = page.locator('#campaignPanel');
+ const slot = number => panel.locator('#saveSlots section').filter({has: page.getByText('Slot ' + number, {exact: true})});
+ const openSaves = () => page.locator('#saveBtn').tap();
+ const confirm = () => panel.getByRole('button', {name: 'Confirm', exact: true}).tap();
+ const cancel = () => panel.getByRole('button', {name: 'Cancel', exact: true}).tap();
+ const stored = index => page.evaluate(n => localStorage.getItem('dck-final-save-v1' + (n ? '-slot-' + n : '')), index);
+ const currentName = async () => JSON.parse(await stored(0))?.state.character.name;
+ async function begin(name) {
+  await page.locator('[name=crawlerName]').fill(name);
+  await page.getByRole('button', {name: 'Begin on the surface'}).tap();
+  await page.locator('#filmSkip').tap();
+  await expect.poll(currentName).toBe(name);
+ }
+
+ await page.goto('http://127.0.0.1:8000/');
+ await begin('First Crawler');
+ await openSaves();
+ await expect(slot(3).getByRole('button', {name: 'Load'})).toBeDisabled();
+ await slot(1).getByRole('button', {name: 'Save', exact: true}).tap();
+ await expect(slot(1)).toContainText('First Crawler');
+ const firstSave = await stored(1);
+ expect(JSON.parse(firstSave).state.character.name).toBe('First Crawler');
+
+ await panel.getByRole('button', {name: 'Start over'}).tap();
+ await cancel();
+ await expect.poll(currentName).toBe('First Crawler');
+ await panel.getByRole('button', {name: 'Start over'}).tap();
+ await confirm();
+ await expect(page.locator('#creator')).toBeVisible();
+ expect(await stored(1)).toBe(firstSave);
+ await begin('Second Crawler');
+ await page.reload();
+ await expect(page.locator('#creator')).toHaveCount(0);
+ await expect.poll(currentName).toBe('Second Crawler');
+
+ await openSaves();
+ await slot(2).getByRole('button', {name: 'Save', exact: true}).tap();
+ await expect(slot(2)).toContainText('Second Crawler');
+ const secondSave = await stored(2);
+ expect(JSON.parse(secondSave).state.character.name).toBe('Second Crawler');
+ await slot(3).getByRole('button', {name: 'Save', exact: true}).tap();
+ await expect(slot(3)).toContainText('Second Crawler');
+ const thirdSave = await stored(3);
+ await slot(1).getByRole('button', {name: 'Save', exact: true}).tap();
+ await cancel();
+ expect(await stored(1)).toBe(firstSave);
+ await slot(1).getByRole('button', {name: 'Load'}).tap();
+ await cancel();
+ await expect.poll(currentName).toBe('Second Crawler');
+ await slot(1).getByRole('button', {name: 'Load'}).tap();
+ await confirm();
+ await expect(panel).toBeHidden();
+ await expect.poll(currentName).toBe('First Crawler');
+ await page.reload();
+ await expect.poll(currentName).toBe('First Crawler');
+ expect(await stored(1)).toBe(firstSave);
+ expect(await stored(2)).toBe(secondSave);
+ expect(await stored(3)).toBe(thirdSave);
+ await openSaves();
+ await slot(3).getByRole('button', {name: 'Save', exact: true}).tap();
+ await confirm();
+ await expect(slot(3)).toContainText('First Crawler');
+ expect(JSON.parse(await stored(3)).state.character.name).toBe('First Crawler');
+ expect(await stored(1)).toBe(firstSave);
+ expect(await stored(2)).toBe(secondSave);
+});
+
 test('a field backpack ambush closes item inspection, offers unarmed moves and preserves the retreat after reload', async ({page}) => {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
