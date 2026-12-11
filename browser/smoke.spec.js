@@ -1193,7 +1193,16 @@ test('inventory compares selected gear directly and skips comparisons for consum
  await expect(table).toContainText('Dock knife · Rank 1');
  await expect(table).toContainText('Rail hammer · Rank 2');
  await expect(table).toContainText('+4');
- await expect(table.locator('img')).toHaveCount(2);
+ const cards=compare.locator('.reward-compare-card');
+ await expect(cards).toHaveCount(2);
+ await expect(cards.nth(0)).toContainText('CURRENTLY EQUIPPED');
+ await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+ await expect(cards.nth(1)).toContainText('SELECTED ITEM');
+ await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+ await expect(compare.locator('img')).toHaveCount(2);
+ for (const image of await compare.locator('img').all()) {
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+ }
  await expect(compare.locator('select')).toHaveCount(0);
  await inspect.getByRole('button',{name:'Back'}).tap();
  await page.locator('.bag-slot[title="Torch"]').tap();
