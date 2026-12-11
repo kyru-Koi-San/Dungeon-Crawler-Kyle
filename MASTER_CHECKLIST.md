@@ -205,7 +205,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 13.01 🟡 In development — Long campaign with objectives, rewards and cutscenes
 - [ ] 13.02 🔵 Implemented — verification outstanding — Branching decisions, factions and lasting consequences
-- [ ] 13.03 🔵 Implemented — verification outstanding — Crawler internal monologue above head
+- [ ] 13.03 🔵 Implemented — verification outstanding — Crawler internal monologue above head — 0.49.9 baseline `1a9384c` source audit: both Seattle walking beats call `caption('Internal monologue', …)`, which renders in the fixed `#storyCaption` HUD strip. The crawler renderer does not receive those lines. Above-head placement remains outstanding. Verify it while walking in both mobile orientations and preserve the accessible HUD caption and one-shot beat flags across reload.
 - [ ] 13.04 🟡 In development — Story continuity, global entrances and lore
 - [ ] 13.05 🟠 Testing required — Campaign balancing and full narrative playthrough
 
