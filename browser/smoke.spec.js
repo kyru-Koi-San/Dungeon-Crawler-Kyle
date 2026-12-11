@@ -1525,6 +1525,8 @@ test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', asy
  await startRunEndingFixture(page, {
   floor: 1,
   player: {collapseLeft: 900, rowanIntroduced: true,
+   // The random walking award pauses solo movement. Keep this route focused on sprint and pursuit.
+   achievements: ['Suspiciously Competent Wandering'],
    sanctuaries: [{x: 8, y: 3, door: {x: 8, y: 4}, room: {x: 7, y: 1, w: 3, h: 3},
     residents: [], visitedGuild: true}]},
   walls: [[5, 4], [9, 5], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6],
