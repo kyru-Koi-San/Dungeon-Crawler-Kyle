@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 47
+- 🔵 Implemented — verification outstanding: 46
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 60
 - 🟠 Testing required: 18
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 91
+- 🟢 Tested and verified: 92
 - Total tracked requirements: 246
 
 
@@ -235,7 +235,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 16.04 🟢 Tested and verified — Verified current loot scarcity rules with 4,000 seeded rolls: ranked gear is rare in Floor 1 Bronze boxes, appears more often in higher tiers, and ordinary supplies arrive in small stacks. This checks the implemented distribution, not subjective difficulty tuning.
 - [ ] 16.05 🟠 Testing required — Equipment progression and balance
 - [x] 16.06 🟢 Tested and verified — P0 — Increase loot-box frequency of odd, apparently useless situational items with later-game utility; include underwear granting a temporary shield only while dressed in underwear, and toe rings granting strength only to kick attacks; expose activation conditions and test conditional effects.
-- [ ] 16.07 🔵 Implemented — verification outstanding — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Check legacy save migration, loot, sale, storage, co-op and mobile UI.
+- [x] 16.07 🟢 Tested and verified — Explicit equip and unequip for toe ring and button accessories, independent slots, saved quantities, no passive ring effect while merely carried, barefoot unarmed kick bonus only. Button purpose remains unknown. Automated checks cover legacy migration, storage, sale, mobile equip/unequip and guest receipt/combat handlers. Hosted co-op acceptance remains separate.
 - [ ] 16.08 ⚪ Pending / not confirmed — Remove guaranteed or immediate Toe Ring of Brutality and Unremarkable Button awards from new-run/tutorial/early reward paths; obtain them via randomized eligible loot drops instead. Preserve unusual-item frequency, item effects and existing owned/equipped accessories; no forced acquisition or retroactive removal. Verify seeded drop eligibility, fresh-run inventory, reward-box/body/chest behavior and save/co-op persistence. Drop rates and earliest eligible floor to be balanced, not fixed by user.
 - [ ] 16.09 ⚪ Pending / not confirmed — Evolving legendary equipment: rare bound weapons/armor with multi-stage progression from meaningful feats, unique conditional abilities and new moves unlocked on evolution. Example provisional Debt Collector weapon with marked-enemy healing; avoid generic stat inflation, duplicate progress, or replacing all gear progression.
 - [ ] 16.10 ⚪ Pending / not confirmed — Cursed equipment and unidentified loot: discover benefits and drawbacks through inspection, use or identification services; telegraph binding/risk, provide fair removal or mitigation options, retain accurate comparison and player choice.
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 11 — accessory equip, storage and co-op rules
+
+- 16.07: verified canonical migration from legacy quantities, explicit independent toe/button slots, no passive ring bonus while carried, barefoot unarmed kick only, keeping worn items out of the locker, and storing, withdrawing and selling one item at a time without changing the equipped button. Tested guest receipt replay after reload and the actual host's guest-attack handler: only an eligible barefoot kick adds three damage. Button purpose stays unknown.
+- The [prior mobile suite on the same game runtime](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48703678335/job/149709308923) passed the legacy-accessories equip/unequip UI on both engines. Two new Node regressions extend that evidence; host/guest handlers were tested without a remote relay. Draft total 92/246. Physical iPhone and hosted friend-play remain separately tracked. No runtime or release candidate changes.
 
 ### December 11 — companion combat and recovery
 

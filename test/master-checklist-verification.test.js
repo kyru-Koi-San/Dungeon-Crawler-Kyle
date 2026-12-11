@@ -33,7 +33,7 @@ function harness(random=Math.random){
  hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
  renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn},
- inspectItem,inspectOwned,revealBoxReward,loot,
+ inspectItem,inspectOwned,revealBoxReward,loot,oddEquipmentFlags,physicalStrikeDamage,storageMenu,receivePartyLoot,acceptPartyAction,equipItem,
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
  setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
  floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
@@ -992,4 +992,63 @@ test('20.05 a Guardian shields and a Medic heals; signature cooldowns survive en
  api.state().hp=30;api.bossTurn('guard');
  assert.match(api.encounter().log,/Shield guards/);assert.doesNotMatch(api.encounter().log,/Iron Bulwark|Emergency Aid/);
  assert.deepEqual(timers(),[['Medic',8],['Shield',7]]);
+});
+
+test('16.07 legacy accessories migrate, keep independent slots, and preserve quantities through storage and sale',()=>{
+ const {api,node,lists}=harness();api.fixture(4);
+ let st=api.state();st.character.shoes='Barefoot';st.inventory=[{id:'odd-toe-ring',qty:2},{id:'odd-button',qty:1}];api.writeCampaign();
+ api.fixture(4);assert.equal(api.load(),true);st=api.state();
+ let [ring,pin]=st.inventory;
+ assert.deepEqual([ring.slot,pin.slot],['toe','pin']);assert.equal(api.oddEquipmentFlags().toe,false);
+ const select=(item,label)=>{api.inspectOwned(item);assert.equal(node('#inspectAction').textContent,label);node('#inspectAction').onclick()};
+ select(ring,'Equip');select(pin,'Equip');assert.equal(api.oddEquipmentFlags().toe,true);
+ assert.deepEqual([st.equipment.toe,st.equipment.pin],['odd-toe-ring','odd-button']);
+ const damage=(move)=>api.physicalStrikeDamage(move,null,10,{small:false},api.oddEquipmentFlags());
+ const unaided=(move)=>api.physicalStrikeDamage(move,null,10,{small:false},{toe:false});
+ assert.equal(damage('kick')-unaided('kick'),3);
+ for(const move of ['punch','stomp'])assert.equal(damage(move),unaided(move));
+ st.character.shoes='Boots';assert.equal(damage('kick'),unaided('kick'));st.character.shoes='Barefoot';
+ const weapon={id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1};st.inventory.push(weapon);
+ select(weapon,'Equip');assert.equal(api.oddEquipmentFlags().toe,false);select(weapon,'Unequip');
+ const deposit={dataset:{deposit:'0'}},withdraw={dataset:{withdraw:'0'}};
+ lists.set('[data-deposit]',[deposit]);lists.set('[data-withdraw]',[withdraw]);
+ let html='';api.setModal(m=>{html=m});api.storageMenu({});assert.doesNotMatch(html,/Toe Ring|Unremarkable Button/);
+ select(ring,'Unequip');assert.equal(st.equipment.pin,'odd-button');
+ api.storageMenu({});assert.match(html,/Toe Ring/);deposit.onclick();node('#inspectAction').onclick();
+ assert.equal(api.tier('odd-toe-ring'),1);assert.equal(st.storage[0].qty,1);
+ api.fixture(4);assert.equal(api.load(),true);st=api.state();[ring,pin]=st.inventory;assert.equal(st.storage[0].slot,'toe');
+ api.storageMenu({});withdraw.onclick();node('#inspectAction').onclick();assert.equal(api.tier('odd-toe-ring'),2);
+ api.inspectOwned(ring);const sellButton=node('#inspectAction').afterNode.children.find(el=>el.textContent==='Move 2 to For sale');
+ assert.ok(sellButton);sellButton.onclick();assert.equal(api.tier('odd-toe-ring'),0);
+ const sell={dataset:{sell:'0'}};lists.set('[data-sell]',[sell]);api.cityMarket();
+ const price=api.marketResale(st.tradeInventory[0],st.floor);sell.onclick();
+ assert.equal(st.gold,price);assert.equal(st.tradeInventory[0].qty,1);
+ api.fixture(4);assert.equal(api.load(),true);st=api.state();assert.equal(st.gold,price);
+ assert.equal(st.tradeInventory[0].qty,1);assert.equal(st.equipment.pin,'odd-button');assert.equal(api.tier('odd-button'),1);
+});
+test('16.07 guest accessory delivery is unique across reload and the host only gives barefoot kicks the bonus',()=>{
+ const {api}=harness();api.fixture(4);
+ const ack=[],guest={inRoom:true,isHost:false,roomCode:'ROOM',ackLoot:id=>ack.push(id)};
+ api.installParty(guest);
+ const id='a'.repeat(32),message={delivery:id,items:{'odd-toe-ring':2,'odd-button':1}};
+ assert.equal(api.receivePartyLoot(message),true);
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.receivePartyLoot(message),true);
+ assert.deepEqual(ack,[id,id]);assert.equal(api.tier('odd-toe-ring'),2);assert.equal(api.tier('odd-button'),1);
+ const st=api.state();st.character.shoes='Barefoot';assert.equal(api.oddEquipmentFlags().toe,false);
+ api.equipItem(st.inventory.find(i=>i.id==='odd-toe-ring'));const equipped=api.oddEquipmentFlags();
+ assert.equal(equipped.toe,true);
+ const host={inRoom:true,isHost:true,roomCode:'ROOM',sendWorld(){}};api.installParty(host);
+ const foe={type:'enemy',name:'Training goblin',sprite:'goblin',x:9,y:8,hp:60,max:60,atk:8,armor:0,alive:true};
+ api.battle(foe);const fight=api.encounter();fight.roundId='b'.repeat(32);
+ const player={character:{shoes:'Barefoot'},floor:4,hp:30,power:8,x:8,y:8,gear:{}};
+ const action=(move,oddEquipment,shoes='Barefoot')=>{
+  fight.partyActions={};fight.partyDamage={};
+  api.acceptPartyAction({id:'guest',action:'round_'+fight.roundId+'_1_'+move,player:{...player,character:{shoes},oddEquipment}});
+  return fight.partyDamage.guest;
+ };
+ const ordinary=action('kick',{toe:false});
+ assert.ok(ordinary>0);assert.equal(action('kick',equipped)-ordinary,3);
+ assert.equal(action('kick',equipped,'Boots'),ordinary);
+ assert.equal(action('punch',equipped),action('punch',{toe:false}));
+ assert.equal(action('stomp',equipped),action('stomp',{toe:false}));
 });
