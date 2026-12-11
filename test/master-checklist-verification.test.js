@@ -45,6 +45,8 @@ function harness(random=Math.random){
  factionStoryMenu,factionStoryResolve,tickFactionAmbush,factionPatrols,tickFactionPatrols,campDefenseMenu,
  drawMini,reveal,expandedMapMarkers,recordMapCityVisit,discoveryMenu,openSecret,buildRiskShortcuts,installShortcutHazards,triggerHazard,
  miniTerrainNode:()=>miniTerrain,
+ dungeonStoryKind,paintDungeonStory,fieldEncounterMenu,
+ observeGeneratedLayout:()=>{const widths=new Set(),shapes=new Set(),spec=variedRoomSpec,band=carveCorridorBand;variedRoomSpec=(...args)=>{const room=spec(...args);shapes.add(room.shape);return room};carveCorridorBand=(carve,x,y,w,h)=>{widths.add(w);return band(carve,x,y,w,h)};try{generate()}finally{variedRoomSpec=spec;carveCorridorBand=band}return {widths:[...widths],shapes:[...shapes]}},
  setMap:(w,h)=>{W=w;H=h;tiles=Array.from({length:h},()=>Array(w).fill(2));seen=tiles.map(r=>r.map(()=>false))},
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
  {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>now}});
@@ -804,4 +806,40 @@ test('09.03 a field cache and secret reward are one-time, and procedural shortcu
  const {x,y}=route.hazard;assert.equal(st.hazards[y*37+x].shortcut,true);
  assert.equal(api.triggerHazard(x,y),true);assert.ok(st.hp<100);assert.equal(st.hazards[y*37+x].spent,true);
  assert.equal(api.triggerHazard(x,y),false);
+});
+
+test('08.04 real floor generation uses varied footprints and switches corridor width by layout',()=>{
+ const {api}=harness(()=>.45);
+ for(const [floor,theme,width] of [[1,'vault',3],[4,'signal',4]]){
+  api.fixture(floor);const {shapes,widths}=api.observeGeneratedLayout();
+  assert.equal(api.state().layoutTheme,theme);
+  assert.deepEqual(Array.from(widths),[width]);
+  for(const shape of ['alcove','gallery','ring','stepped','twin','cross','diamond','octagon'])assert.ok(shapes.includes(shape),shape);
+  const tiles=api.tiles(),{x,y}=api.state();assert.equal(tiles[y][x],1);
+  const ends=tiles.flat().filter(v=>v===3);assert.equal(ends.length,1);
+ }
+});
+
+test('09.04 abandoned camps and belongings have distinct art and a genuine safe-or-risky encounter',()=>{
+ const {api,node}=harness(()=>.9);const ctx=node('#game').getContext('2d');
+ api.fixture(2);api.setMap(64,64);const sites=new Map();
+ for(let y=1;y<63;y++)for(let x=1;x<63;x++){
+  const kind=api.dungeonStoryKind(2,x,y);if(kind>=0&&!sites.has(kind))sites.set(kind,[x,y]);
+ }
+ assert.ok(sites.has(0)&&sites.has(1));
+ const draw=point=>{ctx.ops.length=0;api.paintDungeonStory(...point,0,0);return ctx.ops.slice()};
+ const pack=draw(sites.get(0)),camp=draw(sites.get(1));
+ assert.ok(pack.length>0&&camp.length>0);assert.notDeepEqual(pack,camp);
+ assert.deepEqual(draw(sites.get(1)),camp,'scene detail must stay deterministic');
+ const [x,y]=sites.get(1);api.state().sanctuaries=[{x,y}];assert.deepEqual(draw([x,y]),[]);
+ for(const risky of [false,true]){
+  api.fixture(2);const st=api.state(),event={kind:'event',eventKind:0,x:9,y:8,eventRoll:.01};
+  st.discoveries=[event];let html='';api.setModal(s=>{html=s});api.fieldEncounterMenu(event);
+  assert.match(html,/cold campfire/);assert.match(html,/Recover scattered rations/);assert.match(html,/Search the abandoned backpack/);
+  const select=node(risky?'#eventRisk':'#eventSafe').onclick;select();select();
+  assert.equal(event.choice,risky?'risk':'safe');assert.equal(api.tier(risky?'wire':'food'),risky?3:1);
+  assert.equal(st.hp,risky?90:100);assert.equal(api.campaignRecord().finds,1);
+  api.writeCampaign();api.fixture(2);assert.equal(api.load(),true);
+  assert.equal(api.state().discoveries[0].used,true);
+ }
 });
