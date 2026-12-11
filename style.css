@@ -108,7 +108,8 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 #inspectArt{display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse,#394957,#111820 74%);border:1px solid #59616a;border-radius:6px;height:clamp(72px,24dvh,160px)}
 #inspectArt :is(img,canvas){width:clamp(56px,19dvh,126px);max-width:90%;height:auto;aspect-ratio:1;image-rendering:pixelated;filter:drop-shadow(0 5px 1px #05091180)}
 .inspect-copy small,.award-label,.air-strip{text-transform:uppercase;font-weight:900;letter-spacing:.14em}
-.inspect-copy h2{margin:.2em 0;color:#ffdfa5}.inspect-copy p{color:#dde2e7;margin:8px 0 16px}.inspect-buttons{display:flex;gap:10px}.inspect-buttons button,#awardSkip{padding:10px 18px;min-height:44px;font-weight:800;border-radius:5px}
+.inspect-copy h2{margin:.2em 0;color:#ffdfa5}.inspect-copy p{color:#dde2e7;margin:8px 0 16px}.inspect-buttons{display:flex;flex-wrap:wrap;gap:10px}.inspect-buttons button,#awardSkip{padding:10px 18px;min-height:44px;font-weight:800;border-radius:5px}
+.inspect-buttons > div#inventoryActions{flex:0 0 100%;min-width:0}
 #inspectAction,#awardSkip{background:#ffdc66;color:#231820;border:2px solid #332530}
 #awardScreen::backdrop{background:#240a34}
 #awardScreen{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;background:#451650}
