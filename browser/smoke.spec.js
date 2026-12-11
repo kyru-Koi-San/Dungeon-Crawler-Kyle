@@ -806,6 +806,45 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('02.07 a campaign name is the default private party name unless a party alias was saved', async ({browser, request, browserName}) => {
+ await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
+  await startRunEndingFixture(host, {
+   floor: 2,
+   player: {rowanIntroduced: true, identityLocked: true,
+    character: {name: 'Seattle Crawler', race: 'Human', skin: 2, gender: 'Nonbinary',
+     hair: 'Crop', shirt: 'T-shirt', pants: 'Trousers', shoes: 'Boots'}}
+  });
+  const partyTab = host.locator('.bottom-tabs [data-tab="party"]');
+  await expect(host.locator('#fieldHud')).toContainText('Seattle Crawler');
+  await partyTab.tap();
+  await expect(host.locator('#netName')).toHaveValue('Seattle Crawler');
+  await host.locator('#netEndpoint').fill(endpoint);
+  await host.locator('#netCreate').tap();
+  await expect(host.locator('#netRoom')).toHaveText(/ROOM [A-Z0-9]{6}/);
+  const code = (await host.locator('#netRoom').textContent()).slice(-6);
+  await guest.goto('http://127.0.0.1:8000/');
+  const hostName = await guest.evaluate(async ({endpoint, code}) => {
+   const remoteName = new Promise(resolve => {
+    window.addEventListener('dcknet', ({detail}) => {
+     if (detail.type === 'players' && Object.values(detail.players).length) {
+      resolve(Object.values(detail.players)[0].name);
+     }
+    });
+   });
+   await window.DCKNet.connect(endpoint, 'Local Observer');
+   await window.DCKNet.joinRoom(code);
+   return remoteName;
+  }, {endpoint, code});
+  expect(hostName).toBe('Seattle Crawler');
+  await host.locator('#netLeave').tap();
+  await host.evaluate(() => localStorage.setItem('dck-net-name', 'Returning Alias'));
+  await host.reload({waitUntil: 'domcontentloaded'});
+  await partyTab.tap();
+  await expect(host.locator('#netName')).toHaveValue('Returning Alias');
+  expect((await readRunEndingSave(host)).state.character.name).toBe('Seattle Crawler');
+ });
+});
+
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
  const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
