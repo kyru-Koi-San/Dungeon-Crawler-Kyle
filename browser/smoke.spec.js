@@ -2178,6 +2178,12 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   const power = comparison.getByRole('row', {name: /^Power/});
   await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
   await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const cards = inspect.locator('.reward-compare-card img');
+  await expect(cards).toHaveCount(2);
+  for (const image of await cards.all()) {
+   await expect(image).toHaveAttribute('src', 'item-art.svg#dock-knife');
+   await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
   const art = inspect.locator('#inspectArt img');
   await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
   await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -2362,6 +2368,7 @@ test('loot boxes compare equipped gear and preserve kept equipped and discarded 
  await expect(compare).toContainText('CURRENTLY EQUIPPED');
  await expect(compare).toContainText('Rail hammer');
  await expect(compare).toContainText('Dock knife');
+ await expect(compare.locator('.reward-compare-card img')).toHaveCount(2);
  await expect(compare.locator('tbody tr').filter({hasText:'Power'})).toContainText('-3');
  await page.getByRole('button',{name:'Add to bag',exact:true}).click();
  let saved=await readRunEndingSave(page);
@@ -2475,4 +2482,37 @@ test('guest compares field loot using local equipment and stale inspection close
  await inspect.getByRole('button',{name:'Add to bag ×1'}).click();
  expect(await page.evaluate(()=>window.dckLootIntent)).toBe('take_session2_0');
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='dock-knife-2')).toBe(false);
+});
+
+test('corpse loot and owned gear show paired artwork without opening a dropdown', async ({page}) => {
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,achievements:['Scavenger'],equipment:{weapon:'rail-hammer-1'},
+  inventory:[{id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,spellBonus:-2},qty:1}]},
+  extraEntities:[{type:'enemy',x:7,y:5,name:'Fallen goblin',sprite:'goblin',alive:false,hp:0,looted:false,
+   rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'dock-knife-2',qty:1}]}]});
+ await page.setViewportSize({width:320,height:568});
+ const inspect=page.locator('#inspectScreen');
+ async function checkCards() {
+  const cards=inspect.locator('.reward-compare-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Rail hammer');
+  await expect(cards.nth(1)).toContainText('Dock knife');
+  await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await expect.poll(() => inspect.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
+ }
+ await page.locator('[data-action="loot"]').tap();
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ await inspect.getByRole('button',{name:'Leave your shit in the dungeon'}).tap();
+ expect((await readRunEndingSave(page)).entities[0].contents).toEqual([{id:'dock-knife-2',qty:1}]);
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await inspect.getByRole('button',{name:'Add to bag ×1'}).tap();
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ await expect(inspect.getByRole('button',{name:'Equip',exact:true})).toBeVisible();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
 });

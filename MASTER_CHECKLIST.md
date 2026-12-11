@@ -26,8 +26,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 ## Candidate counts (December 10 verification pass)
 - 🔵 Implemented — verification outstanding: 49
 - 🟡 In development: 28
-- ⚪ Pending / not confirmed: 61
-- 🟠 Testing required: 20
+- ⚪ Pending / not confirmed: 60
+- 🟠 Testing required: 21
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 86
 - Total tracked requirements: 246
@@ -257,7 +257,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 17.10 🟢 Tested and verified — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate. Automated verification: reversible sorting, rank ties, pocket separation, pagination, identity, ownership and reload (`cddf7ed`; see December 10 evidence).
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
 - [ ] 17.12 ⚪ Pending / not confirmed — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence.
-- [ ] 17.13 ⚪ Pending / not confirmed — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
+- [ ] 17.13 🟠 Testing required — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
 - [ ] 17.14 ⚪ Pending / not confirmed — Add a dedicated Crafting materials inventory pocket for materials, components and creature resources eligible for recipes; keep equipment, consumables, boxes and for-sale pockets separate. Categorize by existing recipe/material metadata, preserve ownership and quantities, allow sorting/pagination, and ensure crafting, dismantling, loot acquisition and existing saves/co-op work across pockets without duplicating items.
 
 ## 18. Crafting and resource gathering
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 11 twelfth pass — equipment comparisons and loot actions
+
+- Draft #153 fixes 17.04, 17.09 and 17.13: inventory gear, opened rewards, bodies and chests share a side-by-side comparison with both item images, each item's rank and ability, and same-slot stat differences. No gear comparison dropdown. Non-gear inventory comparison is optional; its controls remain collapsed until requested.
+- Added two Node regressions. The artwork test failed on the old inventory code and passes with the shared component. The second drives the real corpse/chest actions: leave preserves the source, take credits only once, and inventory and equipped gear survive reload. The mobile suite adds a narrow-viewport corpse/inventory case and art assertions to the existing guest chest (local relay) and reward-box cases. Keep the three rows unchecked until current mobile evidence is available; local relay is not hosted co-op and browser profiles are not a physical iPhone.
 
 ### December 11 eleventh pass — real floor layouts and abandoned camps
 

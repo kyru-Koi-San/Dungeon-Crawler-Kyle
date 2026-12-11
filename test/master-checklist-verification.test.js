@@ -9,17 +9,19 @@ function harness(random=Math.random){
   querySelector(k){if(!this.subnodes.has(k))this.subnodes.set(k,make());return this.subnodes.get(k)},
   add(v){this.children.push(v)},appendChild(v){this.children.push(v)},
   children:[],open:false,disabled:false,style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains(){return true}},
+  createTHead(){return make()},createTBody(){return make()},insertRow(){return make()},insertCell(){const cell=make();this.lastChild=cell;return cell},
+  selectedIndex:0,get selectedOptions(){return this.children.slice(this.selectedIndex,this.selectedIndex+1)},
   getContext(){if(!this.ctx){this.ctx={
    ops:[],clearRect(){},drawImage(){},
    fillRect(...r){this.ops.push(['rect',this.fillStyle,...r])},
    beginPath(){},arc(x,y){this.point=[x,y]},fill(){this.ops.push(['dot',this.fillStyle,...this.point])}
   }}return this.ctx},setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
-  append(...children){this.children.push(...children)},replaceChildren(){this.children=[]}
+  append(...children){this.children.push(...children)},after(el){this.afterNode=el},replaceChildren(){this.children=[];this._html=''}
  });
  const dom=new Map(),storage=new Map(),lists=new Map();let reloads=0;
  const math=Object.create(Math);math.random=random;let now=1000;
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
- const document={body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
+ const document={getElementById:()=>null,body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
  const originalBackpack=backpack, originalAi=ai;
@@ -31,6 +33,7 @@ function harness(random=Math.random){
  hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
  renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn},
+ inspectItem,revealBoxReward,loot,
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
  setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
  floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
@@ -842,4 +845,60 @@ test('09.04 abandoned camps and belongings have distinct art and a genuine safe-
   api.writeCampaign();api.fixture(2);assert.equal(api.load(),true);
   assert.equal(api.state().discoveries[0].used,true);
  }
+});
+
+test('17.04/17.09/17.13 gear inspection and reward reveal reuse paired art and compare only the equipped slot',()=>{
+ const {api,node}=harness();api.fixture(4);
+ const worn={id:'rail-hammer-1',name:'Rail hammer',qty:1,rank:1,slot:'weapon',mods:{power:6,spellBonus:-2}};
+ const found={id:'dock-knife-2',name:'Dock knife',qty:1,rank:2,slot:'weapon',mods:{power:5},ability:'Slice'};
+ const other={id:'echo-mail-1',name:'Echo mail',qty:1,rank:1,slot:'armor',mods:{armor:20}};
+ const st=api.state();st.inventory=[worn,found,other];st.equipment={weapon:worn.id,armor:other.id};
+ function check(html){
+  assert.match(html,/CURRENTLY EQUIPPED/);
+  assert.match(html,/item-art\.svg#rail-hammer/);assert.match(html,/item-art\.svg#dock-knife/);
+  assert.match(html,/Rail hammer · Rank 1/);assert.match(html,/Dock knife · Rank 2/);
+  assert.match(html,/Power<\/th><td>6<\/td><td>5<\/td><td class="loss">-1/);
+  assert.match(html,/Spell bonus<\/th><td>-2<\/td><td>0<\/td><td class="gain">\+2/);
+  assert.match(html,/Ability<\/th><td>—<\/td><td>Slice/);
+  assert.doesNotMatch(html,/<select|Echo mail/);
+ }
+ api.inspectItem(found,'Equip',()=>{});const compare=node('#itemCompare');
+ check(compare.innerHTML);assert.match(compare.innerHTML,/SELECTED ITEM/);node('#inspectBack').onclick();
+ let collected=0;
+ api.inspectItem(found,'Add to bag ×1',()=>collected++,{loot:true,allowLeave:true});
+ check(compare.innerHTML);assert.match(compare.innerHTML,/FOUND GEAR/);
+ assert.equal(collected,0);node('#inspectBack').onclick();
+ api.inspectItem(found,'Add to bag ×1',()=>collected++,{loot:true,allowLeave:true});
+ node('#inspectAction').onclick();node('#inspectAction').onclick();assert.equal(collected,1);
+ const reveal=api.captureModal(()=>api.revealBoxReward('Gold',found,1));
+ check(reveal);assert.match(reveal,/Add to bag/);assert.match(reveal,/Equip now/);assert.match(reveal,/Leave your shit in the dungeon/);
+ delete st.equipment.weapon;api.inspectItem(found,'Equip',()=>{});
+ assert.match(compare.innerHTML,/Unarmed/);assert.doesNotMatch(compare.innerHTML,/rail-hammer|Echo mail/);
+});
+
+test('17.09 actual corpse and chest controls leave items untouched or claim them once across reload',()=>{
+ const {api,node,lists}=harness(()=>.3);api.fixture(4);const st=api.state();
+ st.inventory=[{id:'rail-hammer-1',name:'Rail hammer',qty:1,rank:1,slot:'weapon',mods:{power:6,spellBonus:-2}}];
+ st.equipment={weapon:'rail-hammer-1'};
+ const corpse={type:'enemy',x:9,y:8,name:'Fallen goblin',alive:false,looted:false,rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'dock-knife-2',qty:1}]};
+ const chest={type:'loot',x:10,y:8,name:'Supply chest',alive:true,looted:false,rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'cage-cleaver-2',qty:1}]};
+ api.addEnemy(corpse);api.addEnemy(chest);
+ st.achievements.push('Scavenger');
+ const rows=[{dataset:{take:'0'}},{dataset:{take:'1'}}];lists.set('[data-take]',rows);
+ let modal='';api.setModal(html=>{modal=html});
+ api.loot();assert.match(modal,/Fallen goblin/);assert.match(modal,/Supply chest/);
+ rows[0].onclick();assert.match(node('#itemCompare').innerHTML,/Rail hammer.+Dock knife/s);
+ const action=node('#inspectAction'),leave=action.afterNode;
+ assert.equal(leave.textContent,'Leave your shit in the dungeon');leave.onclick();
+ assert.equal(corpse.contents.length,1);assert.equal(api.tier('dock-knife-2'),0);
+ rows[0].onclick();action.onclick();action.onclick();
+ assert.equal(api.tier('dock-knife-2'),1);assert.equal(corpse.looted,true);
+ assert.equal(chest.contents.length,1);assert.equal(chest.alive,true);
+ rows[1].onclick();assert.match(node('#itemCompare').innerHTML,/Rail hammer.+Cage cleaver/s);
+ action.onclick();
+ assert.equal(api.tier('cage-cleaver-2'),1);assert.equal(chest.alive,false);assert.equal(chest.looted,true);
+ assert.equal(st.equipment.weapon,'rail-hammer-1');
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.tier('dock-knife-2'),1);assert.equal(api.tier('cage-cleaver-2'),1);
+ assert.equal(api.state().equipment.weapon,'rail-hammer-1');
+ assert.equal(api.entities().filter(e=>e.name==='Fallen goblin'||e.name==='Supply chest').filter(e=>e.looted).length,2);
 });
