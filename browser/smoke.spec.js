@@ -842,6 +842,24 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+for (const [floor, advice] of [
+ [1, 'Ring the brass bell to draw nearby patrols to the rope.'],
+ [2, 'Two bells signal high water. Start the pump to drain the blue crossings and open the crew’s evacuation route.'],
+]) {
+ test(`11.04 Floor ${floor} rival crawler gives current-floor advice`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await startRunEndingFixture(page, {floor, player: {
+   identityLocked: true, collapseLeft: 850, retreatGrace: 120, relay: null, npc: null,
+   rivals: [{id: 'local-crawler', x: 6, y: 5, trust: 0, profile: {
+    name: 'Ash Bellscar', race: 'Human', job: 'Survivor', level: 2, temper: 'friendly', gear: {},
+   }}],
+  }});
+  await page.locator('.mobile-controls').getByRole('button', {name: 'Interact: Talk to Ash Bellscar', exact: true}).tap();
+  await page.getByRole('button', {name: /^(?:›\s*)?Ask about the floor$/}).tap();
+  await expect(page.locator('#conversationLine')).toHaveText(advice);
+ });
+}
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
