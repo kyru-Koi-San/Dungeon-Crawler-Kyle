@@ -44,3 +44,20 @@ test('safe-room recovery restores health and hunger but never resets the active 
  assert.equal(applyMinorHeal(stored.state,dead.minorHealUntil).heal,10);
  assert.equal(JSON.stringify(save),snapshot);
 });
+
+test('field minor heal rolls back HP, wounds and the deadline if storage is unavailable',()=>{
+ const from=source.indexOf('function minorHealFeedback('),to=source.indexOf('function updateMinorHealControls(',from);
+ assert.ok(from>=0&&to>from);
+ const state=player(),before=state.wounds,notices=[],effects=[];
+ let reject=true,saved=null,redrawn=0;
+ const context={state,applyMinorHeal,minorHealRemaining,partyGuest:()=>false,fieldActionBlocked:()=>false,partyEncounter:null,
+  writeCampaign:()=>{if(reject)throw Error('Storage unavailable');saved=JSON.parse(JSON.stringify(state))},render:()=>redrawn++,
+  updateMinorHealControls(){},notify:v=>notices.push(v),window:{dungeonActionEffect:v=>effects.push(v)}};
+ const cast=vm.runInNewContext(source.slice(from,to)+';castFieldMinorHeal',context);
+ cast();assert.equal(state.hp,60);assert.equal(state.wounds,before);assert.equal(state.minorHealUntil,undefined);
+ assert.equal(saved,null);assert.equal(redrawn,0);assert.deepEqual(effects,[]);assert.match(notices.at(-1),/Save failed/);
+ reject=false;cast();assert.equal(saved.hp,70);assert.equal(saved.wounds.bleed,undefined);
+ assert.equal(saved.wounds.poison,true);assert.equal(saved.wounds.sick,true);assert.equal(saved.wounds.fracture,true);
+ assert.equal(redrawn,1);assert.deepEqual(effects,['heal']);assert.equal(notices.at(-1),'Minor heal · +10 HP · Bleeding cleared');
+ cast();assert.equal(state.hp,70);assert.equal(state.minorHealUntil,saved.minorHealUntil);assert.equal(redrawn,1);
+});
