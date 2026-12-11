@@ -1080,6 +1080,54 @@ test('scenery ground shadows respect field sight and solid prop collision',async
  expect((await readRunEndingSave(page)).state.scenery).toEqual([{x:6,y:5,art:0},{x:5,y:7,art:0}]);
 });
 
+test('field torch lights a creature and its remains and projects the live shadow away', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await page.addInitScript(() => {
+  const context = CanvasRenderingContext2D.prototype;
+  const drawImage = context.drawImage;
+  const ellipse = context.ellipse;
+  const sample = window.dckMobLight = {living: null, corpse: null, shadow: null};
+  context.drawImage = function(image, ...args) {
+   if (this.canvas.id === 'game') {
+    const brightness = [...(this.filter || '').matchAll(/brightness\(([\d.]+)\)/g)];
+    if (brightness.length && args.length === 4 && args[0] < 0 && args[1] < 0) {
+     if (this.globalAlpha === 0.92 && /saturate\(0?\.65\)/.test(this.filter)) {
+      // Ignore the appearance filter before lighting and the settled-corpse filter after it.
+      sample.corpse = Number(brightness.at(-2)?.[1]);
+     } else if (this.globalAlpha === 1) {
+      sample.living = Number(brightness.at(-1)[1]);
+     }
+    }
+   }
+   return drawImage.call(this, image, ...args);
+  };
+  context.ellipse = function(x, y, rx, ry, ...args) {
+   if (this.canvas.id === 'game' && y === 187 && x > 208 && x < 218 && rx < 16) {
+    sample.shadow = {x, y};
+   }
+   return ellipse.call(this, x, y, rx, ry, ...args);
+  };
+ });
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   torchTurns: 0, inventory: [{id: 'torch', name: 'Torch', qty: 1}]},
+  enemy: {name: 'Passive grub', sprite: 'flood-grub', x: 6, y: 5, hp: 12, max: 12, passiveGrub: true},
+  extraEntities: [{type: 'enemy', name: 'Fallen grub', sprite: 'flood-grub', x: 5, y: 6,
+   alive: false, looted: false, hp: 0, max: 12, balanceVersion: 1, rosterVersion: 2}]
+ });
+ const sample = () => page.evaluate(() => window.dckMobLight);
+ await expect.poll(sample).toEqual({living: 1, corpse: 1, shadow: null});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await page.getByRole('button', {name: 'Use', exact: true}).tap();
+ await page.locator('#modalClose').tap();
+ await expect.poll(async () => (await sample()).living).toBeGreaterThan(1);
+ await expect.poll(async () => (await sample()).corpse).toBeGreaterThan(1);
+ await expect.poll(async () => (await sample()).shadow?.x).toBeGreaterThan(208);
+});
+
 test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
