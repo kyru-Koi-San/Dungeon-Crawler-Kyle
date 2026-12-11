@@ -38,6 +38,31 @@ function reachableOutdoorTiles(game, floor, blocked = new Set()) {
  return {has: (x, y) => visited.has(key(x, y)), tiles: queue};
 }
 
+test('08.04 default layouts carve varied rooms and connect both corridor directions on all floors', () => {
+ const game = engine();
+ const themes = new Set();
+ const corridorWidths = new Set();
+ const shapes = ['alcove', 'cross', 'diamond', 'gallery', 'octagon', 'rect', 'ring', 'stepped', 'twin'];
+
+ for (let floor = 1; floor <= 18; floor++) {
+  game.setup(floor);
+  const layout = game.measureLayout();
+  assert.equal(layout.version, 5);
+  assert.ok(!themes.has(layout.theme), 'Floor ' + floor + ' has its own layout theme');
+  themes.add(layout.theme);
+  for (const shape of shapes) {
+   assert.ok(layout.shapes.includes(shape), 'Floor ' + floor + ' carves a ' + shape + ' room');
+  }
+
+  const bands = Array.from(layout.bands).sort();
+  const width = Number(bands[0]?.split(':')[0]);
+  assert.ok(width === 3 || width === 4, 'Floor ' + floor + ' uses a supported corridor width');
+  assert.deepEqual(bands, [width + ':horizontal', width + ':vertical']);
+  corridorWidths.add(width);
+ }
+ assert.deepEqual([...corridorWidths].sort(), [3, 4]);
+});
+
 test('the generated Floor 1 landing can reach a sanctuary and a first fight', () => {
  const game = engine();
  game.setup(1);
