@@ -3145,15 +3145,30 @@ function realisticBeastArt(sprite,frame=0,attack=false){
  g.save();g.translate(0,bob);
  for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const swing=Math.round(Math.sin(t+side)*5);
  P([[12,42],[27,40],[38,52],[36,68],[24,74],[13,63]],d);P([[15,44],[26,43],[35,53],[33,65],[24,70],[16,62]],skin);P([[20,46],[29,48],[33,57],[25,54]],hi);
- L([27,65],[36,76+swing],8,d);L([27,65],[36,76+swing],5,skin);for(let i=0;i<3;i++)L([34,74+swing],[39+i*2,77+swing+i*2],2,hi);
+ L([27,65],[36,76+swing],8,d);L([27,65],[36,76+swing],5,skin);
+ if(darkwater){
+  P([[34,73+swing],[43,74+swing],[46,78+swing],[45,83+swing],[37,81+swing]],d);
+  P([[36,74+swing],[42,75+swing],[45,78+swing],[44,81+swing],[38,80+swing]],skin);
+  L([36,76+swing],[44,79+swing],1,hi);
+ }else for(let i=0;i<3;i++)L([34,74+swing],[39+i*2,77+swing+i*2],2,hi);
  L([13,49],[19,65-swing],8,d);L([13,49],[19,65-swing],5,skin);for(let i=0;i<3;i++)L([18,65-swing],[15+i*4,70-swing],2,hi);g.restore()}
  P([[18,44],[21,31],[34,20],[62,20],[75,31],[78,44],[71,60],[57,69],[39,69],[25,60]],d);
  P([[22,43],[25,32],[36,23],[60,23],[71,32],[74,44],[68,57],[56,65],[40,65],[28,57]],skin);
  P([[26,48],[38,50],[58,50],[70,48],[65,59],[55,64],[41,64],[31,59]],belly);
- for(let i=0;i<12;i++){const x=29+(i*13)%38,y=30+(i*7)%17;R(x,y,3,3,d);R(x,y,2,1,hi)}
- for(const x of [29,57]){P([[x-4,30],[x-2,19],[x+8,17],[x+13,26],[x+10,34]],d);P([[x-1,29],[x+1,21],[x+7,20],[x+10,27],[x+7,31]],hi);R(x+1,24,8,4,'#d6b86b');R(x+3,25,5,2,d)}
+ if(darkwater){
+  // A wet, tapered dorsal stripe and slim eyelids distinguish the flood swimmer.
+  P([[44,24],[52,24],[55,33],[52,41],[48,45],[44,40],[41,32]],'#273c42');
+  P([[47,25],[50,25],[52,33],[48,42],[46,34]],'#72908b');
+  R(32,35,7,2,'#667f79');R(57,34,7,2,'#667f79');
+ }else{
+  // Raised skin glands keep the mire toad visibly rough even in a small field sprite.
+  for(const [x,y,w] of [[29,37,5],[37,31,6],[39,41,5],[47,27,5],[48,37,6],[56,40,5],[60,32,6],[65,39,4]]){
+   R(x,y,w,4,'#465638');R(x+1,y-1,w-2,2,hi);
+  }
+ }
+ for(const x of [29,57]){P([[x-4,30],[x-2,19],[x+8,17],[x+13,26],[x+10,34]],d);P([[x-1,29],[x+1,21],[x+7,20],[x+10,27],[x+7,31]],hi);R(x+1,24,8,4,darkwater?'#abbd96':'#d6b86b');R(x+3,25,5,2,d);if(darkwater)R(x+1,23,8,2,skin)}
  P([[26,47],[37,45],[59,45],[70,47],[62,attack?60:50],[34,attack?60:50]],d);
- if(attack){P([[37,50],[59,50],[55,57],[41,57]],'#9e6974');R(46,55,5,10,'#c48b8a')}
+ if(attack){P([[37,50],[59,50],[55,57],[41,57]],'#9e6974');R(46,55,5,darkwater?13:9,'#c48b8a');if(!darkwater)R(44,60,9,4,'#c48b8a')}
  R(42,39,2,2,d);R(52,39,2,2,d);g.restore();
  }else{
  const skin='#777570',hi='#b1a58f',armor='#505d64',step=Math.round(Math.sin(t)*7),bob=attack?-2:Math.round(Math.cos(t*2)*2);
