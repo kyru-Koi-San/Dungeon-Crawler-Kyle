@@ -24,12 +24,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (December 10 verification pass)
-- 🔵 Implemented — verification outstanding: 49
+- 🔵 Implemented — verification outstanding: 48
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 60
-- 🟠 Testing required: 21
+- 🟠 Testing required: 19
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 86
+- 🟢 Tested and verified: 89
 - Total tracked requirements: 246
 
 
@@ -248,16 +248,16 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.01 🔵 Implemented — verification outstanding — Accessible backpack and quick inventory
 - [x] 17.02 🟢 Tested and verified — Body looting, dropped bags and recovery
 - [x] 17.03 🟢 Tested and verified — Separate for-sale inventory and loot-box section
-- [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
+- [x] 17.04 🟢 Tested and verified — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
 - [x] 17.05 🟢 Tested and verified — Actual loot transfer credits gold and adds potions, torches, rations and salvage. Healing and light consume the correct stock; a full-health potion attempt does not waste a potion. Gold and stock survive reload.
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
 - [x] 17.07 🟢 Tested and verified — Loot-box opening, transfer, comparison and refresh persistence Automated verification: loot-box open, same-slot comparison, keep/equip/leave quantities and refresh persistence (`cddf7ed`; see December 10 evidence).
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
-- [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
+- [x] 17.09 🟢 Tested and verified — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [x] 17.10 🟢 Tested and verified — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate. Automated verification: reversible sorting, rank ties, pocket separation, pagination, identity, ownership and reload (`cddf7ed`; see December 10 evidence).
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
 - [ ] 17.12 ⚪ Pending / not confirmed — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence.
-- [ ] 17.13 🟠 Testing required — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
+- [x] 17.13 🟢 Tested and verified — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09.
 - [ ] 17.14 ⚪ Pending / not confirmed — Add a dedicated Crafting materials inventory pocket for materials, components and creature resources eligible for recipes; keep equipment, consumables, boxes and for-sale pockets separate. Categorize by existing recipe/material metadata, preserve ownership and quantities, allow sorting/pagination, and ensure crafting, dismantling, loot acquisition and existing saves/co-op work across pockets without duplicating items.
 
 ## 18. Crafting and resource gathering
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 11 — automated loot comparison acceptance
+
+- Verified 17.04, 17.09, and 17.13 on runtime/test head `1fb746a` (merge checkout `4a4746a`). The [full mobile workflow](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48703678335/job/149709308923) passed 4 preflight, 124 browser smoke, and 2 save-upgrade cases on WebKit and Chromium. Tests cover paired equipped and found artwork, ranks and same-slot stats, no forced dropdown, mobile portrait/landscape controls, and the actual reward, corpse, inventory and two-client local-relay chest flows. Leaving did not consume the item; guest delivery and refresh awarded it only once. Node 22 and 24 both passed the [regression workflow](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48703678331).
+- Proposed draft total: 89/246. Physical iPhone and hosted friend-play remain separately open; this is browser and local-relay evidence only. No merge or deployment. Draft #162 addresses the same earlier CSS failure; it is not needed for this pass.
 
 ### December 11 follow-up — narrow inventory action overflow
 
