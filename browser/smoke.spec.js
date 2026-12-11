@@ -1799,6 +1799,38 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
+for(const [kind,label,short,landscape] of [['basic','Enter basic refuge','Refuge',false],['guild','Enter guild sanctuary','Guild',true]]){
+ test('Interact identifies and opens the '+kind+' door without acting through settings',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  const room={x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true,
+   ...(kind==='basic'?{refugeKind:'basic'}:{})};
+  await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,identityLocked:true,sanctuaries:[room]}});
+  const read=async()=>(await readRunEndingSave(page)).state;
+  const enter=page.getByRole('button',{name:'Interact: '+label,exact:true});
+  await expect(enter).toBeVisible();
+  await expect(enter).toHaveAttribute('title',label);
+  await expect(enter.locator('small')).toHaveText(short);
+  await page.locator('#soundBtn').tap();
+  const settings=page.locator('#audioPanel');
+  await expect(settings).toBeVisible();
+  await page.evaluate(()=>{
+   document.querySelector('.pad-interact').click();
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+  });
+  expect((await read()).hall).toBeNull();
+  await settings.getByRole('button',{name:'Done'}).click();
+  await enter.tap();
+  await expect.poll(async()=>(await read()).hall?.index).toBe(0);
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  if(kind==='basic')await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async()=>(await read()).hall).toBeNull();
+  await expect(enter).toBeVisible();
+ });
+}
+
 test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
  const world=require('../test/engine')();
  world.setup(1);world.generate();
@@ -2077,6 +2109,33 @@ test('central sanctuary television is usable without entering a separate lounge'
  await page.reload({waitUntil:'domcontentloaded'});await expect(tv).toBeVisible();
  const h=(await readRunEndingSave(page)).state.hall;expect(h.x).toBe(8);expect(h.y).toBe(3);expect(h.wing??null).toBeNull();
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
+});
+
+test('sanctuary supplies cannot be looted from the corridor; the storage chest still works',async({page})=>{
+ const q={x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]};
+ const player={x:10,y:3,collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,sanctuaries:[q],inventory:[]};
+ await startRunEndingFixture(page,{floor:2,player,walls:[[10,4]]});
+ await page.locator('[data-action="loot"]').tap();
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].cache).toBeFalsy();
+ await page.evaluate(key=>{
+  const save=JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state,{x:9,y:6,hall:{index:0,wing:'storage',x:8,y:3,returnX:5,returnY:5}});
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(save));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await page.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+ await page.getByRole('button',{name:'Take all',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=(await readRunEndingSave(page)).state;
+ expect(after.inventory.find(i=>i.id==='tonic')?.qty).toBe(1);
+ expect(after.sanctuaries[0].cache).toBe(true);
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
 });
 
 test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
@@ -2632,6 +2691,47 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   expect((await guestState()).partyLootReceipts[receipt]).toBe(true);
   expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
   expect(await hostChest()).toMatchObject({alive: false, looted: true, contents: []});
+ });
+});
+
+test('guest collects sanctuary supplies once through the local relay and keeps them after reconnect',async({browser,request,browserName})=>{
+ test.setTimeout(90000);
+ await withLocalParty({browser,request,browserName},async(host,guest,endpoint)=>{
+  const index=13;
+  const rooms=Array.from({length:index},()=>({x:13,y:13,door:{x:11,y:13},room:{x:12,y:12,w:3,h:3},residents:[],visitedGuild:true,refugeKind:'basic'}));
+  rooms.push({x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]});
+  const player={collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:5,sanctuaries:rooms,inventory:[]};
+  await Promise.all([
+   startRunEndingFixture(host,{floor:2,player}),
+   startRunEndingFixture(guest,{floor:2,player:{...player,x:9,y:6,hall:{index,wing:'storage',x:8,y:3,returnX:5,returnY:5}}})
+  ]);
+  await host.evaluate(()=>window.addEventListener('dcknet',({detail})=>{
+   if(detail.type==='player_state')window.dckGuestPosition=detail.player;
+  }));
+  const {room,guestId}=await connectLocalParty(host,guest,endpoint);
+  const stateOf=async page=>(await readRunEndingSave(page)).state;
+  const supply=guest.getByRole('button',{name:'Interact: Supplies',exact:true});
+  await expect.poll(()=>host.evaluate(()=>window.dckGuestPosition?.hall)).toMatchObject({index,wing:'storage'});
+  await supply.tap();
+  await guest.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+  await expect(guest.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+  await guest.getByRole('button',{name:'Take all',exact:true}).tap();
+  const tonic=async page=>(await stateOf(page)).inventory.find(i=>i.id==='tonic')?.qty??0;
+  const hostCache=async()=>(await stateOf(host)).sanctuaries[index].cache===true;
+  await expect.poll(hostCache).toBe(true);
+  await expect.poll(()=>tonic(guest)).toBe(1);
+  expect(await tonic(host)).toBe(0);
+  const receipt=Object.keys((await stateOf(guest)).partyLootReceipts??{}).find(k=>k.startsWith(room+'/'));
+  expect(receipt).toBeTruthy();
+
+  await guest.reload({waitUntil:'domcontentloaded'});
+  await guest.evaluate(()=>window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(()=>window.DCKNet.playerId)).toBe(guestId);
+  expect(await tonic(guest)).toBe(1);
+  expect((await stateOf(guest)).partyLootReceipts[receipt]).toBe(true);
+  await supply.tap();
+  await expect(guest.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+  expect(await hostCache()).toBe(true);
  });
 });
 

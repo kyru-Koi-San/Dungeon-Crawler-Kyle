@@ -368,6 +368,14 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 11 — distinguish safe-room entrances on the Interact control
+
+- Chest-access head `6214b54` passed both mobile smoke and save-upgrade jobs and Node 22/24. Follow-up sends the guest’s current position before the chest request instead of relying on periodic updates. Added a two-browser local-relay check for an extra safe room’s supply delivery, shared depletion, reload and guest reconnect. This does not count as externally hosted acceptance.
+
+- Entrance-label head `43d066e` passed Node 22/24, both mobile smoke and save-upgrade jobs. Follow-up: sanctuary supply chests require being inside the matching room and near the actual supply station, not in the corridor or another wing. The local relay now preserves higher sanctuary indices and known wings. Added focused rule and relay tests plus a browser test of blocked outside access and successful storage access/reload. Hosted co-op and physical iPhone acceptance remain open.
+
+- 23.09: Nearby basic refuges and guild sanctuaries now have distinct on-screen labels, tooltips and accessible names instead of both appearing as a generic guild prompt. Added portrait and landscape mobile browser cases for the real Interact control, blocked input through audio settings, entry, reload and exit. No change to room placement, protection, or tutorial rules. Keep 23.09 open pending wider interaction verification. No public deployment.
+
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
