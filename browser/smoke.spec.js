@@ -1111,7 +1111,10 @@ test('field torch lights a creature and its remains and projects the live shadow
  await startRunEndingFixture(page, {
   floor: 2,
   player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
-   torchTurns: 0, inventory: [{id: 'torch', name: 'Torch', qty: 1}]},
+   torchTurns: 0, inventory: [{id: 'torch', name: 'Torch', qty: 1}],
+   // A passive grub can patrol while the backpack is open. Block its other
+   // three exits without adding sight-blocking walls. The crawler occupies the fourth.
+   scenery: [{x: 6, y: 4, art: 0}, {x: 7, y: 5, art: 0}, {x: 6, y: 6, art: 0}]},
   enemy: {name: 'Passive grub', sprite: 'flood-grub', x: 6, y: 5, hp: 12, max: 12, passiveGrub: true},
   extraEntities: [{type: 'enemy', name: 'Fallen grub', sprite: 'flood-grub', x: 5, y: 6,
    alive: false, looted: false, hp: 0, max: 12, balanceVersion: 1, rosterVersion: 2}]
@@ -1123,6 +1126,9 @@ test('field torch lights a creature and its remains and projects the live shadow
  await page.locator('.bag-slot[title="Torch"]').tap();
  await page.getByRole('button', {name: 'Use', exact: true}).tap();
  await page.locator('#modalClose').tap();
+ const lit = await readRunEndingSave(page);
+ expect(lit.state.torchTurns).toBe(40);
+ expect(lit.entities[0]).toMatchObject({x: 6, y: 5, alive: true});
  await expect.poll(async () => (await sample()).living).toBeGreaterThan(1);
  await expect.poll(async () => (await sample()).corpse).toBeGreaterThan(1);
  await expect.poll(async () => (await sample()).shadow?.x).toBeGreaterThan(208);
