@@ -8556,9 +8556,15 @@ function nearbyContainers(player){
   if(!player.hall)entities.forEach((e,i)=>{
     if(!e.looted&&((e.type==='enemy'&&!e.alive)||(e.type==='loot'&&e.alive)))add(e,e.name||'Dungeon cache',i,e.x,e.y);
   });
-  (state.sanctuaries||[]).forEach((q,i)=>{
-    if(!basicRefuge(q)&&(!player.hall||player.hall.index===i)&&q.room&&!q.cache)add(q,'Sanctuary supply chest',-1-i,q.room.x+3,q.room.y);
-  });
+  const hall=player.hall,q=state.sanctuaries?.[hall?.index];
+  if(hall&&q?.room&&!q.cache&&!basicRefuge(q)){
+    const stations=hall.wing?sanctuaryWings[hall.wing]?.stations:guildStations;
+    const chest=stations?.find(s=>s.kind==='chest');
+    if(chest){
+      const distance=Math.hypot(hall.x-chest.x,hall.y-chest.y);
+      if(distance<=1.6)nearby.push({source:q,name:'Sanctuary supply chest',index:-1-hall.index,distance});
+    }
+  }
   return nearby.sort((a,b)=>a.distance-b.distance);
 }
 function startLoot(containers,owner){

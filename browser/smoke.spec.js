@@ -2111,6 +2111,33 @@ test('central sanctuary television is usable without entering a separate lounge'
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
 });
 
+test('sanctuary supplies cannot be looted from the corridor; the storage chest still works',async({page})=>{
+ const q={x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]};
+ const player={x:10,y:3,collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,sanctuaries:[q],inventory:[]};
+ await startRunEndingFixture(page,{floor:2,player,walls:[[10,4]]});
+ await page.locator('[data-action="loot"]').tap();
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].cache).toBeFalsy();
+ await page.evaluate(key=>{
+  const save=JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state,{x:9,y:6,hall:{index:0,wing:'storage',x:8,y:3,returnX:5,returnY:5}});
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(save));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await page.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+ await page.getByRole('button',{name:'Take all',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=(await readRunEndingSave(page)).state;
+ expect(after.inventory.find(i=>i.id==='tonic')?.qty).toBe(1);
+ expect(after.sanctuaries[0].cache).toBe(true);
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+});
+
 test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},visitedGuild:true,refugeKind:'basic'};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
