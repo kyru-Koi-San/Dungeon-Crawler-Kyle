@@ -803,11 +803,11 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 
 const runEndingSaveKey = 'dck-final-save-v1';
 
-async function startRunEndingFixture(page, {floor, player, enemy, stairs = false, walls = [], extraEntities = []}) {
+async function startRunEndingFixture(page, {floor, player, enemy, stairs = false, walls = [], extraEntities = [], discovered = true}) {
  await page.goto('http://127.0.0.1:8000/');
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
- await page.evaluate(({key, floor, player, enemy, stairs, walls, extraEntities}) => {
+ await page.evaluate(({key, floor, player, enemy, stairs, walls, extraEntities, discovered}) => {
   const run = JSON.parse(localStorage.getItem(key));
   Object.assign(run.state, {
    chapter: 'mine', floor, guildTrained: true, hall: null, x: 5, y: 5,
@@ -819,7 +819,7 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2));
   for (const [x, y] of walls) run.tiles[y][x] = 2;
   if (stairs) run.tiles[5][5] = 3;
-  run.seen = run.tiles.map(row => row.map(() => true));
+  run.seen = run.tiles.map(row => row.map(() => discovered));
   run.entities = enemy ? [{
    type: 'enemy', sprite: 'goblin', x: 7, y: 5, alive: true, armor: 0,
    xp: 1, balanceVersion: 1, rosterVersion: 2, ...enemy
@@ -827,7 +827,7 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
   run.entities.push(...extraEntities);
   run.encounter = null;
   sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(run));
- }, {key: runEndingSaveKey, floor, player, enemy, stairs, walls, extraEntities});
+ }, {key: runEndingSaveKey, floor, player, enemy, stairs, walls, extraEntities, discovered});
  await page.addInitScript(key => {
   // Install after the previous page has completed its unload autosave.
   const fixture = sessionStorage.getItem('dck-run-ending-fixture');
@@ -2162,6 +2162,51 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
  await expect(page.locator('.duel')).toBeVisible();
 });
 
+
+test('a backpack torch extends discovery and lasts 40 successful field steps across reload', async ({page}) => {
+ test.setTimeout(90000);
+ await startRunEndingFixture(page, {
+  floor: 1, discovered: false, walls: [[5, 4]],
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   retreatGrace: 120, steps: 0, torchTurns: 0, wallglassSteps: 0,
+   achievements: ['Suspiciously Competent Wandering'],
+   inventory: [{id: 'torch', name: 'Torch', qty: 2}]}
+ });
+ const read = () => readRunEndingSave(page);
+ const coords = page.locator('#coords');
+ const tapDirection = key => page.evaluate(key => {
+  document.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true}));
+  document.dispatchEvent(new KeyboardEvent('keyup', {key, bubbles: true}));
+ }, key);
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ expect((await read()).seen[5][11]).toBe(false);
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ await page.locator('.bag-slot[title="Torch"]').tap();
+ await page.getByRole('button', {name: 'Use', exact: true}).tap();
+ const lit = await read();
+ expect(lit.state.torchTurns).toBe(40);
+ expect(lit.state.inventory.find(item => item.id === 'torch').qty).toBe(1);
+ expect(lit.seen[5][11]).toBe(true);
+ expect(lit.seen[3][5]).toBe(false);
+ await page.locator('#modalClose').tap();
+
+ await tapDirection('ArrowUp');
+ for (let step = 1; step <= 40; step++) {
+  const right = step % 2 === 1;
+  await tapDirection(right ? 'ArrowRight' : 'ArrowLeft');
+  const position = right ? 'X: 06 / Y: 05' : 'X: 05 / Y: 05';
+  await expect(coords).toHaveText(position);
+  if (step === 1 || step === 40) {
+   await page.reload({waitUntil: 'domcontentloaded'});
+   await expect(coords).toHaveText(position);
+   const resumed = await read();
+   expect(resumed.state).toMatchObject({steps: step, torchTurns: 40 - step});
+   expect(resumed.state.inventory.find(item => item.id === 'torch').qty).toBe(1);
+   expect(resumed.seen[5][11]).toBe(true);
+  }
+ }
+});
 
 test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
  test.setTimeout(90000);
