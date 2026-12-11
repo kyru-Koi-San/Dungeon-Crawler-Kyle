@@ -368,6 +368,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 11 — quantity picker edge checks
+
+- Three executable Node checks for 17.12 drive the real picker and guest-drop handlers: invalid, stale, and cancelled choices cannot move stock; a rapid second confirmation does not duplicate a transfer; a single available item needs no number picker and keeps the equipped copy reserved. The guest reserves the exact requested quantity, and save failures and repeated rejection callbacks never lose or duplicate the stock.
+- These checks use the 0.49.9 follow-up runtime and a simulated guest, not a hosted friend-play session. No gameplay changes or promotion of the checklist row here; exact browser results and hosted acceptance remain separate.
+
 ### December 11 — merge-forward candidate for loot comparison
 
 - Port only the shared paired gear artwork and narrow-dialog action layout from QA draft #153 onto the exact public 0.49.9 base `1a9384c`. Retain 0.49.9's quantity selection, materials routing and save behavior. The three gear comparison paths use one component and compare only with the current same-slot item.
