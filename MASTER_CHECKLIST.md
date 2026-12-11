@@ -370,6 +370,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ### December 11 — distinguish safe-room entrances on the Interact control
 
+- Chest-access head `6214b54` passed both mobile smoke and save-upgrade jobs and Node 22/24. Follow-up sends the guest’s current position before the chest request instead of relying on periodic updates. Added a two-browser local-relay check for an extra safe room’s supply delivery, shared depletion, reload and guest reconnect. This does not count as externally hosted acceptance.
+
 - Entrance-label head `43d066e` passed Node 22/24, both mobile smoke and save-upgrade jobs. Follow-up: sanctuary supply chests require being inside the matching room and near the actual supply station, not in the corridor or another wing. The local relay now preserves higher sanctuary indices and known wings. Added focused rule and relay tests plus a browser test of blocked outside access and successful storage access/reload. Hosted co-op and physical iPhone acceptance remain open.
 
 - 23.09: Nearby basic refuges and guild sanctuaries now have distinct on-screen labels, tooltips and accessible names instead of both appearing as a generic guild prompt. Added portrait and landscape mobile browser cases for the real Interact control, blocked input through audio settings, entry, reload and exit. No change to room placement, protection, or tutorial rules. Keep 23.09 open pending wider interaction verification. No public deployment.

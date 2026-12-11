@@ -21,3 +21,23 @@ test('supply chests require the matching sanctuary and in-room station proximity
  player.hall.index=2;assert.deepEqual(result(),[]);
  player.hall={index:0,x:8,y:3,wing:'storage'};room.cache=true;assert.deepEqual(result(),[]);
 });
+
+test('guest chest action publishes its current storage position before requesting loot',()=>{
+ const a=src.indexOf('function sanctuaryMenu('),b=src.indexOf('function giveItem(',a);
+ const p=src.indexOf('function sendPartyPosition('),q=src.indexOf('function sendPartyWorld(',p);
+ assert.ok(a>=0&&b>a&&p>=0&&q>p);
+ const room={},state={floor:3,x:40,y:30,hall:{index:13,wing:'storage',x:8,y:3}};
+ const events=[],buttons=new Map(),net={inRoom:true,sendState:p=>events.push(['state',p]),sendIntent:i=>events.push(['intent',i])};
+ const ctx={state,window:{DCKNet:net},localStorage:{getItem:()=>null},basicRefuge:()=>false,
+  merchantTonicPrice:()=>12,merchantStanding:()=>0,merchantTerms:()=>'',showModal(){},closeModal(){},
+  $:id=>{if(!buttons.has(id))buttons.set(id,{});return buttons.get(id)},nearbyContainers:()=>[{source:room}],
+  partyGuest:()=>true,gearLook:()=>({}),oddEquipmentFlags:()=>({}),prepared:()=>[]};
+ const open=vm.runInNewContext(src.slice(a,b)+'\n'+src.slice(p,q)+'\n;sanctuaryMenu',ctx);
+ open(room);
+ buttons.get('#stashSafe').onclick();
+ assert.deepEqual(events.map(e=>e[0]),['state','intent']);
+ assert.equal(events[0][1].hall.index,13);
+ assert.equal(events[0][1].hall.wing,'storage');
+ assert.equal(events[0][1].hall.x,8);
+ assert.equal(events[1][1],'loot');
+});

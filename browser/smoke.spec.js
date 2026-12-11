@@ -2694,6 +2694,47 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
  });
 });
 
+test('guest collects sanctuary supplies once through the local relay and keeps them after reconnect',async({browser,request,browserName})=>{
+ test.setTimeout(90000);
+ await withLocalParty({browser,request,browserName},async(host,guest,endpoint)=>{
+  const index=13;
+  const rooms=Array.from({length:index},()=>({x:13,y:13,door:{x:11,y:13},room:{x:12,y:12,w:3,h:3},residents:[],visitedGuild:true,refugeKind:'basic'}));
+  rooms.push({x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]});
+  const player={collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:5,sanctuaries:rooms,inventory:[]};
+  await Promise.all([
+   startRunEndingFixture(host,{floor:2,player}),
+   startRunEndingFixture(guest,{floor:2,player:{...player,x:9,y:6,hall:{index,wing:'storage',x:8,y:3,returnX:5,returnY:5}}})
+  ]);
+  await host.evaluate(()=>window.addEventListener('dcknet',({detail})=>{
+   if(detail.type==='player_state')window.dckGuestPosition=detail.player;
+  }));
+  const {room,guestId}=await connectLocalParty(host,guest,endpoint);
+  const stateOf=async page=>(await readRunEndingSave(page)).state;
+  const supply=guest.getByRole('button',{name:'Interact: Supplies',exact:true});
+  await expect.poll(()=>host.evaluate(()=>window.dckGuestPosition?.hall)).toMatchObject({index,wing:'storage'});
+  await supply.tap();
+  await guest.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+  await expect(guest.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+  await guest.getByRole('button',{name:'Take all',exact:true}).tap();
+  const tonic=async page=>(await stateOf(page)).inventory.find(i=>i.id==='tonic')?.qty??0;
+  const hostCache=async()=>(await stateOf(host)).sanctuaries[index].cache===true;
+  await expect.poll(hostCache).toBe(true);
+  await expect.poll(()=>tonic(guest)).toBe(1);
+  expect(await tonic(host)).toBe(0);
+  const receipt=Object.keys((await stateOf(guest)).partyLootReceipts??{}).find(k=>k.startsWith(room+'/'));
+  expect(receipt).toBeTruthy();
+
+  await guest.reload({waitUntil:'domcontentloaded'});
+  await guest.evaluate(()=>window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(()=>window.DCKNet.playerId)).toBe(guestId);
+  expect(await tonic(guest)).toBe(1);
+  expect((await stateOf(guest)).partyLootReceipts[receipt]).toBe(true);
+  await supply.tap();
+  await expect(guest.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+  expect(await hostCache()).toBe(true);
+ });
+});
+
 test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
