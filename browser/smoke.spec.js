@@ -375,6 +375,7 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.locator('#filmSkip').click();
  await captureVisualEvidence(page,'02-seattle-street');
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ expect(await saved()).toMatchObject({character:{race:'Human'}, equipment:{}, inventory:[], mp:0});
  const assertNoForcedAccessories=async()=>{const p=await saved();for(const id of ['odd-toe-ring','odd-button']){expect([...p.inventory,...(p.storage||[]),...(p.tradeInventory||[])].some(i=>i.id===id&&i.qty>0)).toBe(false);expect(Object.values(p.equipment||{})).not.toContain(id)}};
  await assertNoForcedAccessories();
  // The surface threshold leads directly onto the playable stairwell.
@@ -420,6 +421,13 @@ test('surface to guild induction and backpack',async({page})=>{
   await page.keyboard.up('ArrowDown');
  }
  expect((await saved()).y).toBe(39);
+ await page.locator('#packBtn').click();
+ await expect(page.locator('.bag-layout')).toHaveCount(0);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#toast')).toContainText('complete your registration before leaving');
+ const beforeInduction=await saved();
+ expect(beforeInduction).toMatchObject({chapter:'descent',hall:{x:6,y:7}});
+ expect(beforeInduction.guildTrained).not.toBe(true);
  for(let i=0;i<6;i++){
   if(await page.locator('[data-conversation="0"]').isVisible())break;
   await page.keyboard.press('ArrowUp');
@@ -429,7 +437,19 @@ test('surface to guild induction and backpack',async({page})=>{
  await expect(page.getByRole('button',{name:'Continue listening'})).toBeVisible();
  for(let i=0;i<2;i++)await page.getByRole('button',{name:'Continue listening'}).click();
  await page.getByRole('button',{name:'Thank you, Rowan'}).click();
- for(let i=0;i<3;i++)await page.locator('[data-conversation="0"]').click();
+ const lesson=page.locator('#conversationLine');
+ const continueLesson=page.getByRole('button',{name:/^(?:›\s*)?Continue$/});
+ await expect(lesson).toContainText('Explore');
+ await continueLesson.click();
+ await expect(lesson).toContainText('Fight');
+ expect((await saved()).guildLesson).toBe(1);
+ await page.reload();
+ await page.keyboard.press('e');
+ await expect(lesson).toContainText('Fight');
+ await continueLesson.click();
+ await expect(lesson).toContainText('Loot and equip');
+ await continueLesson.click();
+ await expect(lesson).toContainText('Return to the guild');
  await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
  await assertNoForcedAccessories();
@@ -445,6 +465,19 @@ test('surface to guild induction and backpack',async({page})=>{
  await page.reload();
  await expect.poll(async()=> (await saved()).guildTrained).toBe(true);
  await assertNoForcedAccessories();
+ await page.keyboard.press('e');
+ await page.getByRole('button',{name:'Revisit the tutorial'}).click();
+ await expect(lesson).toContainText('Explore');
+ for(let i=0;i<3;i++)await continueLesson.click();
+ await page.getByRole('button',{name:/^(?:›\s*)?Done$/}).click();
+ expect((await saved()).guildLesson).toBeUndefined();
+ expect((await saved()).guildTrained).toBe(true);
+ await page.keyboard.down('ArrowDown');
+ try {
+  await expect.poll(async()=> (await saved()).chapter).toBe('mine');
+ } finally {
+  await page.keyboard.up('ArrowDown');
+ }
  expect(errors).toEqual([]);
 });
 

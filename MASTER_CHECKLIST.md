@@ -34,12 +34,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (0.49.8 development, expanded campaign backlog)
-- 🔵 Implemented — verification outstanding: 94
+- 🔵 Implemented — verification outstanding: 93
 - 🟡 In development: 31
 - ⚪ Pending / not confirmed: 47
 - 🟠 Testing required: 42
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 30
+- 🟢 Tested and verified: 31
 - Total tracked requirements: 246
 
 
@@ -93,7 +93,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 05. Combat mechanics
 
-- [ ] 05.01 🔵 Implemented — verification outstanding — Turn-based encounters, punch/swing, guard, retreat, spells
+- [x] 05.01 🟢 Tested and verified — Turn-based encounters, punch/swing, guard, retreat and spells. On 0.49.9 `1a9384c`, Chromium and WebKit smoke covered ordinary/guardian turns, unarmed and equipped attacks, guard, retreat, and combat reload. Node 22 and 24 verified weapon-family damage and trained magic through the final guardian. [Mobile](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48715475952) · [Node](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48715475911). Hosted combat acceptance stays under 24–25.
 - [ ] 05.02 🟡 In development — 360-degree attack, dodge and impact effects Graphics-first candidate adds layered pixel impact cores and directional motes with a bounded 12-particle accent budget. Projectile paint failure settles safely instead of holding the turn. Full CI pending.
 - [ ] 05.03 🔵 Implemented — verification outstanding — Damage screen effects and enemy health bars
 - [ ] 05.04 🟡 In development — Weapon-specific animations
@@ -233,7 +233,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
 - [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
-- [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately.
+- [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately. 0.49.9 verification: dedicated Chromium checks passed for the fresh Human inventory, the pre-induction backpack and exit gates, saving and resuming the Fight lesson, tutorial review, and eventual exit. The separate Floor 4 registration case also passed. Expanded WebKit coverage remains pending.
 - [ ] 15.07 🟠 Testing required — Make each upgrade visibly increase the corresponding skill rank/level, including basic stat training, racial and class branches, and learned attack skills. Show current rank, next rank benefit, point cost, prerequisites and maximum rank before spending; update immediately after a successful upgrade and persist through reload/floor changes. Migrate existing trained ranks and stats without duplicating bonuses or silently resetting progress. Distinguish character level, purchased skill rank and earned attack mastery. Verify spent/unspent points and save/co-op consistency.
 - [ ] 15.08 🟠 Testing required — Use-based attack mastery: crawlers gain proficiency specifically in attacks they successfully use (e.g., punch, kick, stomp, weapon-specific attacks and spells), independently of general character XP and spendable skill points. Display each attack's mastery level and progress to next level; improve that attack's strength or effectiveness as proficiency rises. Track individual move identifiers, not generic combat wins, and preserve proficiency when equipment changes. Proposed balance: credit resolved meaningful attacks once, no XP for blocked/invalid commands or animation replays, bounded gradual bonuses and safeguards against farming trivial targets or repeated network messages. Persist per crawler across floors, saves and reconnect; verify solo/host/guest authoritative resolution, distinct attacks, mastery rank-ups, class restrictions and conditional gear effects. Exact XP curve and bonus values to be tuned.
 
