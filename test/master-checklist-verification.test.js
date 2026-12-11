@@ -16,11 +16,11 @@ function harness(random=Math.random){
    fillRect(...r){this.ops.push(['rect',this.fillStyle,...r])},
    beginPath(){},arc(x,y){this.point=[x,y]},fill(){this.ops.push(['dot',this.fillStyle,...this.point])}
   }}return this.ctx},setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
-  append(...children){this.children.push(...children)},after(el){this.afterNode=el},replaceChildren(){this.children=[];this._html=''}
+  append(...children){this.children.push(...children)},click(){this.onclick?.()},after(el){this.afterNode=el},replaceChildren(){this.children=[];this._html=''}
  });
- const dom=new Map(),storage=new Map(),lists=new Map();let reloads=0;
+ const dom=new Map(),storage=new Map(),lists=new Map();let reloads=0,failSave=false;
  const math=Object.create(Math);math.random=random;let now=1000;
- const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+ const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>{if(failSave)throw Error('Storage unavailable');storage.set(k,v)},removeItem:k=>storage.delete(k)};
  const document={getElementById:()=>null,body:make(),querySelector:k=>{if(!dom.has(k))dom.set(k,make());return dom.get(k)},querySelectorAll:k=>lists.get(k)||[],addEventListener(){},createElement:make};
  const win={matchMedia:()=>({matches:false}),addEventListener(){}};
  const api=vm.runInNewContext(source.slice(0,boundary)+ `
@@ -33,7 +33,7 @@ function harness(random=Math.random){
  hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
  renderEncounter:()=>encounterScreen(), setModal:fn=>{showModal=fn},
- inspectItem,revealBoxReward,loot,
+ inspectItem,inspectOwned,revealBoxReward,loot,
  populateWorksites, grubCampAction, grubCampProfile, actualCraftCost, craftRecipes, craftingLevel, animateTurn, enemyTick, encounter:()=>bossFight,
  setEncounterProbe:fn=>{beginBoss=fn}, installParty:net=>{window.DCKNet=net},
  floorEnemy, bossIntent, marketResale, cityMarket, moveStack, dismantleGear, strikeBreakable, receiveLoot,
@@ -53,7 +53,7 @@ function harness(random=Math.random){
  setMap:(w,h)=>{W=w;H=h;tiles=Array.from({length:h},()=>Array(w).fill(2));seen=tiles.map(r=>r.map(()=>false))},
  entities:()=>entities, consumeRealLoot:source=>{drawLoot=()=>{};startLoot([{source,index:entities.indexOf(source),name:source.name}],null);transferLoot('all')}};})()`,
  {document,localStorage,Math:math,crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},location:{reload(){reloads++}},Image:class{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},clearInterval(){},setTimeout(){},clearTimeout(){},window:win,performance:{now:()=>now}});
- return {api,storage,lists,advance:ms=>{now+=ms},node:document.querySelector,reloads:()=>reloads};
+ return {api,storage,lists,setSaveFailure:value=>{failSave=value},advance:ms=>{now+=ms},node:document.querySelector,reloads:()=>reloads};
 }
 test('04.08 resting and walking recover sprint fatigue; exhaustion persists through a save round trip',()=>{
  const {api}=harness();api.fixture();const st=api.state();
@@ -901,4 +901,41 @@ test('17.09 actual corpse and chest controls leave items untouched or claim them
  api.fixture(4);assert.equal(api.load(),true);assert.equal(api.tier('dock-knife-2'),1);assert.equal(api.tier('cage-cleaver-2'),1);
  assert.equal(api.state().equipment.weapon,'rail-hammer-1');
  assert.equal(api.entities().filter(e=>e.name==='Fallen goblin'||e.name==='Supply chest').filter(e=>e.looted).length,2);
+});
+
+test('17.11 inspected Hot List assignment rolls back on a failed save and retains stock',()=>{
+ const {api,node,storage,setSaveFailure}=harness();api.fixture(4);
+ const torch={id:'torch',name:'Torch',qty:2},shard={id:'shard',name:'Mana shard',qty:2};
+ const box={id:'box-Gold',name:'Gold loot box',qty:1},gear={id:'dock-knife-1',name:'Dock knife',qty:1,slot:'weapon'};
+ const scrap={id:'scrap',name:'Metal scrap',qty:1};
+ const st=api.state();st.inventory=[torch,shard,box,gear,scrap];st.hotItem='torch';api.writeCampaign();
+ const saved=()=>JSON.parse(storage.get(api.saveKey)).state;
+ const controls=()=>node('#inspectAction').afterNode.children;
+ const assign=()=>controls().find(el=>el.textContent==='Assign to Hot List (X)');
+ for(const item of [box,gear,scrap]){
+  api.inspectOwned(item);assert.equal(assign(),undefined);node('#inspectBack').onclick();
+ }
+ api.inspectOwned(torch);assert.ok(controls().some(el=>el.textContent==='Assigned to Hot List (X)'));node('#inspectBack').onclick();
+ api.inspectOwned(shard);assert.ok(assign());setSaveFailure(true);assign().onclick();setSaveFailure(false);
+ assert.equal(st.hotItem,'torch');assert.equal(saved().hotItem,'torch');assert.equal(api.tier('shard'),2);
+ api.inspectOwned(shard);assign().onclick();
+ assert.equal(st.hotItem,'shard');assert.equal(saved().hotItem,'shard');
+ assert.deepEqual(saved().inventory.map(i=>i.qty),[2,2,1,1,1]);
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.state().hotItem,'shard');assert.equal(api.tier('shard'),2);
+});
+
+test('17.11 running out opens the real chooser; stale entries cannot replace the assignment',()=>{
+ const {api,lists}=harness();api.fixture(4);
+ const st=api.state();st.hp=50;st.hotItem='food';
+ const ration={id:'food',name:'Trail ration',qty:1},torch={id:'torch',name:'Torch',qty:2},tonic={id:'tonic',name:'Health tonic',qty:2};
+ st.inventory=[ration,torch,tonic,{id:'ore',name:'Ore',qty:1},{id:'box-Bronze',name:'Bronze loot box',qty:1}];
+ api.hotUse();assert.equal(ration.qty,0);assert.equal(st.hp,65);
+ const options=[{dataset:{hot:'0'}},{dataset:{hot:'1'}}];lists.set('[data-hot]',options);
+ let markup='';api.setModal(html=>{markup=html});api.hotUse();
+ assert.match(markup,/Hot list/);assert.match(markup,/Torch/);assert.match(markup,/Health tonic/);
+ assert.doesNotMatch(markup,/Trail ration|Ore|Bronze loot box/);
+ torch.qty=0;options[0].onclick();assert.equal(st.hotItem,'food');
+ options[1].onclick();assert.equal(st.hotItem,'tonic');assert.equal(tonic.qty,2);
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.state().hotItem,'tonic');
+ assert.equal(api.tier('food'),0);assert.equal(api.tier('tonic'),2);
 });
