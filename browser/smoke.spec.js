@@ -806,6 +806,26 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('Companions show one win remaining and keep equipped pet gear after reload',async({page})=>{
+ await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:850,
+  pet:{name:'Scout',species:'dog',crawler:true,level:1,wins:4,hp:30},
+  inventory:[{id:'rail-hammer-2',name:'Rail hammer',slot:'weapon',rank:2,qty:1}],equipment:{}}});
+ const panel=page.getByRole('dialog',{name:'Companions'});
+ const open=()=>page.locator('.bottom-tabs [data-tab="companions"]').tap();
+ await open();
+ await expect(panel.getByText('Scout',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Turn-based strike assist +2 · 1 victory to next level',{exact:true})).toBeVisible();
+ await expect(panel.getByRole('progressbar',{name:'Progress to next level'})).toHaveAttribute('max','5');
+ await panel.getByRole('button',{name:'Give Rail hammer',exact:true}).tap();
+ await panel.getByRole('button',{name:'Equip Rail hammer',exact:true}).tap();
+ await expect(panel.getByText('Turn-based strike assist +8 · 1 victory to next level',{exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Back',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await open();
+ await expect(panel.getByRole('button',{name:'Unequip Rail hammer',exact:true})).toBeVisible();
+ await expect(panel.getByText('Turn-based strike assist +8 · 1 victory to next level',{exact:true})).toBeVisible();
+});
+
 test('status-origin backpack exits to field after nested inspection and long scrolling',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory:[{id:'torch',name:'Torch',qty:2}],equipment:{}}});
  const status=page.locator('#mobileStatus'),modal=page.locator('#modal'),arrow=page.locator('#modalClose');
@@ -968,13 +988,24 @@ for (const landscape of [false,true]) {
   await page.locator('#packBtn').tap();
   await expect(arrow).toHaveAccessibleName('Back');
   await expect(arrow.locator('svg path')).toBeVisible();
-  const hitBox=await arrow.boundingBox();
-  expect(hitBox.width).toBeGreaterThanOrEqual(44);
-  expect(hitBox.height).toBeGreaterThanOrEqual(44);
+  async function assertBackStyle(control){
+   await expect(control).toHaveCSS('background-color','rgb(9, 12, 16)');
+   await expect(control).toHaveCSS('color','rgb(255, 225, 162)');
+   const hitBox=await control.boundingBox();
+   expect(hitBox.width).toBeGreaterThanOrEqual(44);
+   expect(hitBox.height).toBeGreaterThanOrEqual(44);
+   await page.keyboard.press('Tab');
+   await control.focus();
+   await expect(control).toHaveCSS('outline-style','solid');
+   await expect(control).toHaveCSS('outline-width','2px');
+  }
+  await assertBackStyle(arrow);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
-  await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
-  await inspect.getByRole('button',{name:'Back'}).tap();
+  const inspectBack=inspect.getByRole('button',{name:'Back',exact:true});
+  await expect(inspectBack.locator('svg path')).toBeVisible();
+  await assertBackStyle(inspectBack);
+  await inspectBack.tap();
   await expect(inspect).toBeHidden();
   await expect(page.locator('.bag-layout')).toBeVisible();
 
@@ -2147,6 +2178,12 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   const power = comparison.getByRole('row', {name: /^Power/});
   await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
   await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const cards = inspect.locator('.reward-compare-card img');
+  await expect(cards).toHaveCount(2);
+  for (const image of await cards.all()) {
+   await expect(image).toHaveAttribute('src', 'item-art.svg#dock-knife');
+   await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
   const art = inspect.locator('#inspectArt img');
   await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
   await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -2331,6 +2368,7 @@ test('loot boxes compare equipped gear and preserve kept equipped and discarded 
  await expect(compare).toContainText('CURRENTLY EQUIPPED');
  await expect(compare).toContainText('Rail hammer');
  await expect(compare).toContainText('Dock knife');
+ await expect(compare.locator('.reward-compare-card img')).toHaveCount(2);
  await expect(compare.locator('tbody tr').filter({hasText:'Power'})).toContainText('-3');
  await page.getByRole('button',{name:'Add to bag',exact:true}).click();
  let saved=await readRunEndingSave(page);
@@ -2444,4 +2482,46 @@ test('guest compares field loot using local equipment and stale inspection close
  await inspect.getByRole('button',{name:'Add to bag ×1'}).click();
  expect(await page.evaluate(()=>window.dckLootIntent)).toBe('take_session2_0');
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='dock-knife-2')).toBe(false);
+});
+
+test('corpse loot and owned gear show paired artwork without opening a dropdown', async ({page}) => {
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,achievements:['Scavenger'],equipment:{weapon:'rail-hammer-1'},
+  inventory:[{id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,spellBonus:-2},qty:1}]},
+  extraEntities:[{type:'enemy',x:7,y:5,name:'Fallen goblin',sprite:'goblin',alive:false,hp:0,looted:false,
+   rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'dock-knife-2',qty:1}]}]});
+ await page.setViewportSize({width:320,height:568});
+ const inspect=page.locator('#inspectScreen');
+ async function checkCards() {
+  const cards=inspect.locator('.reward-compare-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Rail hammer');
+  await expect(cards.nth(1)).toContainText('Dock knife');
+  await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await expect.poll(() => inspect.evaluate(dialog => ({
+   dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
+   toolbarOverflow: dialog.querySelector('.inspect-buttons').scrollWidth - dialog.querySelector('.inspect-buttons').clientWidth
+  }))).toEqual({dialogOverflow:0,toolbarOverflow:0});
+ }
+ await page.locator('[data-action="loot"]').tap();
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ await inspect.getByRole('button',{name:'Leave your shit in the dungeon'}).tap();
+ expect((await readRunEndingSave(page)).entities[0].contents).toEqual([{id:'dock-knife-2',qty:1}]);
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await inspect.getByRole('button',{name:'Add to bag ×1'}).tap();
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ for (const label of ['Equip','Move 1 to For sale','Leave your shit in the dungeon (×1)']) {
+  const button=inspect.getByRole('button',{name:label,exact:true});
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await page.setViewportSize({width:568,height:320});
+ await checkCards();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
 });
