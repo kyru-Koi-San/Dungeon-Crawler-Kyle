@@ -1057,6 +1057,64 @@ test('skipping phone survey retains default human starting stats',async({page})=
  expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
 });
 
+test('field camera follows interpolated touch movement across portrait and landscape', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ await startRunEndingFixture(page,{floor:1,player:{
+  rowanIntroduced:true,collapseLeft:850,retreatGrace:120,steps:0,
+  achievements:['Suspiciously Competent Wandering']
+ }});
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await page.evaluate(() => {
+  const canvas = document.querySelector('#game');
+  const graphics = canvas.getContext('2d');
+  const original = graphics.ellipse;
+  const probe = document.createElement('canvas').getContext('2d');
+  probe.fillStyle = '#0008';
+  const shadow = probe.fillStyle;
+  window.dckCameraFrames = [];
+  // Observe the crawler's ground shadow before sprite bobbing is applied.
+  graphics.ellipse = function(px,ground,rx,ry,...rest) {
+   if (rx === 9 && ry === 3 && graphics.fillStyle === shadow) {
+    const x = (px-16)/32, y = (ground-27)/32;
+    const m = graphics.getTransform();
+    const anchor = m.transformPoint({x:px,y:ground-9.4});
+    const frames = window.dckCameraFrames;
+    frames.push({x,y,a:m.a,b:m.b,c:m.c,d:m.d,
+     offsetX:anchor.x-canvas.width*.5,offsetY:anchor.y-canvas.height*.54});
+    if (frames.length > 240) frames.shift();
+   }
+   return original.call(this,px,ground,rx,ry,...rest);
+  };
+ });
+ const frames = () => page.evaluate(() => window.dckCameraFrames);
+ for (const view of [
+  {width:390,height:844,zone:[.85,.5],from:[5,5],to:[6,5],heading:'X: 06 / Y: 05'},
+  {width:844,height:390,zone:[.5,.85],from:[6,5],to:[6,6],heading:'X: 06 / Y: 06'}
+ ]) {
+  await page.setViewportSize({width:view.width,height:view.height});
+  const landscape = view.width > view.height;
+  await expect.poll(() => page.evaluate(() => matchMedia('(orientation: landscape)').matches)).toBe(landscape);
+  await page.evaluate(() => { window.dckCameraFrames.length = 0; });
+  const joystick = await page.locator('#joystick').boundingBox();
+  expect(joystick).not.toBeNull();
+  await page.touchscreen.tap(joystick.x+joystick.width*view.zone[0],joystick.y+joystick.height*view.zone[1]);
+  await expect(page.locator('#coords')).toHaveText(view.heading);
+  const movingAxis = landscape ? 'y' : 'x';
+  const fixedAxis = landscape ? 'x' : 'y';
+  const axis = landscape ? 1 : 0;
+  await expect.poll(async () => (await frames()).filter(frame =>
+   frame[movingAxis] > view.from[axis] && frame[movingAxis] < view.to[axis]).length).toBeGreaterThan(0);
+  for (const frame of await frames()) {
+   expect(frame[fixedAxis]).toBeCloseTo(view.from[1-axis],5);
+   expect(frame.b).toBe(0);
+   expect(frame.c).toBe(0);
+   expect(frame.d/frame.a).toBeCloseTo(.84,5);
+   expect(Math.abs(frame.offsetX)).toBeLessThanOrEqual(.51);
+   expect(Math.abs(frame.offsetY)).toBeLessThanOrEqual(.51);
+  }
+ }
+});
+
 test('scenery ground shadows respect field sight and solid prop collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
