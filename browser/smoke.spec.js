@@ -1813,7 +1813,10 @@ for(const [kind,label,short,landscape] of [['basic','Enter basic refuge','Refuge
   await page.locator('#soundBtn').tap();
   const settings=page.locator('#audioPanel');
   await expect(settings).toBeVisible();
-  await enter.evaluate(el=>{el.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}))});
+  await page.evaluate(()=>{
+   document.querySelector('.pad-interact').click();
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+  });
   expect((await read()).hall).toBeNull();
   await settings.getByRole('button',{name:'Done'}).click();
   await enter.tap();
