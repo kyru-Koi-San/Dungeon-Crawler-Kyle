@@ -87,6 +87,52 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
  expect(await events()).toEqual([]);
 });
 
+test('Underfloor captions work while the browser has no eligible on-device voice', async ({page}) => {
+ await page.addInitScript(() => {
+  const speech = new EventTarget();
+  const voices = [
+   {name: 'Cloud English', lang: 'en-US', localService: false, default: true},
+   {name: 'Device French', lang: 'fr-FR', localService: true}
+  ];
+  window.dckSpokenLines = [];
+  window.addDckEnglishVoice = () => {
+   voices.push({name: 'Device English', lang: 'en-US', localService: true});
+   speech.dispatchEvent(new Event('voiceschanged'));
+  };
+  speech.getVoices = () => voices;
+  speech.speak = ({text, voice}) => window.dckSpokenLines.push([text, voice.name]);
+  speech.cancel = () => {};
+  Object.defineProperty(window, 'speechSynthesis', {value: speech});
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {
+   constructor(text) { this.text = text; }
+  }});
+  localStorage.setItem('dck-host-voice', 'on');
+ });
+ await openUnderfloorIntroduction(page);
+ const settings = page.locator('#modal').getByRole('button', {name: 'Audio settings'});
+ const done = page.locator('#audioPanel').getByRole('button', {name: 'Done'});
+ const next = page.getByRole('button', {name: 'Continue transmission'});
+ const line = page.locator('#conversationLine');
+ const spoken = () => page.evaluate(() => window.dckSpokenLines);
+ await settings.click();
+ await expect(page.getByRole('checkbox', {name: 'Underfloor host voice'})).toBeChecked();
+ const unavailable = page.getByText('No on-device English voice is available. Captions stay on.');
+ await expect(unavailable).toBeVisible();
+ await done.click();
+ await next.click();
+ await expect(line).toContainText('collapse timer');
+ expect(await spoken()).toEqual([]);
+
+ await settings.click();
+ await page.evaluate(() => window.addDckEnglishVoice());
+ await expect(unavailable).toBeHidden();
+ expect(await spoken()).toEqual([]);
+ await done.click();
+ await next.click();
+ await expect(line).toContainText('reward boxes');
+ expect(await spoken()).toEqual([[await line.textContent(), 'Device English']]);
+});
+
 test('Underfloor captions work when browser speech is unavailable', async ({page}) => {
  await page.addInitScript(() => {
   Object.defineProperty(window, 'speechSynthesis', {value: undefined});
