@@ -5365,7 +5365,7 @@ function showComparison(item){
   const panel=$('#itemCompare');panel.replaceChildren();
   // Ordinary supplies have no equipped counterpart. Never present a native selector.
   if(!item?.slot||item.art!==undefined||item.id?.startsWith('box-')||item.id==='gold')return;
-  panel.innerHTML=lootComparisonMarkup(item,true);
+  panel.innerHTML=gearComparison(item,'SELECTED ITEM',true);
 }
 
 function inspectItem(item,label,action,lootOptions=null){
@@ -5383,7 +5383,7 @@ function inspectItem(item,label,action,lootOptions=null){
   }
   $('#inspectType').textContent=item.art!==undefined?'Field discovery':item.slot||'Inventory item';
   $('#inspectTitle').textContent=item.name;
-  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(['weapon','armor','charm'].includes(item.slot)&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=lootComparisonMarkup(item);else showComparison(item);
+  $('#inspectText').textContent=(item.desc||'')+(item.ability?' · '+item.ability:'')+(['weapon','armor','charm'].includes(item.slot)&&state.equipment?.[item.slot]===item.id?' · Condition '+equippedCondition(item.slot)+'%':'');if(lootOptions)$('#itemCompare').innerHTML=gearComparison(item,lootOptions.allowLeave?'FOUND GEAR':'NEW REWARD');else showComparison(item);
   const confirm=$('#inspectAction');confirm.disabled=false;confirm.hidden=!action;confirm.textContent=label||'';
   const dismiss=()=>{screen.close();resumeInspectionClock()};
   $('#inspectBack').onclick=dismiss;screen.oncancel=e=>{e.preventDefault();dismiss()};
@@ -5430,12 +5430,12 @@ function leaveDungeonItem(item,qty){
  const dropped=[];if(!moveStack(state.inventory,dropped,item,qty))return false;
  entities.push({type:'loot',name:'Dropped backpack',x:state.x,y:state.y,alive:true,droppedBag:true,contents:dropped});persistCampaign();sendPartyWorld();render();backpack();return true;
 }
-function rewardComparison(reward){
+function gearComparison(reward,label,owned=false,reveal=false){
  if(!reward.slot)return lootComparisonMarkup(reward);
  const equipped=state.inventory.find(i=>i.id===state.equipment?.[reward.slot]&&i.qty>0);
- const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot'})[reward.slot]||'Empty slot';
+ const empty=({weapon:'Unarmed',armor:'Everyday clothes',charm:'Empty charm slot',toe:'Empty toe ring slot',pin:'Empty button slot'})[reward.slot]||'Empty slot';
  const card=(item,label)=>'<article class="reward-compare-card"><small>'+label+'</small>'+(item?'<img alt="" src="item-art.svg#'+safeAttr(itemArt(item))+'">':'<span class="empty-reward-icon" aria-hidden="true">—</span>')+'<strong>'+safeAttr(item?.name||empty)+'</strong>'+(item?.rank?'<small>Rank '+item.rank+'</small>':'')+'</article>';
- return '<section id="rewardComparison" aria-label="Compare equipped and new reward"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,'NEW REWARD')+'</div>'+lootComparisonMarkup(reward,false,false)+'</section>';
+ return '<section '+(reveal?'id="rewardComparison" ':'')+'class="gear-comparison" aria-label="'+(reveal?'Compare equipped and new reward':'Compare equipment')+'"><div class="reward-compare-grid">'+card(equipped,'CURRENTLY EQUIPPED')+card(reward,label)+'</div>'+lootComparisonMarkup(reward,owned,false)+'</section>';
 }
 function revealBoxReward(tier,reward,received){
  if(!reward||received<1)return;
@@ -5443,7 +5443,7 @@ function revealBoxReward(tier,reward,received){
  // Credit once at roll time so closing/reloading the reveal never destroys a reward.
  persistCampaign();
  window.dungeonActionEffect?.('box-open');
- showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+rewardComparison(reward)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
+ showModal('<div class="box-reveal"><h2>'+safeAttr(tier)+' loot box</h2>'+(reward.slot?'':'<div class="reward-chest"><img alt="" width="96" height="96" src="item-art.svg#'+safeAttr(itemArt(reward))+'"></div>')+'<h3>'+safeAttr(reward.name)+' ×'+received+'</h3><p>'+safeAttr(reward.desc||'')+'</p>'+gearComparison(reward,'NEW REWARD',false,true)+(alreadyEquipped?'<p>Already equipped. This is an extra copy.</p>':'')+'<div class="reward-actions">'+(reward.slot&&!alreadyEquipped?'<button class="widebtn" id="rewardEquip">Equip now</button>':'')+'<button class="widebtn" id="rewardDone">Add to bag</button><button class="widebtn" id="inspectReward">Inspect reward</button>'+(canLeaveDungeonItem()?'<button class="widebtn reward-drop" id="rewardDrop">Leave your shit in the dungeon</button>':'')+'</div><small>Reward saved. Adding to bag keeps your current equipment.</small></div>');
  const done=$('#rewardDone');
  const active=()=>!state.dead&&!bossFight&&state.inventory.includes(reward)&&done.isConnected;
  const bag=()=>{bagSection=isCraftingMaterial(reward)?'materials':'general';bagPage=0;persistCampaign();render();backpack()};

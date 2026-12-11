@@ -104,11 +104,11 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 #inspectScreen,#awardScreen{box-sizing:border-box;color:#fff4d8;padding:0}
 #inspectScreen::backdrop{background:#040811cf}
 #inspectScreen{width:min(410px,92vw);max-height:92dvh;border:2px solid #cfaa70;border-radius:12px;background:#141922}
-.inspect-frame{display:grid;gap:12px;padding:20px}
+.inspect-frame{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:20px}
 #inspectArt{display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse,#394957,#111820 74%);border:1px solid #59616a;border-radius:6px;height:clamp(72px,24dvh,160px)}
 #inspectArt :is(img,canvas){width:clamp(56px,19dvh,126px);max-width:90%;height:auto;aspect-ratio:1;image-rendering:pixelated;filter:drop-shadow(0 5px 1px #05091180)}
 .inspect-copy small,.award-label,.air-strip{text-transform:uppercase;font-weight:900;letter-spacing:.14em}
-.inspect-copy h2{margin:.2em 0;color:#ffdfa5}.inspect-copy p{color:#dde2e7;margin:8px 0 16px}.inspect-buttons{display:flex;gap:10px}.inspect-buttons button,#awardSkip{padding:10px 18px;min-height:44px;font-weight:800;border-radius:5px}
+.inspect-copy h2{margin:.2em 0;color:#ffdfa5}.inspect-copy p{color:#dde2e7;margin:8px 0 16px}.inspect-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.inspect-buttons #inventoryActions{grid-column:1/-1;min-width:0}.inspect-buttons #inventoryActions:empty{display:none}.inspect-buttons button{min-width:0;white-space:normal;overflow-wrap:anywhere}.inspect-buttons button,#awardSkip{padding:10px 18px;min-height:44px;font-weight:800;border-radius:5px}
 #inspectAction,#awardSkip{background:#ffdc66;color:#231820;border:2px solid #332530}
 #awardScreen::backdrop{background:#240a34}
 #awardScreen{position:fixed;inset:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;background:#451650}
@@ -121,7 +121,7 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 #awardReward{font-size:clamp(14px,3vmin,21px)}#awardSkip{box-shadow:3px 4px #190c22;cursor:pointer}
 @keyframes medal-sway{from{transform:rotate(-9deg) scale(.96)}to{transform:rotate(9deg) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.award-medal{animation:none}}
-@media (orientation:landscape) and (max-height:500px){.inspect-frame{grid-template-columns:100px 1fr;align-items:center}.award-copy{padding-top:36px}.award-label{margin-top:.7em}}
+@media (orientation:landscape) and (max-height:500px){.inspect-frame{grid-template-columns:100px minmax(0,1fr);align-items:center}.award-copy{padding-top:36px}.award-label{margin-top:.7em}}
 
 #runButton{touch-action:none;user-select:none;-webkit-touch-callout:none}#runButton[aria-pressed=true]{filter:brightness(1.35);transform:translateY(2px)}
 
@@ -295,7 +295,7 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .bar.stamina{background:#25332e}.bar.stamina i{background:linear-gradient(90deg,#407d60,#88c99b)}.stamina-stat{color:#bce5c9}
 
 /* Loot-box rewards compare the equipped slot directly. */
-.reward-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.reward-compare-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 6px;border:1px solid #70664f;background:#151e26;overflow-wrap:anywhere;min-width:0}.reward-compare-card:last-child{border-color:#d6b775}.reward-compare-card small{font-size:10px;color:#d4bf97;letter-spacing:.045em}.reward-compare-card strong{font-size:14px}.reward-compare-card img,.empty-reward-icon{width:64px;height:64px;object-fit:contain;image-rendering:pixelated}.empty-reward-icon{display:grid;place-items:center;font-size:32px;color:#9ca5ac}.reward-compare-card p{font-size:11px;margin:2px 0}#rewardComparison table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}#rewardComparison th,#rewardComparison td{padding:6px 2px;border-bottom:1px solid #38464c;text-align:center;overflow-wrap:anywhere}#rewardComparison .gain{color:#95dfa6}#rewardComparison .loss{color:#ffa3a0}.reward-actions{display:grid;gap:6px;margin:12px 0}.reward-actions button{min-height:44px}.reward-actions .reward-drop{color:#ffc2ad;border-color:#8e5348}.reward-chest img{image-rendering:pixelated;object-fit:contain}@media(prefers-reduced-motion:reduce){.reward-chest{animation:none}}
+.reward-compare-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.reward-compare-card{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 6px;border:1px solid #70664f;background:#151e26;overflow-wrap:anywhere;min-width:0}.reward-compare-card:last-child{border-color:#d6b775}.reward-compare-card small{font-size:10px;color:#d4bf97;letter-spacing:.045em}.reward-compare-card strong{font-size:14px}.reward-compare-card img,.empty-reward-icon{width:64px;height:64px;object-fit:contain;image-rendering:pixelated}.empty-reward-icon{display:grid;place-items:center;font-size:32px;color:#9ca5ac}.reward-compare-card p{font-size:11px;margin:2px 0}.gear-comparison table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px}.gear-comparison th,.gear-comparison td{padding:6px 2px;border-bottom:1px solid #38464c;text-align:center;overflow-wrap:anywhere}.gear-comparison .gain{color:#95dfa6}.gear-comparison .loss{color:#ffa3a0}.reward-actions{display:grid;gap:6px;margin:12px 0}.reward-actions button{min-height:44px}.reward-actions .reward-drop{color:#ffc2ad;border-color:#8e5348}.reward-chest img{image-rendering:pixelated;object-fit:contain}@media(prefers-reduced-motion:reduce){.reward-chest{animation:none}}
 
 /* Shared incoming loot tables: fit mobile portrait and landscape without horizontal scrolling. */
 .loot-comparison{width:100%;min-width:0;overflow-wrap:anywhere;margin:10px 0}
