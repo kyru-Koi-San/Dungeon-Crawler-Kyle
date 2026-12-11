@@ -368,6 +368,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 11 — crafting materials and inventory ownership
+
+- Added two focused local regressions for 17.14. The live renderer shows all 12 current material IDs in their own sorted pocket without moving inventory, hiding usable consumables, or adding a Hot List selector. Guest material delivery replays do not duplicate stock; guests cannot craft, and solo crafting and dismantling consume/credit the very same stacks. Counts and receipt survive reload.
+- All 11 focused materials, quantity and shared-loot checks passed on the 0.49.9 follow-up runtime. This validates simulated guest receipts, not remote friend-play. No app edits, live deployment or verified-count change.
+
 ### December 11 — quantity picker edge checks
 
 - Three executable Node checks for 17.12 drive the real picker and guest-drop handlers: invalid, stale, and cancelled choices cannot move stock; a rapid second confirmation does not duplicate a transfer; a single available item needs no number picker and keeps the equipped copy reserved. The guest reserves the exact requested quantity, and save failures and repeated rejection callbacks never lose or duplicate the stock.
