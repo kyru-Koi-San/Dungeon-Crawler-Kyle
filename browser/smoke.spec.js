@@ -308,6 +308,62 @@ test('native touch joystick moves and resets after release',async({page})=>{
  await expect.poll(()=>knob.evaluate(el=>el.style.transform)).toBe('');
 });
 
+test('23.08 mobile field stays inside the viewport while long menus scroll', async ({page, browserName}) => {
+ await startRunEndingFixture(page, {floor: 2, player: {rowanIntroduced: true,
+  identityLocked: true, collapseLeft: 850, retreatGrace: 120}});
+ const modal = page.locator('#modal');
+ const card = modal.locator('.modal-card');
+ const joystick = page.locator('#joystick');
+ const action = page.locator('.mobile-controls [data-action="jump"]');
+ const field = page.locator('#game');
+ const documentScroll = () => page.evaluate(() => [window.scrollX, window.scrollY]);
+
+ for (const viewport of [{width: 390, height: 844}, {width: 844, height: 390}]) {
+  await page.setViewportSize(viewport);
+  await expect(modal).toBeHidden();
+  for (const target of [field, joystick, action]) {
+   await expect(target).toBeVisible();
+   await expect.poll(async () => {
+    const box = await target.boundingBox();
+    return box && box.x >= -1 && box.y >= -1 &&
+     box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1;
+   }).toBe(true);
+  }
+  for (const control of [joystick, action]) {
+   await expect(control).toHaveCSS('touch-action', 'none');
+   await control.tap();
+  }
+  if (browserName === 'webkit') {
+   // Playwright mobile WebKit has no wheel input. Check the scroll boundary directly.
+   await page.evaluate(() => window.scrollBy(0, 600));
+  } else {
+   await field.hover();
+   await page.mouse.wheel(0, 600);
+  }
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await documentScroll()).toEqual([0, 0]);
+
+  await page.locator('#packBtn').tap();
+  await expect(card).toBeVisible();
+  // Add content to the real menu's scroll container so inventory size is deterministic.
+  await card.locator('#modalBody').evaluate(body => {
+   const spacer = document.createElement('div');
+   spacer.style.height = '1200px';
+   body.append(spacer);
+  });
+  if (browserName === 'webkit') {
+   await card.evaluate(el => el.scrollBy(0, 450));
+  } else {
+   await card.hover();
+   await page.mouse.wheel(0, 450);
+  }
+  await expect.poll(() => card.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await documentScroll()).toEqual([0, 0]);
+  await card.getByRole('button', {name: 'Back', exact: true}).tap();
+  await expect(modal).toBeHidden();
+ }
+});
+
 test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
  const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
   const b=el.getBoundingClientRect();
