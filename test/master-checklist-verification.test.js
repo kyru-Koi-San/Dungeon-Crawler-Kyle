@@ -28,7 +28,7 @@ function harness(random=Math.random){
  crawlerPose=()=>({});drawAnimal=()=>{};render=()=>{};ai=()=>{};feed=()=>{};notify=()=>{};caption=()=>{};showModal=()=>{};closeModal=()=>{};backpack=()=>{};openTab=()=>{};bossScreen=()=>{};beep=()=>{};
  function fixture(floor=2){const n=17;state={...fresh(),floor,chapter:'mine',character:{name:'Verifier',race:'Human'},x:8,y:8,guildTrained:true,identityLocked:floor>=4,patrolFloor:floor,rivalFloor:floor,hazardFloor:floor,discoveryFloor:floor,secretFloor:floor};bossFight=null;W=H=n;tiles=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>x&&y&&x<n-1&&y<n-1?1:2));seen=tiles.map(row=>row.map(()=>false));entities=[];step=null;safeCheckpoint=null;switchingCampaign=false;lastRunNoiseAt=-Infinity;activeLoot=null;remoteLoot=null;}
  return {fixture, state:()=>state, tiles:()=>tiles, seen:()=>seen, saveKey,slotKey,writeCampaign,persistCampaign,load,campaignMenu,updateStamina,canSprint,staminaAmount,fieldSight,torchReaches,lightShade,useItem,guardianRewardTier,ancestries,skillPaths,subclasses,chooseClass,chooseSubclass,trainBranch,guildIdentity,guardianRelic,guardianGem,emitRunningNoise,addEnemy:e=>entities.push(e),achievementBanner,isPaused:()=>pauseStarted!==null,personalMenusLocked, 
- battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,
+ battle:e=>{entities.push(e);bossFight={e,group:[],turn:1,partyActions:{}}},bossTurn,resolvedStrike,
  tier:id=>state.inventory.find(i=>i.id===id)?.qty??0,
  hotUse,assignHot,prepared,worksiteMenu,craftAt,rideWear,strideDuration,achievementEntry,ridiculous,
  captureModal:fn=>{let html='';const stop={},original=showModal;showModal=content=>{html=content;throw stop};try{fn()}catch(e){if(e!==stop)throw e}finally{showModal=original}return html},
@@ -938,4 +938,58 @@ test('17.11 running out opens the real chooser; stale entries cannot replace the
  options[1].onclick();assert.equal(st.hotItem,'tonic');assert.equal(tonic.qty,2);
  api.fixture(4);assert.equal(api.load(),true);assert.equal(api.state().hotItem,'tonic');
  assert.equal(api.tier('food'),0);assert.equal(api.tier('tonic'),2);
+});
+
+test('20.05 pet and striker assist, go down, survive reload, and regain combat assistance after treatment',async()=>{
+ const {api,node}=harness(()=>.9);api.fixture(4);
+ const st=api.state();st.hp=st.maxHp=100;st.kills=2;
+ st.pet={name:'Scout',species:'dog',crawler:true,hp:2,level:1,wins:1};
+ st.inventory=[{id:'food',name:'Trail ration',qty:2}];
+ assert.equal(api.recruitRival({id:'rook',trust:2,profile:{name:'Rook',level:3,temper:'friendly',gear:{}}}),true);
+ let [rook]=api.recruitedCrawlers();rook.role='Striker';rook.hp=1;rook.loyalty=80;
+ const foe={type:'enemy',sprite:'goblin',name:'Fixture goblin',x:9,y:8,hp:90,max:90,atk:12,armor:0,xp:1,alive:true,balanceVersion:1};
+ api.battle(foe);api.encounter().turn=3;api.bossTurn('attack',5,'punch');
+ assert.match(api.encounter().log,/Scout strikes for 2/);assert.match(api.encounter().log,/Rook strikes for/);
+ assert.match(api.encounter().log,/Companion is incapacitated/);
+ assert.equal(rook.hp,0);assert.equal(st.pet.hp,0);assert.ok(rook.loyalty<80);
+ assert.equal(api.encounter().turn,4);
+ api.fixture(4);assert.equal(api.load(),true);
+ [rook]=api.recruitedCrawlers();assert.equal(rook.hp,0);assert.equal(api.state().pet.hp,0);
+ assert.equal(api.encounter().turn,4);
+ const fight=api.encounter(),remaining=fight.e.hp,soloDamage=api.resolvedStrike(5,fight.e,api.bossIntent(fight),false);
+ api.bossTurn('attack',5,'punch');
+ assert.doesNotMatch(api.encounter().log,/Scout strikes|Rook strikes/);
+ assert.equal(api.encounter().e.hp,remaining-soloDamage);
+ // Treat the downed companions from their actual menu outside the encounter.
+ await api.animateTurn('retreat');assert.equal(api.encounter(),null);assert.equal(api.state().retreatGrace,2);
+ api.companionMenu();
+ const body=node('#companionBody'),feedPet=body.children[0].children.find(e=>e.textContent==='Feed ration · heal 15 HP');
+ assert.ok(feedPet&&!feedPet.disabled);feedPet.onclick();
+ const share=body.children.at(-1).children[0].children.find(e=>e.textContent==='Share ration');
+ assert.ok(share&&!share.disabled);share.onclick();
+ assert.equal(api.tier('food'),0);
+ assert.equal(api.state().pet.hp,15);assert.ok(rook.hp>0);
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.state().pet.hp,15);
+ assert.ok(api.recruitedCrawlers()[0].hp>0);assert.equal(api.tier('food'),0);
+ api.battle({...foe,hp:80});api.bossTurn('attack',5,'punch');
+ assert.match(api.encounter().log,/Scout strikes for 2/);assert.match(api.encounter().log,/Rook strikes for/);
+});
+
+test('20.05 a Guardian shields and a Medic heals; signature cooldowns survive encounter reload',()=>{
+ const {api}=harness(()=>.9);api.fixture(4);const st=api.state();st.hp=30;st.maxHp=100;
+ for(const id of ['Shield','Medic'])assert.equal(api.recruitRival({id,trust:2,profile:{name:id,level:3,temper:'friendly',gear:{}}}),true);
+ for(const [i,a] of api.recruitedCrawlers().entries()){
+  a.role=i?'Medic':'Guardian';a.talents={[a.role]:2};a.loyalty=80;
+ }
+ const foe={type:'enemy',sprite:'goblin',name:'Fixture goblin',x:9,y:8,hp:90,max:90,atk:12,armor:0,xp:1,alive:true,balanceVersion:1};
+ api.battle(foe);api.encounter().turn=3;api.bossTurn('attack',5,'punch');
+ assert.match(api.encounter().log,/Shield guards/);assert.match(api.encounter().log,/Iron Bulwark/);
+ assert.match(api.encounter().log,/Medic uses Emergency Aid: \+18 HP/);
+ const timers=()=>Object.entries(api.encounter().companionCooldowns).sort();
+ assert.deepEqual(timers(),[['Medic',8],['Shield',7]]);
+ api.fixture(4);assert.equal(api.load(),true);assert.equal(api.encounter().turn,4);
+ assert.deepEqual(timers(),[['Medic',8],['Shield',7]]);
+ api.state().hp=30;api.bossTurn('guard');
+ assert.match(api.encounter().log,/Shield guards/);assert.doesNotMatch(api.encounter().log,/Iron Bulwark|Emergency Aid/);
+ assert.deepEqual(timers(),[['Medic',8],['Shield',7]]);
 });

@@ -27,9 +27,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - 🔵 Implemented — verification outstanding: 47
 - 🟡 In development: 28
 - ⚪ Pending / not confirmed: 60
-- 🟠 Testing required: 19
+- 🟠 Testing required: 18
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 90
+- 🟢 Tested and verified: 91
 - Total tracked requirements: 246
 
 
@@ -280,7 +280,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 20.02 🟢 Tested and verified — Idealists and mercenaries react differently to initiating conflict, survivors react differently to retreat, and floor-limited mediation and bounded loyalty persist.
 - [ ] 20.03 🟡 In development — Betrayal and rescue events
 - [x] 20.04 🟢 Tested and verified — Animals have an equipment inventory: give, equip, unequip and return a weapon, with the actual attack benefit and ownership checks preserved after reload.
-- [ ] 20.05 🟠 Testing required — Companion behavior, combat and save recovery
+- [x] 20.05 🟢 Tested and verified — Solo companion roles, combat and save recovery: transformed pet and recruited ally assist, are incapacitated, do not attack while downed, and return to action after actual ration controls. Guardian protection and Medic healing cooldowns survive reload. See 20.08 for open animation and co-op verification.
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
 - [x] 20.07 🟢 Tested and verified — Reachable stray animals can join once. Pet boxes award the enchanted biscuit only below the 8% threshold; consuming it transforms the companion. Level progression is five victories per level, capped at 30, with matching menu text and save/reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
@@ -357,6 +357,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 11 — companion combat and recovery
+
+- 20.05: two executable Node regressions exercise actual turns. A transformed pet and recruited Striker take damage, remain downed across a combat autosave, and cannot assist until treated. Rations through the real Companions menu restore them, charge once each and persist into the next fight. The player can retreat to make treatment possible. Guardian shielding and Medic Emergency Aid trigger at the right time; their cooldowns survive the saved encounter and do not restart after reload. All 48 local checklist regressions passed.
+- Draft total: 91/246. 20.08 remains open for the visible companion animations and shared co-op combat; this pass made no runtime change and did not alter the 0.49.9 release candidate.
 
 ### December 11 — Hot List assignment and recovery
 
