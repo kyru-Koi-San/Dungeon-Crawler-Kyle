@@ -344,7 +344,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 24.01 🔵 Implemented — verification outstanding — Solo and private co-op target
 - [ ] 24.02 🔵 Implemented — verification outstanding — Private parties up to four, host-synchronized world/combat, trading, shared loot and reconnect foundation (README)
 - [ ] 24.03 ⚪ Pending / not confirmed — Hosted secure relay and real remote device verification
-- [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart
+- [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart On released `1a9384c`, the new browser route passed locally in Pixel 7 Chromium alongside the offline reload check. It covers all three slots, cancelled restart/load/overwrite, confirmed restart/load/overwrite, autosave reload, and preservation of unrelated slots. WebKit CI remains pending.
 - [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
