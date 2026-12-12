@@ -2430,7 +2430,9 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
    floor: 3, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
    collapseLeft: 900, arena: {x: 6, y: 3, w: 6, h: 6, gates: []},
    sanctuaries: [], safe: null, scenery: [], rivals: [],
-   patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3
+   patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3,
+   // This fixture tests arena visibility. A random award pauses keyboard input.
+   achievements: ['Suspiciously Competent Wandering']
   });
   save.tiles = Array.from({length: 16}, (_, y) =>
    Array.from({length: 16}, (_, x) => x > 0 && y > 0 && x < 15 && y < 15 ? 1 : 2)
@@ -2478,6 +2480,7 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  await expect(bar).toBeVisible();
  await expect(page.locator('#bossHpText')).toHaveText('32 / 45');
 
+ await expect(page.locator('#awardScreen')).not.toBeVisible();
  await page.keyboard.press('ArrowLeft');
  await expect.poll(guestPosition).toBe(5);
  await expect(bar).toBeHidden();
