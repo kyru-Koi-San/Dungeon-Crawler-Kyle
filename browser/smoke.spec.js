@@ -2685,6 +2685,41 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+test('field rivals show distinct clothing and carried weapons after reload', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const outfit = {race: 'Human', gender: 'Man', skin: 2, hair: 'Crop', shirt: 'Jacket',
+  shirtColor: '#824836', pants: 'Trousers', pantsColor: '#414454', shoes: 'Boots', shoeColor: '#53504b',
+  job: 'Survivor', level: 3, temper: 'friendly', gear: {weapon: 'knife'}};
+ const rivals = [
+  {id: 'reference', x: 3, y: 5, profile: {...outfit, name: 'Ash Reference'}},
+  {id: 'jacket', x: 5, y: 3, profile: {...outfit, name: 'Nell Jacket', shirtColor: '#427b91'}},
+  {id: 'hammer', x: 7, y: 5, profile: {...outfit, name: 'Joss Hammer', gear: {weapon: 'hammer'}}},
+ ];
+ await page.addInitScript(rivals => {
+  const positions = new Map(rivals.map(({id, x, y}) => [`${x * 32 + 4},${y * 32 - 5}`, id]));
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+  window.rivalSprites = {};
+  CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
+   const [x, y, width, height] = args;
+   const id = positions.get(`${x},${y}`);
+   if (this.canvas.id === 'game' && id && args.length === 4 && width === 24 && height === 32 &&
+    source instanceof HTMLCanvasElement && source.width === 96 && source.height === 128 && !window.rivalSprites[id]) {
+    window.rivalSprites[id] = source.toDataURL();
+   }
+   return drawImage.call(this, source, ...args);
+  };
+ }, rivals);
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true, identityLocked: true, npc: null, rivals}});
+ const sprites = () => page.evaluate(() => window.rivalSprites);
+ const ids = rivals.map(({id}) => id).sort();
+ await expect.poll(async () => Object.keys(await sprites()).sort()).toEqual(ids);
+ const before = await sprites();
+ expect(new Set(Object.values(before)).size).toBe(3);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect.poll(async () => Object.keys(await sprites()).sort()).toEqual(ids);
+ expect(await sprites()).toEqual(before);
+});
+
 test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
  await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
  await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
