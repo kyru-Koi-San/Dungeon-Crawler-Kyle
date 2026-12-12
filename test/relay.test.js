@@ -71,6 +71,13 @@ test('four-player capacity and host-only world synchronization',{timeout:30000},
  guests[0].send({type:'world_snapshot',world:{floor:18,enemies:[]}});
  guests[0].send({type:'player_state',player:{floor:4,x:15,y:9,hp:100,maxHp:100}});
  await host.next('player_state',m=>m.player.floor===4);
+ const player={floor:4,x:15,y:9,hp:100,maxHp:100,hall:{index:17,x:8,y:3,wing:'storage'}};
+ guests[0].send({type:'player_state',player});
+ assert.deepEqual((await host.next('player_state',m=>m.player.hall)).player.hall,player.hall);
+ guests[0].send({type:'combat_intent',action:'loot'});
+ assert.deepEqual((await host.next('combat_intent',m=>m.action==='loot')).player.hall,player.hall);
+ guests[0].send({type:'player_state',player:{...player,hall:{...player.hall,wing:'unknown'}}});
+ assert.equal((await host.next('player_state',m=>m.player.hall)).player.hall.wing,null);
  host.send({type:'world_snapshot',world:{floor:5,enemies:[]}});
  for(const g of guests)assert.equal((await g.next('world_snapshot')).world.floor,5);
  guests[2].send({type:'leave_room'});

@@ -134,7 +134,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
-   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   hall: null, x: 5, y: 5, collapseLeft: 306, hunger: 42, minorHealUntil: Date.now()+180000, arena: null, sanctuaries: [],
    achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
@@ -162,6 +162,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
+ const initialDeadline=(await readState()).minorHealUntil;
 
  const descend = page.getByRole('button', {name: 'Interact: Descend'});
  await expect(descend).toBeVisible({timeout: 15000});
@@ -184,12 +185,16 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
  expect(arrival.recapHold.fromFloor).toBe(1);
  expect(arrival.collapseLeft).toBe(900);
+ expect(Math.ceil(arrival.hunger)).toBe(42);
+ expect(arrival.minorHealUntil).toBe(initialDeadline);
  await page.reload();
+ await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow','42');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
  await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
  await expect(page.locator('#goals')).toContainText('Watching is optional');
  expect((await readState()).recapHold).toEqual(arrival.recapHold);
+ expect((await readState()).minorHealUntil).toBe(initialDeadline);
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
  expect((await readState()).collapseLeft).toBe(900);
@@ -1193,7 +1198,16 @@ test('inventory compares selected gear directly and skips comparisons for consum
  await expect(table).toContainText('Dock knife · Rank 1');
  await expect(table).toContainText('Rail hammer · Rank 2');
  await expect(table).toContainText('+4');
- await expect(table.locator('img')).toHaveCount(2);
+ const cards=compare.locator('.reward-compare-card');
+ await expect(cards).toHaveCount(2);
+ await expect(cards.nth(0)).toContainText('CURRENTLY EQUIPPED');
+ await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+ await expect(cards.nth(1)).toContainText('SELECTED ITEM');
+ await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+ await expect(compare.locator('img')).toHaveCount(2);
+ for (const image of await compare.locator('img').all()) {
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+ }
  await expect(compare.locator('select')).toHaveCount(0);
  await inspect.getByRole('button',{name:'Back'}).tap();
  await page.locator('.bag-slot[title="Torch"]').tap();
@@ -1283,6 +1297,30 @@ test('universal minor heal restores only minor injuries and retains cooldown on 
  await expect(heal).toBeDisabled();
  expect((await read()).minorHealUntil).toBe(after.minorHealUntil);
  expect((await read()).hp).toBe(80);
+});
+
+test('minor heal spends one combat turn, reports healing, and stays unavailable after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,sick:true},inventory:[],equipment:{}},enemy:{name:'Drain rat',sprite:'sewer-rat',small:true,hp:30,max:30,atk:1}});
+ await page.keyboard.press('j');
+ const heal=page.locator('[data-boss="minorheal"]'),duel=page.locator('.duel');
+ await expect(heal).toBeEnabled();
+ await heal.evaluate(el=>{el.click();el.click()});
+ await expect.poll(async()=> (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ await expect(duel).toContainText('Minor heal · +10 HP · Bleeding cleared');
+ await expect(heal).toBeDisabled();
+ const after=await readRunEndingSave(page);
+ expect(after.state.hp).toBeGreaterThan(60);
+ expect(after.state.hp).toBeLessThan(70);
+ expect(after.state.mp).toBe(0);
+ expect(after.state.wounds).toEqual({sick:true});
+ expect(after.entities[0].hp).toBe(30);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(heal).toBeDisabled();
+ const reloaded=await readRunEndingSave(page);
+ expect(reloaded.encounter.turn).toBe(2);
+ expect(reloaded.state.minorHealUntil).toBe(after.state.minorHealUntil);
+ expect(reloaded.state.hp).toBe(after.state.hp);
 });
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
@@ -1799,6 +1837,38 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
+for(const [kind,label,short,landscape] of [['basic','Enter basic refuge','Refuge',false],['guild','Enter guild sanctuary','Guild',true]]){
+ test('Interact identifies and opens the '+kind+' door without acting through settings',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  const room={x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true,
+   ...(kind==='basic'?{refugeKind:'basic'}:{})};
+  await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,identityLocked:true,sanctuaries:[room]}});
+  const read=async()=>(await readRunEndingSave(page)).state;
+  const enter=page.getByRole('button',{name:'Interact: '+label,exact:true});
+  await expect(enter).toBeVisible();
+  await expect(enter).toHaveAttribute('title',label);
+  await expect(enter.locator('small')).toHaveText(short);
+  await page.locator('#soundBtn').tap();
+  const settings=page.locator('#audioPanel');
+  await expect(settings).toBeVisible();
+  await page.evaluate(()=>{
+   document.querySelector('.pad-interact').click();
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+  });
+  expect((await read()).hall).toBeNull();
+  await settings.getByRole('button',{name:'Done'}).click();
+  await enter.tap();
+  await expect.poll(async()=>(await read()).hall?.index).toBe(0);
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  if(kind==='basic')await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async()=>(await read()).hall).toBeNull();
+  await expect(enter).toBeVisible();
+ });
+}
+
 test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
  const world=require('../test/engine')();
  world.setup(1);world.generate();
@@ -2079,6 +2149,33 @@ test('central sanctuary television is usable without entering a separate lounge'
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
 });
 
+test('sanctuary supplies cannot be looted from the corridor; the storage chest still works',async({page})=>{
+ const q={x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]};
+ const player={x:10,y:3,collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,sanctuaries:[q],inventory:[]};
+ await startRunEndingFixture(page,{floor:2,player,walls:[[10,4]]});
+ await page.locator('[data-action="loot"]').tap();
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].cache).toBeFalsy();
+ await page.evaluate(key=>{
+  const save=JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state,{x:9,y:6,hall:{index:0,wing:'storage',x:8,y:3,returnX:5,returnY:5}});
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(save));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await page.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+ await page.getByRole('button',{name:'Take all',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=(await readRunEndingSave(page)).state;
+ expect(after.inventory.find(i=>i.id==='tonic')?.qty).toBe(1);
+ expect(after.sanctuaries[0].cache).toBe(true);
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+});
+
 test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},visitedGuild:true,refugeKind:'basic'};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
@@ -2088,8 +2185,10 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
  await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
  await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await expect(page.locator('#modal')).toContainText('up to 50 fullness, even at full health');
  await page.locator('#wingService').tap();
  expect((await read()).hp).toBe(70);
+ expect(Math.ceil((await read()).hunger)).toBe(90);
  expect((await read()).sanctuaries[0].mealUsed).toBe(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#roomName')).toHaveText('Basic refuge');
@@ -2100,6 +2199,42 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Wash up'}).tap();
  await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
  await page.locator('#wingBack').tap();
+});
+
+test('sanctuary kitchen feeds a full-health crawler and saves the one-serving limit',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true};
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:19,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hall:{index:0,wing:'kitchen',x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const station=page.getByRole('button',{name:'Interact: Hot meal'});
+ const meal=page.locator('#kitchenFree');
+ await station.tap();
+ await expect(meal).toBeEnabled();
+ await expect(meal).toContainText('50 fullness');
+ // Simulate a double tap delivered to the same button as the panel repaints.
+ await meal.evaluate(el=>{el.click();el.click()});
+ await expect(meal).toBeDisabled();
+ const served=await read();
+ expect(served.hp).toBe(100);
+ expect(Math.ceil(served.hunger)).toBe(69);
+ expect(served.inventory.find(it=>it.id==='food').qty).toBe(2);
+ expect(served.sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(meal).toHaveText('Hot meal already served');
+ const cook=page.locator('#cook-stew');
+ await expect(cook).toBeEnabled();
+ await cook.tap();
+ await expect(cook).toBeDisabled();
+ const cooked=await read();
+ expect(cooked.hunger).toBe(100);
+ expect(cooked.inventory.find(it=>it.id==='food')?.qty??0).toBe(0);
+ expect(cooked.mealBuff).toMatchObject({name:'Hearty stew',stat:'armor',bonus:2});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(cook).toBeDisabled();
+ await expect(page.locator('#modal')).toContainText('Active meal: Hearty stew');
 });
 
 test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
@@ -2278,7 +2413,7 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
 });
 
 test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
- await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,hunger:54,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
@@ -2288,6 +2423,12 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  expect(checkpoint.safeCheckpoint).toBeUndefined();
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const heal=page.locator('#minorHealField');
+ await expect(heal).toBeEnabled();
+ await heal.tap();
+ const usedHeal=await readRunEndingSave(page),deadline=usedHeal.state.minorHealUntil;
+ expect(usedHeal.state.hp).toBe(70);
+ expect(deadline).toBeGreaterThan(Date.now());
  await page.evaluate(key=>{
   const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
   sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
@@ -2300,10 +2441,13 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  const restored=await readRunEndingSave(page);
  for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
  expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.state.minorHealUntil).toBe(deadline);
+ expect(restored.state.hunger).toBeCloseTo(checkpoint.state.hunger,1);
  expect(restored.safeCheckpoint.state.gold).toBe(17);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  expect((await readRunEndingSave(page)).state.gold).toBe(17);
+ expect((await readRunEndingSave(page)).state.minorHealUntil).toBe(deadline);
 });
 
 test('checkpoint restore storage failure preserves dead run and permits retry',async({page})=>{
@@ -2592,6 +2736,12 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   const power = comparison.getByRole('row', {name: /^Power/});
   await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
   await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const comparedArt = inspect.locator('.reward-compare-card img');
+  await expect(comparedArt).toHaveCount(2);
+  for (const image of await comparedArt.all()) {
+   await expect(image).toHaveAttribute('src', 'item-art.svg#dock-knife');
+   await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
   const art = inspect.locator('#inspectArt img');
   await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
   await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -2632,6 +2782,47 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   expect((await guestState()).partyLootReceipts[receipt]).toBe(true);
   expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
   expect(await hostChest()).toMatchObject({alive: false, looted: true, contents: []});
+ });
+});
+
+test('guest collects sanctuary supplies once through the local relay and keeps them after reconnect',async({browser,request,browserName})=>{
+ test.setTimeout(90000);
+ await withLocalParty({browser,request,browserName},async(host,guest,endpoint)=>{
+  const index=13;
+  const rooms=Array.from({length:index},()=>({x:13,y:13,door:{x:11,y:13},room:{x:12,y:12,w:3,h:3},residents:[],visitedGuild:true,refugeKind:'basic'}));
+  rooms.push({x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]});
+  const player={collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:5,sanctuaries:rooms,inventory:[]};
+  await Promise.all([
+   startRunEndingFixture(host,{floor:2,player}),
+   startRunEndingFixture(guest,{floor:2,player:{...player,x:9,y:6,hall:{index,wing:'storage',x:8,y:3,returnX:5,returnY:5}}})
+  ]);
+  await host.evaluate(()=>window.addEventListener('dcknet',({detail})=>{
+   if(detail.type==='player_state')window.dckGuestPosition=detail.player;
+  }));
+  const {room,guestId}=await connectLocalParty(host,guest,endpoint);
+  const stateOf=async page=>(await readRunEndingSave(page)).state;
+  const supply=guest.getByRole('button',{name:'Interact: Supplies',exact:true});
+  await expect.poll(()=>host.evaluate(()=>window.dckGuestPosition?.hall)).toMatchObject({index,wing:'storage'});
+  await supply.tap();
+  await guest.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+  await expect(guest.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+  await guest.getByRole('button',{name:'Take all',exact:true}).tap();
+  const tonic=async page=>(await stateOf(page)).inventory.find(i=>i.id==='tonic')?.qty??0;
+  const hostCache=async()=>(await stateOf(host)).sanctuaries[index].cache===true;
+  await expect.poll(hostCache).toBe(true);
+  await expect.poll(()=>tonic(guest)).toBe(1);
+  expect(await tonic(host)).toBe(0);
+  const receipt=Object.keys((await stateOf(guest)).partyLootReceipts??{}).find(k=>k.startsWith(room+'/'));
+  expect(receipt).toBeTruthy();
+
+  await guest.reload({waitUntil:'domcontentloaded'});
+  await guest.evaluate(()=>window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(()=>window.DCKNet.playerId)).toBe(guestId);
+  expect(await tonic(guest)).toBe(1);
+  expect((await stateOf(guest)).partyLootReceipts[receipt]).toBe(true);
+  await supply.tap();
+  await expect(guest.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+  expect(await hostCache()).toBe(true);
  });
 });
 
@@ -2776,6 +2967,7 @@ test('loot boxes compare equipped gear and preserve kept equipped and discarded 
  await expect(compare).toContainText('CURRENTLY EQUIPPED');
  await expect(compare).toContainText('Rail hammer');
  await expect(compare).toContainText('Dock knife');
+ await expect(compare.locator('.reward-compare-card img')).toHaveCount(2);
  await expect(compare.locator('tbody tr').filter({hasText:'Power'})).toContainText('-3');
  await page.getByRole('button',{name:'Add to bag',exact:true}).click();
  let saved=await readRunEndingSave(page);
@@ -2889,4 +3081,46 @@ test('guest compares field loot using local equipment and stale inspection close
  await inspect.getByRole('button',{name:'Add to bag ×1'}).click();
  expect(await page.evaluate(()=>window.dckLootIntent)).toBe('take_session2_0');
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='dock-knife-2')).toBe(false);
+});
+
+test('corpse loot and owned gear show paired artwork without opening a dropdown', async ({page}) => {
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,achievements:['Scavenger'],equipment:{weapon:'rail-hammer-1'},
+  inventory:[{id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,spellBonus:-2},qty:1}]},
+  extraEntities:[{type:'enemy',x:7,y:5,name:'Fallen goblin',sprite:'goblin',alive:false,hp:0,looted:false,
+   rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'dock-knife-2',qty:1}]}]});
+ await page.setViewportSize({width:320,height:568});
+ const inspect=page.locator('#inspectScreen');
+ async function checkCards() {
+  const cards=inspect.locator('.reward-compare-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Rail hammer');
+  await expect(cards.nth(1)).toContainText('Dock knife');
+  await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await expect.poll(() => inspect.evaluate(dialog => ({
+   dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
+   toolbarOverflow: dialog.querySelector('.inspect-buttons').scrollWidth - dialog.querySelector('.inspect-buttons').clientWidth
+  }))).toEqual({dialogOverflow:0,toolbarOverflow:0});
+ }
+ await page.locator('[data-action="loot"]').tap();
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ await inspect.getByRole('button',{name:'Leave your shit in the dungeon'}).tap();
+ expect((await readRunEndingSave(page)).entities[0].contents).toEqual([{id:'dock-knife-2',qty:1}]);
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await inspect.getByRole('button',{name:'Add to bag ×1'}).tap();
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ for (const label of ['Equip','Move 1 to For sale','Leave your shit in the dungeon (×1)']) {
+  const button=inspect.getByRole('button',{name:label,exact:true});
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await page.setViewportSize({width:568,height:320});
+ await checkCards();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
 });
