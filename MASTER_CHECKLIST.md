@@ -368,6 +368,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+- 09.08 (December 11, 2026): On 0.49.9 main `1a9384c`, two new browser cases observe the actual canvas fog overlay behind masonry: remembered terrain uses 0.14 opacity on Floor 1 and 0.64 on dark Floor 2, while an undiscovered tile remains fully masked on both. Both discovery flags survive reload. Pixel 7 Chromium passed 3/3 including the existing hidden-enemy minimap check, and the two focused Node shade/marker tests passed. Keep 09.08 open pending WebKit CI and physical iPhone readability review.
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.

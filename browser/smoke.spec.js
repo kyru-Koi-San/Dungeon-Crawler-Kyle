@@ -2635,6 +2635,40 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
  });
 });
 
+for (const [floor, shade] of [[1, 0.14], [2, 0.64]]) {
+ test('field canvas distinguishes remembered terrain from fog on floor ' + floor, async ({page}) => {
+  await page.addInitScript(() => {
+   const original = CanvasRenderingContext2D.prototype.fillRect;
+   window.dckFieldFog = {};
+   CanvasRenderingContext2D.prototype.fillRect = function(x, y, w, h) {
+    if (this.canvas.id === 'game' && x === 224 && (y === 160 || y === 192) && w === 32 && h === 32) {
+     const color = this.fillStyle.replace(/\s/g, '');
+     const overlay = color.match(/^rgba\(3,6,9,([\d.]+)\)$/);
+     if (overlay || color === '#030609' || color === 'rgb(3,6,9)') {
+      window.dckFieldFog[y] = overlay ? Number(overlay[1]) : 1;
+     }
+    }
+    return original.call(this, x, y, w, h);
+   };
+  });
+  const walls = Array.from({length: 14}, (_, i) => [6, i + 1]);
+  await startRunEndingFixture(page, {
+   floor, walls, player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+    torchTurns: 0, wallglassSteps: 0}
+  });
+  await page.evaluate(key => {
+   const save = JSON.parse(localStorage.getItem(key));
+   save.seen[6][7] = false;
+   sessionStorage.setItem('dck-run-ending-fixture', JSON.stringify(save));
+  }, runEndingSaveKey);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect.poll(() => page.evaluate(() => window.dckFieldFog)).toEqual({160: shade, 192: 1});
+  const saved = await readRunEndingSave(page);
+  expect(saved.seen[5][7]).toBe(true);
+  expect(saved.seen[6][7]).toBe(false);
+ });
+}
+
 test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
