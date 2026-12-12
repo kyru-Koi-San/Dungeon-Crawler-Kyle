@@ -936,6 +936,43 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+for (const action of ['Guard', 'Punch']) {
+ test(`Floor 2 leprechaun mist affects nearby grubs when the crawler uses ${action}`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const grub = (name, x) => ({type: 'enemy', name, sprite: 'flood-grub', x, y: 5,
+   hp: 20, max: 20, atk: 1, alive: true, budded: false, rosterVersion: 2});
+  await startRunEndingFixture(page, {floor: 2,
+   player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+    power: 10, armor: 8, equipment: {}, inventory: [], wounds: {}},
+   enemy: {name: 'Mire leprechaun', sprite: 'mire-leprechaun', hp: 150, max: 150, atk: 8, cool: 0},
+   extraEntities: [grub('Nearby grub', 8), grub('Distant grub', 13)]});
+  const turn = page.locator('.duel small').first();
+  const punch = page.getByRole('button', {name: 'Punch', exact: true});
+  await page.keyboard.press('Space');
+  await expect(turn).toContainText('TURN 1');
+  await punch.tap();
+  await expect(turn).toContainText('TURN 2');
+  await expect(page.locator('.duel')).toContainText('SICKENING MIST');
+  const readMist = async () => {
+   const {state, entities} = await readRunEndingSave(page);
+   const grubs = entities.filter(e => e.name === 'Nearby grub' || e.name === 'Distant grub');
+   return {sick: state.wounds?.sick === true, grubs: grubs.map(({name, hp, budded}) => ({name, hp, budded}))};
+  };
+  expect(await readMist()).toEqual({sick: false, grubs: [
+   {name: 'Nearby grub', hp: 20, budded: false}, {name: 'Distant grub', hp: 20, budded: false},
+  ]});
+  await page.getByRole('button', {name: action, exact: true}).tap();
+  await expect(turn).toContainText('TURN 3');
+  const result = {sick: action === 'Punch', grubs: [
+   {name: 'Nearby grub', hp: 17, budded: true}, {name: 'Distant grub', hp: 20, budded: false},
+  ]};
+  expect(await readMist()).toEqual(result);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 3');
+  expect(await readMist()).toEqual(result);
+ });
+}
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
