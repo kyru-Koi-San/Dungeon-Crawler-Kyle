@@ -1519,6 +1519,46 @@ for (const sprint of [false,true]) {
  });
 }
 
+test('mobile HUD and status reflect the campaign and return control to the joystick', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 4,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, hp: 63, maxHp: 100,
+   mp: 11, maxMp: 30, xp: 27, nextXp: 100, gold: 17, achievements: ['Scavenger']},
+  extraEntities: [{type: 'loot', name: 'HUD test cache', x: 6, y: 5, alive: true,
+   contents: [{id: 'gold', qty: 13}]}],
+ });
+ const hud = page.locator('#fieldHud');
+ await expect(hud).toContainText('HP 63/100');
+ await expect(hud).toContainText('MP 11/30');
+ await expect(hud).toContainText('XP 27/100');
+ const status = page.locator('#mobileStatus');
+ await status.tap();
+ const gold = page.locator('#goldStat');
+ await expect(gold).toBeVisible();
+ await expect(gold).toHaveText('17');
+ await page.locator('#statusClose').tap();
+
+ await page.locator('.mobile-controls [data-action="loot"]').tap();
+ await page.locator('#takeAll').tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await status.tap();
+ await expect(gold).toHaveText('30');
+ await page.locator('#statusClose').tap();
+
+ const mapTab = page.locator('[data-tab="map"]');
+ await mapTab.tap();
+ await expect(page.locator('#tabContent')).toContainText('CARTOGRAPHER’S MAP');
+ await page.locator('[data-tab="journal"]').tap();
+ await expect(page.locator('#tabContent')).toContainText('DUNGEON FEED');
+
+ const coords = page.locator('#coords');
+ const initial = await coords.textContent();
+ const joystick = await page.locator('#joystick').boundingBox();
+ await page.touchscreen.tap(joystick.x + joystick.width * .2, joystick.y + joystick.height * .5);
+ await expect(coords).not.toHaveText(initial);
+ expect((await readRunEndingSave(page)).state.gold).toBe(30);
+});
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
