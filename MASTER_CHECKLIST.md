@@ -368,6 +368,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+- 07.02 (December 12, 2026): On released 0.49.9 source (`1a9384c`), tapping Inspect hideout revealed the False Innkeeper on Floor 2 and the Carrion Weaver on Floor 3. Each encounter restored at turn one after reload with exactly one local boss in the campaign save. Focused Pixel 7 Chromium passed 3/3 including the existing ordinary combat and retreat case. Full CI, dedicated chambers, remaining boss variants and physical iPhone acceptance remain open. Guild disguises are tracked under 07.10.
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
