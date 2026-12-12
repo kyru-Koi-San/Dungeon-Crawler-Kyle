@@ -1080,6 +1080,45 @@ test('scenery ground shadows respect field sight and solid prop collision',async
  expect((await readRunEndingSave(page)).state.scenery).toEqual([{x:6,y:5,art:0},{x:5,y:7,art:0}]);
 });
 
+for (const {floor, theme, ground, wall} of [
+ {floor: 5, theme: 'archive', ground: [98, 83, 109], wall: [188, 157, 205]},
+ {floor: 9, theme: 'mirror', ground: [160, 199, 223], wall: [160, 199, 223]},
+ {floor: 17, theme: 'crypt', ground: [174, 181, 213], wall: [174, 181, 213]},
+]) {
+ test(`floor ${floor} draws ${theme} ground and walls after loading a campaign`, async ({page}) => {
+  await page.addInitScript(({ground, wall}) => {
+   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+   window.dckTerrainMaterials = {};
+   CanvasRenderingContext2D.prototype.drawImage = function (image, ...coordinates) {
+    if (this.canvas.id === 'game' && image instanceof HTMLCanvasElement &&
+        image.width === 32 && image.height === 32 && coordinates.length === 2) {
+     const [x, y] = coordinates;
+     const material = x === 6 * 32 && y === 5 * 32 ? 'ground' :
+      x === 5 * 32 && y === 4 * 32 ? 'wall' : null;
+     if (material && !window.dckTerrainMaterials[material]) {
+      const [r, g, b] = material === 'ground' ? ground : wall;
+      const pixels = image.getContext('2d').getImageData(0, 0, 32, 32).data;
+      let matches = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+       if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b && pixels[i + 3] === 255) matches++;
+      }
+      if (matches >= 8) window.dckTerrainMaterials[material] = true;
+     }
+    }
+    return drawImage.call(this, image, ...coordinates);
+   };
+  }, {ground, wall});
+  await startRunEndingFixture(page, {
+   floor, walls: [[5, 4]],
+   player: {identityLocked: true, rowanIntroduced: true, collapseLeft: 850, retreatGrace: 120},
+  });
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR ' + String(floor).padStart(2, '0'));
+  await expect.poll(() => page.evaluate(() => window.dckTerrainMaterials)).toEqual({ground: true, wall: true});
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect.poll(() => page.evaluate(() => window.dckTerrainMaterials)).toEqual({ground: true, wall: true});
+ });
+}
+
 test('floor-one wall relief renders discovered masonry without changing collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
