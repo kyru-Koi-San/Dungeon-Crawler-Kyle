@@ -936,6 +936,36 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+for (const [kind, flags, priorWins, before, after] of [
+ ['hidden boss', {}, {}, '★', '★★'],
+ ['already credited hidden boss', {}, {hiddenBossVictories: [2]}, '★★', '★★'],
+ ['optional miniboss', {optionalMiniboss: true, minibossId: 'F2-1'},
+  {optionalBossRecord: [{id: 'F2-0', floor: 2, name: 'Muckcap the Miser'}]}, '★★', '★★★'],
+ ['already credited miniboss', {optionalMiniboss: true, minibossId: 'F2-1'},
+  {optionalBossRecord: [{id: 'F2-1', floor: 2, name: 'Wirefin the Sluice Baron'}]}, '★★', '★★'],
+]) {
+ test(`crawler title keeps one star per distinct victory: ${kind}`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await startRunEndingFixture(page, {
+   floor: 2,
+   player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+    kills: 2, guardianRecord: [{floor: 3, name: 'Pip, Keeper of the Cage'}], ...priorWins},
+   enemy: {name: 'Boss star regression sentry', hp: 1, max: 1, atk: 8, localBoss: true, ...flags},
+  });
+  const title = page.locator('#heroName');
+  await expect(title).toHaveText(new RegExp(` ${before}$`));
+  await page.keyboard.press('Space');
+  await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+  await expect(page.locator('.duel')).toBeHidden();
+  expect((await readRunEndingSave(page)).entities[0].alive).toBe(false);
+  await expect(title).toHaveText(new RegExp(` ${after}$`));
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await page.locator('#mobileStatus').tap();
+  await expect(title).toBeVisible();
+  await expect(title).toHaveText(new RegExp(` ${after}$`));
+ });
+}
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
