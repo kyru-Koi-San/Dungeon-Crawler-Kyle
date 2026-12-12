@@ -390,6 +390,65 @@ test('running noise travels around open corners, not through sealed walls or to 
 });
 
 
+test('field sprint noise throttles repeats and cannot originate in a sanctuary or cross its threshold', () => {
+ const a = source.indexOf('function territoryProfile(');
+ const b = source.indexOf('function enemyTracking(', a);
+ assert.ok(a >= 0 && b > a);
+ const rat = (x, y, extra = {}) => ({type: 'enemy', alive: true, sprite: 'sewer-rat', x, y, ...extra});
+ const aroundCorner = rat(4, 2);
+ const beyondHearingRange = rat(9, 2);
+ const passive = rat(4, 3, {passiveGrub: true});
+ const state = {chapter: 'mine', hall: null, retreatGrace: 0};
+ const sanctuary = new Set();
+ const sounds = [];
+ let now = 0;
+ const emit = vm.runInNewContext(source.slice(a, b) + '\n;emitRunningNoise', {
+  state, entities: [aroundCorner, beyondHearingRange, passive],
+  performance: {now: () => now},
+  solid: (x, y) => x < 1 || x > 12 || y < 1 || y > 6 || (x === 3 && y !== 4),
+  sanctuaryAt: (x, y) => sanctuary.has(`${x},${y}`), tile: () => 1,
+  beep: (...args) => sounds.push(args)
+ });
+ const clearAlert = () => { delete aroundCorner.lastSeen; delete aroundCorner.pursuit; };
+
+ emit(2, 2);
+ assert.equal(aroundCorner.pursuit, 4);
+ assert.equal(aroundCorner.lastSeen.x, 2);
+ assert.equal(aroundCorner.lastSeen.y, 2);
+ assert.equal(beyondHearingRange.lastSeen, undefined);
+ assert.equal(passive.lastSeen, undefined);
+ assert.equal(sounds.length, 1);
+
+ clearAlert();
+ now = 399;
+ emit(2, 2);
+ assert.equal(aroundCorner.lastSeen, undefined);
+ assert.equal(sounds.length, 1);
+ now = 400;
+ emit(2, 2);
+ assert.equal(aroundCorner.pursuit, 4);
+ assert.equal(sounds.length, 2);
+
+ clearAlert();
+ now = 800;
+ state.hall = {index: 0};
+ emit(2, 2);
+ state.hall = null;
+ sanctuary.add('2,2');
+ emit(2, 2);
+ sanctuary.delete('2,2');
+ state.retreatGrace = 1;
+ emit(2, 2);
+ state.retreatGrace = 0;
+ assert.equal(aroundCorner.lastSeen, undefined);
+ assert.equal(sounds.length, 2);
+
+ sanctuary.add('3,4');
+ emit(2, 2);
+ assert.equal(aroundCorner.lastSeen, undefined);
+ assert.equal(sounds.length, 3);
+});
+
 test('sanctuaries start empty, stagger arrivals and retain saved residents',()=>{
  const a=source.indexOf('function sanctuaryResidentSpawn('),b=source.indexOf('function sanctuaryResidents(',a);
  assert.ok(a>=0&&b>a);
