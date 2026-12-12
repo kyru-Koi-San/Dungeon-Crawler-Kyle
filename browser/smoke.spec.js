@@ -857,6 +857,44 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
  });
 }
 
+test('the mobile Companion screen renders a pet and retains its new name after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {
+   rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   pet: {species: 'dog', name: 'Mochi', crawler: false, level: 1, wins: 2},
+   inventory: [],
+  },
+ });
+
+ const dialog = page.getByRole('dialog', {name: 'Companions'});
+ const companionShortcut = page.locator('.bottom-tabs [data-tab="companions"]');
+ await companionShortcut.tap();
+ await expect(dialog).toBeVisible();
+ await expect(dialog.getByRole('heading', {name: 'Mochi'})).toBeVisible();
+ await expect(dialog).toContainText('Victories 2');
+ await expect(dialog.getByRole('button', {name: /Feed enchanted biscuit/})).toBeDisabled();
+ const portrait = dialog.getByLabel('Companion portrait');
+ await expect(portrait).toBeVisible();
+ expect(await portrait.evaluate(canvas => {
+  const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  return pixels.some((channel, index) => index % 4 === 3 && channel > 0);
+ })).toBe(true);
+
+ await dialog.getByLabel('Companion name').fill('Scout');
+ await dialog.getByRole('button', {name: 'Save name'}).tap();
+ await expect(dialog.getByRole('heading', {name: 'Scout'})).toBeVisible();
+ expect((await readRunEndingSave(page)).state.pet).toMatchObject({
+  species: 'dog', name: 'Scout', crawler: false, level: 1, wins: 2,
+ });
+ await dialog.getByRole('button', {name: 'Back', exact: true}).tap();
+ await expect(dialog).toBeHidden();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await companionShortcut.tap();
+ await expect(dialog.getByRole('heading', {name: 'Scout'})).toBeVisible();
+ await expect(dialog.getByLabel('Companion name')).toHaveValue('Scout');
+});
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
