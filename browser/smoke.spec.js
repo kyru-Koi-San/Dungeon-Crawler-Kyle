@@ -936,6 +936,35 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+for (const {strength, atk, pursues} of [
+ {strength: 'strong', atk: 8, pursues: true},
+ {strength: 'weak', atk: 1, pursues: false},
+]) {
+ test(`retreat grants escape time before a ${strength} enemy reacts`, async ({page}) => {
+  await page.clock.install();
+  await startRunEndingFixture(page, {
+   floor: 2,
+   player: {rowanIntroduced: true, identityLocked: true, level: 4, collapseLeft: 850, retreatGrace: 120},
+   enemy: {name: 'Retreat test goblin', x: 6, y: 5, hp: 150, max: 150, atk, cool: 0},
+  });
+  await page.keyboard.press('Space');
+  const duel = page.locator('.duel');
+  await expect(duel).toBeVisible();
+  await page.getByRole('button', {name: 'Run away', exact: true}).tap();
+  await expect(duel).toBeHidden();
+  const escaped = await readRunEndingSave(page);
+  expect(escaped.encounter).toBeNull();
+  expect(escaped.state.retreatGrace).toBe(2);
+  expect(escaped.entities[0]).toMatchObject({pursuit: pursues ? 10 : 0, avoid: pursues ? 0 : 8});
+
+  await page.clock.runFor(750);
+  await expect(duel).toBeHidden();
+  await page.clock.runFor(1800);
+  if (pursues) await expect(duel).toBeVisible();
+  else await expect(duel).toBeHidden();
+ });
+}
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
