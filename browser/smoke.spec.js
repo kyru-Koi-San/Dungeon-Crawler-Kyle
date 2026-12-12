@@ -936,6 +936,53 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('equipped knife and hammer produce distinct strike motion during real combat turns', async ({browser}) => {
+ const strikes = [];
+ const {viewport, deviceScaleFactor, isMobile, hasTouch, userAgent} = test.info().project.use;
+ for (const [id, name, look, action] of [
+  ['dock-knife-1', 'Dock knife', 'knife', 'Quick stab'],
+  ['rail-hammer-1', 'Rail hammer', 'hammer', 'Smash'],
+ ]) {
+  const page = await browser.newPage({viewport, deviceScaleFactor, isMobile, hasTouch, userAgent});
+  try {
+   await page.emulateMedia({reducedMotion: 'no-preference'});
+   await page.clock.install();
+   await startRunEndingFixture(page, {
+    floor: 2,
+    player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+     inventory: [{id, name, slot: 'weapon', look, qty: 1}], equipment: {weapon: id}},
+    enemy: {name: 'Strike motion sentry', hp: 150, max: 150, atk: 8, cool: 0},
+   });
+   await page.keyboard.press('Space');
+   const attack = page.getByRole('button', {name: action, exact: true});
+   await expect(attack).toBeEnabled();
+   const canvas = page.locator('.strike-pose');
+   const frame = () => canvas.evaluate(el => {
+    const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+    return {painted: pixels.some((value, i) => i % 4 === 3 && value > 0), image: el.toDataURL()};
+   });
+   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 500)));
+   await attack.dispatchEvent('click');
+   await page.clock.runFor(120);
+   await expect(canvas).toBeVisible();
+   const first = await frame();
+   await page.clock.runFor(100);
+   const second = await frame();
+   expect(first.painted && second.painted).toBe(true);
+   expect(first.image).not.toBe(second.image);
+   strikes.push(second.image);
+   await page.clock.resume();
+   await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+   const save = await readRunEndingSave(page);
+   expect(save.encounter.turn).toBe(2);
+   expect(save.state.equipment.weapon).toBe(id);
+  } finally {
+   await page.close();
+  }
+ }
+ expect(strikes[0]).not.toBe(strikes[1]);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
