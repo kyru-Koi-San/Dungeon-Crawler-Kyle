@@ -281,7 +281,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 19.01 🔵 Implemented — verification outstanding — Motorized bikes and goblin-crafted unreliable vehicles
 - [ ] 19.02 🔵 Implemented — verification outstanding — Durability and breakdown behavior
-- [ ] 19.03 🟡 In development — Vehicle artwork and movement
+- [ ] 19.03 🟡 In development — Vehicle artwork and movement. On released 0.49.9 (`1a9384c`), a browser regression observed both bike wheels and frame painted after mounting at the Floor 3 workshop, intermediate and final positions across one field step, and no bike paint after dismount. Three consecutive local Pixel 7 Chromium runs passed. Physical iPhone visual review remains open.
 - [ ] 19.04 🟠 Testing required — Mount, dismount, repair and persistence
 
 ## 20. Companions and pets
