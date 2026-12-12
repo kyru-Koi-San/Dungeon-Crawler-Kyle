@@ -5,6 +5,37 @@ test('all eighteen floors shrink, generate one exit and correct guardians',()=>{
  const a=engine();let area=Infinity;const names=new Set();
  for(let f=1;f<=18;f++){a.setup(f);a.generate();const q=a.snapshot();assert.ok(q.W*q.H<area);area=q.W*q.H;assert.equal(q.tiles.flat().filter(v=>v===3).length,1);assert.equal(q.entities.filter(e=>e.boss).length,f%3===0?1:0);for(let j=0;j<2;j++){const mob=a.floorEnemy(f,j,f,j);if(j===0){assert.ok(!names.has(mob.name));names.add(mob.name)}assert.ok(mob.hp>0);}}
 });
+test('expanded map dimensions and far-edge discovery survive campaign reload', () => {
+ const game = engine();
+ for (const [floor, width, height] of [[1, 334, 227], [9, 244, 182], [18, 142, 131]]) {
+  game.setup(floor);
+  game.generate();
+  const original = game.snapshot();
+  assert.equal(original.W, width);
+  assert.equal(original.H, height);
+  assert.equal(original.tiles.length, height);
+  assert.ok(original.tiles.every(row => row.length === width));
+  assert.equal(original.seen.length, height);
+  assert.ok(original.seen.every(row => row.length === width));
+
+  const x = width - 2;
+  const y = height - 2;
+  original.seen[y][x] = true;
+  game.writeCampaign();
+  game.setup(floor === 1 ? 18 : 1);
+  game.generate();
+  assert.notEqual(game.snapshot().W, width);
+
+  assert.equal(game.load(), true);
+  const restored = game.snapshot();
+  assert.equal(restored.state.floor, floor);
+  assert.equal(restored.W, width);
+  assert.equal(restored.H, height);
+  assert.equal(restored.seen[y][x], true);
+  assert.deepEqual(restored.tiles, original.tiles);
+ }
+});
+
 test('corpse hatch is single-use and caps living grubs at 500',()=>{
  const a=engine();a.setup(2);a.generate();const q=a.snapshot(),e=q.entities.find(e=>e.sprite==='flood-grub');e.alive=false;e.hp=0;let n=q.entities.length;assert.equal(a.hatchGrub(e),true);assert.equal(q.entities.length-n,3);assert.equal(a.hatchGrub(e),false);
  while(q.entities.filter(e=>e.alive&&e.sprite==='flood-grub').length<500)q.entities.push(a.floorEnemy(2,0,0,0));
