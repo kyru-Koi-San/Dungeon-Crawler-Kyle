@@ -2724,6 +2724,41 @@ test('expanded map paints remembered visited landmarks and only visible unlooted
  await expect(expanded).toBeHidden();
 });
 
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`sanctuary resident rendering respects ${reducedMotion} motion preference`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  const resident = {name: 'Niko', wing: 'dorm', x: 2, y: 5, wait: 3, arrivedAt: 180};
+  await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true, identityLocked: true,
+   hall: {index: 0, x: 6, y: 7, returnX: 7, returnY: 9, wing: 'dorm'},
+   sanctuaries: [{x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+    residents: [resident], visitedGuild: true, interiorLayout: 0}]}});
+  await expect(page.locator('#roomName')).toHaveText('Sleeping quarters');
+  await page.evaluate(() => {
+   const ctx = document.querySelector('#game').getContext('2d');
+   const fillText = ctx.fillText;
+   window.residentPositions = [];
+   ctx.fillText = function(label, x, y, ...args) {
+    // The nameplate is painted at the same interpolated coordinates as the sprite.
+    if (label === 'Niko') window.residentPositions.push([(x - 16) / 32, (y + 9) / 32]);
+    return fillText.call(this, label, x, y, ...args);
+   };
+  });
+  const positions = () => page.evaluate(() => window.residentPositions);
+  const wholeTile = ([x, y]) => Number.isInteger(x) && Number.isInteger(y);
+  // Observe the production renderer before, during and after the first scheduled step.
+  await expect.poll(async () => (await positions()).some(([x, y]) => x === 2 && y === 5)).toBe(true);
+  await expect.poll(async () => (await positions()).some(([x, y]) =>
+   wholeTile([x, y]) && Math.abs(x - 2) + Math.abs(y - 5) === 1
+  ), {timeout: 10_000}).toBe(true);
+  const rendered = await positions();
+  if (reducedMotion === 'reduce') {
+   expect(rendered.every(wholeTile)).toBe(true);
+  } else {
+   expect(new Set(rendered.filter(p => !wholeTile(p)).map(p => p.join(','))).size).toBeGreaterThan(1);
+  }
+ });
+}
+
 test('an empty sanctuary stages new resident arrivals and preserves them after reload', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
