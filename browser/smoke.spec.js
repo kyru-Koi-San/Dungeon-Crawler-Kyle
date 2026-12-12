@@ -936,6 +936,44 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+for (const [floor, art, bossName] of [
+ [2, 4, 'The False Innkeeper'],
+ [3, 5, 'The Carrion Weaver'],
+]) {
+ test(`the Floor ${floor} hideout reveals ${bossName} once and survives reload`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await startRunEndingFixture(page, {
+   floor,
+   player: {
+    rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+    retreatGrace: 120, scenery: [{x: 6, y: 5, art}],
+   },
+  });
+
+  const interact = page.getByRole('button', {name: 'Interact: Inspect hideout', exact: true});
+  const duel = page.locator('.duel');
+  await expect(interact).toBeVisible();
+  await expect(duel).toBeHidden();
+  expect((await readRunEndingSave(page)).entities.filter(entity => entity.localBoss)).toEqual([]);
+  await interact.tap();
+  await expect(duel.getByRole('heading', {name: bossName})).toBeVisible();
+  await expect(duel.locator('small').first()).toContainText('HIDDEN LOCAL BOSS · TURN 1');
+
+  const assertEncounter = async () => {
+   const run = await readRunEndingSave(page);
+   expect(run.state.scenery).toEqual([{x: 6, y: 5, art, bossRevealed: true}]);
+   expect(run.entities.filter(entity => entity.localBoss)).toHaveLength(1);
+   expect(run.entities[run.encounter.e]).toMatchObject({name: bossName, alive: true, localBoss: true});
+   expect(run.encounter.turn).toBe(1);
+   expect(run.state.hall).toBeNull();
+  };
+  await assertEncounter();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(duel.getByRole('heading', {name: bossName})).toBeVisible();
+  await assertEncounter();
+ });
+}
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
