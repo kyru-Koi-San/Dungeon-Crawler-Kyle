@@ -936,6 +936,43 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('combat dialogue and commands remain reachable on narrow and rotated screens', async ({page}) => {
+ await page.setViewportSize({width: 320, height: 568});
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120},
+  enemy: {name: 'The False Innkeeper', hp: 150, max: 150, atk: 8, cool: 0, localBoss: true},
+ });
+ await page.keyboard.press('Space');
+
+ const duel = page.locator('.duel');
+ const speech = duel.locator('.boss-speech');
+ const guard = duel.getByRole('button', {name: 'Guard', exact: true});
+ const retreat = duel.getByRole('button', {name: 'Run away', exact: true});
+ for (const viewport of [{width: 320, height: 568}, {width: 844, height: 390}]) {
+  await page.setViewportSize(viewport);
+  await expect(duel.getByRole('heading', {name: 'The False Innkeeper'})).toBeVisible();
+  await speech.scrollIntoViewIfNeeded();
+  await expect(speech).toBeInViewport();
+  await expect(speech).toContainText('You found my hiding place. Now pay the price.');
+  for (const command of [duel.getByRole('button', {name: 'Punch', exact: true}), guard, retreat]) {
+   await expect(command).toBeEnabled();
+   await command.scrollIntoViewIfNeeded();
+   await expect(command).toBeInViewport({ratio: .9});
+   const box = await command.boundingBox();
+   expect(box.height).toBeGreaterThanOrEqual(44);
+   expect(box.x).toBeGreaterThanOrEqual(0);
+   expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  }
+  await expect(duel.locator('.duel-actions')).toHaveCSS('display', 'grid');
+  await expect.poll(() => duel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+ }
+ await guard.tap();
+ await expect(duel.locator('small').first()).toContainText('TURN 2');
+ expect((await readRunEndingSave(page)).encounter).toMatchObject({turn: 2, guards: 1});
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
