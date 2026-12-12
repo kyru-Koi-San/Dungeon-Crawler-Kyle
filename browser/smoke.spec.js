@@ -936,6 +936,43 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('a goblin bike breaks on the field and keeps its workshop repair after reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 3, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, worksiteFloor: 3, worksites: [{kind: 'craft', x: 6, y: 5, claimed: true}],
+  bike: {durability: 1, mounted: false}, achievements: ['Suspiciously Competent Wandering'],
+  inventory: [{id: 'wire', name: 'Copper wire', qty: 1}]}});
+ const interact = page.getByRole('button', {name: 'Interact: Crafting table', exact: true}), mount = page.locator('#bikeMount');
+ const repair = page.locator('#recipe-repair');
+ const readBike = async () => {
+  const {state} = await readRunEndingSave(page);
+  const quantity = id => state.inventory.find(item => item.id === id)?.qty ?? 0;
+  return {bike: state.bike, scrap: quantity('scrap'), wire: quantity('wire')};
+ };
+ await interact.tap();
+ await expect(page.getByRole('heading', {name: 'Crafting table'})).toBeVisible();
+ await expect(mount).toHaveText('Mount bike · 1%');
+ await expect(repair).toBeDisabled();
+ await mount.tap();
+ await expect.poll(readBike).toMatchObject({bike: {durability: 1, mounted: true}});
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#coords')).toContainText('Y: 06');
+ await expect.poll(readBike).toEqual({bike: {durability: 0, mounted: false}, scrap: 2, wire: 1});
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await interact.tap();
+ await expect(mount).toHaveCount(0);
+ await expect(repair).toBeEnabled();
+ await repair.tap();
+ await expect(mount).toHaveText('Mount bike · 100%');
+ const repaired = {bike: {durability: 100, mounted: false}, scrap: 0, wire: 0};
+ expect(await readBike()).toEqual(repaired);
+ await mount.tap();
+ await interact.tap();
+ await expect(mount).toHaveText('Dismount bike');
+ await mount.tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ expect(await readBike()).toEqual(repaired);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
