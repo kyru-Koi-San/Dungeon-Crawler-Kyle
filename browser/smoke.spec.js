@@ -705,6 +705,34 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
  });
 }
 
+for (const motion of ['no-preference', 'reduce']) {
+ test(`guardian entrance shows the title without blocking combat with motion ${motion}`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: motion});
+  await page.clock.install();
+  await openGuardianArenaFixture(page);
+
+  const heading = page.locator('.duel small').first();
+  const card = page.locator('.duel-stage > [aria-hidden="true"]').filter({hasText: 'FLOOR GUARDIAN'});
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(heading).toContainText('TURN 1');
+  await expect(card).toBeVisible();
+  await expect(card.locator('strong')).toHaveText('Pip, Keeper of the Cage');
+  await expect(card).toHaveCSS('pointer-events', 'none');
+  expect(await card.evaluate(el => el.getAnimations().map(a => a.effect.getTiming().duration)))
+   .toEqual(motion === 'reduce' ? [] : [1800]);
+
+  const punch = page.locator('[data-boss="punch"]');
+  await expect(punch).toBeEnabled();
+  await punch.tap();
+  await expect(heading).toContainText('TURN 2');
+  await expect(card).toHaveCount(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(heading).toContainText('TURN 2');
+  await expect(card).toHaveCount(0);
+ });
+}
+
 test('guardian battle controls, victory and corpse loot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openGuardianArenaFixture(page);
