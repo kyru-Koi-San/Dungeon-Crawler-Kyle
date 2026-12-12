@@ -804,7 +804,8 @@ test('guardian battle controls, victory and corpse loot',async({page})=>{
 const runEndingSaveKey = 'dck-final-save-v1';
 
 async function startRunEndingFixture(page, {floor, player, enemy, stairs = false, walls = [], extraEntities = []}) {
- await page.goto('http://127.0.0.1:8000/');
+ // Interact with the game as soon as its document and controls are ready.
+ await page.goto('http://127.0.0.1:8000/', {waitUntil: 'domcontentloaded'});
  await page.getByRole('button', {name: 'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  await page.evaluate(({key, floor, player, enemy, stairs, walls, extraEntities}) => {
@@ -841,6 +842,30 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('the campaign fixture starts while a remote font request is pending', async ({page}) => {
+ await page.route('https://fonts.googleapis.com/**', route => route.fulfill({
+  contentType: 'text/css',
+  headers: {'access-control-allow-origin': '*'},
+  body: '@font-face { font-family: "IBM Plex Mono"; src: url("https://fonts.gstatic.com/dck-test.woff2"); font-display: swap; }',
+ }));
+ let releaseFont;
+ const fontPending = new Promise(resolve => { releaseFont = resolve; });
+ await page.route('https://fonts.gstatic.com/dck-test.woff2', async route => {
+  await fontPending;
+  await route.abort();
+ });
+ const requested = page.waitForRequest('https://fonts.gstatic.com/dck-test.woff2');
+ try {
+  await startRunEndingFixture(page, {
+   floor: 2, player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850},
+  });
+  await requested;
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ } finally {
+  releaseFont();
+ }
+});
 
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
