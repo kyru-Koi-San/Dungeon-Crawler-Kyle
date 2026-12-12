@@ -6547,6 +6547,18 @@ function jump(){
  if(now-jumpStarted<JUMP_COOLDOWN_MS||state.dead||bossFight||modalOpen()||pauseStarted!==null||window.DCKNet?.recovering||(state.chapter==='create'||state.chapter==='descent')||state.hall||state.cityInterior||state.bike?.mounted||$('#audioPanel').open||document.body.classList.contains('status-open'))return false;
  jumpStarted=now;beep(140,.08,'triangle');return true;
 }
+function crawlerProjectedShadow(shape,light){
+ if(!light||!Number.isFinite(light.strength)||light.strength<=.05)return null;
+ const mag=Math.hypot(light.dx,light.dy);if(!Number.isFinite(mag)||mag<.01)return null;
+ const strength=Math.min(1,light.strength),reach=7*strength;
+ return {dx:light.dx/mag*reach,dy:light.dy/mag*reach,rx:shape.rx*(1+.25*strength),ry:shape.ry,angle:Math.atan2(light.dy,light.dx),alpha:.18*strength};
+}
+// Keep the existing contact ellipse and animation footprint; add only the projected shadow.
+function drawPlayerProjectedShadow(g,x,y,shape,light,tileSize=32){
+ const projected=crawlerProjectedShadow(shape,light);if(!projected)return;
+ g.save();g.beginPath();g.rect(Math.floor(x/tileSize)*tileSize,Math.floor(y/tileSize)*tileSize,tileSize,tileSize);g.clip();
+ g.fillStyle='rgba(0,0,0,'+projected.alpha+')';g.beginPath();g.ellipse(x+projected.dx,y+projected.dy,projected.rx,projected.ry,projected.angle,0,Math.PI*2);g.fill();g.restore();
+}
 function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers(x,y);
   if(state.pet&&!orphanedPet()&&!state.cityInterior){const pet=petPosition(x,y);if(pet)drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing)}}
   const now=performance.now(),px=x*TILE+16,ground=y*TILE+27;
@@ -6560,6 +6572,8 @@ function drawHero(x,y,withFollowers=true){if(withFollowers){drawCrawlerFollowers
   const frame=step&&!ambientMotion.matches?(stair?.active?stair.frame:Math.round(phase*16)%16):0;
 
   const dir=state.facing==='up'?'up':state.facing==='down'?'down':'side';
+  const fieldLight=state.chapter==='mine'&&!state.hall&&!state.cityInterior&&!withFollowers?creatureLightSample(state.x,state.y,now):null;
+  drawPlayerProjectedShadow(ctx,px,ground,{rx:9+(running?1:0)-jumpLift*.22,ry:3-jumpLift*.1},fieldLight,TILE);
   ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(px,ground,9+(running?1:0)-jumpLift*.22,3-jumpLift*.1,0,0,Math.PI*2);ctx.fill();
   const land=now-jumpStarted-JUMP_MS;if(land>=0&&land<180&&!ambientMotion.matches&&!mounted){ctx.save();ctx.globalAlpha=(1-land/180)*.55;ctx.fillStyle='#a69a80';for(let i=0;i<6;i++){const d=3+land*.045+i%3;ctx.fillRect(Math.round(px+(i%2?1:-1)*d),Math.round(ground-2-i%3),2,1)}ctx.restore()}
   if(running&&!mounted&&!ambientMotion.matches&&p<.42){const dx=step.nx-step.x,dy=step.ny-step.y;ctx.save();ctx.globalAlpha=(1-p/.42)*.5;ctx.fillStyle=state.chapter==='surface'?'#a7a4a0':'#b5a68a';for(let i=0;i<3;i++)ctx.fillRect(Math.round(px-dx*(6+i*3+p*8)+(dy?i*3-3:0)),Math.round(ground-dy*(4+i*2+p*5)-i%2),2+i%2,1);ctx.restore()}
