@@ -9,6 +9,27 @@ test('all 18 floors have finite positive enemy stats and distinct rosters',()=>{
   for(const name of new Set(roster.map(e=>e.name))){assert.ok(!names.has(name));names.add(name)}
  }
 });
+test('ordinary enemy rosters get tougher across early, middle and late dungeon floors', () => {
+ const brackets = [[2, 6], [7, 12], [13, 18]];
+ const average = (roster, stat) => roster.reduce((sum, enemy) => sum + enemy[stat], 0) / roster.length;
+ const rosters = brackets.map(([first, last]) => {
+  const enemies = [];
+  for (let floor = first; floor <= last; floor++) {
+   const samples = Array.from({length: 24}, (_, index) => floorEnemy(floor, index, 0, 0));
+   // Rotation repeats each species. Give each named species one vote per floor.
+   enemies.push(...new Map(samples.map(enemy => [enemy.name, enemy])).values());
+  }
+  return enemies;
+ });
+ for (const stat of ['hp', 'atk', 'armor']) {
+  const [early, middle, late] = rosters.map(roster => average(roster, stat));
+  assert.ok(early < middle && middle < late, `${stat}: ${early}, ${middle}, ${late}`);
+ }
+ const fixedWalkableTiles = 4000;
+ const patrols = [1, 2, 9, 18].map(floor => patrolBudget(floor, fixedWalkableTiles));
+ assert.deepEqual(patrols, [48, 98, 161, 225]);
+});
+
 test('guardians scale and guaranteed rarity increases',()=>{
  let last=0;
  for(let floor=3;floor<=18;floor+=3){const g=guardianBalance(floor);assert.ok(g.hp>last);last=g.hp;assert.equal(guardianRewardTier(floor),floor===18?'Celestial':floor>=9?'Legendary':'Gold')}
