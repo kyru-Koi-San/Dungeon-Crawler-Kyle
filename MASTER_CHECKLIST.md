@@ -368,6 +368,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+- 19.02 / 19.04 (December 12, 2026): On released 0.49.9, the Floor 3 mobile workshop mounted a 1% goblin bike. One field step broke and dismounted it, recovered two scrap, and persisted the broken state. Repair used exactly two scrap and one wire, restored 100% condition, and persisted after mounting, dismounting and reload. The browser case passed three consecutive local Pixel 7 Chromium runs. Full CI and hosted co-op remain open.
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
