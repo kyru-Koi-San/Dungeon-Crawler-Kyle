@@ -936,6 +936,42 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('Floor 1 optional miniboss telegraphs its signature and awards one persistent Silver box', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const name = 'Gratesnout, the Drain King';
+ await startRunEndingFixture(page, {floor: 1,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   power: 90, armor: 8, kills: 5, gold: 17, inventory: [], equipment: {}},
+  enemy: {name, sprite: 'sewer-rat', hp: 42, max: 42, atk: 9, chief: 'bruiser', signature: 'HEAVY SWING',
+   localBoss: true, optionalMiniboss: true, minibossId: 'F1-0', xp: 50}});
+ const duel = page.locator('.duel');
+ const turn = duel.locator('small').first();
+ const guard = duel.getByRole('button', {name: 'Guard', exact: true});
+ await page.keyboard.press('Space');
+ await expect(duel.getByRole('heading', {name})).toBeVisible();
+ await expect(duel.getByRole('button', {name: 'Run away', exact: true})).toBeEnabled();
+ await expect(page.locator('#bossbar')).toHaveClass(/hidden/);
+ await expect(turn).toContainText('TURN 1');
+ await guard.tap();
+ await expect(turn).toContainText('TURN 2');
+ await guard.tap();
+ await expect(turn).toContainText('TURN 3');
+ await expect(duel).toContainText('Incoming: HEAVY SWING');
+ await duel.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(duel).toBeHidden();
+ const outcome = async () => {
+  const {state, entities, encounter} = await readRunEndingSave(page);
+  return {gold: state.gold, silverBoxes: state.inventory.find(item => item.id === 'box-Silver')?.qty,
+   bossAlive: entities.find(enemy => enemy.minibossId === 'F1-0')?.alive, encounter};
+ };
+ const won = await outcome();
+ expect(won).toMatchObject({silverBoxes: 1, bossAlive: false, encounter: null});
+ expect(won.gold - 17).toBeGreaterThanOrEqual(70);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(duel).toBeHidden();
+ expect(await outcome()).toEqual(won);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
