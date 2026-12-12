@@ -1519,6 +1519,50 @@ for (const sprint of [false,true]) {
  });
 }
 
+test('mobile action buttons keep named touch targets in portrait and landscape', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, hotItem: null, inventory: []},
+ });
+ const controls = page.locator('.mobile-controls');
+ const buttons = [
+  ['#runButton', 'Hold to run'],
+  ['[data-action="hot"]', 'Choose Hot List item'],
+  ['[data-action="loot"]', 'Loot'],
+  ['[data-action="jump"]', 'Jump'],
+  ['[data-action="interact"]', /^Interact\b/i],
+ ];
+ for (const viewport of [{width: 320, height: 568}, {width: 844, height: 390}]) {
+  await page.setViewportSize(viewport);
+  for (const [selector, name] of buttons) {
+   await test.step(`${viewport.width}×${viewport.height} ${selector}`, async () => {
+    const button = controls.locator(selector);
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAccessibleName(name);
+    const box = await button.boundingBox();
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    const receivesTouch = await button.evaluate(el => {
+     const box = el.getBoundingClientRect();
+     const x = box.x + box.width / 2, y = box.y + box.height / 2;
+     const points = [[0, 0], [-16, 0], [16, 0], [0, -16], [0, 16]];
+     return points.every(([dx, dy]) => el.contains(document.elementFromPoint(x + dx, y + dy)));
+    });
+    expect(receivesTouch).toBe(true);
+   });
+  }
+  await controls.locator(buttons[0][0]).focus();
+  await expect(controls.locator(buttons[0][0])).toBeFocused();
+  for (const [selector] of buttons.slice(1)) {
+   await page.keyboard.press('Tab');
+   await expect(controls.locator(selector)).toBeFocused();
+  }
+ }
+});
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};

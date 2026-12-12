@@ -368,6 +368,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+- 23.06 (December 12, 2026): A focused mobile Chromium case on released 0.49.9 (`1a9384c`) checked all five field action buttons at 320×568 portrait and 844×390 landscape. Each had an accessible name, at least 44 CSS pixels in both dimensions, five unobstructed hit-test points, and a reachable position in the keyboard focus sequence. Physical touch and screen-reader acceptance remain open.
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
 - 0.41.0: README describes single-player candidate and host-trusted co-op; live relay and physical iPhone not verified.
