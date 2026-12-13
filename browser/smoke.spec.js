@@ -842,6 +842,200 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+async function openFactionBoardFromJournal(page) {
+ await page.locator('.bottom-tabs [data-tab="journal"]').tap();
+ await page.getByRole('button', {name: 'Crawler reputation', exact: true}).tap();
+ await page.locator('#modal').getByRole('button', {name: 'Faction contracts', exact: true}).tap();
+}
+
+test('Night Shift signal contract requires a live station and pays once across reload', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 10, xp: 0, nextXp: 100, reputation: {score: 0, events: []},
+  factionContracts: {}, factions: {},
+  relay: {floor, x: 6, y: 5, used: false, water: []}
+ }});
+ const modal = page.locator('#modal');
+ const station = modal.locator('[data-faction-contract="station"]');
+ const read = async () => (await readRunEndingSave(page)).state;
+ await openFactionBoardFromJournal(page);
+ await expect(modal.locator('[data-faction-contract="rescue"]')).toHaveText('Requires reputation 3');
+ await expect(modal.locator('[data-faction-contract="rescue"]')).toBeDisabled();
+ await expect(modal.locator('[data-faction-contract="survey"]')).toBeDisabled();
+ await expect(station).toHaveText('Accept contract');
+ await station.tap();
+ await expect(station).toHaveText('In progress');
+ await expect(station).toBeDisabled();
+ expect(await read()).toMatchObject({gold: 10, xp: 0, factionContracts: {'6-station': 'accepted'}});
+ await modal.locator('#factionBack').tap();
+
+ await page.getByRole('button', {name: 'Interact: Sky relay', exact: true}).tap();
+ await modal.getByRole('button', {name: 'Activate Sky relay', exact: true}).tap();
+ expect((await read()).relay.used).toBe(true);
+ await openFactionBoardFromJournal(page);
+ await expect(station).toHaveText('Claim reward');
+ await station.tap();
+ await expect(station).toHaveText('Claimed');
+ await expect(station).toBeDisabled();
+ const claimed = {
+  gold: 30, xp: 33, factionContracts: {'6-station': 'claimed'},
+  factions: {
+   night: {standing: 2, events: ['6-station']},
+   salvage: {standing: -1, events: ['rival-6-station']},
+   lantern: {standing: 0, events: []}
+  }
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(station).toHaveText('Claimed');
+ await expect(station).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
+test('Lantern Pact survey counts current-floor discoveries and pays once across reload', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 10, xp: 0, nextXp: 100, reputation: {score: 5, events: []},
+  factionContracts: {}, factions: {},
+  campaignObjectives: {5: {kills: 0, finds: 2, claimed: {}, entered: true}},
+  discoveries: [
+   {x: 4, y: 5, id: '6-survey-cache-a', kind: 'cache', used: false},
+   {x: 6, y: 5, id: '6-survey-cache-b', kind: 'cache', used: false}
+  ],
+  relay: {floor, x: 12, y: 12, used: false, water: []}
+ }});
+ const modal = page.locator('#modal');
+ const survey = modal.locator('[data-faction-contract="survey"]');
+ const progress = modal.locator('.campaign-task').filter({hasText: 'Chart the unknown'}).locator('small');
+ const read = async () => (await readRunEndingSave(page)).state;
+ const openCache = async () => {
+  await page.getByRole('button', {name: 'Interact: Hidden supply cache', exact: true}).tap();
+  await modal.getByRole('button', {name: 'Open cache', exact: true}).tap();
+ };
+ await openFactionBoardFromJournal(page);
+ await survey.tap();
+ await expect(progress).toContainText('0 / 2');
+ await expect(survey).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+
+ await openCache();
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('1 / 2');
+ await expect(survey).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+ await openCache();
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('2 / 2');
+ await expect(survey).toHaveText('Claim reward');
+ const before = await read();
+ await survey.tap();
+ const claimed = {
+  gold: before.gold + 30, xp: before.xp + 33, factionContracts: {'6-survey': 'claimed'},
+  factions: {lantern: {standing: 2}, night: {standing: 0}, salvage: {standing: 0}},
+  campaignObjectives: {5: {finds: 2}, 6: {finds: 2}}
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(survey).toHaveText('Claimed');
+ await expect(survey).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
+test('Sound Salvage hunt pays once after the qualifying floor victory', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+  gold: 10, xp: 0, nextXp: 1000, power: 100,
+  reputation: {score: 3, events: []}, factionContracts: {}, factions: {},
+  campaignObjectives: {6: {kills: 2, finds: 0, claimed: {}, entered: true}},
+  achievements: ['First blood', 'Local Pest Control', 'Scavenger']
+ }, enemy: {name: 'Hunt sentry', hp: 1, max: 1, atk: 1, avoid: 120}});
+ const modal = page.locator('#modal');
+ const hunt = modal.locator('[data-faction-contract="rescue"]');
+ const progress = modal.locator('.campaign-task').filter({hasText: 'Hold the line'}).locator('small');
+ const read = async () => (await readRunEndingSave(page)).state;
+ await openFactionBoardFromJournal(page);
+ await hunt.tap();
+ await expect(progress).toContainText('2 / 3');
+ await expect(hunt).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+ await page.keyboard.press('j');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('3 / 3');
+ await expect(hunt).toHaveText('Claim reward');
+ const before = await read();
+ await hunt.tap();
+ const claimed = {
+  gold: before.gold + 25, xp: before.xp + 33, factionContracts: {'6-rescue': 'claimed'},
+  factions: {salvage: {standing: 2}, night: {standing: -1}, lantern: {standing: 0}},
+  campaignObjectives: {6: {kills: 3}}
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(hunt).toHaveText('Claimed');
+ await expect(hunt).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
+test('faction loyalty reward and unique gear can each be claimed once across reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 6, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 100, inventory: [], factionLoyaltyClaims: {}, factionGearClaimed: {},
+  factions: {
+   night: {standing: 10, events: []},
+   salvage: {standing: 5, events: []},
+   lantern: {standing: 0, events: []}
+  }
+ }});
+ const modal = page.locator('#modal');
+ const loyalty = modal.locator('[data-loyalty="night"]');
+ const cutter = modal.locator('[data-faction-gear="nightshift-cutter"]');
+ const openShop = () => modal.getByRole('button', {name: 'Faction equipment', exact: true}).tap();
+ const readRewards = async () => {
+  const {state} = await readRunEndingSave(page);
+  return {
+   gold: state.gold,
+   boxes: state.inventory.filter(item => item.id === 'box-Silver').map(item => item.qty),
+   cutters: state.inventory.filter(item => item.id === 'nightshift-cutter-2').map(item => item.qty),
+   loyalty: state.factionLoyaltyClaims.night,
+   purchase: state.factionGearClaimed['nightshift-cutter']
+  };
+ };
+ await openFactionBoardFromJournal(page);
+ await expect(modal.locator('[data-loyalty="salvage"]')).toBeDisabled();
+ await loyalty.tap();
+ await expect(loyalty).toHaveText('Night Shift · Loyalty reward claimed');
+ await expect(loyalty).toBeDisabled();
+ expect(await readRewards()).toEqual({gold: 130, boxes: [1], cutters: [], loyalty: true, purchase: undefined});
+ await openShop();
+ const locked = modal.locator('[data-faction-gear="salvage-bulwark"]');
+ await expect(locked).toHaveText('Requires Allied standing');
+ await expect(locked).toBeDisabled();
+ await expect(cutter).toHaveText('Buy · 90 gold');
+ await cutter.tap();
+ await expect(cutter).toHaveText('Purchased');
+ await expect(cutter).toBeDisabled();
+ const rewards = {gold: 40, boxes: [1], cutters: [1], loyalty: true, purchase: true};
+ expect(await readRewards()).toEqual(rewards);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(loyalty).toHaveText('Night Shift · Loyalty reward claimed');
+ await expect(loyalty).toBeDisabled();
+ await openShop();
+ await expect(cutter).toHaveText('Purchased');
+ await expect(cutter).toBeDisabled();
+ expect(await readRewards()).toEqual(rewards);
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
@@ -1524,7 +1718,9 @@ test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', asy
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
  await startRunEndingFixture(page, {
   floor: 1,
-  player: {collapseLeft: 900, rowanIntroduced: true,
+  player: {collapseLeft: 900, rowanIntroduced: true, steps: 0,
+   // An unrelated random exploration award pauses stamina recovery until dismissed.
+   achievements: ['Suspiciously Competent Wandering'],
    sanctuaries: [{x: 8, y: 3, door: {x: 8, y: 4}, room: {x: 7, y: 1, w: 3, h: 3},
     residents: [], visitedGuild: true}]},
   walls: [[5, 4], [9, 5], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6],
