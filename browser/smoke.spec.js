@@ -1057,6 +1057,41 @@ test('skipping phone survey retains default human starting stats',async({page})=
  expect((await readRunEndingSave(page)).state).toMatchObject({introSurvey:{skipped:true},maxHp:100,hp:100,power:8,armor:0});
 });
 
+test('Seattle witness shares a local clue without granting early equipment', async ({page}) => {
+ const errors = [];
+ page.on('pageerror', error => errors.push(error.message));
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await page.goto('http://127.0.0.1:8000/');
+ await page.getByRole('button', {name: 'Begin on the surface'}).tap();
+ await page.locator('#filmSkip').tap();
+ const saved = async () => (await readRunEndingSave(page)).state;
+ const startingGear = {chapter: 'surface', gold: 0, inventory: [], equipment: {}, weapon: null};
+ expect(await saved()).toMatchObject({...startingGear, x: 12, y: 6});
+
+ for (let y = 7; y <= 13; y++) {
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await saved()).y).toBe(y);
+ }
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(async () => (await saved()).x).toBe(13);
+
+ const mara = page.getByRole('button', {name: 'Interact: Talk to Mara', exact: true});
+ const clue = page.getByRole('button', {name: /Ask about the blue rope/});
+ const line = 'My brother Iven went toward the entrance. He tied blue cloth to a rope. I cannot get past the rubble.';
+ await mara.tap();
+ await expect(page.locator('#conversationLine')).toHaveText(line);
+ await clue.tap();
+ const afterConversation = {...startingGear, heardRope: true, surfaceDecisions: {mara: 'rope'}};
+ expect(await saved()).toMatchObject(afterConversation);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await mara.tap();
+ await expect(page.locator('#conversationLine')).toHaveText(line);
+ await expect(clue.locator('[aria-label="Previously discussed"]')).toBeVisible();
+ expect(await saved()).toMatchObject(afterConversation);
+ expect(errors).toEqual([]);
+});
+
 test('scenery ground shadows respect field sight and solid prop collision',async({page})=>{
  await page.addInitScript(()=>{
   const original=CanvasRenderingContext2D.prototype.fillRect;
