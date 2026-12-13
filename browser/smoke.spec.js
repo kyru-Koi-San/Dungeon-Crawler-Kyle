@@ -40,7 +40,10 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
    {name: 'Cloud English', lang: 'en-US', localService: false, default: true},
    {name: 'Device English', lang: 'en-US', localService: true}
   ];
-  speech.speak = ({text, voice, pitch}) => window.dckSpeechEvents.push([text, voice.name, pitch]);
+  speech.speak = utterance => {
+   window.dckFinishSpeech = () => utterance.onend();
+   window.dckSpeechEvents.push([utterance.text, utterance.voice.name, utterance.pitch]);
+  };
   speech.cancel = () => window.dckSpeechEvents.push('cancel');
   Object.defineProperty(window, 'speechSynthesis', {value: speech});
   Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {
@@ -73,6 +76,35 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
   window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
  });
  expect(await events()).toEqual(duringIntro);
+ const scheduled = await page.evaluate(() => {
+  const calls = window.dckSpeechEvents;
+  const start = calls.length;
+  const host = window.dungeonHostVoice;
+  const clock = Object.getOwnPropertyDescriptor(performance, 'now');
+  let now = Math.ceil(performance.now());
+  Object.defineProperty(performance, 'now', {configurable: true, value: () => now});
+  try {
+   host.speak('Priority broadcast.', 'priority');
+   window.dckFinishSpeech();
+   now += 14_999;
+   host.speak('Too soon after priority.', 'ambient');
+   now++;
+   host.speak('First optional line.', 'ambient');
+   window.dckFinishSpeech();
+   now += 59_999;
+   host.speak('Too soon after chatter.', 'ambient');
+   now++;
+   host.speak(' FIRST  OPTIONAL LINE. ', 'ambient');
+   host.speak('Second optional line.', 'ambient');
+   host.speak('Collapse warning.', 'priority');
+   return calls.slice(start).map(entry => Array.isArray(entry) ? entry[0] : entry);
+  } finally {
+   if (clock) Object.defineProperty(performance, 'now', clock);
+   else delete performance.now;
+  }
+ });
+ expect(scheduled).toEqual(['cancel', 'Priority broadcast.', 'First optional line.',
+  'Second optional line.', 'cancel', 'Collapse warning.']);
  await settings.click();
  await voice.uncheck();
  const muted = await events();
@@ -939,6 +971,49 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  const mastery=page.locator('[data-path="Attack mastery"]');await mastery.locator('summary').tap();
  await expect(mastery).toContainText('Punch · Mastery 2/5');await expect(mastery).toContainText('5/15 resolved hits · +5% damage');
  await expect(mastery).toContainText('Kick · Mastery 1/5');
+});
+
+test('first victory queues two achievement banners and persists one Bronze reward', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, retreatGrace: 120, crawlAwardsStarted: true, kills: 0, xp: 0, power: 12,
+  achievements: [], achievementPrizes: {}, inventory: [], equipment: {}},
+  enemy: {name: 'First victory sentry', hp: 1, max: 1, atk: 1, xp: 1}});
+ // Keep the separate random victory drop and wandering award out of this scenario.
+ await page.evaluate(() => { Math.random = () => 0.5; });
+ const award = page.locator('#awardScreen');
+ const title = award.locator('#awardName');
+ const reward = award.locator('#awardReward');
+ const skip = award.getByRole('button', {name: 'Skip announcement'});
+ const coords = page.locator('#coords');
+ const savedAward = async () => {
+  const {state} = await readRunEndingSave(page);
+  return {kills: state.kills, prize: state.achievementPrizes['Local Pest Control'],
+   awards: state.achievements.filter(name => ['First blood', 'Local Pest Control'].includes(name)),
+   bronze: state.inventory.filter(item => item.id === 'box-Bronze').map(item => item.qty)};
+ };
+ await page.keyboard.press('Space');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(title).toHaveText('First blood');
+ await expect(award.locator('#awardDescription')).toContainText('first fight');
+ await expect(reward).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(title).toHaveText('Local Pest Control');
+ await expect(reward).toContainText('Bronze loot box ×1');
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(award).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 06');
+ const earned = {kills: 1, prize: 'Bronze', awards: ['First blood', 'Local Pest Control'], bronze: [1]};
+ expect(await savedAward()).toEqual(earned);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(coords).toContainText('Y: 06');
+ await expect(award).toBeHidden();
+ expect(await savedAward()).toEqual(earned);
 });
 
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{

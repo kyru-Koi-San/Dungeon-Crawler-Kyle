@@ -144,18 +144,18 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
-- [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
+- [x] 08.04 🟢 Tested and verified — Greater room and corridor variation. Actual generated Floors 1 and 4 exercise eight distinct room footprints and both 3- and 4-tile corridor widths; each tested floor yields a playable landing and a single exit. Existing all-floor reachability checks remain in the suite.
 - [x] 08.05 🟢 Tested and verified — All stairs and required objectives reachable
 - [ ] 08.06 🟠 Testing required — Full 18-floor campaign
 
 ## 09. Environmental diversity and exploration
 
 - [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
-- [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
-- [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
-- [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
+- [x] 09.02 🟢 Tested and verified — Exploration minimap with fog reveal and white/red mob dots. Actual minimap draw calls show discovered terrain, red living enemies and white remains/passive grubs. Unseen terrain, wall-hidden threats and looted bodies are omitted; previously revealed terrain remains visible as the crawler moves on.
+- [x] 09.03 🟢 Tested and verified — Discoveries, hazards, secrets and shortcuts. Field cache and secret room each credit discovery and spawn rewards once. On connected path fixtures, procedural shortcuts shorten the route and install a working trap that cannot damage the crawler twice after being spent.
+- [x] 09.04 🟢 Tested and verified — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings. Deterministic campfire and discarded pack details have distinct draw patterns; the abandoned expedition lets the crawler recover rations safely or search for materials at a risk. The discovery, reward, and choice persist once. Fixed a double credit when it was the first recorded objective.
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
-- [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+- [x] 09.06 🟢 Tested and verified — Map indicators and discovery persistence. A save round trip retains fog discovery and visited city/sanctuary indicators. Current group and body icons are recomputed from sight and disappear when the crawler moves out of range; static visits stay on the map.
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
 - [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
 - [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
@@ -368,6 +368,11 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Evidence and change log
 
+### December 13 — exploration verified on the combined candidate
+
+- 40/246 verified on the 0.49.10 draft; 08.04, 09.02, 09.03, 09.04 and 09.06 are newly carried forward from the historical draft. `test/checklist-environment-verification.test.js` passed 5/5 on `c02ecee08cd8d24fdb72098890045c140eb3da0d`. [Node regression](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49074285538): 190/190 in Node 22 and 24. [Mobile regression](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49074285537): 91/91 plus startup and six upgrades per engine.
+- 21.07 / 21.08: the browser harness carries forward #220's first-victory achievement queue and single Bronze reward after reload, and #219's announcer pacing, deduplication and priority interruptions. Combined mobile verification is separate from physical iPhone listening, visual checks, and hosted co-op; these two rows remain open. This evidence update changes no game behavior or deployment.
+
 ### December 12 — combined 0.49.10 test candidate
 
 - Combine inventory draft #165, hunger and healing draft #168, and sanctuary interaction draft #176 on the released 0.49.9 base. Retain separate source evidence below; the combined draft needs its own browser results. Add same-origin and offline upgrade checks from public 0.49.9 using its exact build. No verified-count promotion, publishing or public deployment. Hosted co-op and the next physical iPhone pass stay open.
@@ -392,7 +397,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - Verified 17.04, 17.09, 17.12, 17.13 and 17.14 on exact draft head `1a656347` (merge checkout `75836df` into deployed base `1a9384c`). Both Node versions passed 175 tests each. The [mobile run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48717586440) passed 85 gameplay cases on each browser, two startup checks and eight upgrade cases from 0.49.6 and 0.49.7. The corrected inventory test confirms actual equipped and selected image assets load in two cards without duplicating art inside the table.
 - Covers inventory, reward boxes, corpse and local-relay chest comparisons; quantity confirmation in the inventory and locker; and material grouping, crafting and reload. The simulated guest cancellation/replay checks and two-client local relay do not replace a hosted friend-play session. A physical iPhone check of this new layout remains separate from the earlier 0.49.9 release playtest.
-- 35/246 verified on this draft based on public 0.49.9. The 92 items recorded in the separate QA draft #153 have not been carried over wholesale. No merge, app change or deployment in this evidence update.
+- 35/246 were verified at initial integration on public 0.49.9; see the follow-up below for the current draft total. The 92 items recorded in the separate QA draft #153 have not been carried over wholesale.
 
 ### December 11 — crafting materials and inventory ownership
 
