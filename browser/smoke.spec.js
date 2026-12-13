@@ -894,6 +894,97 @@ test('Night Shift signal contract requires a live station and pays once across r
  expect(await read()).toMatchObject(claimed);
 });
 
+test('Lantern Pact survey counts current-floor discoveries and pays once across reload', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 10, xp: 0, nextXp: 100, reputation: {score: 5, events: []},
+  factionContracts: {}, factions: {},
+  campaignObjectives: {5: {kills: 0, finds: 2, claimed: {}, entered: true}},
+  discoveries: [
+   {x: 4, y: 5, id: '6-survey-cache-a', kind: 'cache', used: false},
+   {x: 6, y: 5, id: '6-survey-cache-b', kind: 'cache', used: false}
+  ],
+  relay: {floor, x: 12, y: 12, used: false, water: []}
+ }});
+ const modal = page.locator('#modal');
+ const survey = modal.locator('[data-faction-contract="survey"]');
+ const progress = modal.locator('.campaign-task').filter({hasText: 'Chart the unknown'}).locator('small');
+ const read = async () => (await readRunEndingSave(page)).state;
+ const openCache = async () => {
+  await page.getByRole('button', {name: 'Interact: Hidden supply cache', exact: true}).tap();
+  await modal.getByRole('button', {name: 'Open cache', exact: true}).tap();
+ };
+ await openFactionBoardFromJournal(page);
+ await survey.tap();
+ await expect(progress).toContainText('0 / 2');
+ await expect(survey).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+
+ await openCache();
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('1 / 2');
+ await expect(survey).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+ await openCache();
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('2 / 2');
+ await expect(survey).toHaveText('Claim reward');
+ const before = await read();
+ await survey.tap();
+ const claimed = {
+  gold: before.gold + 30, xp: before.xp + 33, factionContracts: {'6-survey': 'claimed'},
+  factions: {lantern: {standing: 2}, night: {standing: 0}, salvage: {standing: 0}},
+  campaignObjectives: {5: {finds: 2}, 6: {finds: 2}}
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(survey).toHaveText('Claimed');
+ await expect(survey).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
+test('Sound Salvage hunt pays once after the qualifying floor victory', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+  gold: 10, xp: 0, nextXp: 1000, power: 100,
+  reputation: {score: 3, events: []}, factionContracts: {}, factions: {},
+  campaignObjectives: {6: {kills: 2, finds: 0, claimed: {}, entered: true}},
+  achievements: ['First blood', 'Local Pest Control', 'Scavenger']
+ }, enemy: {name: 'Hunt sentry', hp: 1, max: 1, atk: 1, avoid: 120}});
+ const modal = page.locator('#modal');
+ const hunt = modal.locator('[data-faction-contract="rescue"]');
+ const progress = modal.locator('.campaign-task').filter({hasText: 'Hold the line'}).locator('small');
+ const read = async () => (await readRunEndingSave(page)).state;
+ await openFactionBoardFromJournal(page);
+ await hunt.tap();
+ await expect(progress).toContainText('2 / 3');
+ await expect(hunt).toBeDisabled();
+ await modal.locator('#factionBack').tap();
+ await page.keyboard.press('j');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+
+ await openFactionBoardFromJournal(page);
+ await expect(progress).toContainText('3 / 3');
+ await expect(hunt).toHaveText('Claim reward');
+ const before = await read();
+ await hunt.tap();
+ const claimed = {
+  gold: before.gold + 25, xp: before.xp + 33, factionContracts: {'6-rescue': 'claimed'},
+  factions: {salvage: {standing: 2}, night: {standing: -1}, lantern: {standing: 0}},
+  campaignObjectives: {6: {kills: 3}}
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(hunt).toHaveText('Claimed');
+ await expect(hunt).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
 test('faction loyalty reward and unique gear can each be claimed once across reload', async ({page}) => {
  await startRunEndingFixture(page, {floor: 6, player: {
   rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
