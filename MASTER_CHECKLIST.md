@@ -288,7 +288,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 20.01 🔵 Implemented — verification outstanding — Recruitable crawlers, companion management menu and equipment
 - [ ] 20.02 🔵 Implemented — verification outstanding — Loyalty and personality
-- [ ] 20.03 🟡 In development — Betrayal and rescue events
+- [ ] 20.03 🟡 In development — Betrayal and rescue events. Solo mobile coverage on 0.49.9 checks the hostage barricade, absence of the captive from the fight, and rejoining after the Chain Warden falls. Reload preserves the rescued companion, +15 loyalty, one Silver loot box and one reputation entry. Capture initiation, abandonment, betrayal and hosted play remain open.
 - [ ] 20.04 🔵 Implemented — verification outstanding — Animal companions and pet gear
 - [ ] 20.05 🟠 Testing required — Companion behavior, combat and save recovery
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.

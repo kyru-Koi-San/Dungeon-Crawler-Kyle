@@ -936,6 +936,35 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('a captured companion rejoins after defeating the Chain Warden and reloads with one reward', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const ally = {id: 'rescue-mara', profile: {name: 'Mara', race: 'Human'}, role: 'Striker',
+  personality: 'Loyalist', level: 5, hp: 40, maxHp: 50, loyalty: 65, wins: 0,
+  rescue: {floor: 5, x: 6, y: 5, status: 'captured'}};
+ await startRunEndingFixture(page, {floor: 5, player: {rowanIntroduced: true, identityLocked: true,
+  collapseLeft: 250, retreatGrace: 120, power: 300, kills: 2, inventory: [], equipment: {}, crawlerAllies: [ally]}});
+ const rescue = page.getByRole('button', {name: 'Interact: Rescue Mara', exact: true});
+ await rescue.tap();
+ await expect(page.getByRole('heading', {name: 'Hostage barricade'})).toBeVisible();
+ await page.getByRole('button', {name: 'Confront the captor', exact: true}).tap();
+ await expect(page.locator('.duel')).toContainText('The Chain Warden');
+ await expect(page.locator('.duel-crawler-ally')).toHaveCount(0);
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ const read = async () => {
+  const {state, entities} = await readRunEndingSave(page);
+  return {rescue: state.crawlerAllies[0]?.rescue, loyalty: state.crawlerAllies[0]?.loyalty,
+   rewards: state.inventory.find(item => item.id === 'box-Silver')?.qty,
+   reputation: state.reputation?.events.filter(event => event.id === 'ally-rescue-rescue-mara').length,
+   liveCaptors: entities.filter(enemy => enemy.alive && enemy.allyCaptor === ally.id).length};
+ };
+ const expected = {rescue: {...ally.rescue, status: 'rescued'}, loyalty: 80,
+  rewards: 1, reputation: 1, liveCaptors: 0};
+ await expect.poll(read).toEqual(expected);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(rescue).toHaveCount(0);
+ expect(await read()).toEqual(expected);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
