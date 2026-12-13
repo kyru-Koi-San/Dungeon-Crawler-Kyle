@@ -916,6 +916,38 @@ test('level gains aggregate into a nonblocking announcement and persistent skill
  await page.locator('#modalClose').tap();await expect(points).toHaveCount(0);
 });
 
+test('starter combat keeps Arc Pulse retired and preserves the legacy award', async ({page}) => {
+ const legacy = 'Unauthorized Indoor Fireworks';
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {rowanIntroduced: true, collapseLeft: 850, retreatGrace: 120, mp: 0, maxMp: 0,
+   inventory: [], equipment: {}, weapon: null, achievements: [legacy], achievementPrizes: {[legacy]: 'Silver'}},
+  enemy: {name: 'Starter training sentry', hp: 100, max: 100, atk: 3}
+ });
+
+ await page.keyboard.press('KeyX');
+ await expect(page.getByRole('heading', {name: 'X · Hot list'})).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await page.keyboard.press('Space');
+ const duel = page.locator('.duel');
+ await expect(duel.getByRole('button', {name: 'Punch', exact: true})).toBeVisible();
+ await expect(duel.getByRole('button', {name: /arc pulse|spells|focus/i})).toHaveCount(0);
+ await duel.getByRole('button', {name: 'Run away', exact: true}).tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+
+ const {state} = await readRunEndingSave(page);
+ expect(state.achievements.filter(name => name === legacy)).toHaveLength(1);
+ expect(state.achievementPrizes[legacy]).toBe('Silver');
+ expect(state.inventory).toEqual([]);
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#mobileStatus').tap();
+ const entry = page.locator('#achievements .earned-award').filter({hasText: legacy});
+ await entry.locator('summary').tap();
+ await expect(entry).toContainText('Legacy achievement from an earlier expedition.');
+ await expect(entry).toContainText('Silver loot box ×1');
+});
+
 test('resolved attacks earn distinct mastery, rank up and retain progress through reload',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,attackMastery:{punch:4},equipment:{},inventory:[]},enemy:{name:'Mastery regression sentry',hp:150,max:150,atk:8,cool:0,xp:20}});
