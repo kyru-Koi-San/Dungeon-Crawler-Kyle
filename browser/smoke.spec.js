@@ -2635,6 +2635,44 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
  });
 });
 
+test('corpse loot keeps the whole creature and its specimen separate across reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, inventory: []}, enemy: {name: 'Fallen rat', sprite: 'sewer-rat', hp: 0,
+  max: 20, alive: false, contents: [{id: 'gold', qty: 5}]}});
+ const loot = page.locator('[data-action="loot"]').first();
+ const fang = page.locator('.loot-row').filter({hasText: 'Creature fang'});
+ const rat = page.locator('.loot-row').filter({hasText: 'Preserved ironwhisker rat'});
+ const collectibles = [{id: 'specimen-fang', qty: 1}, {id: 'creature-sewer-rat', qty: 1}];
+ const contents = async () => (await readRunEndingSave(page)).entities[0].contents;
+ await loot.evaluate(button => {
+  const original = Math.random;
+  Math.random = () => 0.1;
+  try { button.click(); } finally { Math.random = original; }
+ });
+ await expect(fang).toHaveCount(1);
+ await expect(rat).toHaveCount(1);
+ expect(await contents()).toEqual([{id: 'gold', qty: 5}, ...collectibles]);
+ await page.locator('#leaveLoot').tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await loot.tap();
+ await expect(fang).toHaveCount(1);
+ await expect(rat).toHaveCount(1);
+ expect(await contents()).toEqual([{id: 'gold', qty: 5}, ...collectibles]);
+ await rat.tap();
+ await expect(page.locator('#inspectScreen')).toContainText('Inert collectible');
+ await page.getByRole('button', {name: 'Add to bag ×1'}).tap();
+ await expect(rat).toHaveCount(0);
+ await expect(fang).toHaveCount(1);
+ await page.locator('#takeAll').tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ const save = await readRunEndingSave(page);
+ for (const item of collectibles) {
+  expect(save.state.inventory.filter(entry => entry.id === item.id).map(entry => entry.qty)).toEqual([1]);
+ }
+ expect(save.entities[0]).toMatchObject({alive: false, looted: true, contents: [],
+  specimenRolled: true, wholeCreatureRolled: true});
+});
+
 test('both minimaps expand remembered terrain without revealing fog or hidden enemies', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
