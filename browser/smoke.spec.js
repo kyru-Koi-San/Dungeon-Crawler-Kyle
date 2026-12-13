@@ -1318,6 +1318,40 @@ test('inventory assigns and swaps Hot List items without consuming stock and per
  expect((await read()).inventory.find(i=>i.id==='torch').qty).toBe(2);
 });
 
+test('Forge dismantling protects the last copy of equipped gear after reload', async ({page}) => {
+ const knife = 'dock-knife-2';
+ await startRunEndingFixture(page, {floor: 6, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, cityServiceFloor: 6, cityServiceVersion: 3,
+  cityServices: [{id: 'forge', x: 6, y: 5}], cityInterior: {id: 'forge', floor: 6, x: 6, y: 3},
+  equipment: {weapon: knife}, inventory: [{id: knife, name: 'Dock knife', slot: 'weapon', rank: 2,
+   qty: 2, mods: {power: 5}}]}});
+ const menu = page.locator('#modal');
+ const spare = menu.getByRole('button', {name: 'Dock knife · Rank 2 → 2 scrap, 1 wire'});
+ const read = async () => {
+  const {state} = await readRunEndingSave(page);
+  const qty = id => state.inventory.find(item => item.id === id)?.qty ?? 0;
+  return {equipment: state.equipment.weapon, knife: qty(knife), scrap: qty('scrap'), wire: qty('wire')};
+ };
+ const open = async () => {
+  await page.getByRole('button', {name: /^Interact: Talk to/}).tap();
+  await menu.getByRole('button', {name: 'Dismantle spare equipment'}).tap();
+  await expect(menu.getByRole('heading', {name: 'Dismantle spare gear'})).toBeVisible();
+ };
+ await open();
+ await spare.tap();
+ await menu.getByRole('button', {name: 'Cancel', exact: true}).tap();
+ expect(await read()).toEqual({equipment: knife, knife: 2, scrap: 0, wire: 0});
+ await spare.tap();
+ await menu.getByRole('button', {name: 'Dismantle', exact: true}).tap();
+ const remaining = {equipment: knife, knife: 1, scrap: 2, wire: 1};
+ expect(await read()).toEqual(remaining);
+ await expect(spare).toHaveCount(0);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await open();
+ await expect(spare).toHaveCount(0);
+ expect(await read()).toEqual(remaining);
+});
+
 test('crafting materials have a dedicated pocket without changing ownership',async({page})=>{
  const inventory=[{id:'wire',name:'Copper wire',qty:3},{id:'scrap',name:'Metal scrap',qty:7},{id:'silk-fiber',name:'Silk fiber',qty:2},{id:'gem-ruby',name:'Ruby',qty:1},{id:'tonic',name:'Health potion',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'specimen-fang',name:'Creature fang',qty:1},{id:'box-Bronze',name:'Bronze loot box',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}];
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,inventory,equipment:{}}});
