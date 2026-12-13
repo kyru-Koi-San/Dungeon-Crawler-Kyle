@@ -274,7 +274,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 18.01 🔵 Implemented — verification outstanding — Crafting tables after Floor 2
 - [ ] 18.02 🟡 In development — Grub communities with supplies and crafting materials
-- [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling
+- [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling. On released 0.49.9 (`1a9384c`), the Floor 6 Forge mobile menu leaves stock unchanged after Cancel, dismantles one spare Rank 2 Dock knife for two scrap and one wire, and protects the last equipped copy before and after reload. Three consecutive local Pixel 7 Chromium runs passed. Gathering, broader recipes and hosted acceptance remain open.
 - [ ] 18.04 🟠 Testing required — Crafting costs and progression
 
 ## 19. Vehicles and transportation
