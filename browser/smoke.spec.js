@@ -2685,6 +2685,35 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+for (const [standing, score, price] of [['Trusted', 8, 17], ['Unknown', 0, 20], ['Feared', -8, 24]]) {
+ test(`city quartermaster charges the ${standing} price and persists the tonic purchase`, async ({page}) => {
+  await startRunEndingFixture(page, {floor: 6, player: {rowanIntroduced: true, identityLocked: true,
+   collapseLeft: 850, retreatGrace: 120, gold: price, inventory: [], reputation: {score, events: []},
+   cityServiceFloor: 6, cityServiceVersion: 3, cityServices: [{id: 'supplies', x: 6, y: 5}],
+   cityInterior: {id: 'supplies', floor: 6, x: 6, y: 3}}});
+  const merchant = page.getByRole('button', {name: 'Interact: Talk to Tavi', exact: true});
+  const modal = page.locator('#modal');
+  const tonic = modal.getByRole('button', {name: /Health tonic/});
+  await merchant.tap();
+  await expect(modal.getByRole('heading', {name: 'Quartermaster Tavi'})).toBeVisible();
+  await expect(tonic).toHaveText(`Health tonic · ${price} gold · 5 left`);
+  await tonic.tap();
+  const checkPurchase = async () => {
+   await expect(tonic).toHaveText(`Health tonic · ${price} gold · 4 left`);
+   await expect(tonic).toBeDisabled();
+   await expect(modal).toContainText('Gold: 0');
+   const {state} = await readRunEndingSave(page);
+   expect(state.gold).toBe(0);
+   expect(state.inventory.find(item => item.id === 'tonic')?.qty).toBe(1);
+   expect(state.cityServices.find(site => site.id === 'supplies')?.stock.tonic).toBe(4);
+  };
+  await checkPurchase();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await merchant.tap();
+  await checkPurchase();
+ });
+}
+
 test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
  await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
  await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
