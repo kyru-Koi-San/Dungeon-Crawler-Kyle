@@ -842,6 +842,12 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+async function openFactionBoardFromJournal(page) {
+ await page.locator('.bottom-tabs [data-tab="journal"]').tap();
+ await page.getByRole('button', {name: 'Crawler reputation', exact: true}).tap();
+ await page.locator('#modal').getByRole('button', {name: 'Faction contracts', exact: true}).tap();
+}
+
 test('Night Shift signal contract requires a live station and pays once across reload', async ({page}) => {
  const floor = 6;
  await startRunEndingFixture(page, {floor, player: {
@@ -852,13 +858,8 @@ test('Night Shift signal contract requires a live station and pays once across r
  }});
  const modal = page.locator('#modal');
  const station = modal.locator('[data-faction-contract="station"]');
- const openBoard = async () => {
-  await page.locator('.bottom-tabs [data-tab="journal"]').tap();
-  await page.getByRole('button', {name: 'Crawler reputation', exact: true}).tap();
-  await modal.getByRole('button', {name: 'Faction contracts', exact: true}).tap();
- };
  const read = async () => (await readRunEndingSave(page)).state;
- await openBoard();
+ await openFactionBoardFromJournal(page);
  await expect(modal.locator('[data-faction-contract="rescue"]')).toHaveText('Requires reputation 3');
  await expect(modal.locator('[data-faction-contract="rescue"]')).toBeDisabled();
  await expect(modal.locator('[data-faction-contract="survey"]')).toBeDisabled();
@@ -872,7 +873,7 @@ test('Night Shift signal contract requires a live station and pays once across r
  await page.getByRole('button', {name: 'Interact: Sky relay', exact: true}).tap();
  await modal.getByRole('button', {name: 'Activate Sky relay', exact: true}).tap();
  expect((await read()).relay.used).toBe(true);
- await openBoard();
+ await openFactionBoardFromJournal(page);
  await expect(station).toHaveText('Claim reward');
  await station.tap();
  await expect(station).toHaveText('Claimed');
@@ -887,10 +888,61 @@ test('Night Shift signal contract requires a live station and pays once across r
  };
  expect(await read()).toMatchObject(claimed);
  await page.reload({waitUntil: 'domcontentloaded'});
- await openBoard();
+ await openFactionBoardFromJournal(page);
  await expect(station).toHaveText('Claimed');
  await expect(station).toBeDisabled();
  expect(await read()).toMatchObject(claimed);
+});
+
+test('faction loyalty reward and unique gear can each be claimed once across reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 6, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 100, inventory: [], factionLoyaltyClaims: {}, factionGearClaimed: {},
+  factions: {
+   night: {standing: 10, events: []},
+   salvage: {standing: 5, events: []},
+   lantern: {standing: 0, events: []}
+  }
+ }});
+ const modal = page.locator('#modal');
+ const loyalty = modal.locator('[data-loyalty="night"]');
+ const cutter = modal.locator('[data-faction-gear="nightshift-cutter"]');
+ const openShop = () => modal.getByRole('button', {name: 'Faction equipment', exact: true}).tap();
+ const readRewards = async () => {
+  const {state} = await readRunEndingSave(page);
+  return {
+   gold: state.gold,
+   boxes: state.inventory.filter(item => item.id === 'box-Silver').map(item => item.qty),
+   cutters: state.inventory.filter(item => item.id === 'nightshift-cutter-2').map(item => item.qty),
+   loyalty: state.factionLoyaltyClaims.night,
+   purchase: state.factionGearClaimed['nightshift-cutter']
+  };
+ };
+ await openFactionBoardFromJournal(page);
+ await expect(modal.locator('[data-loyalty="salvage"]')).toBeDisabled();
+ await loyalty.tap();
+ await expect(loyalty).toHaveText('Night Shift · Loyalty reward claimed');
+ await expect(loyalty).toBeDisabled();
+ expect(await readRewards()).toEqual({gold: 130, boxes: [1], cutters: [], loyalty: true, purchase: undefined});
+ await openShop();
+ const locked = modal.locator('[data-faction-gear="salvage-bulwark"]');
+ await expect(locked).toHaveText('Requires Allied standing');
+ await expect(locked).toBeDisabled();
+ await expect(cutter).toHaveText('Buy · 90 gold');
+ await cutter.tap();
+ await expect(cutter).toHaveText('Purchased');
+ await expect(cutter).toBeDisabled();
+ const rewards = {gold: 40, boxes: [1], cutters: [1], loyalty: true, purchase: true};
+ expect(await readRewards()).toEqual(rewards);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openFactionBoardFromJournal(page);
+ await expect(loyalty).toHaveText('Night Shift · Loyalty reward claimed');
+ await expect(loyalty).toBeDisabled();
+ await openShop();
+ await expect(cutter).toHaveText('Purchased');
+ await expect(cutter).toBeDisabled();
+ expect(await readRewards()).toEqual(rewards);
 });
 
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
