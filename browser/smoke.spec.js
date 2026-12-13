@@ -40,7 +40,10 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
    {name: 'Cloud English', lang: 'en-US', localService: false, default: true},
    {name: 'Device English', lang: 'en-US', localService: true}
   ];
-  speech.speak = ({text, voice, pitch}) => window.dckSpeechEvents.push([text, voice.name, pitch]);
+  speech.speak = utterance => {
+   window.dckFinishSpeech = () => utterance.onend();
+   window.dckSpeechEvents.push([utterance.text, utterance.voice.name, utterance.pitch]);
+  };
   speech.cancel = () => window.dckSpeechEvents.push('cancel');
   Object.defineProperty(window, 'speechSynthesis', {value: speech});
   Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {
@@ -73,6 +76,35 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
   window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
  });
  expect(await events()).toEqual(duringIntro);
+ const scheduled = await page.evaluate(() => {
+  const calls = window.dckSpeechEvents;
+  const start = calls.length;
+  const host = window.dungeonHostVoice;
+  const clock = Object.getOwnPropertyDescriptor(performance, 'now');
+  let now = Math.ceil(performance.now());
+  Object.defineProperty(performance, 'now', {configurable: true, value: () => now});
+  try {
+   host.speak('Priority broadcast.', 'priority');
+   window.dckFinishSpeech();
+   now += 14_999;
+   host.speak('Too soon after priority.', 'ambient');
+   now++;
+   host.speak('First optional line.', 'ambient');
+   window.dckFinishSpeech();
+   now += 59_999;
+   host.speak('Too soon after chatter.', 'ambient');
+   now++;
+   host.speak(' FIRST  OPTIONAL LINE. ', 'ambient');
+   host.speak('Second optional line.', 'ambient');
+   host.speak('Collapse warning.', 'priority');
+   return calls.slice(start).map(entry => Array.isArray(entry) ? entry[0] : entry);
+  } finally {
+   if (clock) Object.defineProperty(performance, 'now', clock);
+   else delete performance.now;
+  }
+ });
+ expect(scheduled).toEqual(['cancel', 'Priority broadcast.', 'First optional line.',
+  'Second optional line.', 'cancel', 'Collapse warning.']);
  await settings.click();
  await voice.uncheck();
  const muted = await events();
