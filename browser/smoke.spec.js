@@ -1627,7 +1627,9 @@ test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', asy
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
  await startRunEndingFixture(page, {
   floor: 1,
-  player: {collapseLeft: 900, rowanIntroduced: true,
+  player: {collapseLeft: 900, rowanIntroduced: true, steps: 0,
+   // An unrelated random exploration award pauses stamina recovery until dismissed.
+   achievements: ['Suspiciously Competent Wandering'],
    sanctuaries: [{x: 8, y: 3, door: {x: 8, y: 4}, room: {x: 7, y: 1, w: 3, h: 3},
     residents: [], visitedGuild: true}]},
   walls: [[5, 4], [9, 5], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6],
