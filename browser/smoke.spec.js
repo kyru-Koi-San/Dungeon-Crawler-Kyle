@@ -923,13 +923,15 @@ test('starter combat keeps Arc Pulse retired and preserves the legacy award', as
   floor: 1,
   player: {rowanIntroduced: true, collapseLeft: 850, retreatGrace: 120, mp: 0, maxMp: 0,
    inventory: [], equipment: {}, weapon: null, achievements: [legacy], achievementPrizes: {[legacy]: 'Silver'}},
-  enemy: {name: 'Starter training sentry', hp: 100, max: 100, atk: 3}
+  enemy: {name: 'Starter training sentry', hp: 100, max: 100, atk: 3, avoid: 120}
  });
 
  await page.keyboard.press('KeyX');
  await expect(page.getByRole('heading', {name: 'X · Hot list'})).toBeVisible();
  await page.locator('#modalClose').tap();
- await page.keyboard.press('Space');
+ await expect(page.locator('#modal')).toBeHidden();
+ // Space can activate a focused button after Back. J invokes the same field attack.
+ await page.keyboard.press('j');
  const duel = page.locator('.duel');
  await expect(duel.getByRole('button', {name: 'Punch', exact: true})).toBeVisible();
  await expect(duel.getByRole('button', {name: /arc pulse|spells|focus/i})).toHaveCount(0);
