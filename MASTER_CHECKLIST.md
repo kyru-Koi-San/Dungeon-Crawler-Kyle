@@ -34,12 +34,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (0.49.8 development, expanded campaign backlog)
-- 🔵 Implemented — verification outstanding: 94
+- 🔵 Implemented — verification outstanding: 92
 - 🟡 In development: 31
 - ⚪ Pending / not confirmed: 47
 - 🟠 Testing required: 42
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 30
+- 🟢 Tested and verified: 32
 - Total tracked requirements: 246
 
 
@@ -157,8 +157,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
 - [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
-- [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
-- [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
+- [x] 09.08 🟢 Tested and verified — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies. On public 0.49.9 (`1a9384c`, identical tree to `dbb5f92`), the Node regression checked remembered shading on all 18 floors. Mobile Chromium and WebKit confirmed that remembered terrain remains readable while unknown tiles and a walled-off live enemy stay masked. See the December 13 map evidence below.
+- [x] 09.09 🟢 Tested and verified — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules. On public 0.49.9 (`1a9384c`, identical tree to `dbb5f92`), both mobile browsers confirmed the field and status minimap touch entry points, a dialog wider than 90% of the viewport, dismissal, resumed movement, and the updated crawler marker and unchanged fog after reload. See the December 13 map evidence below.
 - [ ] 09.10 🔵 Implemented — verification outstanding — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending. Deployed in 0.49.0; combined mobile canvas regression passed. Remaining old-city visit history, guest ownership and physical visual acceptance stay open. PR #58 personal co-op guest city landmarks passed all four workflows; integrated into 0.49.5 candidate. Hosted acceptance remains outstanding. 0.49.5 personal guest markers deployed; combined and post-merge CI passed. Actual hosted acceptance remains outstanding.
 - [ ] 09.11 ⚪ Pending / not confirmed — Escalating environmental disasters: dynamic floods, spreading fires, cave-ins, toxic clouds and collapsing bridges that alter traversal over time; readable forecasts and hazards, alternate reachable routes, deterministic saved/co-op changes. Build on existing hazards, not duplicate them; never strand required exits.
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
@@ -832,3 +832,6 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Release candidate visual readiness integration — December 9, 2026
 - Exact heads #113 e9e49bc, #114 ad19202, #115 6119355, #116 a108ab4 and #117 53a5f3e each passed Node and mobile workflows. Preview package run 48254744613 passed both dedicated origin-isolation browser jobs and packaging. Visual readiness run 48256890923 passed both engines; reviewed iPhone artifact 16261547509: descent entry, central TV and basic refuge are visibly rendered after readiness polling on the original runtime. Earlier blank captures were not reproduced; no persistent rendering defect established. Integrate #117's independently passing readable entry fade and resize repaint with #114–115 packaging/capture tooling on an isolated release branch. Keep #116's expanded recap for the next update, avoid new feature additions. Combined exact-head CI, updated artifact and actual hardware/hosted acceptance still required. No production deployment or checklist promotion.
+
+### Expanded map evidence on public 0.49.9 — December 13, 2026
+- 09.08 / 09.09: rechecked against public main `1a9384c309d4e49049d872b511fa95c5e83b396a`. GitHub comparison against `dbb5f92d6523ce915770ad869e45d290d33ff91a` shows no changed files. [Release mobile CI](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48712613919) passed 84/84 smoke tests per engine, including the expanded-map scenarios. On main, Node passed 34/34 in `test/exploration-camera.test.js` and `test/map-annotations.test.js`; local Pixel 7 Chromium passed 9/9 across the three map scenarios repeated three times. These checks carry forward two historical #153 verifications onto the current base. Physical iPhone map review remains pending. 09.10 stays open for older save history, wider marker visibility and hosted co-op acceptance; the guest city marker used a local simulated guest.
