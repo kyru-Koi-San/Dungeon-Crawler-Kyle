@@ -2685,6 +2685,46 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+test('city exchange sells only reserved creature loot and persists the proceeds', async ({page}) => {
+ const rat = {id: 'creature-sewer-rat', name: 'Preserved ironwhisker rat', qty: 1};
+ const fang = {id: 'specimen-fang', name: 'Creature fang', qty: 1};
+ await startRunEndingFixture(page, {floor: 6, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, cityServiceFloor: 6, cityServiceVersion: 3,
+  cityServices: [{id: 'market', x: 6, y: 5}], cityInterior: {id: 'market', floor: 6, x: 6, y: 3},
+  gold: 10, inventory: [rat, fang], tradeInventory: []}});
+ const modal = page.locator('#modal');
+ const merchant = page.getByRole('button', {name: 'Interact: Talk to Merrit', exact: true});
+ const sale = modal.locator('[data-sell]');
+ const read = async () => {
+  const {state} = await readRunEndingSave(page);
+  const count = (items, id) => items.filter(item => item.id === id).reduce((n, item) => n + item.qty, 0);
+  return {gold: state.gold, ratsInBag: count(state.inventory, rat.id), fangsInBag: count(state.inventory, fang.id),
+   ratsForSale: count(state.tradeInventory, rat.id)};
+ };
+ await merchant.tap();
+ await expect(modal.getByRole('heading', {name: 'City exchange'})).toBeVisible();
+ await expect(sale).toHaveCount(0);
+ await modal.getByRole('button', {name: 'Leave exchange'}).tap();
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot').filter({hasText: rat.name}).tap();
+ await page.getByRole('button', {name: 'Move 1 to For sale', exact: true}).tap();
+ expect(await read()).toEqual({gold: 10, ratsInBag: 0, fangsInBag: 1, ratsForSale: 1});
+ await page.locator('#modalClose').tap();
+ await merchant.tap();
+ await expect(sale).toHaveCount(1);
+ await expect(sale).toHaveText('Preserved ironwhisker rat ×1 · 30 gold each');
+ await sale.tap();
+ await expect(sale).toHaveCount(0);
+ await expect(modal).toContainText('Gold: 40');
+ const sold = {gold: 40, ratsInBag: 0, fangsInBag: 1, ratsForSale: 0};
+ expect(await read()).toEqual(sold);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await merchant.tap();
+ await expect(modal).toContainText('Gold: 40');
+ await expect(sale).toHaveCount(0);
+ expect(await read()).toEqual(sold);
+});
+
 test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
  await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
  await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
