@@ -936,6 +936,49 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  await expect(mastery).toContainText('Kick · Mastery 1/5');
 });
 
+test('first victory queues two achievement banners and persists one Bronze reward', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, retreatGrace: 120, crawlAwardsStarted: true, kills: 0, xp: 0, power: 12,
+  achievements: [], achievementPrizes: {}, inventory: [], equipment: {}},
+  enemy: {name: 'First victory sentry', hp: 1, max: 1, atk: 1, xp: 1}});
+ // Keep the separate random victory drop and wandering award out of this scenario.
+ await page.evaluate(() => { Math.random = () => 0.5; });
+ const award = page.locator('#awardScreen');
+ const title = award.locator('#awardName');
+ const reward = award.locator('#awardReward');
+ const skip = award.getByRole('button', {name: 'Skip announcement'});
+ const coords = page.locator('#coords');
+ const savedAward = async () => {
+  const {state} = await readRunEndingSave(page);
+  return {kills: state.kills, prize: state.achievementPrizes['Local Pest Control'],
+   awards: state.achievements.filter(name => ['First blood', 'Local Pest Control'].includes(name)),
+   bronze: state.inventory.filter(item => item.id === 'box-Bronze').map(item => item.qty)};
+ };
+ await page.keyboard.press('Space');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(title).toHaveText('First blood');
+ await expect(award.locator('#awardDescription')).toContainText('first fight');
+ await expect(reward).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(title).toHaveText('Local Pest Control');
+ await expect(reward).toContainText('Bronze loot box ×1');
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(award).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 06');
+ const earned = {kills: 1, prize: 'Bronze', awards: ['First blood', 'Local Pest Control'], bronze: [1]};
+ expect(await savedAward()).toEqual(earned);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(coords).toContainText('Y: 06');
+ await expect(award).toBeHidden();
+ expect(await savedAward()).toEqual(earned);
+});
+
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Retreat regression sentry',hp:150,max:150,atk:8,cool:0}});
