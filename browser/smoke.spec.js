@@ -309,14 +309,18 @@ test('native touch joystick moves and resets after release',async({page})=>{
 });
 
 test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
- const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+ const moveStick=async(type,x,y,releaseImmediately=false)=>page.locator('#joystick').evaluate((el,{type,x,y,releaseImmediately})=>{
   const b=el.getBoundingClientRect();
   const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
-  const event=new Event(type,{bubbles:true,cancelable:true});
-  const active=type==='touchend'?[]:[touch];
-  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
-  el.dispatchEvent(event);
- },{type,x,y});
+  const dispatch=kind=>{
+   const event=new Event(kind,{bubbles:true,cancelable:true});
+   const active=kind==='touchend'?[]:[touch];
+   Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+   el.dispatchEvent(event);
+  };
+  dispatch(type);
+  if(releaseImmediately)dispatch('touchend');
+ },{type,x,y,releaseImmediately});
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
 
  await page.goto('http://127.0.0.1:8000/');
@@ -359,10 +363,14 @@ test('joystick reverses an active step and moves inside sanctuary rooms',async({
  });
  await page.reload();
  await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
- await moveStick('touchstart',0,-.42);
- await page.waitForTimeout(350);
- await moveStick('touchend',0,0);
+ // Touchstart commits one step synchronously. Release in the same browser task
+ // so a slow runner cannot keep the joystick held through a second step.
+ await moveStick('touchstart',0,-.42,true);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
  await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+ // The released joystick must remain idle for longer than one walking step.
+ await page.waitForTimeout(350);
+ expect((await saved()).hall).toMatchObject({x:6,y:6,wing:'lounge'});
 });
 
 test('surface to guild induction and backpack',async({page})=>{
@@ -841,6 +849,33 @@ async function startRunEndingFixture(page, {floor, player, enemy, stairs = false
 function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
+
+test('descending from Floor 2 generates living Cage dingos that survive reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 2, stairs: true, player: {
+  collapseLeft: 250, rowanIntroduced: true, identityLocked: true,
+  achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break']
+ }});
+ const save = () => readRunEndingSave(page);
+ const dingos = run => run.entities.filter(e => e.sprite === 'dingo');
+ expect(dingos(await save())).toEqual([]);
+ await page.getByRole('button', {name: 'Interact: Descend'}).tap();
+ await expect.poll(async () => (await save()).state.floor).toBe(3);
+ const arrival = await save();
+ expect(arrival.state.recapHold.fromFloor).toBe(2);
+ const patrols = dingos(arrival);
+ expect(patrols.length).toBeGreaterThan(0);
+ for (const dingo of patrols) {
+  expect(dingo.name).toContain('Cage dingo');
+  expect(dingo).toMatchObject({type: 'enemy', alive: true, boss: false, den: {x: dingo.x, y: dingo.y}});
+  expect(dingo.hp).toBeGreaterThan(0);
+  expect(arrival.tiles[dingo.y][dingo.x]).toBe(1);
+ }
+ const roster = run => dingos(run).map(({name, den, hp, appearanceSeed}) => ({name, den, hp, appearanceSeed}));
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ expect((await save()).state.floor).toBe(3);
+ expect(roster(await save())).toEqual(roster(arrival));
+});
 
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
