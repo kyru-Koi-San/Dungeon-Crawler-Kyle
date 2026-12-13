@@ -842,6 +842,57 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('Night Shift signal contract requires a live station and pays once across reload', async ({page}) => {
+ const floor = 6;
+ await startRunEndingFixture(page, {floor, player: {
+  rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+  gold: 10, xp: 0, nextXp: 100, reputation: {score: 0, events: []},
+  factionContracts: {}, factions: {},
+  relay: {floor, x: 6, y: 5, used: false, water: []}
+ }});
+ const modal = page.locator('#modal');
+ const station = modal.locator('[data-faction-contract="station"]');
+ const openBoard = async () => {
+  await page.locator('.bottom-tabs [data-tab="journal"]').tap();
+  await page.getByRole('button', {name: 'Crawler reputation', exact: true}).tap();
+  await modal.getByRole('button', {name: 'Faction contracts', exact: true}).tap();
+ };
+ const read = async () => (await readRunEndingSave(page)).state;
+ await openBoard();
+ await expect(modal.locator('[data-faction-contract="rescue"]')).toHaveText('Requires reputation 3');
+ await expect(modal.locator('[data-faction-contract="rescue"]')).toBeDisabled();
+ await expect(modal.locator('[data-faction-contract="survey"]')).toBeDisabled();
+ await expect(station).toHaveText('Accept contract');
+ await station.tap();
+ await expect(station).toHaveText('In progress');
+ await expect(station).toBeDisabled();
+ expect(await read()).toMatchObject({gold: 10, xp: 0, factionContracts: {'6-station': 'accepted'}});
+ await modal.locator('#factionBack').tap();
+
+ await page.getByRole('button', {name: 'Interact: Sky relay', exact: true}).tap();
+ await modal.getByRole('button', {name: 'Activate Sky relay', exact: true}).tap();
+ expect((await read()).relay.used).toBe(true);
+ await openBoard();
+ await expect(station).toHaveText('Claim reward');
+ await station.tap();
+ await expect(station).toHaveText('Claimed');
+ await expect(station).toBeDisabled();
+ const claimed = {
+  gold: 30, xp: 33, factionContracts: {'6-station': 'claimed'},
+  factions: {
+   night: {standing: 2, events: ['6-station']},
+   salvage: {standing: -1, events: ['rival-6-station']},
+   lantern: {standing: 0, events: []}
+  }
+ };
+ expect(await read()).toMatchObject(claimed);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openBoard();
+ await expect(station).toHaveText('Claimed');
+ await expect(station).toBeDisabled();
+ expect(await read()).toMatchObject(claimed);
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
