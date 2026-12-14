@@ -857,6 +857,59 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
  });
 }
 
+test('sanctuary collapse clock keeps counting through movement, rotation and reload', async ({page}) => {
+ const room = {
+  x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+  residents: [], visitedGuild: true, interiorLayout: 2
+ };
+ const portrait = page.viewportSize();
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {
+   collapseLeft: 68, recapAlertFloor: 2, rowanIntroduced: true, identityLocked: true,
+   hall: {index: 0, x: 6, y: 7, returnX: 7, returnY: 9}, sanctuaries: [room]
+  }
+ });
+ const clock = page.locator('#collapseClock');
+ const seconds = async () => {
+  const [minutes, remainder] = (await clock.locator('.collapse-value').innerText()).split(':').map(Number);
+  return 60 * minutes + remainder;
+ };
+ const expectReadable = async () => {
+  await expect(clock).toBeVisible();
+  await expect(clock).toHaveText(/^FLOOR COLLAPSE \d{2}:\d{2}$/);
+  const box = await clock.boundingBox();
+  const size = page.viewportSize();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(size.width + 1);
+  expect(box.y + box.height).toBeLessThanOrEqual(size.height + 1);
+  const joystick = await page.locator('#joystick').boundingBox();
+  expect(joystick).not.toBeNull();
+  expect(box.y + box.height).toBeLessThan(joystick.y);
+ };
+
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expectReadable();
+ const initial = await seconds();
+ expect(initial).toBeGreaterThan(60);
+ await page.keyboard.press('ArrowUp');
+ await expect.poll(async () => (await readRunEndingSave(page)).state.hall.y).toBe(6);
+ await page.setViewportSize({width: 844, height: 390});
+ await expectReadable();
+ await expect(clock).toHaveAttribute('data-phase', 'danger', {timeout: 14000});
+ await expect(clock).toHaveAccessibleName(/final minute/);
+ const beforeReload = await seconds();
+ expect(beforeReload).toBeLessThan(initial);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(clock).toHaveAttribute('data-phase', 'danger');
+ expect(await seconds()).toBeLessThanOrEqual(beforeReload);
+ expect((await readRunEndingSave(page)).state.hall.y).toBe(6);
+ await page.setViewportSize(portrait);
+ await expectReadable();
+});
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
