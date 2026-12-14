@@ -7669,6 +7669,17 @@ function prepareEnemyPose(e,now=performance.now()){
   m.hp=e.hp;
   return {now,base,rat,spider,m,pose};
 }
+function creatureFlightLift(base,boss,now,x,y,strike,reduced=false){
+ if(boss)return 0;
+ const winged=base==='bat'||base==='prism-moth'||base==='crypt-moth',drone=base==='signal-drone'||base==='beacon-drone';
+ if(!winged&&!drone)return 0;
+ const height=drone?6:5;
+ if(reduced)return height;
+ const phase=now/(drone?210:125)+x*1.7+y*.9;
+ // Render-only height: winged creatures descend into the strike then regain altitude.
+ const dive=winged?Math.sin(Math.PI*Math.max(0,Math.min(1,strike)))*3:0;
+ return Math.max(2,Math.round(height+Math.sin(phase)*(drone?1:2)-dive));
+}
 function drawEnemy(e,prepared=prepareEnemyPose(e)){
  const {now,base,rat,spider,m,pose}=prepared;
   const x=pose.x*TILE+16,y=pose.y*TILE+27;
@@ -7676,7 +7687,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   const {w,h}=creatureRenderSize(e);
   const light=creatureLightSample(e.x,e.y,now);
   paintCreatureShadow(x,y,w,h,light);
-  ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
+  const flightLift=creatureFlightLift(base,e.boss,now,e.x,e.y,strike,ambientMotion.matches);
+  ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge-flightLift));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
   if(rat||base==='eel'||base==='flood-grub'||base==='pack-llama'||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
@@ -7705,8 +7717,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
-  if(e.localBoss){ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillStyle='#171015';ctx.fillRect(x-24,y-h-18,48,12);ctx.fillStyle='#e6c47d';ctx.fillText('MINIBOSS',x,y-h-9);ctx.restore()}
-  if(e.hp<e.max||e.boss||e.localBoss){const barY=y-h-3,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
+  if(e.localBoss){ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillStyle='#171015';ctx.fillRect(x-24,y-h-18-flightLift,48,12);ctx.fillStyle='#e6c47d';ctx.fillText('MINIBOSS',x,y-h-9-flightLift);ctx.restore()}
+  if(e.hp<e.max||e.boss||e.localBoss){const barY=y-h-3-flightLift,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
 }
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
