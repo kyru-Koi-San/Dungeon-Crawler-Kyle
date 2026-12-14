@@ -894,6 +894,33 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
  });
 }
 
+test('a newly transformed pet shows the five-win progression after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   pet: {species: 'dog', crawler: false, level: 1, wins: 4},
+   inventory: [{id: 'biscuit', name: 'Enchanted biscuit', qty: 1}]}
+ });
+ const shortcut = page.locator('.bottom-tabs [data-tab="companions"]');
+ const dialog = page.getByRole('dialog', {name: 'Companions'});
+ const progress = dialog.getByRole('progressbar', {name: 'Progress to next level'});
+ const verify = async () => {
+  await expect(dialog).toContainText('Level 1');
+  await expect(dialog).toContainText('5 victories to next level');
+  await expect(progress).toHaveAttribute('value', '0');
+  await expect(progress).toHaveAttribute('max', '5');
+  const {state} = await readRunEndingSave(page);
+  expect(state.pet).toMatchObject({species: 'dog', crawler: true, level: 1, wins: 0});
+  expect(state.inventory.some(item => item.id === 'biscuit' && item.qty > 0)).toBe(false);
+ };
+ await shortcut.tap();
+ await dialog.getByRole('button', {name: /Feed enchanted biscuit/}).tap();
+ await verify();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await shortcut.tap();
+ await verify();
+});
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
