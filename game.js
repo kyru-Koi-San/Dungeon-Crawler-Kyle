@@ -2283,6 +2283,7 @@ function hotUse(){
   useItem(state.hotItem,true);
 }
 const animalNames={cat:'Alley cat',dog:'Lost terrier',rabbit:'Cottontail'};
+const PET_WINS_PER_LEVEL=5, PET_MAX_LEVEL=30;
 function placeAnimal(){
   state.wildAnimal=null;
   if(state.floor!==1&&Math.random()>.78)return;
@@ -2304,7 +2305,7 @@ function meetAnimal(){
   const name=animalNames[animal.species];
   showModal('<h2>'+name+'</h2><p>'+ (state.pet?'It noses a guild parcel toward your companion.':'It came down from the surface and waits for you to approach.')+'</p><button class="widebtn" id="befriend">'+(state.pet?'Accept pet supplies':'Befriend '+name)+'</button><button class="widebtn" id="animalLeave">Leave it be</button>');
   $('#animalLeave').onclick=closeModal;
-  $('#befriend').onclick=()=>{if(!state.pet){state.pet={species:animal.species,crawler:false,level:1,wins:0};setPetTile(animal)}
+  $('#befriend').onclick=()=>{if(state.wildAnimal!==animal)return;if(!state.pet){state.pet={species:animal.species,crawler:false,level:1,wins:0};setPetTile(animal)}
     state.wildAnimal=null;awardBox('Pet');persistCampaign();closeModal();render();caption(name,'A pet loot box is tucked into your backpack.',true)};
 }
 function petStats(){
@@ -2315,7 +2316,7 @@ function petStats(){
 function readyPet(){const p=state.pet,stats=petStats();if(!stats||orphanedPet())return null;p.hp=Math.min(stats.maxHp,p.hp??stats.maxHp);return p.hp>0?{p,stats}:null}
 function petVictory(){
   const pet=state.pet;if(!pet||orphanedPet())return;
-  pet.wins=(pet.wins||0)+1;if(pet.crawler){pet.level=Math.max(pet.level||1,Math.min(30,1+Math.floor(pet.wins/5)));const stats=petStats();if(pet.hp!==0)pet.hp=Math.min(stats.maxHp,(pet.hp??stats.maxHp)+Math.max(4,Math.ceil(stats.maxHp*.05)))}
+  pet.wins=(pet.wins||0)+1;if(pet.crawler){pet.level=Math.max(pet.level||1,Math.min(PET_MAX_LEVEL,1+Math.floor(pet.wins/PET_WINS_PER_LEVEL)));const stats=petStats();if(pet.hp!==0)pet.hp=Math.min(stats.maxHp,(pet.hp??stats.maxHp)+Math.max(4,Math.ceil(stats.maxHp*.05)))}
   if(pet.wins%5===0)awardBox('Pet');
 }
 function petTrailScene(s){
@@ -5704,6 +5705,12 @@ function renderPetGear(body,pet){
  if(!pet.mutation&&pet.level>=5){for(const mutation of ['Ironhide','Razorclaw'])btn('Evolve: '+mutation,()=>{pet.mutation=mutation;pet.hp=petStats().maxHp})}
  else{const note=document.createElement('p');note.textContent=pet.mutation?'Mutation: '+pet.mutation:'Mutation choice unlocks at companion level 5.';area.appendChild(note)}
 }
+function petProgressMarkup(pet){
+ const progress=(pet.wins||0)%PET_WINS_PER_LEVEL,remaining=PET_WINS_PER_LEVEL-progress;
+ const assist='<p>Turn-based strike assist +'+petStats().power;
+ if(pet.level>=PET_MAX_LEVEL)return assist+' · Max level</p>';
+ return assist+' · '+remaining+' '+(remaining===1?'victory':'victories')+' to next level</p><progress aria-label="Progress to next level" value="'+progress+'" max="'+PET_WINS_PER_LEVEL+'"></progress>';
+}
 function companionMenu(){
   if(personalMenusLocked()){lockHint();return}
   const panel=$('#companionPanel'),body=$('#companionBody'),pet=state.pet;
@@ -5712,7 +5719,7 @@ function companionMenu(){
   const species=animalNames[pet.species]||'Companion',wins=pet.wins||0;
   const description=pet.crawler?'Crawler · Level '+pet.level:'Pet · Travels with you';
   body.innerHTML='<div class="companion-profile"><canvas width="32" height="32" aria-label="Companion portrait"></canvas><div><h3>'+safeAttr(pet.name||species)+'</h3><p>'+safeAttr(species)+' · '+description+'</p></div></div>'+
-    (pet.crawler?'<p>Strike assist +'+(pet.level+1)+' · '+(4-wins%4)+' victories to next level</p><progress aria-label="Progress to next level" value="'+(wins%4)+'" max="4"></progress>':'<p>An enchanted biscuit from a Pet loot box can transform this pet into a crawler.</p><button id="feedCompanion" '+(quantity('biscuit')?'':'disabled')+'>Feed enchanted biscuit ×'+quantity('biscuit')+'</button>')+
+    (pet.crawler?petProgressMarkup(pet):'<p>An enchanted biscuit from a Pet loot box can transform this pet into a crawler.</p><button id="feedCompanion" '+(quantity('biscuit')?'':'disabled')+'>Feed enchanted biscuit ×'+quantity('biscuit')+'</button>')+
     '<p>Victories '+wins+' · '+(orphanedPet()?'Escorting Sound Salvage':pet.species==='dog'?'Loyal · favors rescues':pet.species==='cat'?'Cautious · favors dry routes':'Alert · watches for hazards')+' · Next pet box in '+(5-wins%5)+'</p><form id="petNameForm"><label>Companion name<input name="petName" maxlength="24" placeholder="'+safeAttr(species)+'"></label><button>Save name</button></form>';
   drawAnimal(pet.species,0,0,pet.crawler,false,body.querySelector('canvas').getContext('2d'));
   if(pet.crawler)renderPetGear(body,pet);
