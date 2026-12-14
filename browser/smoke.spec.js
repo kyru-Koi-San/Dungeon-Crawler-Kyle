@@ -857,6 +857,46 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
  });
 }
 
+test('workshop mastery changes only its own profession and preserves recipe costs after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 3,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   worksiteFloor: 3, worksites: [{kind: 'craft', x: 6, y: 5, claimed: true}],
+   craftingXP: {Engineering: 23, Alchemy: 0, Blacksmithing: 0},
+   inventory: [{id: 'scrap', name: 'Metal scrap', qty: 9}, {id: 'wire', name: 'Copper wire', qty: 5}]}
+ });
+ const openWorkshop = async () => {
+  await page.getByRole('button', {name: 'Interact: Crafting table', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Crafting table'})).toBeVisible();
+ };
+ const kit = page.locator('#recipe-field-kit'), tonic = page.locator('#recipe-tonic');
+ const checkStock = async (scrap, wire, kits, tonics, engineering, alchemy) => {
+  const {state} = await readRunEndingSave(page);
+  const count = id => state.inventory.find(item => item.id === id)?.qty || 0;
+  expect([count('scrap'), count('wire'), count('field-kit'), count('tonic')]).toEqual([scrap, wire, kits, tonics]);
+  expect(state.craftingXP).toEqual({Engineering: engineering, Alchemy: alchemy, Blacksmithing: 0});
+ };
+
+ await openWorkshop();
+ await expect(kit).toContainText('Engineering · 3 scrap, 2 wire');
+ await expect(page.locator('#modal')).toContainText('Engineering · Level 2/5');
+ await kit.tap();
+ await checkStock(6, 3, 1, 0, 26, 0);
+ await expect(page.locator('#modal')).toContainText('Engineering · Level 3/5');
+ await expect(kit).toContainText('Engineering · 2 scrap, 2 wire');
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openWorkshop();
+ await expect(kit).toContainText('Engineering · 2 scrap, 2 wire');
+ await expect(tonic).toContainText('Alchemy · 1 scrap, 1 wire');
+ await kit.tap();
+ await checkStock(4, 1, 2, 0, 29, 0);
+ await expect(kit).toBeDisabled();
+ await tonic.tap();
+ await checkStock(3, 0, 2, 1, 29, 2);
+ await expect(tonic).toBeDisabled();
+});
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
