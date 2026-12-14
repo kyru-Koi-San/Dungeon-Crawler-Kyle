@@ -25,7 +25,7 @@ test('guest delivery rolls back all inventory and gold if storage fails, then cr
  const f=fixture(),d={delivery,items:{tonic:2,gold:15,'box-Bronze':1}};
  f.failure=true;
  assert.equal(f.api.receivePartyLoot(d),false);
- assert.deepEqual(f.state.inventory,[{id:'tonic',qty:1}]);
+ assert.deepEqual(clone(f.state.inventory),[{id:'tonic',qty:1}]);
  assert.equal(f.state.gold,10);assert.equal(f.state.partyLootReceipts[room+'/'+delivery],undefined);assert.equal(f.acks.length,0);
  f.failure=false;
  assert.equal(f.api.receivePartyLoot(d),true);
