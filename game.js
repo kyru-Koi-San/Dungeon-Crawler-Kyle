@@ -5279,7 +5279,7 @@ function achievementEntry(name){
 function achievementsLive(){return state.chapter==='mine'||!state.chapter}
 function queuePreCrawl(name,tier=null){if(state.achievements.includes(name))return;const q=state.pendingAchievements??=[];if(!q.some(a=>a.name===name))q.push({name,tier});}
 function activateCrawlAwards(){if(state.crawlAwardsStarted)return;state.crawlAwardsStarted=true;const pending=state.pendingAchievements||[];delete state.pendingAchievements;for(const a of pending)if(!state.achievements.includes(a.name))unlock(a.name,a.tier?awardBox(a.tier):null);awardOutfitChoices(state.character||{});persistCampaign()}
-function awardBox(tier){let id='box-'+tier,it=state.inventory.find(i=>i.id===id);if(it)it.qty++;else state.inventory.push({id,name:tier+' loot box',icon:'🎁',qty:1,desc:'Open for randomized dungeon rewards.'});notify(tier.toUpperCase()+' LOOT BOX AWARDED');return tier;}function ridiculous(n,tier='Bronze'){if(state.achievements.includes(n))return;const bonus=tier!=='Bronze'||n==='Local Pest Control';if(!achievementsLive()){queuePreCrawl(n,bonus?tier:null);return}unlock(n,bonus?awardBox(tier):null);ai('NEW ACHIEVEMENT: '+n+'.'+(bonus?' A '+tier+' box lands in your backpack.':' The audience noticed.'));if(tab==='inventory')openTab(tab)}const awardQueue=[];
+function awardBox(tier,announce=true){let id='box-'+tier,it=state.inventory.find(i=>i.id===id);if(it)it.qty++;else state.inventory.push({id,name:tier+' loot box',icon:'🎁',qty:1,desc:'Open for randomized dungeon rewards.'});if(announce)notify(tier.toUpperCase()+' LOOT BOX AWARDED');return tier;}function ridiculous(n,tier='Bronze'){if(state.achievements.includes(n))return;const bonus=tier!=='Bronze'||n==='Local Pest Control';if(!achievementsLive()){queuePreCrawl(n,bonus?tier:null);return}unlock(n,bonus?awardBox(tier):null);ai('NEW ACHIEVEMENT: '+n+'.'+(bonus?' A '+tier+' box lands in your backpack.':' The audience noticed.'));if(tab==='inventory')openTab(tab)}const awardQueue=[];
 let awardShowing=false;
 function achievementBanner(name,tier){
   awardQueue.push({name,tier});if(!awardShowing)playAchievement();
@@ -8673,13 +8673,13 @@ function recoverRankedGear(id,qty){
  const existing=state.inventory.find(i=>i.id===id);if(existing){existing.qty+=qty}else state.inventory.push({...base,id,rank,mods,desc,qty});
  return true;
 }
-function receiveLoot(bundle){
+function receiveLoot(bundle,announce=true){
   if(!bundle||typeof bundle!=='object'||Array.isArray(bundle))return;
   for(const [id,qty] of Object.entries(bundle)){
     if(!Number.isSafeInteger(qty)||qty<1||qty>100000)continue;
     if(recoverRankedGear(id,qty))continue;
     if(id==='gold')state.gold+=qty;
-    else if(id==='box-Bronze'){for(let i=0;i<qty;i++)awardBox('Bronze')}
+    else if(id==='box-Bronze'){for(let i=0;i<qty;i++)awardBox('Bronze',announce)}
     else if(supplies[id]||/^box-(Bronze|Silver|Gold|Legendary|Celestial|Pet)$/.test(id)||id==='shard')giveItem(id,qty);
   }
 }
@@ -8784,8 +8784,23 @@ function reserveTrade(t,offer){
  window.DCKNet.trade('trade_offer',{id:t.id,offer:state.pendingTrade.offer,token:state.pendingTrade.token});tradeMenu();
 }
 function endTrade(d){
- const p=state.pendingTrade;if(p?.id===d.id){if(!d.ok){state.gold+=p.gold??(p.offer?.item==='gold'?p.offer.qty:0);restoreReservedDrop(p.held)}else if(d.received){const bundle=Object.create(null);for(const v of tradeRows(d.received))bundle[v.item]=(bundle[v.item]||0)+v.qty;receiveLoot(bundle)}state.pendingTrade=null;persistCampaign()}
- if(partyTrade?.id===d.id){partyTrade=null;tradeDraft=[];closeModal()}notify(d.ok?'Trade completed.':'Trade cancelled.');render();
+ const p=state.pendingTrade;
+ if(p?.id===d.id){
+  const oldInventory=JSON.parse(JSON.stringify(state.inventory)),oldGold=state.gold;
+  try{
+   if(!d.ok){state.gold+=p.gold??(p.offer?.item==='gold'?p.offer.qty:0);restoreReservedDrop(p.held)}
+   else if(d.received){const bundle=Object.create(null);for(const v of tradeRows(d.received))bundle[v.item]=(bundle[v.item]||0)+v.qty;receiveLoot(bundle,false)}
+   state.pendingTrade=null;
+   writeCampaign();
+  }catch{
+   state.inventory=oldInventory;state.gold=oldGold;state.pendingTrade=p;
+   if(partyTrade?.id===d.id){partyTrade=null;tradeDraft=[];closeModal()}
+   notify('Trade confirmation awaiting a successful save. Reopen trade to recover.');render();return false;
+  }
+ }
+ if(partyTrade?.id===d.id){partyTrade=null;tradeDraft=[];closeModal()}
+ if(p?.id===d.id||p==null){notify(d.ok?'Trade completed.':'Trade cancelled.');render()}
+ return true;
 }
 function acceptPartyAction(d){
  const b=bossFight,p=d.player,m=/^round_([a-f0-9]{32})_([0-9]{1,5})_(strike|punch|kick|stomp|stab|cut|slash|thrust|smash|overhead|quickshot|aimedshot|staffstrike|staffsweep|attack|guard|focus|cast[0-2])(?:_([0-9]{1,5}))?$/.exec(d.action);
