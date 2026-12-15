@@ -956,6 +956,58 @@ test('regular combat resolves a punch, reloads the turn and retreats from a stro
  await page.touchscreen.tap(joy.x+joy.width*.2,joy.y+joy.height*.5);await expect(coords).not.toHaveText(position);
 });
 
+test('combat damage indicators match both HP readouts and clear after reload', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   power: 10, armor: 0, equipment: {}, inventory: []},
+  enemy: {name: 'Damage feedback sentry', hp: 150, max: 150, atk: 12, cool: 0}
+ });
+ await page.keyboard.press('Space');
+ const duel = page.locator('.duel');
+ const health = duel.locator('.duel-health span');
+ const turn = duel.locator('small').first();
+ await expect(turn).toContainText('TURN 1');
+ await expect(health).toHaveText(['You 100/100 HP', '150/150 HP']);
+ await page.evaluate(() => {
+  const hits = window.dckDamageFeedback = [];
+  const observer = new MutationObserver(records => {
+   for (const {addedNodes} of records) for (const node of addedNodes) {
+    if (!(node instanceof HTMLElement) || !node.matches('.resolved-hit')) continue;
+    const box = node.getBoundingClientRect();
+    hits.push({
+     target: node.classList.contains('hero-hit') ? 'hero' : 'enemy',
+     amount: Number(node.textContent.slice(1)),
+     drawn: box.width > 0 && box.height > 0 && getComputedStyle(node).visibility === 'visible'
+    });
+   }
+  });
+  observer.observe(document.querySelector('#modalBody'), {childList: true, subtree: true});
+  window.disconnectDckDamageProbe = () => observer.disconnect();
+ });
+ try {
+  await duel.getByRole('button', {name: 'Punch', exact: true}).tap();
+  await expect(turn).toContainText('TURN 2');
+  const {state, entities: [enemy]} = await readRunEndingSave(page);
+  expect(state.hp).toBeLessThan(100);
+  expect(enemy.hp).toBeLessThan(150);
+  const expectedHp = [`You ${state.hp}/100 HP`, `${enemy.hp}/150 HP`];
+  await expect(health).toHaveText(expectedHp);
+  await expect.poll(() => page.evaluate(() => window.dckDamageFeedback)).toEqual([
+   {target: 'enemy', amount: 150 - enemy.hp, drawn: true},
+   {target: 'hero', amount: 100 - state.hp, drawn: true}
+  ]);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(health).toHaveText(expectedHp);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+ } finally {
+  await page.evaluate(() => window.disconnectDckDamageProbe?.());
+ }
+});
+
 test('combat commands recover from failed audio and animation frames without duplicate turns',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,equipment:{},inventory:[]},enemy:{name:'Presentation fault sentry',hp:150,max:150,atk:8,cool:0}});
