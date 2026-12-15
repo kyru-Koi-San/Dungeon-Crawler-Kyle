@@ -34,12 +34,12 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
 ## Candidate counts (0.49.9 follow-up draft)
-- 🔵 Implemented — verification outstanding: 93
+- 🔵 Implemented — verification outstanding: 87
 - 🟡 In development: 31
 - ⚪ Pending / not confirmed: 47
-- 🟠 Testing required: 38
+- 🟠 Testing required: 37
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 35
+- 🟢 Tested and verified: 42
 - Total tracked requirements: 246
 
 

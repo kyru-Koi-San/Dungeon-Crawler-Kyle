@@ -346,14 +346,18 @@ test('native touch joystick moves and resets after release',async({page})=>{
 });
 
 test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
- const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+ const moveStick=async(type,x,y,releaseImmediately=false)=>page.locator('#joystick').evaluate((el,{type,x,y,releaseImmediately})=>{
   const b=el.getBoundingClientRect();
   const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
-  const event=new Event(type,{bubbles:true,cancelable:true});
-  const active=type==='touchend'?[]:[touch];
-  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
-  el.dispatchEvent(event);
- },{type,x,y});
+  const dispatch=kind=>{
+   const event=new Event(kind,{bubbles:true,cancelable:true});
+   const active=kind==='touchend'?[]:[touch];
+   Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+   el.dispatchEvent(event);
+  };
+  dispatch(type);
+  if(releaseImmediately)dispatch('touchend');
+ },{type,x,y,releaseImmediately});
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
 
  await page.goto('http://127.0.0.1:8000/');
@@ -396,10 +400,14 @@ test('joystick reverses an active step and moves inside sanctuary rooms',async({
  });
  await page.reload();
  await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
- await moveStick('touchstart',0,-.42);
- await page.waitForTimeout(350);
- await moveStick('touchend',0,0);
+ // Touchstart commits one step synchronously. Release in the same browser task
+ // so a slow runner cannot keep the joystick held through a second step.
+ await moveStick('touchstart',0,-.42,true);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
  await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+ // The released joystick must remain idle for longer than one walking step.
+ await page.waitForTimeout(350);
+ expect((await saved()).hall).toMatchObject({x:6,y:6,wing:'lounge'});
 });
 
 test('surface to guild induction and backpack',async({page})=>{
