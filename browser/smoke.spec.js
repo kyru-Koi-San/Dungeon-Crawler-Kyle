@@ -1667,6 +1667,63 @@ for (const sprint of [false,true]) {
  });
 }
 
+for (const landscape of [false,true]) {
+ test('cancelled touch releases only its owner and fresh controls recover in '+(landscape?'landscape':'portrait'),async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,achievements:['Suspiciously Competent Wandering']}});
+  const stick=page.locator('#joystick'),knob=page.locator('#joyKnob'),run=page.locator('#runButton'),coords=page.locator('#coords');
+  await expect(stick).toBeVisible();
+  await expect(run).toBeVisible();
+  await expect(run).toHaveAttribute('aria-pressed','false');
+  const x=async()=>Number((await coords.textContent()).match(/X:\s*(\d+)/)[1]);
+  const touch=(name,type,active,sequence=0)=>page.evaluate(({name,type,active,sequence})=>{
+   const stick=document.querySelector('#joystick'),run=document.querySelector('#runButton'),jump=document.querySelector('[data-action="jump"]');
+   const box=stick.getBoundingClientRect();
+   const points={stick:{identifier:17+sequence,target:stick,clientX:box.right-3,clientY:box.top+box.height/2},
+    run:{identifier:23+sequence,target:run},jump:{identifier:41+sequence,target:jump}};
+   const event=new Event(type,{bubbles:true,cancelable:true});
+   Object.defineProperties(event,{touches:{value:active.map(n=>points[n])},changedTouches:{value:[points[name]]}});
+   points[name].target.dispatchEvent(event);
+  },{name,type,active,sequence});
+  const knobTransform=()=>knob.evaluate(el=>el.style.transform);
+  const before=await x();
+  try {
+   await touch('run','touchstart',['run']);
+   await touch('stick','touchstart',['run','stick']);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('jump','touchstart',['run','stick','jump']);
+   await touch('jump','touchcancel',['run','stick']);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('run','touchcancel',['stick']);
+   await expect(run).toHaveAttribute('aria-pressed','false');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('stick','touchcancel',[]);
+   await expect.poll(knobTransform).toBe('');
+   // Fresh IDs after cancellation: cancel the joystick first this time.
+   await touch('run','touchstart',['run'],100);
+   await touch('stick','touchstart',['run','stick'],100);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await expect.poll(x).toBeGreaterThan(before);
+   await touch('stick','touchcancel',['run'],100);
+   await expect.poll(knobTransform).toBe('');
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await touch('run','touchcancel',[],100);
+   await expect(run).toHaveAttribute('aria-pressed','false');
+   // Allow any already accepted step to finish before checking idle stability.
+   await page.waitForTimeout(400);
+   const stopped=await coords.textContent();
+   await page.waitForTimeout(450);
+   await expect(coords).toHaveText(stopped);
+  }finally{
+   await touch('stick','touchcancel',[],100);
+   await touch('run','touchcancel',[],100);
+  }
+ });
+}
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
