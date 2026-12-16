@@ -882,3 +882,40 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Release candidate visual readiness integration — December 9, 2026
 - Exact heads #113 e9e49bc, #114 ad19202, #115 6119355, #116 a108ab4 and #117 53a5f3e each passed Node and mobile workflows. Preview package run 48254744613 passed both dedicated origin-isolation browser jobs and packaging. Visual readiness run 48256890923 passed both engines; reviewed iPhone artifact 16261547509: descent entry, central TV and basic refuge are visibly rendered after readiness polling on the original runtime. Earlier blank captures were not reproduced; no persistent rendering defect established. Integrate #117's independently passing readable entry fade and resize repaint with #114–115 packaging/capture tooling on an isolated release branch. Keep #116's expanded recap for the next update, avoid new feature additions. Combined exact-head CI, updated artifact and actual hardware/hosted acceptance still required. No production deployment or checklist promotion.
+
+## December 15 • 0.49.10 follow-up on #264
+
+The 42/246 verified count remains unchanged. [#264](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/264) at `a3553ea` brings together #254–#263. Local Node 24 passed 207/207 and Pixel 7 Chromium passed all 12 added cases. Local iPhone WebKit exposed two skipped animation phases under load. The follow-up starts projectile travel on the first frame and limits guardian sprite progression to one quarter cycle per frame, with stale poses discarded after suspension.
+
+- 04.03, 05.02–05.05 and 07.03 cover sprinting, idle poses, impacts, health, weapon motion, healing and Pip's arena. The new Node cases simulate a delayed arrow and slow guardian frames. Reduced motion remains separate.
+- 06.01–06.03 cover 18 species with three consistent variants each. See [mob realism](MOB-REALISM-CHECKLIST.md) for the render checks and remaining device review.
+- 08.01 and 08.03 cover pressure limits, palettes and species across the campaign. Full playthrough difficulty and visual acceptance remain open.
+- 25 still requires release validation, physical iPhone play and hosted co-op checks. No release or offline cache change here.
+
+| Category | Verified |
+| --- | ---: |
+| 01 Seattle introduction and opening cinematic | 1/9 |
+| 02 Character creation and customization | 5/8 |
+| 03 Graphics and pixel-art quality | 0/6 |
+| 04 Character movement and animation | 1/13 |
+| 05 Combat mechanics | 1/13 |
+| 06 Enemy design and artificial intelligence | 2/14 |
+| 07 Boss encounters and guardians | 3/12 |
+| 08 All 18 dungeon floors | 2/6 |
+| 09 Environmental diversity and exploration | 6/14 |
+| 10 Safe rooms and sanctuaries | 0/12 |
+| 11 Collapse timers and dungeon rules | 4/8 |
+| 12 Television recaps and broadcasts | 4/6 |
+| 13 Campaign and story progression | 0/10 |
+| 14 NPC dialogue and personalities | 0/8 |
+| 15 Race, class and skill progression | 1/8 |
+| 16 Weapons, armor and enchantments | 1/13 |
+| 17 Inventory, looting and equipment management | 8/14 |
+| 18 Crafting and resource gathering | 0/4 |
+| 19 Vehicles and transportation | 0/4 |
+| 20 Companions and pets | 0/8 |
+| 21 Achievements and dungeon AI commentary | 0/14 |
+| 22 Cities, merchants, factions and economy | 0/7 |
+| 23 User interface, controls and audio | 0/14 |
+| 24 Private multiplayer and save management | 0/13 |
+| 25 Performance, testing and commercial release readiness | 3/8 |

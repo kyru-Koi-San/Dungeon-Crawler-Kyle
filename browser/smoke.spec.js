@@ -712,7 +712,7 @@ async function openGuardianArenaFixture(page) {
  await page.locator('#filmSkip').click();
  await page.evaluate(()=>{
   const key='dck-final-save-v1',o=JSON.parse(localStorage.getItem(key));
-  Object.assign(o.state,{floor:3,chapter:'mine',guildTrained:true,hall:null,x:5,y:5,hp:100,maxHp:100,power:22,armor:12,collapseLeft:900,arena:{x:6,y:3,w:6,h:6,gates:[]},sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:3,rivalFloor:3,hazardFloor:3,discoveryFloor:3,secretFloor:3,achievements:['Management Has Been Terminated','Getting stronger','Scavenger'],inventory:[]});
+  Object.assign(o.state,{floor:3,chapter:'mine',guildTrained:true,hall:null,x:5,y:5,hp:100,maxHp:100,power:22,armor:12,collapseLeft:900,arena:{x:6,y:3,w:6,h:6,gates:[]},sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:3,rivalFloor:3,hazardFloor:3,discoveryFloor:3,secretFloor:3,achievements:['Management Has Been Terminated','Getting stronger','Scavenger','Suspiciously Competent Wandering'],inventory:[]});
   o.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
   o.seen=o.tiles.map(row=>row.map(()=>true));
   o.entities=[{type:'enemy',name:'Pip, Keeper of the Cage',sprite:'goblin',small:true,boss:true,alive:true,x:7,y:5,hp:45,max:45,atk:12,armor:2,xp:100,balanceVersion:1,contents:[{id:'gold',qty:9}]}];
@@ -3633,3 +3633,44 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   expect(await stage.evaluate(element => element.style.backgroundImage)).toBe(backdrop);
  });
 }
+
+test('all 18 floor species retain three distinct markings across field, duel and restored poses', async ({page}) => {
+ // Expose the production painters in this intercepted response only.
+ await page.route('**/game.js*', async route => {
+  const response = await route.fetch();
+  const source = await response.text();
+  const boundary = "if('serviceWorker' in navigator";
+  expect(source).toContain(boundary);
+  await route.fulfill({response, body: source.replace(boundary,
+   'window.poseTest={newSpecies,customEnemy,counterSpriteRenderers,customEnemyArt};\n'+boundary)});
+ });
+ await page.goto('http://127.0.0.1:8000/');
+ const result = await page.evaluate(() => {
+  const {newSpecies,customEnemy,counterSpriteRenderers,customEnemyArt} = window.poseTest;
+  const errors = [];
+  for (const [,sprite] of newSpecies) {
+   const idle = new Set(), attacks = new Set();
+   for (let v=0; v<3; v++) {
+    const enemy = {sprite,appearanceSeed:v<<23,x:4,y:7};
+    const field = customEnemy(enemy,0);
+    const still = field.toDataURL();
+    idle.add(still);
+    const duel = counterSpriteRenderers[sprite];
+    if (field !== duel(enemy,0,false)) errors.push(sprite+' changed entering combat');
+    const strike = duel(enemy,0,true).toDataURL();
+    attacks.add(strike);
+    if (strike === still) errors.push(sprite+' missing attack');
+    enemy.x++;
+    for (let frame=1; frame<12; frame++) {
+     if (customEnemy(enemy,frame) !== duel(enemy,frame,false)) errors.push(sprite+' frame '+frame);
+    }
+    customEnemyArt.clear();
+    const copy = JSON.parse(JSON.stringify(enemy));
+    if (customEnemy(copy,12).toDataURL() !== still) errors.push(sprite+' lost markings');
+   }
+   if (idle.size !== 3 || attacks.size !== 3) errors.push(sprite+' repeated variant');
+  }
+  return {species:newSpecies.length,errors};
+ });
+ expect(result).toEqual({species:18,errors:[]});
+});
