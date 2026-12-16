@@ -842,6 +842,52 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('field health bar tracks a wounded enemy without revealing a healthy or occluded enemy', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const sentry = {type: 'enemy', sprite: 'goblin', alive: true, max: 80, atk: 1, xp: 1,
+  cool: 100, avoid: 100, armor: 0, balanceVersion: 1, rosterVersion: 2};
+ await startRunEndingFixture(page, {
+  floor: 2, player: {collapseLeft: 850, retreatGrace: 120, torchTurns: 40},
+  enemy: {...sentry, name: 'Wounded sentry', x: 7, y: 5, hp: 20},
+  walls: [[5, 7]],
+  extraEntities: [
+   {...sentry, name: 'Healthy sentry', x: 4, y: 5, hp: 80},
+   {...sentry, name: 'Occluded sentry', x: 5, y: 8, hp: 40}
+  ]
+ });
+ const readBars = () => page.evaluate(() => new Promise(resolve => {
+  const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+  const paints = new Map();
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+   const color = this.fillStyle;
+   if (this.canvas.id === 'game' && height === 3 && ['#552728', '#d45a55'].includes(color)) {
+    paints.set(`${x},${y},${color}`, {x, y, width, color});
+   }
+   return fillRect.call(this, x, y, width, height);
+  };
+  let frames = 0;
+  function sample() {
+   if (++frames < 8) requestAnimationFrame(sample);
+   else {
+    CanvasRenderingContext2D.prototype.fillRect = fillRect;
+    resolve([...paints.values()]);
+   }
+  }
+  requestAnimationFrame(sample);
+ }));
+ for (const afterReload of [false, true]) {
+  if (afterReload) await page.reload({waitUntil: 'domcontentloaded'});
+  const bars = await readBars();
+  expect(bars).toHaveLength(2);
+  const track = bars.find(bar => bar.color === '#552728');
+  const health = bars.find(bar => bar.color === '#d45a55');
+  expect(track).toBeDefined();
+  expect(health).toBeDefined();
+  expect(track.x + track.width / 2).toBe(7 * 32 + 16);
+  expect(health).toMatchObject({x: track.x, y: track.y, width: track.width / 4});
+ }
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
