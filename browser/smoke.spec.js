@@ -1475,6 +1475,62 @@ test(`equipping and removing ${weapon.name} updates combat moves and survives re
 });
 }
 
+for (const reduced of [false, true]) {
+ test(`a punch paints a targeted impact with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Impact practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const {arc, fillRect} = CanvasRenderingContext2D.prototype;
+   window.punchImpact = {rings: [], brightCores: 0};
+   const impactStage = context => context.canvas.width === 240 && context.canvas.closest('.duel-stage');
+   CanvasRenderingContext2D.prototype.arc = function (x, y, radius, ...angles) {
+    const stage = impactStage(this);
+    if (stage && this.strokeStyle === '#e1b994' && x === 0 && y === 0) {
+     const target = stage.querySelector('.opponent');
+     const {e, f} = this.getTransform();
+     window.punchImpact.rings.push({radius, x: e, y: f,
+      targetX: 240 * (target.offsetLeft + target.offsetWidth / 2) / stage.clientWidth,
+      targetY: 120 * (target.offsetTop + target.offsetHeight * .65) / stage.clientHeight});
+    }
+    return arc.call(this, x, y, radius, ...angles);
+   };
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    if (impactStage(this) && this.fillStyle === '#fff0cf' && x === -2 && y === -2 && width === 4 && height === 4) {
+     window.punchImpact.brightCores++;
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  await page.locator('[data-boss="punch"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const {rings, brightCores} = await page.evaluate(() => window.punchImpact);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const ring of rings) {
+   expect(ring.x).toBeCloseTo(ring.targetX, 3);
+   expect(ring.y).toBeCloseTo(ring.targetY, 3);
+  }
+  const radii = new Set(rings.map(ring => ring.radius));
+  if (reduced) {
+   expect(radii.size).toBe(1);
+   expect(brightCores).toBe(0);
+  } else {
+   expect(radii.size).toBeGreaterThan(1);
+   expect(brightCores).toBeGreaterThan(0);
+  }
+  const damagedHp = (await readRunEndingSave(page)).entities[0].hp;
+  expect(damagedHp).toBeLessThan(150);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  expect((await readRunEndingSave(page)).entities[0].hp).toBe(damagedHp);
+ });
+}
+
 for (const sprint of [false,true]) {
  test('jump starts without releasing '+(sprint?'sprint and joystick':'walking joystick')+' touches',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
