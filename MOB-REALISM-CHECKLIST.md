@@ -96,3 +96,9 @@ Anatomical variation candidate: PR #5, ec57794cb246948b95291dd7fa239086efbd38f6.
 0.48.4 combined candidate: [PR #15](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/15) integrated both authored-variation branches and the pack and wounded-enemy behavior. The browser and engine suite cover encounter entry and recovery, guardian HUD isolation, appearance seed persistence, and the conditional Pack Strike warning. Emulated iPhone WebKit spot checks rendered three generated guardian fights. All ten supplement entries still require physical iPhone visual acceptance.
 
 - Follow-up: `155ef8b` adds a raised anterior body and wider mandibles for hostile flood grubs, and raised foreleg/fang attack poses for spiders. Both are connected to turn-based counterattack rendering with separate bounded-cache keys. Passive grub art remains unchanged. `14c8e47` adds 24 frame comparisons and cache/passive checks. Browser visuals and device performance remain unverified.
+
+### 0.49.10 follow-up • 06.01–06.03 • December 15
+
+Three stable appearances per floor-specific creature now cover all 18 species in the newSpecies roster. The six machines retain their individual details in the field and gain more visible fins, armor, gears and lamps. The other twelve use markings, wing shapes, spurs, horns and equipment. Field movement, counterattacks and the corpse renderer use the same existing appearance seed. No new save field or per-enemy canvas cache.
+
+Local iPhone WebKit and Pixel 7 Chromium checks compared three idle and attack variants per species, all twelve field phases against duel artwork, and a serialized enemy after cache eviction. Both profiles passed. These tests do not assess legibility on a physical iPhone, frame rate in dense rooms or every death sequence. Those checks remain open.

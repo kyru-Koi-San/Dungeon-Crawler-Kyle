@@ -46,3 +46,44 @@ test('projectile paint failure removes overlay and settles the promise',async()=
  const result=projectile({appendChild(){}},{},{color:'#fff'},'orb',320,()=>true,true);
  tick(100);assert.equal(await result,false);assert.equal(removed,1);
 });
+test('a late first frame still shows a complete bow flight and removes the overlay once',async()=>{
+ const a=source.indexOf('function animateCounterProjectile('),b=source.indexOf('function presentCreatureCounter(',a);
+ const positions=[],frames=[];
+ let removed=0;
+ const g={setTransform(){},clearRect(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},fill(){},
+  fillRect(x,y,w,h){if(w===21&&h===2)positions.push(240-x)}};
+ const canvas={setAttribute(){},style:{},getContext:()=>g,remove(){removed++}};
+ const projectile=vm.runInNewContext(source.slice(a,b)+';animateCounterProjectile',{
+  document:{createElement:()=>canvas},performance:{now:()=>0},battleTargetPoint:(_,target)=>({x:target==='hero'?40:180,y:70}),
+  requestAnimationFrame:fn=>frames.push(fn)
+ });
+ const result=projectile({appendChild(){}},{},{color:'#fff'},'arrow',240,()=>true,true);
+ for(const now of [500,620,740])frames.shift()(now);
+ assert.deepEqual(positions,[40,110,180]);
+ assert.equal(await result,true);
+ assert.equal(removed,1);
+ assert.equal(frames.length,0);
+});
+test('slow guardian frames show anticipation, contact and recovery without replaying after suspension',()=>{
+ const pose=source.slice(source.indexOf('function guardianAttackPose('),source.indexOf('function animateGuardianCounter('));
+ const present=source.slice(source.indexOf('function presentCreatureCounter('),source.indexOf('function presentResolvedTurn('));
+ const img={isConnected:true,src:'idle'},enemy={boss:true},battle={e:enemy},frames=[];
+ const stage={isConnected:true,querySelector:q=>q==='.opponent img'?img:null};
+ const show=vm.runInNewContext(pose+present+';presentCreatureCounter',{
+  state:{floor:3},bossFight:battle,counterVisualRuns:new WeakMap(),ambientMotion:{matches:false},
+  guardianCounterStyle:()=>({duration:600}),guardianSprite:(_,frame,pose)=>({pose}),
+  duelCreatureArt:(_,art)=>({toDataURL:()=>String(art.pose)}),animateGuardianCounter(){},
+  performance:{now:()=>0},requestAnimationFrame:cb=>frames.push(cb)
+ });
+ show(stage,battle,enemy,'Guard',1);
+ for(const [now,expected] of [[1500,'0'],[1790,'1'],[2080,'2'],[2370,'3'],[2660,'idle']]){
+  frames.shift()(now);
+  assert.equal(img.src,expected);
+ }
+ assert.equal(frames.length,0);
+ show(stage,battle,enemy,'Guard',1);
+ frames.shift()(200);
+ frames.shift()(3000);
+ assert.equal(img.src,'idle');
+ assert.equal(frames.length,0);
+});

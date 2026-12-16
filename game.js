@@ -3136,8 +3136,10 @@ function newSpeciesLoot(sprite,floor){
  const family=speciesFamily(sprite),id=family==='shell'?'scrap':family==='machine'?'wire':family==='wing'?'shard':family==='beast'?'food':'tonic';
  return [{id:'gold',qty:5+floor},{id,qty:1}];
 }
-function realisticBeastArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='beast-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticBeastArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='beast-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#1b2025';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -3153,6 +3155,11 @@ function realisticBeastArt(sprite,frame=0,attack=false){
  P([[22,43],[25,32],[36,23],[60,23],[71,32],[74,44],[68,57],[56,65],[40,65],[28,57]],skin);
  P([[26,48],[38,50],[58,50],[70,48],[65,59],[55,64],[41,64],[31,59]],belly);
  for(let i=0;i<12;i++){const x=29+(i*13)%38,y=30+(i*7)%17;R(x,y,3,3,d);R(x,y,2,1,hi)}
+ // Broad brow horns or a pale central blaze between the eye ridges.
+ if(variant===1)for(const x of [30,64]){
+  P([[x-6,24],[x-3,10],[x+7,23]],d);P([[x-3,21],[x-2,14],[x+3,21]],hi);
+ }
+ if(variant===2)P([[40,24],[56,24],[51,32],[48,38],[45,32]],belly);
  for(const x of [29,57]){P([[x-4,30],[x-2,19],[x+8,17],[x+13,26],[x+10,34]],d);P([[x-1,29],[x+1,21],[x+7,20],[x+10,27],[x+7,31]],hi);R(x+1,24,8,4,'#d6b86b');R(x+3,25,5,2,d)}
  P([[26,47],[37,45],[59,45],[70,47],[62,attack?60:50],[34,attack?60:50]],d);
  if(attack){P([[37,50],[59,50],[55,57],[41,57]],'#9e6974');R(46,55,5,10,'#c48b8a')}
@@ -3167,6 +3174,8 @@ function realisticBeastArt(sprite,frame=0,attack=false){
  P([[32,31],[48,32],[53,40],[49,54],[35,56],[30,47]],d);P([[34,34],[46,35],[49,41],[46,51],[36,53],[33,47]],armor);R(36,36,9,2,'#9ba9aa');R(39,42,3,3,'#e4ac66');
  P([[60,34],[61,17],[68,23],[73,14],[77,28],[86,33],[92,40],[89,49],[76,50],[64,45]],d);P([[63,34],[64,23],[69,27],[73,20],[75,30],[84,35],[89,40],[86,46],[76,46],[67,43]],skin);
  R(76,32,4,2,'#eeb46c');R(87,39,4,3,d);P([[78,44],[91,44],[88,attack?55:48],[78,49]],d);R(82,45,2,attack?5:2,'#ded0ae');R(87,45,1,3,'#ded0ae');
+ if(variant===1)for(const x of [33,42]){R(x,25,7,10,d);R(x+1,26,4,7,armor);R(x+1,26,4,2,hi)}
+ if(variant===2){L([33,39],[41,47],4,'#dda95d');L([41,47],[49,39],4,'#dda95d')}
  R(62,33,4,15,armor);R(63,35,2,9,'#9da8a8');g.restore();
  }
  return retainArt(customEnemyArt,key,c,96);
@@ -3198,6 +3207,13 @@ function realisticDroneArt(sprite,frame=0,attack=false,e=null){
  if(beacon){R(45,9,6,12,d);R(46,10,4,9,hi);P([[39,9],[43,4],[53,4],[57,9],[53,13],[43,13]],d);R(44,7,8,3,energy)}
  else{for(const x of [36,58]){R(x,10,2,12,hi);R(x-1,8,4,3,energy)}}
  if(variant===1){R(31,34,5,9,d);R(32,36,2,5,hi)}else if(variant===2){R(58,34,5,12,shade);R(59,36,2,7,energy)}
+ // Side-mounted radio fin or paired running lights on the rotor housings.
+ if(variant===1){
+  P([[24,35],[16,13],[27,18],[32,30]],d);
+  P([[24,28],[20,17],[25,20],[29,28]],hi);
+ }else if(variant===2)for(const x of [7,79]){
+  R(x,41,10,8,d);R(x+1,43,8,4,energy);
+ }
  // Attack pose extends the underside emitter, with a pulsing localized charge.
  if(attack){R(40,62,16,8,d);R(43,65,10,5,shell);R(46,70,4,4,energy);g.globalAlpha=.25;P([[42,72],[54,72],[60,85],[36,85]],energy);g.globalAlpha=1;R(47,74,2,8,energy);for(let i=0;i<4;i++){const a=t+i*Math.PI/2;R(Math.round(48+Math.cos(a)*9),Math.round(77+Math.sin(a)*6),2,2,energy)}}
  else{R(42,62,12,3,d);R(46,63,4,2,energy)}
@@ -3227,6 +3243,12 @@ function realisticGolemArt(sprite,frame=0,smash=false,e=null){
  P([[41,37],[48,34],[55,37],[56,43],[52,48],[44,48],[40,43]],shade);g.globalAlpha=.75+.25*Math.sin(t);P([[44,37],[52,37],[55,42],[51,47],[45,47],[41,42]],energy);g.globalAlpha=1;R(46,39,4,3,'#eee9d6');
  plate(34,52,28,10);R(46,54,4,5,energy);
  if(variant===1){R(29,35,7,10,d);for(let k=0;k<3;k++)R(30,36+k*3,5,1,hi)}else if(variant===2){R(44,38,8,7,d);R(46,39,4,5,energy)}
+ if(variant===1){
+  P([[11,29],[12,11],[26,21],[31,32]],d);
+  P([[15,26],[15,17],[24,23],[27,28]],hi);
+ }else if(variant===2)for(const x of [24,64]){
+  R(x,23,8,13,d);R(x+2,25,4,9,energy);
+ }
  // Distinct head silhouette and permanent battle damage.
  plate(35,7,26,19);R(39,14,18,5,d);R(41,15,5,2,energy);R(50,15,5,2,energy);
  if(judge){P([[34,9],[36,1],[43,6],[48,1],[53,6],[60,1],[62,9]],hi);R(46,24,4,5,energy);R(42,26,12,2,energy)}
@@ -3257,6 +3279,10 @@ function realisticAutomatonArt(sprite,frame=0,attack=false,e=null){
  gear(48,40,10,t);gear(48,53,6,-t*2);
  for(const side of [-1,1]){const shoulder=[48+side*17,32],elbow=[48+side*24,attack?40:47+side*step],hand=[48+side*(attack?36:25),attack?29:62+side*step];joint(...shoulder,6);rod(shoulder,elbow,6);joint(...elbow,4);rod(elbow,hand,5);R(hand[0]-5,hand[1]-4,10,8,d);R(hand[0]-3,hand[1]-3,6,5,metal);for(let i=0;i<3;i++)R(hand[0]-4+i*3,hand[1]+3,2,3,hi)}
  if(variant===1){gear(39,48,5,t*2)}else if(variant===2){R(53,35,7,15,metal);R(54,36,2,12,hi)}
+ if(variant===1)gear(29,26,9,-t);
+ else if(variant===2)for(const x of [25,64]){
+  R(x,13,7,18,d);R(x+2,15,3,14,metal);R(x+1,16,5,3,energy);
+ }
  // Ticket machine has a punched-paper face; resonance model has a bell-shaped head.
  if(res){P([[34,8],[42,3],[54,3],[62,8],[65,20],[68,25],[28,25],[31,20]],d);P([[37,9],[43,6],[53,6],[59,9],[62,20],[65,22],[31,22],[34,20]],metal);R(43,7,10,2,hi);R(36,17,24,3,energy);R(45,25,6,4,hi)}
  else{R(34,7,28,21,d);R(37,10,22,15,metal);R(39,11,18,2,hi);R(40,15,16,4,d);R(42,16,4,2,energy);R(50,16,4,2,energy);R(42,22,12,2,d);R(44,24,8,8,'#d4c9ab');R(46,26,4,1,shade);R(46,29,4,1,shade)}
@@ -3264,8 +3290,10 @@ function realisticAutomatonArt(sprite,frame=0,attack=false,e=null){
  if(attack){const x=res?48:84,y=res?18:29;g.globalAlpha=.55;for(let i=0;i<3;i++){const r=5+i*4;g.strokeStyle=energy;g.lineWidth=1;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke()}g.globalAlpha=1;R(x-2,y-2,4,4,energy)}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticMothArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='moth-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticMothArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='moth-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,crypt=sprite==='crypt-moth',d='#20212b',wing=crypt?'#777680':'#777fa7',hi=crypt?'#d2cbb9':'#c4d7ed',accent=crypt?'#b1a8bc':'#b9a5ec',edge=crypt?'#494750':'#485577';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
@@ -3283,6 +3311,11 @@ function realisticMothArt(sprite,frame=0,attack=false){
  for(const end of [[38,18+lift],[41,28],[31,39],[28,70],[20,75]])L([9,42],end,1,edge);
  if(crypt){P([[20,23+lift],[29,19+lift],[34,25+lift],[31,32+lift],[23,34+lift],[18,29+lift]],d);R(22,24+lift,3,3,hi);R(28,24+lift,3,3,hi);R(25,30+lift,3,2,hi);R(20,59,6,3,d)}
  else{P([[19,22+lift],[28,16+lift],[35,25+lift],[27,34+lift]],accent);P([[23,23+lift],[28,20+lift],[31,25+lift],[27,29+lift]],'#e5e7d7');R(20,57,5,5,hi);R(26,54,3,3,accent)}
+ if(variant===1){
+  P([[16,68],[28,69],[31,90],[22,79]],d);
+  P([[19,70],[25,70],[29,85]],accent);
+ }
+ if(variant===2){L([14,51],[31,61],7,d);L([14,51],[31,61],3,hi)}
  for(let j=0;j<5;j++){R(15+j*5,15+lift+j%2*3,2,1,hi);R(14+j*4,66+j%2*2,2,1,accent)}
  g.restore()}
  // Fur-covered thorax, segmented abdomen, compound eyes and six legs.
@@ -3295,8 +3328,10 @@ function realisticMothArt(sprite,frame=0,attack=false){
  if(attack){for(let j=0;j<8;j++){const a=t+j*Math.PI/4,x=Math.round(48+Math.cos(a)*40),y=Math.round(44+Math.sin(a)*34);g.globalAlpha=.45+.3*(j%2);R(x,y,3,3,accent);R(x+1,y,1,3,hi)}g.globalAlpha=1}
  g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticShellArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='shell-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticShellArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='shell-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,crab=sprite==='sluice-crab',salt=sprite==='salt-crawler',d='#1c2328';
  const shell=crab?'#627e77':salt?'#9d9c85':'#8d5e40',hi=crab?'#a5c6b4':salt?'#ded8b9':'#cb9565',shade=crab?'#354f50':salt?'#5b6259':'#543c33';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(x,y,w,h)};
@@ -3330,10 +3365,21 @@ function realisticShellArt(sprite,frame=0,attack=false){
  for(const x of [39,45,51,57]){R(x,19,3,3,d);R(x+1,19,1,1,'#efb96b')}
  for(const side of [-1,1]){g.save();g.translate(48,0);g.scale(side,1);const open=attack?7:2;P([[3,16],[8,7],[14+open,5],[12+open,13],[7,20]],d);P([[5,16],[9,9],[12+open,8],[8,16]],hi);g.restore()}
  }
+ // Carapace spurs and a broken mineral band follow the shell, clear of the jaws.
+ for(const side of [-1,1]){
+  const x=48+side*(crab?26:16);
+  if(variant===1){
+   P([[x,40],[x+side*13,31],[x+side*6,50],[x,54]],d);
+   P([[x,43],[x+side*9,36],[x+side*4,48]],hi);
+  }
+  if(variant===2)for(let i=0;i<3;i++)R(46+side*(4+i*5),43-i*3,5,6,i===1?hi:shade);
+ }
  return retainArt(customEnemyArt,key,c,96);
 }
-function realisticPredatorArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='predator-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticPredatorArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='predator-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,ember=sprite==='ember-salamander',rope=sprite==='rope-stalker',d='#1b2025';
  const skin=ember?'#98543a':rope?'#746a51':'#655c59',hi=ember?'#e4a05e':rope?'#b2a27d':'#a89b8b',shade=ember?'#553135':'#413c3d';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(Math.round(x),Math.round(y),w,h)};
@@ -3356,6 +3402,11 @@ function realisticPredatorArt(sprite,frame=0,attack=false){
  if(ember){for(let i=0;i<7;i++){const x=27+i*6;P([[x,y-6],[x+3,y-17-i%2*3],[x+6,y-6]],d);P([[x+1,y-6],[x+3,y-13-i%2*3],[x+5,y-6]],'#e5a050')}for(let i=0;i<5;i++)R(31+i*7,y+6,3,2,'#e6a461')}
  else if(rope){for(let i=0;i<5;i++){const x=28+i*7;L([x,y-8],[x+4,y+12],3,shade);L([x+1,y-8],[x+5,y+10],1,hi)}}
  else{for(let i=0;i<6;i++)P([[27+i*5,y-7],[30+i*5,y-11],[34+i*5,y-6]],shade)}
+ if(variant===1)for(const x of [30,43,56])P([[x,y-6],[x+7,y-6],[x+5,y+10]],shade);
+ if(variant===2){
+  L(tail[2],tail[3],6,hi);
+  for(const x of [33,46,59]){R(x,y,6,5,shade);R(x+1,y+1,4,3,hi)}
+ }
  const hx=attack?4:0,hy=ember?y-2:y-8;
  g.save();g.translate(hx,hy);
  if(!ember){P([[64,-3],[64,-19],[72,-11],[77,-20],[81,-5]],d);P([[67,-5],[67,-13],[72,-7],[77,-14],[78,-4]],skin)}
@@ -3365,8 +3416,10 @@ function realisticPredatorArt(sprite,frame=0,attack=false){
  const jaw=attack?8:1;P([[73,9],[89,9],[91,11+jaw],[84,15+jaw],[74,14]],d);P([[75,12],[87,12+jaw],[84,14+jaw],[76,13]],hi);for(let i=0;i<3;i++)R(79+i*4,10,1,attack?4:2,'#dfd2b3');
  g.restore();g.restore();return retainArt(customEnemyArt,key,c,96);
 }
-function realisticOozeArt(sprite,frame=0,attack=false){
- const phase=((frame%12)+12)%12,key='ooze-real/'+sprite+'/'+Number(attack)+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
+function realisticOozeArt(sprite,frame=0,attack=false,e=null){
+ if(e)creatureAppearance(e);
+ const variant=e?(e.appearanceSeed>>>23)%3:0;
+ const phase=((frame%12)+12)%12,key='ooze-real/'+sprite+'/'+Number(attack)+'/'+variant+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d'),t=phase*Math.PI/6,d='#1c202d',ink='#414659',hi='#8e8eaf',shine='#c9c5df';
  const R=(x,y,w,h,v)=>{g.fillStyle=v;g.fillRect(Math.round(x),Math.round(y),w,h)};
  const P=(pts,v)=>{g.fillStyle=v;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(Math.round(x),Math.round(y)):g.moveTo(Math.round(x),Math.round(y)));g.closePath();g.fill()};
@@ -3376,21 +3429,29 @@ function realisticOozeArt(sprite,frame=0,attack=false){
  P([[28,47-rise],[38,35-rise],[48,32-rise],[59,40-rise],[65,55-rise],[51,47-rise],[40,43-rise]],hi);
  P([[17,72],[27,64],[38,68+wave],[50,63],[62,71-wave],[77,68],[83,76],[70,81],[25,81]],'#60637d');
  for(let i=0;i<10;i++){const x=23+(i*13)%52,y=55+(i*7+phase*2)%21;R(x,y,3+i%2,3,d);R(x+1,y,2,1,hi)}
+ if(variant===1)for(const x of [32,59]){
+  P([[x-7,42-rise],[x-2,18-rise],[x+8,38-rise]],d);
+  P([[x-4,39-rise],[x-1,25-rise],[x+5,37-rise]],hi);
+ }
+ if(variant===2)for(const x of [31,47,63]){
+  const y=68+Math.round(Math.sin(t+x)*4);
+  R(x-5,y-5,10,10,d);R(x-3,y-3,6,6,hi);R(x-2,y-3,3,2,shine);
+ }
  R(36,41-rise,7,5,d);R(53,42-rise,7,5,d);R(38,42-rise,3,2,shine);R(55,43-rise,3,2,shine);
  P([[39,53-rise],[57,53-rise],[54,attack?67-rise:58-rise],[43,attack?65-rise:58-rise]],d);
  if(attack){P([[63,54-rise],[77,40-rise],[86,43-rise],[90,55-rise],[83,64-rise],[75,57-rise]],d);P([[65,55-rise],[77,44-rise],[83,46-rise],[85,54-rise],[81,59-rise],[75,53-rise]],hi);for(let i=0;i<4;i++)R(72+i*5,30-rise+(i*7+phase)%12,3,3,hi)}
  else for(let i=0;i<3;i++){const x=15+i*31,y=83+Math.round(Math.sin(t+i)*3);R(x,y,6,2,ink)}
  return retainArt(customEnemyArt,key,c,96);
 }
-function newSpeciesArt(sprite,frame){
- if(['rope-stalker','ember-salamander','ash-jackal'].includes(sprite))return realisticPredatorArt(sprite,frame);
- if(sprite==='ink-ooze')return realisticOozeArt(sprite,frame);
- if(['rust-mite','sluice-crab','salt-crawler'].includes(sprite))return realisticShellArt(sprite,frame);
- if(['prism-moth','crypt-moth'].includes(sprite))return realisticMothArt(sprite,frame);
- if(['ticket-automaton','resonance-automaton'].includes(sprite))return realisticAutomatonArt(sprite,frame);
- if(['copper-golem','judgment-golem'].includes(sprite))return realisticGolemArt(sprite,frame);
- if(['signal-drone','beacon-drone'].includes(sprite))return realisticDroneArt(sprite,frame);
- if(['mire-toad','blackwater-toad','rail-hound'].includes(sprite))return realisticBeastArt(sprite,frame);
+function newSpeciesArt(sprite,frame,e=null){
+ if(['rope-stalker','ember-salamander','ash-jackal'].includes(sprite))return realisticPredatorArt(sprite,frame,false,e);
+ if(sprite==='ink-ooze')return realisticOozeArt(sprite,frame,false,e);
+ if(['rust-mite','sluice-crab','salt-crawler'].includes(sprite))return realisticShellArt(sprite,frame,false,e);
+ if(['prism-moth','crypt-moth'].includes(sprite))return realisticMothArt(sprite,frame,false,e);
+ if(['ticket-automaton','resonance-automaton'].includes(sprite))return realisticAutomatonArt(sprite,frame,false,e);
+ if(['copper-golem','judgment-golem'].includes(sprite))return realisticGolemArt(sprite,frame,false,e);
+ if(['signal-drone','beacon-drone'].includes(sprite))return realisticDroneArt(sprite,frame,false,e);
+ if(['mire-toad','blackwater-toad','rail-hound'].includes(sprite))return realisticBeastArt(sprite,frame,false,e);
  const index=newSpecies.findIndex(p=>p[1]===sprite);if(index<0)return null;
  const phase=frame%4,key='new-species/'+sprite+'/'+phase,old=cachedArt(customEnemyArt,key);if(old)return old;
  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),family=speciesFamily(sprite),color=floorArchitecture[index][1],dark='#191b23',step=[0,2,0,-2][phase];
@@ -4910,13 +4971,13 @@ const counterSpriteRenderers={
  'sewer-rat':realisticRatArt,goblin:realisticGoblinArt,'pack-llama':(e,f,a)=>realisticLlamaArt(e,f,a),
  'flood-grub':realisticGrubArt,'mire-leprechaun':realisticMireArt,spider:realisticSpiderArt,dingo:realisticDingoArt,
  archer:realisticArcherArt,shaman:realisticShamanArt,bat:realisticBatArt,eel:realisticEelArt,scorpion:realisticScorpionArt,beetle:realisticBeetleArt,
- 'mire-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'blackwater-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a),'rail-hound':(e,f,a)=>realisticBeastArt(e.sprite,f,a),
+ 'mire-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a,e),'blackwater-toad':(e,f,a)=>realisticBeastArt(e.sprite,f,a,e),'rail-hound':(e,f,a)=>realisticBeastArt(e.sprite,f,a,e),
  'signal-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),'beacon-drone':(e,f,a)=>realisticDroneArt(e.sprite,f,a,e),
  'copper-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a,e),'judgment-golem':(e,f,a)=>realisticGolemArt(e.sprite,f,a,e),
  'ticket-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a,e),'resonance-automaton':(e,f,a)=>realisticAutomatonArt(e.sprite,f,a,e),
- 'prism-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),'crypt-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a),
- 'rust-mite':(e,f,a)=>realisticShellArt(e.sprite,f,a),'sluice-crab':(e,f,a)=>realisticShellArt(e.sprite,f,a),'salt-crawler':(e,f,a)=>realisticShellArt(e.sprite,f,a),
- 'rope-stalker':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ember-salamander':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ash-jackal':(e,f,a)=>realisticPredatorArt(e.sprite,f,a),'ink-ooze':(e,f,a)=>realisticOozeArt(e.sprite,f,a),mimic:(e,f)=>realisticMimicArt(e,f,true)
+ 'prism-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a,e),'crypt-moth':(e,f,a)=>realisticMothArt(e.sprite,f,a,e),
+ 'rust-mite':(e,f,a)=>realisticShellArt(e.sprite,f,a,e),'sluice-crab':(e,f,a)=>realisticShellArt(e.sprite,f,a,e),'salt-crawler':(e,f,a)=>realisticShellArt(e.sprite,f,a,e),
+ 'rope-stalker':(e,f,a)=>realisticPredatorArt(e.sprite,f,a,e),'ember-salamander':(e,f,a)=>realisticPredatorArt(e.sprite,f,a,e),'ash-jackal':(e,f,a)=>realisticPredatorArt(e.sprite,f,a,e),'ink-ooze':(e,f,a)=>realisticOozeArt(e.sprite,f,a,e),mimic:(e,f)=>realisticMimicArt(e,f,true)
 };
 const counterVisualRuns=new WeakMap();
 function counterProjectileKind(enemy,fx){
@@ -4935,11 +4996,14 @@ function animateCounterProjectile(stage,battle,fx,kind,duration,valid,fromHero=f
  if(!valid())return Promise.resolve(false);
  const c=document.createElement('canvas');c.width=240;c.height=120;c.setAttribute('aria-hidden','true');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated';stage.appendChild(c);
  const g=c.getContext('2d');if(!g){c.remove();return Promise.resolve(false)}
- const start=performance.now(),origin=battleTargetPoint(stage,fromHero?'hero':'enemy'),destination=battleTargetPoint(stage,fromHero?'enemy':'hero'),from=origin.x,to=destination.x;
+ const origin=battleTargetPoint(stage,fromHero?'hero':'enemy'),destination=battleTargetPoint(stage,fromHero?'enemy':'hero'),from=origin.x,to=destination.x;
  return new Promise(resolve=>{
+  // A delayed first frame must still show the projectile at its source.
+  let start;
   const tick=now=>{
    try{
    if(!valid()){c.remove();resolve(false);return}
+   start ??= now;
    const p=Math.min(1,Math.max(0,(now-start)/duration)),x=from+(to-from)*p,y=origin.y+(destination.y-origin.y)*p-(kind==='arrow'?14:5)*Math.sin(Math.PI*p);
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,240,120);g.fillStyle=fx.color;g.strokeStyle=fx.color;
    if(fromHero&&kind!=='beam'){g.translate(240,0);g.scale(-1,1)}
@@ -4964,10 +5028,14 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(signature){
   if(!ambientMotion.matches&&img?.animate)img.animate(creatureCounterPoses(fx.motion,Math.round(stage.clientWidth*.23)),{duration});
   if(!ambientMotion.matches&&img){
-   const floor=state.floor,original=img.src,started=performance.now(),frames=new Map();
+   const floor=state.floor,original=img.src,frames=new Map();
+   let previous,p=0;
    const tick=now=>{
     if(!valid()||!img.isConnected)return;
-    const p=Math.max(0,(now-started)/duration);
+    // Preserve wind-up, contact and recoil on slow frames. Discard stale poses after suspension.
+    const elapsed=previous===undefined?0:Math.max(0,now-previous);
+    previous=now;
+    p+=elapsed>duration*2?1:Math.min(.25,elapsed/duration);
     if(p>=1){img.src=original;return}
     const pose=guardianAttackPose(p),frame=pose===2?2:0,key=pose+'/'+frame;
     if(!frames.has(key)){const art=guardianSprite(floor,frame,pose);if(art)frames.set(key,duelCreatureArt(enemy,art).toDataURL())}
@@ -7336,7 +7404,7 @@ function customEnemy(e,frame=0){
  if(!e.boss&&e.sprite==='scorpion')return realisticScorpionArt(e,frame);
  if(!e.boss&&e.sprite==='beetle')return realisticBeetleArt(e,frame);
  if(!e.boss&&e.sprite==='mimic')return realisticMimicArt(e,frame,true);
- const newArt=newSpeciesArt(e.sprite,frame);if(newArt)return newArt;
+ const newArt=newSpeciesArt(e.sprite,frame,e);if(newArt)return newArt;
  if(['dingo','beetle','eel','bat','mimic','scorpion'].includes(e.sprite))return ecologySprite(e.sprite,frame,e);
  const floor=state.floor;
  const kind=e.boss?'guardian-'+floor:floor===3&&!e.chief?(e.sprite==='goblin'?'cage-runner':e.sprite==='sewer-rat'?'ironwhisker':null):null;
@@ -7705,7 +7773,7 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   const hitAge=now-m.hit,hitFlash=hitAge<120;
   if(hitAge>=0&&hitAge<240&&!ambientMotion.matches){const p=Math.sin(Math.PI*hitAge/240),kind=creatureInjuryProfile(e).motion;if(kind==='squash')ctx.scale(1+.13*p,1-.14*p);else if(kind==='drift'){ctx.translate(0,-3*p);ctx.scale(1-.06*p,1+.08*p)}else{ctx.translate(-m.facing*3*p,0);ctx.rotate(-m.facing*.08*p)}}
   ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,enemyArtFilter(e)),light);
-  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='sewer-rat'?realisticRatArt(e,frame,true):!e.boss&&strike>0&&base==='goblin'?realisticGoblinArt(e,frame,true):!e.boss&&strike>0&&base==='pack-llama'?realisticLlamaArt(e,frame,true):!e.boss&&strike>0&&base==='dingo'?realisticDingoArt(e,frame,true):!ambientMotion.matches&&!e.boss&&strike>0&&base==='mire-leprechaun'?realisticMireArt(e,frame,true):!ambientMotion.matches&&!e.boss&&!e.passiveGrub&&strike>0&&base==='flood-grub'?realisticGrubArt(e,frame,true):!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true,e):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true,e):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true,e):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
+  const row=mobWalkRows.indexOf(base),frame=ambientMotion.matches?0:!e.boss&&base==='ink-ooze'?Math.floor(now/110+e.x+e.y)%12:!e.boss&&['prism-moth','crypt-moth'].includes(base)?Math.floor(now/60+e.x+e.y)%12:!e.boss&&['signal-drone','beacon-drone'].includes(base)?Math.floor(now/85+e.x+e.y)%12:!e.boss&&base==='bat'?Math.floor(now/65+e.x+e.y)%12:!e.boss&&base==='eel'?Math.floor(now/90+e.x+e.y)%12:!e.boss&&base==='wraith'?Math.floor(now/130+e.x+e.y)%12:Math.floor(pose.phase*12+.5)%12,original=(!e.boss&&strike>0&&base==='sewer-rat'?realisticRatArt(e,frame,true):!e.boss&&strike>0&&base==='goblin'?realisticGoblinArt(e,frame,true):!e.boss&&strike>0&&base==='pack-llama'?realisticLlamaArt(e,frame,true):!e.boss&&strike>0&&base==='dingo'?realisticDingoArt(e,frame,true):!ambientMotion.matches&&!e.boss&&strike>0&&base==='mire-leprechaun'?realisticMireArt(e,frame,true):!ambientMotion.matches&&!e.boss&&!e.passiveGrub&&strike>0&&base==='flood-grub'?realisticGrubArt(e,frame,true):!e.boss&&strike>0&&['rope-stalker','ember-salamander','ash-jackal'].includes(base)?realisticPredatorArt(base,frame,true,e):!e.boss&&strike>0&&base==='ink-ooze'?realisticOozeArt(base,frame,true,e):!e.boss&&strike>0&&['rust-mite','sluice-crab','salt-crawler'].includes(base)?realisticShellArt(base,frame,true,e):!e.boss&&strike>0&&['prism-moth','crypt-moth'].includes(base)?realisticMothArt(base,frame,true,e):!e.boss&&strike>0&&['ticket-automaton','resonance-automaton'].includes(base)?realisticAutomatonArt(base,frame,true,e):!e.boss&&strike>0&&['copper-golem','judgment-golem'].includes(base)?realisticGolemArt(base,frame,true,e):!e.boss&&strike>0&&['signal-drone','beacon-drone'].includes(base)?realisticDroneArt(base,frame,true,e):!e.boss&&strike>0&&['mire-toad','blackwater-toad','rail-hound'].includes(base)?realisticBeastArt(base,frame,true,e):!e.boss&&base==='mimic'?realisticMimicArt(e,frame,strike>0||progress<1||Math.hypot(state.x-e.x,state.y-e.y)<=3):!e.boss&&strike>0&&base==='beetle'?realisticBeetleArt(e,frame,true):!e.boss&&strike>0&&base==='scorpion'?realisticScorpionArt(e,frame,true):!e.boss&&strike>0&&base==='eel'?realisticEelArt(e,frame,true):!e.boss&&strike>0&&base==='bat'?realisticBatArt(e,frame,true):!e.boss&&strike>0&&base==='archer'?realisticArcherArt(e,frame,true):!e.boss&&strike>0&&base==='shaman'?realisticShamanArt(e,frame,true):customEnemy(e,frame))||nativeFloorEnemy(e,frame);
   if(e.hostileCrawler&&e.profile){ctx.filter=creatureSpriteFilter('none',light);const dx=m.x-m.fromX,dy=m.y-m.fromY,dir=Math.abs(dx)>Math.abs(dy)?'side':dy<0?'up':'down';ctx.save();if(dir==='side'&&dx<0)ctx.scale(-1,1);ctx.drawImage(crawlerPose(dir,progress<1?Math.floor(pose.phase*16)%16:0,e.profile,e.profile.gear),-12,-32,24,32);ctx.restore()}else if(original){ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e),light);ctx.drawImage(detailedCreatureArt(e,original),-w/2,-h+3,w,h)}else if(['flood-grub','mire-leprechaun','pack-llama'].includes(base)){
     const wave=Math.sin(pose.phase*2*Math.PI);ctx.scale((base==='mire-leprechaun'?m.facing:1)*(1+.055*wave),1-.05*wave);
     spriteDraw(base,0,-2-Math.abs(wave)*1.5,w,h);
