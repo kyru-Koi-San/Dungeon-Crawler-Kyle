@@ -3993,3 +3993,62 @@ test('03.07 intact scenery blocks walking until it breaks',async({page})=>{
  await page.keyboard.press('ArrowRight');
  await expect(coords).toHaveText('X: 06 / Y: 05');
 });
+
+async function clickWithFailedCampaignSave(button){
+ await button.evaluate((element,key)=>{
+  const setItem=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+   if(k===key)throw new DOMException('Test quota failure','QuotaExceededError');
+   return setItem.call(this,k,v);
+  };
+  try{element.click()}finally{Storage.prototype.setItem=setItem}
+ },runEndingSaveKey);
+}
+
+test('09.15 a failed save leaves the reward-room claim open for one durable retry',async({page})=>{
+ const room={kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'echo-mail-3',species:'dog'};
+ await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet:null,inventory:[],secrets:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.locator('.pad-interact').tap();
+ const adopt=page.locator('#rewardAdopt');
+ await expect(adopt).toBeVisible();
+ await clickWithFailedCampaignSave(adopt);
+ await expect(page.locator('#toast')).toContainText('Save failed. Reward room still available.');
+ await expect(adopt).toBeVisible();
+ const before=await read();
+ expect(before.secrets[0].claimed).toBe(false);
+ expect(before.inventory.filter(item=>item.id===room.gear)).toHaveLength(0);
+ expect(before.pet).toBeFalsy();
+ await adopt.tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=await read();
+ expect(after.secrets[0].claimed).toBe(true);
+ expect(after.inventory.filter(item=>item.id===room.gear)).toMatchObject([{qty:1,rank:3}]);
+ expect(after.pet).toMatchObject({species:'dog',level:1,wins:0});
+ await expect(page.locator('.pad-interact small')).not.toHaveText('Claim');
+});
+
+test('20.09 a failed lesson save keeps the offer and persists exactly one level after retry',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,
+  pet:{species:'dog',crawler:true,rewardPet:true,level:1,wins:5,hp:18}}});
+ const tab=page.locator('.bottom-tabs [data-tab="companions"]');
+ const body=page.locator('#companionBody'),train=page.locator('#trainRewardPet');
+ const read=async()=> (await readRunEndingSave(page)).state.pet;
+ await tab.tap();
+ await expect(train).toBeEnabled();
+ await clickWithFailedCampaignSave(train);
+ await expect(page.locator('#toast')).toContainText('Save failed. Training is still available.');
+ await expect(body).toContainText('Crawler · Level 1');
+ await expect(body).toContainText('strike assist +2');
+ await expect(train).toBeEnabled();
+ expect(await read()).toMatchObject({level:1,wins:5,hp:18});
+ await train.tap();
+ await expect(body).toContainText('Crawler · Level 2');
+ await expect(train).toBeDisabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect(await read()).toMatchObject({level:2,wins:5,hp:24});
+ await tab.tap();
+ await expect(body).toContainText('strike assist +3');
+ await expect(train).toBeDisabled();
+});
