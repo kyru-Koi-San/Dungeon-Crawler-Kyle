@@ -6392,6 +6392,51 @@ function crawlerGait(frame,motion='walk'){
  const legs=[0,1].map(i=>{const swing=i?stride:-stride;return {swing,offset:quarter((mode==='run'?4.25:3.25)*swing),lift:mode==='jump'?-1:quarter(-(mode==='run'?3.5:2.25)*Math.max(0,swing)),arm:quarter((mode==='run'?3.75:2.75)*swing)}});
  return {phase,mode,stride,legs};
 }
+// Keep the necklace on the near shoulder in profile. Left poses mirror the whole sprite.
+function drawCrawlerCharm(g,kind,side,stride){
+ const x=(side?15.5:12)+Math.round(stride*2)/2;
+ const y=14+Math.round(Math.abs(stride)*2)/2;
+ const r=(dx,dy,w,h,col)=>{g.fillStyle=col;g.fillRect(x+dx,y+dy,w,h)};
+ const dark='#342831',gold='#d99a43',shine='#ffe39b';
+ // Anchor the chain to the collar while the pendant swings.
+ for(const sign of (side?[-1]:[-1,1])){
+  for(let i=0;i<4;i++){
+   const from=side?12.5:12+sign*2.5;
+   const link=Math.round((from-x)*(4-i)/2)/2;
+   r(link,12+i*.5-y,.75,.75,dark);
+   r(link,12+i*.5-y,.5,.5,shine);
+  }
+ }
+ r(-.75,-.75,1.5,1,dark);r(-.5,-.5,1,.75,gold);
+ if(kind==='glass'){
+  // Faceted drop with a long point.
+  for(let i=0;i<5;i++){
+   const w=[1,2,2,1.5,.75][i];
+   r(-w,i,2*w,1,dark);
+   r(.25-w,i,2*w-.5,.75,'#2682aa');
+  }
+  r(-1.5,1,2,2,'#63dfed');r(-1,1,.75,1.25,'#e4ffff');
+  r(-.5,3,1,.75,'#87f5ff');r(.5,1.25,.5,1,'#399dc7');
+ }else if(kind==='iron'){
+  // Open square ward with corner rivets.
+  r(-2,0,4,1.25,dark);r(-2,3,4,1.25,dark);
+  r(-2,1,1.25,2,dark);r(.75,1,1.25,2,dark);
+  r(-1.75,.25,3.5,.75,'#cdd9ed');r(-1.75,1,.75,2.5,'#97acc9');
+  r(1,1,.75,2.5,'#71849d');r(-1.75,3.25,3.5,.5,'#94a2b9');
+  for(const dx of [-1.5,1.25])r(dx,.5,.5,.5,'#ffffff');
+ }else if(kind==='mercylight'){
+  // Hooded lantern with a green glass chamber and brass feet.
+  r(-1.25,0,2.5,5,dark);r(-2,.75,4,3.75,dark);
+  r(-1,.25,2,.5,gold);r(-1.75,1,3.5,.5,shine);
+  r(-1.25,1.5,2.5,2.5,'#238d76');r(-.75,1.75,1.5,2,'#7dffc3');
+  r(-.5,2.25,1,1.5,'#f2ffcf');r(-1.75,4,3.5,.5,gold);
+ }else{
+  r(-1,0,2,4.75,dark);r(-1.75,.75,3.5,3,dark);r(-2.5,2.75,5,1.5,dark);
+  r(-1.25,1,2.5,2,gold);r(-.75,.5,1.5,.75,shine);
+  r(-1,1.25,.75,1.5,shine);r(.75,1.25,.5,1.5,'#985126');
+  r(-2.25,3,4.5,.75,gold);r(-2,3,2.5,.5,shine);r(-.5,4,1,.5,shine);
+ }
+}
 function baseCrawlerPose(dir,frame,character,look,motion='walk'){const gait=crawlerGait(frame,motion);frame=gait.phase;let key=['hd-v3',dir,frame,gait.mode,character?.race,character?.skin,character?.gender,character?.hair,character?.shirt,character?.shirtColor,character?.pants,character?.pantsColor,character?.shoes,character?.shoeColor,look.armor,look.weapon,look.charm].join('/');const cached=cachedArt(walkArt,key);if(cached)return cached;let c=document.createElement('canvas');c.width=96;c.height=128;let g=c.getContext('2d');g.scale(4,4);let rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)},poly=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};let side=dir==='side',back=dir==='up',stride=gait.stride;
 const skin=skinTones[character?.skin]||skinTones[2],woman=character?.gender==='Woman';
 const hair=character?.hair&&character.hair!=='Signature'?character.hair:woman?'Ponytail':'Crop';
@@ -6449,12 +6494,7 @@ if(pants==='Pixelated nude'){for(let j=0;j<3;j++)for(let i=0;i<5;i++)rect(7+i*2,
  if(back){rect(9,14,6,4,shadow);rect(10,14.5,4,2.5,base);rect(11.5,15,1,1.5,trim)}
 }
 if(look.weapon)carriedWeaponArt(g,look.weapon,back?5:18,stride,side);
-if(look.charm&&!back){
- const charm=look.charm,col=charm==='glass'?'#78e5f2':charm==='iron'?'#a6a8b7':charm==='mercylight'?'#a6e8b6':'#e0aa41';
- const pendantSway=Math.round(stride*2)/2;g.save();g.translate(pendantSway,Math.round(Math.abs(stride)*2)/2);
- rect(10.5,12,1,.5,'#dec789');rect(13,12,1,.5,'#dec789');rect(11,12.5,1,1,'#ad945f');rect(13,12.5,1,1,'#ad945f');
- poly([[12.5,13],[14.5,15],[14,18],[11,18],[10.5,15]],'#534b3b');poly([[12.5,13.5],[14,15],[13.5,17.5],[11.5,17.5],[11,15]],col);rect(12,14.5,1,1,Math.abs(stride)>.7?'#fff9dd':'#fff0c6');g.restore();
-}
+if(look.charm&&!back)drawCrawlerCharm(g,look.charm,side,stride);
 if(character?.race==='Elf'&&!back){rect(side?13:7,8,2,2,skin);rect(side?12:6,7,1,2,skin)}
 if(character?.race==='Cat'||character?.race==='Dog'){rect(7,1,3,5,skin);rect(15,1,3,5,skin);rect(17,21,3,7,skin)}if(character?.race==='Mutant Crab'){rect(3,15,5,5,'#b7654c');rect(17,15,5,5,'#b7654c');rect(4,13,2,3,'#e5a17b');rect(19,13,2,3,'#e5a17b')}if(character?.race==='Wizard'){rect(5,3,14,2,'#735a99');rect(10,0,5,4,'#735a99')}if(character?.race==='Zombie'){rect(9,5,7,5,'#859c78');rect(10,6,1,1,'#e3e6ac');rect(14,6,1,1,'#e3e6ac')}if(character?.race==='Dwarf'){rect(5,14,4,3,'#b18954');rect(15,14,4,3,'#b18954');rect(10,15,4,3,'#cea668')}
 // Half-unit detailing and quarter-unit accents use the HD grid while preserving world scale.
