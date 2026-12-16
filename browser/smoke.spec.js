@@ -3291,3 +3291,345 @@ test('corpse loot and owned gear show paired artwork without opening a dropdown'
  expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
  expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
 });
+test('combat damage indicators match both HP readouts and clear after reload', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   power: 10, armor: 0, equipment: {}, inventory: []},
+  enemy: {name: 'Damage feedback sentry', hp: 150, max: 150, atk: 12, cool: 0}
+ });
+ await page.keyboard.press('Space');
+ const duel = page.locator('.duel');
+ const health = duel.locator('.duel-health span');
+ const turn = duel.locator('small').first();
+ await expect(turn).toContainText('TURN 1');
+ await expect(health).toHaveText(['You 100/100 HP', '150/150 HP']);
+ await page.evaluate(() => {
+  const hits = window.dckDamageFeedback = [];
+  const observer = new MutationObserver(records => {
+   for (const {addedNodes} of records) for (const node of addedNodes) {
+    if (!(node instanceof HTMLElement) || !node.matches('.resolved-hit')) continue;
+    const box = node.getBoundingClientRect();
+    hits.push({
+     target: node.classList.contains('hero-hit') ? 'hero' : 'enemy',
+     amount: Number(node.textContent.slice(1)),
+     drawn: box.width > 0 && box.height > 0 && getComputedStyle(node).visibility === 'visible'
+    });
+   }
+  });
+  observer.observe(document.querySelector('#modalBody'), {childList: true, subtree: true});
+  window.disconnectDckDamageProbe = () => observer.disconnect();
+ });
+ try {
+  await duel.getByRole('button', {name: 'Punch', exact: true}).tap();
+  await expect(turn).toContainText('TURN 2');
+  const {state, entities: [enemy]} = await readRunEndingSave(page);
+  expect(state.hp).toBeLessThan(100);
+  expect(enemy.hp).toBeLessThan(150);
+  const expectedHp = [`You ${state.hp}/100 HP`, `${enemy.hp}/150 HP`];
+  await expect(health).toHaveText(expectedHp);
+  await expect.poll(() => page.evaluate(() => window.dckDamageFeedback)).toEqual([
+   {target: 'enemy', amount: 150 - enemy.hp, drawn: true},
+   {target: 'hero', amount: 100 - state.hp, drawn: true}
+  ]);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(health).toHaveText(expectedHp);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+ } finally {
+  await page.evaluate(() => window.disconnectDckDamageProbe?.());
+ }
+});
+
+for (const reduced of [false, true]) {
+ test(`bow shots resolve once with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2,
+   player: {
+    collapseLeft: 850, retreatGrace: 120, power: 10,
+    achievements: ['Suspiciously Competent Wandering'],
+    equipment: {weapon: 'practice-bow-1'},
+    inventory: [{id: 'practice-bow-1', name: 'Practice bow', slot: 'weapon', look: 'bow', rank: 1, mods: {power: 3}, qty: 1}]
+   },
+   enemy: {name: 'Bow practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   window.bowShaftFrames = [];
+   const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    const {canvas} = this;
+    if (width === 21 && height === 2 && canvas.width === 240 && canvas.height === 120 && canvas.closest('.duel-stage')) {
+     const matrix = this.getTransform();
+     window.bowShaftFrames.push(matrix.a * x + matrix.e);
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
+  for (const [move, nextTurn] of [['quickshot', 2], ['aimedshot', 3]]) {
+   const before = await enemyHp();
+   await page.evaluate(() => { window.bowShaftFrames.length = 0; });
+   await page.locator(`[data-boss="${move}"]`).tap();
+   await expect(turn).toContainText(`TURN ${nextTurn}`);
+   await expect.poll(enemyHp).toBeLessThan(before);
+   const frames = await page.evaluate(() => window.bowShaftFrames);
+   if (reduced) expect(frames).toEqual([]);
+   else {
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.at(-1)).toBeGreaterThan(frames[0]);
+   }
+  }
+  const hp = await enemyHp();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 3');
+  expect(await enemyHp()).toBe(hp);
+ });
+}
+
+test('field health bar tracks a wounded enemy without revealing a healthy or occluded enemy', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const sentry = {type: 'enemy', sprite: 'goblin', alive: true, max: 80, atk: 1, xp: 1,
+  cool: 100, avoid: 100, armor: 0, balanceVersion: 1, rosterVersion: 2};
+ await startRunEndingFixture(page, {
+  floor: 2, player: {collapseLeft: 850, retreatGrace: 120, torchTurns: 40},
+  enemy: {...sentry, name: 'Wounded sentry', x: 7, y: 5, hp: 20},
+  walls: [[5, 7]],
+  extraEntities: [
+   {...sentry, name: 'Healthy sentry', x: 4, y: 5, hp: 80},
+   {...sentry, name: 'Occluded sentry', x: 5, y: 8, hp: 40}
+  ]
+ });
+ const readBars = () => page.evaluate(() => new Promise(resolve => {
+  const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+  const paints = new Map();
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+   const color = this.fillStyle;
+   if (this.canvas.id === 'game' && height === 3 && ['#552728', '#d45a55'].includes(color)) {
+    paints.set(`${x},${y},${color}`, {x, y, width, color});
+   }
+   return fillRect.call(this, x, y, width, height);
+  };
+  let frames = 0;
+  function sample() {
+   if (++frames < 8) requestAnimationFrame(sample);
+   else {
+    CanvasRenderingContext2D.prototype.fillRect = fillRect;
+    resolve([...paints.values()]);
+   }
+  }
+  requestAnimationFrame(sample);
+ }));
+ for (const afterReload of [false, true]) {
+  if (afterReload) await page.reload({waitUntil: 'domcontentloaded'});
+  const bars = await readBars();
+  expect(bars).toHaveLength(2);
+  const track = bars.find(bar => bar.color === '#552728');
+  const health = bars.find(bar => bar.color === '#d45a55');
+  expect(track).toBeDefined();
+  expect(health).toBeDefined();
+  expect(track.x + track.width / 2).toBe(7 * 32 + 16);
+  expect(health).toMatchObject({x: track.x, y: track.y, width: track.width / 4});
+ }
+});
+
+for (const reduced of [false, true]) {
+ test(`Minor Heal paints a crawler-centered seal with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, hp: 50, maxHp: 100, retreatGrace: 120,
+    achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Healing practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+   window.healingSealSamples = [];
+   CanvasRenderingContext2D.prototype.ellipse = function (x, y, radius, ...rest) {
+    const stage = this.canvas.closest('.duel-stage');
+    if (stage && this.canvas.width === 240 && y === 17 && this.strokeStyle === '#83e2a9') {
+     const hero = stage.querySelector('.crawler');
+     const heroCenter = 240 * (hero.offsetLeft + hero.offsetWidth / 2) / stage.clientWidth;
+     window.healingSealSamples.push({radius, center: this.getTransform().e + x, heroCenter});
+    }
+    return ellipse.call(this, x, y, radius, ...rest);
+   };
+  });
+  await page.locator('[data-boss="minorheal"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const seals = await page.evaluate(() => window.healingSealSamples);
+  expect(seals.length).toBeGreaterThan(0);
+  for (const seal of seals) expect(seal.center).toBeCloseTo(seal.heroCenter, 3);
+  const radii = new Set(seals.map(seal => seal.radius));
+  if (reduced) expect(radii.size).toBe(1);
+  else expect(radii.size).toBeGreaterThan(1);
+  const run = await readRunEndingSave(page);
+  expect(run.state.hp).toBeGreaterThan(50);
+  expect(run.entities[0].hp).toBe(150);
+ });
+}
+
+for (const reduced of [false, true]) {
+ test(`a punch paints a targeted impact with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Impact practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const {arc, fillRect} = CanvasRenderingContext2D.prototype;
+   window.punchImpact = {rings: [], brightCores: 0};
+   const impactStage = context => context.canvas.width === 240 && context.canvas.closest('.duel-stage');
+   CanvasRenderingContext2D.prototype.arc = function (x, y, radius, ...angles) {
+    const stage = impactStage(this);
+    if (stage && this.strokeStyle === '#e1b994' && x === 0 && y === 0) {
+     const target = stage.querySelector('.opponent');
+     const {e, f} = this.getTransform();
+     window.punchImpact.rings.push({radius, x: e, y: f,
+      targetX: 240 * (target.offsetLeft + target.offsetWidth / 2) / stage.clientWidth,
+      targetY: 120 * (target.offsetTop + target.offsetHeight * .65) / stage.clientHeight});
+    }
+    return arc.call(this, x, y, radius, ...angles);
+   };
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    if (impactStage(this) && this.fillStyle === '#fff0cf' && x === -2 && y === -2 && width === 4 && height === 4) {
+     window.punchImpact.brightCores++;
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  await page.locator('[data-boss="punch"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const {rings, brightCores} = await page.evaluate(() => window.punchImpact);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const ring of rings) {
+   expect(ring.x).toBeCloseTo(ring.targetX, 3);
+   expect(ring.y).toBeCloseTo(ring.targetY, 3);
+  }
+  const radii = new Set(rings.map(ring => ring.radius));
+  if (reduced) {
+   expect(radii.size).toBe(1);
+   expect(brightCores).toBe(0);
+  } else {
+   expect(radii.size).toBeGreaterThan(1);
+   expect(brightCores).toBeGreaterThan(0);
+  }
+  const damagedHp = (await readRunEndingSave(page)).entities[0].hp;
+  expect(damagedHp).toBeLessThan(150);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  expect((await readRunEndingSave(page)).entities[0].hp).toBe(damagedHp);
+ });
+}
+
+for (const reduced of [false, true]) {
+ test(`field sprint and idle artwork honor ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']}
+  });
+  const coords = page.locator('#coords');
+  await expect(coords).toHaveText('X: 05 / Y: 05');
+  await page.evaluate(() => {
+   const canvas = document.querySelector('#game').getContext('2d');
+   const {drawImage, fillRect} = canvas;
+   const samples = window.crawlerMotion = {idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0, upright: 0};
+   canvas.drawImage = function (image, ...args) {
+    if (args.length === 4 && args[0] === -12 && args[1] === -32 && args[2] === 24 && args[3] === 32) {
+     if (Math.abs(this.getTransform().c) > .1) samples.lean++;
+     else samples.upright++;
+    }
+    if (args.length === 8 && args[4] === -12 && args[6] === 24) {
+     if (args[1] === 0 && args[3] === image.height * 40 / 64 && args[5] !== -32) samples.idleTorsos++;
+     if (args[1] === image.height * 40 / 64 && args[5] === -12 && args[7] === 12) samples.idleLegs++;
+    }
+    return drawImage.call(this, image, ...args);
+   };
+   canvas.fillRect = function (x, y, w, h) {
+    if (this.fillStyle === '#b5a68a' && h === 1 && (w === 2 || w === 3)) samples.dust++;
+    return fillRect.call(this, x, y, w, h);
+   };
+  });
+  const samples = () => page.evaluate(() => window.crawlerMotion);
+  if (reduced) await expect.poll(async () => (await samples()).upright).toBeGreaterThan(2);
+  else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(0);
+   expect((await samples()).idleLegs).toBeGreaterThan(0);
+  }
+
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  try {
+   await expect.poll(async () => Number((await coords.textContent()).match(/X:\s*(\d+)/)[1])).toBeGreaterThan(6);
+   if (reduced) {
+    expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+   } else {
+    await expect.poll(async () => (await samples()).lean).toBeGreaterThan(0);
+    await expect.poll(async () => (await samples()).dust).toBeGreaterThan(0);
+   }
+  } finally {
+   await page.keyboard.up('ArrowRight');
+   await page.keyboard.up('Shift');
+  }
+  const afterRelease = await samples();
+  if (reduced) {
+   await expect.poll(async () => (await samples()).upright).toBeGreaterThan(afterRelease.upright + 2);
+   expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+  } else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(afterRelease.idleTorsos);
+   expect((await samples()).idleLegs).toBeGreaterThan(afterRelease.idleLegs);
+  }
+ });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`Pip's duel uses the dedicated arena and sprite with ${reducedMotion} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  await openGuardianArenaFixture(page);
+  await page.keyboard.press('ArrowRight');
+  const stage = page.locator('.duel-stage');
+  const opponent = stage.locator('.opponent img');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await expect(stage).toHaveAttribute('aria-label', 'Iron cage tracks and brass locks');
+  const backdrop = await stage.evaluate(element => element.style.backgroundImage);
+  expect(backdrop).toContain('data:image/png;base64,');
+  await expect.poll(() => opponent.evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([112, 112]);
+  const idle = await opponent.getAttribute('src');
+  expect(idle).toMatch(/^data:image\/png;base64,/);
+  await page.evaluate(idleSource => {
+   const poses = new Set();
+   const observer = new MutationObserver(records => {
+    for (const {target} of records) {
+     if (!target.matches('.duel-stage .opponent img')) continue;
+     const source = target.getAttribute('src');
+     if (source?.startsWith('data:image/png;base64,') && source !== idleSource) poses.add(source);
+    }
+   });
+   observer.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['src']});
+   window.pipPoseCount = () => poses.size;
+  }, idle);
+  await page.locator('[data-boss="guard"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  if (reducedMotion === 'no-preference') {
+   await expect.poll(() => page.evaluate(() => window.pipPoseCount())).toBeGreaterThanOrEqual(2);
+  }
+  await expect(stage.locator(':scope > canvas[width="240"][height="120"]')).toHaveCount(0);
+  await expect(opponent).toHaveAttribute('src', idle);
+  if (reducedMotion === 'reduce') expect(await page.evaluate(() => window.pipPoseCount())).toBe(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(opponent).toHaveAttribute('src', idle);
+  expect(await stage.evaluate(element => element.style.backgroundImage)).toBe(backdrop);
+ });
+}
