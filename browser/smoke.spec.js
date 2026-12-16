@@ -3776,3 +3776,55 @@ for(const checkpoint of [true,false]){
   expect(await storedSlots()).toEqual(manualBefore);
  });
 }
+
+test('16.01 charm swaps redraw four distinct silhouettes, rotate and survive reload',async({page})=>{
+ const charms=[
+  ['bell-ring','Brass bell charm','bell'],
+  ['storm-glass','Stormglass pendant','glass'],
+  ['cold-iron','Cold iron ward','iron'],
+  ['mercy-lantern','Mercy Lantern','bell']
+ ];
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,equipment:{},
+  inventory:charms.map(([id,name,look])=>({id:id+'-1',name,look,slot:'charm',rank:1,qty:1,mods:{}}))
+ }});
+ const canvas=page.locator('#bagCrawler'),turn=page.locator('#turnOutfit');
+ const pixels=()=>canvas.evaluate(c=>c.toDataURL());
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ const bare=await pixels(),fronts=new Set(),profiles=new Set();
+ // Compare occupied pixels against the unequipped shirt so recolors alone cannot pass.
+ const shirt=await canvas.evaluate(c=>Array.from(c.getContext('2d').getImageData(32,56,32,22).data));
+ const silhouettes=new Set();
+ let rear,last;
+ for(const [id,name] of charms){
+  await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+  await page.locator('#inspectAction').tap();
+  await expect(page.locator('.bag-outfit dd').filter({hasText:name})).toBeVisible();
+  expect((await readRunEndingSave(page)).state.equipment.charm).toBe(id+'-1');
+  last=await pixels();
+  expect(last).not.toBe(bare);
+  fronts.add(last);
+  silhouettes.add(await canvas.evaluate((c,base)=>{
+   const data=c.getContext('2d').getImageData(32,56,32,22).data;
+   let mask='';
+   for(let i=0;i<data.length;i+=4)mask+=Number(data[i]!==base[i]||data[i+1]!==base[i+1]||data[i+2]!==base[i+2]);
+   return mask;
+  },shirt));
+  if(process.env.DCK_VISUAL_DIR)await canvas.screenshot({path:path.join(process.env.DCK_VISUAL_DIR,id+'.png')});
+  await turn.tap();profiles.add(await pixels());
+  await turn.tap();rear??=await pixels();
+  expect(await pixels()).toBe(rear);
+  await turn.tap();expect(await pixels()).not.toBe(rear);
+  await turn.tap();expect(await pixels()).toBe(last);
+ }
+ expect(fronts.size).toBe(4);
+ expect(silhouettes.size).toBe(4);
+ expect(profiles.size).toBe(4);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ expect(await pixels()).toBe(last);
+ await page.locator('[data-bag-section="equipped"]').tap();
+ await page.locator('[data-gear="charm"]').tap();
+ await page.locator('#inspectAction').tap();
+ expect(await pixels()).toBe(bare);
+});
