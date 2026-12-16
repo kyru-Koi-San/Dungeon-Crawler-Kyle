@@ -6006,8 +6006,14 @@ function companionMenu(){
   if(pet.crawler)renderPetGear(body,pet);
   const train=$('#trainRewardPet');
   if(train)train.onclick=()=>{
+   const {level,hp}=pet;
    if(!trainRewardPet(pet))return;
-   persistCampaign();render();companionMenu();notify('Companion trained · Level '+pet.level);
+   try{writeCampaign()}catch{
+    pet.level=level;pet.hp=hp;
+    notify('Save failed. Training is still available.');
+    return;
+   }
+   flushPartyRounds();render();companionMenu();notify('Companion trained · Level '+pet.level);
   };
   const form=$('#petNameForm');form.elements.petName.value=pet.name||'';
   form.onsubmit=e=>{e.preventDefault();pet.name=form.elements.petName.value.trim().slice(0,24);persistCampaign();render();companionMenu()};
