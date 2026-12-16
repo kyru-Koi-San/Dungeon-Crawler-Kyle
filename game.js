@@ -2316,7 +2316,7 @@ function petStats(){
 function readyPet(){const p=state.pet,stats=petStats();if(!stats||orphanedPet())return null;p.hp=Math.min(stats.maxHp,p.hp??stats.maxHp);return p.hp>0?{p,stats}:null}
 function petVictory(){
   const pet=state.pet;if(!pet||orphanedPet())return;
-  pet.wins=(pet.wins||0)+1;if(pet.crawler){pet.level=Math.max(pet.level||1,Math.min(PET_MAX_LEVEL,1+Math.floor(pet.wins/PET_WINS_PER_LEVEL)));const stats=petStats();if(pet.hp!==0)pet.hp=Math.min(stats.maxHp,(pet.hp??stats.maxHp)+Math.max(4,Math.ceil(stats.maxHp*.05)))}
+  pet.wins=(pet.wins||0)+1;if(pet.crawler){if(!pet.rewardPet)pet.level=Math.max(pet.level||1,Math.min(PET_MAX_LEVEL,1+Math.floor(pet.wins/PET_WINS_PER_LEVEL)));const stats=petStats();if(pet.hp!==0)pet.hp=Math.min(stats.maxHp,(pet.hp??stats.maxHp)+Math.max(4,Math.ceil(stats.maxHp*.05)))}
   if(pet.wins%5===0)awardBox('Pet');
 }
 function petTrailScene(s){
@@ -2364,7 +2364,9 @@ function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   const px=Math.round(x*TILE+16),py=Math.round(y*TILE+24);
   const fur={cat:'#bcb6ba',dog:'#bc845a',rabbit:'#e4cfaa'}[species];
   const phase=walking&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?Math.sin(performance.now()/65):0,bob=Math.round(Math.abs(phase)*(species==='rabbit'?-3:-1));
-  g.save();g.translate(px,py+bob);g.scale(facing,1);
+  const growth=crawler&&state.pet?.rewardPet&&state.pet.species===species?
+    Math.min(1.2,.7+.1*(state.pet.level-1)):1;
+  g.save();g.translate(px,py+bob);g.scale(facing*growth,growth);
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
   rect(-8,0,15,2,'#141b20');rect(-6,-8,11,7,fur);rect(1,-12,8,8,fur);
   if(species==='rabbit'){rect(1,-19,2,8,fur);rect(5,-18,2,7,fur);rect(-9,-7,4,4,'#fae7cc')}
@@ -2502,7 +2504,9 @@ function interactionTarget(){
   const n=state.npc;
   if(n&&(near(n)||(state.floor===2&&!['saved','following'].includes(state.season?.crew)&&near(state.relay?.berth))))return {kind:'npc',label:state.floor===1?'Talk to Iven':'Talk to '+crewName().split(' · ')[0]};
   if(near(state.wildAnimal,1.65))return {kind:"animal",label:"Meet "+animalNames[state.wildAnimal.species]};
-  const secret=(state.secrets||[]).find(p=>!p.opened&&near(p,1.45));if(secret)return {kind:'secret',label:'Inspect cracked wall',secret};
+  const room=(state.secrets||[]).find(atRewardRoom);
+  if(room)return {kind:'rewardRoom',label:'Claim reward',room};
+  const secret=(state.secrets||[]).find(p=>!p.opened&&near(p,1.45));if(secret)return {kind:'secret',label:secret.kind==='reward'?'Inspect gold seal':'Inspect cracked wall',secret};
   const discovery=(state.discoveries||[]).find(d=>!d.used&&near(d));if(discovery)return {kind:'discovery',label:discoveryInfo(discovery)[0],discovery};
   const site=state.scenery?.find(p=>p.art>=3&&near(p,1.6));
   if(site)return {kind:'site',label:site.art>=6?'Examine site':'Inspect hideout',site};
@@ -2518,6 +2522,7 @@ function interactionButtonLabel(target){
  if(target.kind==='cityService')return 'Enter';
  if(target.kind==='combat')return 'Engage';
  if(target.kind==='allyRescue')return 'Rescue';
+ if(target.kind==='rewardRoom')return 'Claim';
  if(target.kind==='animal')return 'Meet';
  if(target.kind==='sign')return 'Read';
  if(/^talk\b/i.test(target.label))return 'Talk';
@@ -2545,6 +2550,7 @@ function interact(){
   if(target.kind==='stairs'){nextFloor();return}
   if(target.kind==='relay'){if(partyGuest())notify('The host operates field stations.');else useRelay();return}
   if(target.kind==='rival'){if(partyGuest())notify('The host handles crawler encounters.');else rivalEncounter(target.rival);return}
+  if(target.kind==='rewardRoom'){rewardRoomMenu(target.room);return}
   if(target.kind==='secret'){if(partyGuest())notify('The host opens secret chambers.');else openSecret(target.secret);return}
   if(target.kind==='discovery'){if(partyGuest())notify('The host operates discoveries.');else discoveryMenu(target.discovery);return}
   if(target.kind==='animal'){meetAnimal();return}
@@ -2919,6 +2925,66 @@ function selectSecretRooms(candidates,floor,rand){
  }
  return chosen;
 }
+// Choose the contents once, when the floor is generated. The room travels with the save.
+function addRewardRoom(candidates,rooms,floor,roll=Math.random){
+ const space=candidates.find(p=>!rooms.some(q=>secretFootprintsOverlap(p,q)));
+ if(!space)return;
+ const pool=['storm-glass','rail-hammer','echo-mail','mirror-ward','warden-plate','relay-maul'];
+ const rank=Math.min(5,3+Math.floor((floor-1)/6));
+ const gear=pool[Math.floor(roll()*pool.length)]+'-'+rank;
+ const species=roll()<.25?['dog','cat','rabbit'][Math.floor(roll()*3)]:null;
+ rooms.push({...space,id:floor+'-reward',kind:'reward',opened:false,claimed:false,gear,species});
+}
+function atRewardRoom(p){
+ return p.kind==='reward'&&p.opened&&!p.claimed&&state.chapter==='mine'&&!state.hall&&!state.cityInterior&&
+  state.secretFloor===state.floor&&state.secrets.includes(p)&&Math.max(Math.abs(state.x-p.cx),Math.abs(state.y-p.cy))<=1;
+}
+function rewardRoomMenu(p){
+ if(!atRewardRoom(p)||state.dead||bossFight)return;
+ if(partyGuest()){notify('The party host claims the room.');return}
+ const gear=canonicalDrop(p.gear,1);if(!gear?.slot)return;
+ const petName=Object.hasOwn(animalNames,p.species)?animalNames[p.species]:null;
+ const offer=petName&&!state.pet;
+ const story=offer?'A '+petName.toLowerCase()+' waits beside the chest. Recruit it at level 1. Every five victories unlock a lesson in Companions.':
+  petName?'Your companion greets a '+petName.toLowerCase()+'. Your companion stays with you.':'A brass lock clicks open.';
+ showModal('<h2>Reward room</h2><p>'+story+'</p><h3>'+safeAttr(gear.name)+' · Rank '+gear.rank+'</h3>'+
+  gearComparison(gear,'Rare find')+
+  (offer?button('rewardAdopt','Take gear and recruit '+petName.toLowerCase()):'')+
+  button('rewardTake',offer?'Take gear only':'Take gear')+button('rewardLater','Leave for later'));
+ const claim=adopt=>{
+  if(state.dead||bossFight||partyGuest()||window.DCKNet?.recovering||!atRewardRoom(p)||adopt&&(!offer||state.pet))return;
+  if(!recoverRankedGear(p.gear,1))return;
+  p.claimed=true;
+  if(adopt){
+   state.pet={species:p.species,crawler:true,rewardPet:true,level:1,wins:0};
+   state.pet.hp=petStats().maxHp;setPetTile({x:p.cx,y:p.cy});
+  }
+  persistCampaign();sendPartyWorld();closeModal();render();
+  notify(gear.name+' collected'+(adopt?' · '+petName+' joined at level 1':''));
+ };
+ if(offer)$('#rewardAdopt').onclick=()=>claim(true);
+ $('#rewardTake').onclick=()=>claim(false);
+ $('#rewardLater').onclick=closeModal;
+}
+function paintRewardRoom(p){
+ const x=(p.opened?p.cx:p.x)*TILE,y=(p.opened?p.cy:p.y)*TILE;
+ if(!seen[p.opened?p.cy:p.y]?.[p.opened?p.cx:p.x])return;
+ const r=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
+ const gold='#f3bc55',shine='#ffedab',dark='#221c29';
+ ctx.save();
+ if(!p.opened){
+  r(9,7,14,17,dark);r(10,8,12,15,gold);r(11,9,10,13,'#47314b');
+  r(14,12,4,4,shine);r(15,16,2,4,gold);r(7,14,2,2,gold);r(23,14,2,2,gold);
+ }else{
+  r(1,1,30,30,'#5b2840');r(3,3,26,26,'#ba7743');r(4,4,24,24,'#772f47');
+  r(5,10,22,15,dark);r(7,8,18,5,dark);r(7,12,18,11,'#944c30');
+  r(8,10,16,3,p.claimed?dark:gold);r(7,15,18,2,dark);
+  for(const a of [8,22])r(a,12,2,11,gold);
+  if(!p.claimed){r(14,14,4,5,shine);r(15,15,2,2,dark);r(20,5,1,5,shine);r(18,7,5,1,shine)}
+  else r(7,12,18,5,dark);
+ }
+ ctx.restore();
+}
 function secretRoomReward(kind,floor){
  switch(kind){
  case 'hideout':return {name:'Abandoned crawler pack',contents:[{id:'food',qty:3},{id:'tonic',qty:2},{id:'torch',qty:2}]};
@@ -2949,11 +3015,17 @@ function populateSecrets(){
  if(clear)candidates.push({x:a,y:b,cx,cy,dx,dy,approachX:x,approachY:y});
  }}
  state.secrets=selectSecretRooms(candidates,state.floor,rand);
+ addRewardRoom(candidates,state.secrets,state.floor);
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
  for(let i=0;i<Math.min(18,6+Math.floor(state.floor/2))&&spots.length;i++){const [x,y]=spots.splice(Math.floor(rand()*spots.length),1)[0];const kind=breakableKind(state.floor,i),hp=breakableIntegrity(kind,state.floor);state.breakables.push({x,y,kind,hp,maxHp:hp,broken:false});}
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
-function openSecret(p){if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;if(!secretRoomClear(p)){notify('This passage is obstructed.');return}const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;const reward=secretRoomReward(p.kind,state.floor);entities.push({type:'loot',x:p.cx,y:p.cy,alive:true,...reward});reveal();persistCampaign();sendPartyWorld();render();notify('SECRET DISCOVERED · '+(p.kind||'vault').toUpperCase())}
+function openSecret(p){if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;if(!secretRoomClear(p)){notify('This passage is obstructed.');return}const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;
+ if(p.kind!=='reward'){
+  const reward=secretRoomReward(p.kind,state.floor);
+  entities.push({type:'loot',x:p.cx,y:p.cy,alive:true,...reward});
+ }
+ reveal();persistCampaign();sendPartyWorld();render();notify('SECRET DISCOVERED · '+(p.kind||'vault').toUpperCase())}
 const rareMaterialRules=[
  {id:'silk-fiber',floor:5,sprites:['spider'],chance:.38},
  {id:'echo-dust',floor:5,sprites:['wraith','mimic'],chance:.32},
@@ -2979,7 +3051,7 @@ function rareContainerMaterial(kind,floor,roll=Math.random){
 }
 function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor),special=scenerySalvage(kind,floor);if(special.length)return special;return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify((p.kind||'Container')+' destroyed — salvage exposed.')}else notify((p.kind||'Container')+' · '+p.hp+'/'+(p.maxHp||p.hp)+' integrity');persistCampaign();sendPartyWorld();render();return true}
-function paintSecret(p){if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
+function paintSecret(p){if(p.kind==='reward')return paintRewardRoom(p);if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){
  const x=p.x*TILE,y=p.y*TILE,kind=p.kind||'crate',color=kind==='urn'?'#a79c8d':kind==='supply chest'?'#a28b58':'#936943';ctx.save();
  const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
@@ -5778,17 +5850,31 @@ function renderPetGear(body,pet){
  if(!pet.mutation&&pet.level>=5){for(const mutation of ['Ironhide','Razorclaw'])btn('Evolve: '+mutation,()=>{pet.mutation=mutation;pet.hp=petStats().maxHp})}
  else{const note=document.createElement('p');note.textContent=pet.mutation?'Mutation: '+pet.mutation:'Mutation choice unlocks at companion level 5.';area.appendChild(note)}
 }
+function trainRewardPet(pet){
+ if(state.pet!==pet||!pet.rewardPet||!pet.crawler||state.dead||bossFight||orphanedPet()||
+    pet.level>=PET_MAX_LEVEL||pet.wins<pet.level*PET_WINS_PER_LEVEL)return false;
+ pet.level++;
+ if(pet.hp>0)pet.hp=Math.min(petStats().maxHp,pet.hp+6);
+ return true;
+}
 function petProgressMarkup(pet){
  const progress=(pet.wins||0)%PET_WINS_PER_LEVEL,remaining=PET_WINS_PER_LEVEL-progress;
  const assist='<p>Turn-based strike assist +'+petStats().power;
  if(pet.level>=PET_MAX_LEVEL)return assist+' · Max level</p>';
+ if(pet.rewardPet){
+  const wins=Math.min(PET_WINS_PER_LEVEL,pet.wins-(pet.level-1)*PET_WINS_PER_LEVEL);
+  const ready=wins===PET_WINS_PER_LEVEL;
+  const power=Math.min(20,Math.floor((pet.level+1)*.8))-Math.min(20,Math.floor(pet.level*.8));
+  return assist+'</p><p>Training · '+wins+' / '+PET_WINS_PER_LEVEL+' victories · Next level +6 HP'+(power?' and +1 attack':'')+'</p>'+
+   button('trainRewardPet','Train to level '+(pet.level+1),!ready||orphanedPet());
+ }
  return assist+' · '+remaining+' '+(remaining===1?'victory':'victories')+' to next level</p><progress aria-label="Progress to next level" value="'+progress+'" max="'+PET_WINS_PER_LEVEL+'"></progress>';
 }
 function companionMenu(){
   if(personalMenusLocked()){lockHint();return}
   const panel=$('#companionPanel'),body=$('#companionBody'),pet=state.pet;
   pauseInspectionClock();if(!panel.open)panel.showModal();
-  if(!pet){body.innerHTML='<p>No animal companion yet. Approach a stray animal in the dungeon and use Interact to befriend it.</p>';renderCrawlerAllies(body);return}
+  if(!pet){body.innerHTML='<p>Approach a stray and use Interact to befriend it. Look for a gold seal on dungeon walls to find a reward room. Some hold a level 1 companion.</p>';renderCrawlerAllies(body);return}
   const species=animalNames[pet.species]||'Companion',wins=pet.wins||0;
   const description=pet.crawler?'Crawler · Level '+pet.level:'Pet · Travels with you';
   body.innerHTML='<div class="companion-profile"><canvas width="32" height="32" aria-label="Companion portrait"></canvas><div><h3>'+safeAttr(pet.name||species)+'</h3><p>'+safeAttr(species)+' · '+description+'</p></div></div>'+
@@ -5796,6 +5882,11 @@ function companionMenu(){
     '<p>Victories '+wins+' · '+(orphanedPet()?'Escorting Sound Salvage':pet.species==='dog'?'Loyal · favors rescues':pet.species==='cat'?'Cautious · favors dry routes':'Alert · watches for hazards')+' · Next pet box in '+(5-wins%5)+'</p><form id="petNameForm"><label>Companion name<input name="petName" maxlength="24" placeholder="'+safeAttr(species)+'"></label><button>Save name</button></form>';
   drawAnimal(pet.species,0,0,pet.crawler,false,body.querySelector('canvas').getContext('2d'));
   if(pet.crawler)renderPetGear(body,pet);
+  const train=$('#trainRewardPet');
+  if(train)train.onclick=()=>{
+   if(!trainRewardPet(pet))return;
+   persistCampaign();render();companionMenu();notify('Companion trained · Level '+pet.level);
+  };
   const form=$('#petNameForm');form.elements.petName.value=pet.name||'';
   form.onsubmit=e=>{e.preventDefault();pet.name=form.elements.petName.value.trim().slice(0,24);persistCampaign();render();companionMenu()};
   if($('#feedCompanion'))$('#feedCompanion').onclick=()=>{useItem('biscuit');companionMenu()};renderCrawlerAllies(body);

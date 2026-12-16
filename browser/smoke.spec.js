@@ -3828,3 +3828,91 @@ test('16.01 charm swaps redraw four distinct silhouettes, rotate and survive rel
  await page.locator('#inspectAction').tap();
  expect(await pixels()).toBe(bare);
 });
+
+test('09.15 gold seal opens a walk-in reward room with one saved claim and a trainable pet',async({page})=>{
+ const walls=[];
+ for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
+ const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
+ await startRunEndingFixture(page,{floor:2,walls,player:{secrets:[room],inventory:[],pet:null,
+  collapseLeft:820,achievements:['Suspiciously Competent Wandering']}});
+ const interact=page.locator('.pad-interact'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(interact.locator('small')).toHaveText('Inspect');
+ await interact.tap();
+ await expect.poll(async()=> (await read()).secrets[0].opened).toBe(true);
+ await expect(interact.locator('small')).not.toHaveText('Claim');
+ await page.keyboard.down('ArrowRight');
+ try{await expect(interact.locator('small')).toHaveText('Claim')}
+ finally{await page.keyboard.up('ArrowRight')}
+ await interact.tap();
+ await expect(page.locator('#modalBody')).toContainText('Stormglass pendant');
+ await page.locator('#rewardLater').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await interact.tap();
+ await page.locator('#rewardAdopt').tap();
+ const check=async()=>{
+  const s=await read();
+  expect(s.secrets[0].claimed).toBe(true);
+  expect(s.inventory.filter(i=>i.id===room.gear)).toMatchObject([{qty:1,rank:3,slot:'charm'}]);
+  expect(s.pet).toMatchObject({level:1,wins:0,species:'rabbit',crawler:true,rewardPet:true});
+  await expect(interact.locator('small')).not.toHaveText('Claim');
+ };
+ await check();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await check();
+ await page.locator('.bottom-tabs [data-tab="companions"]').tap();
+ await expect(page.locator('#trainRewardPet')).toBeDisabled();
+ await expect(page.locator('#companionBody')).toContainText('0 / 5 victories');
+});
+
+test('20.09 training spends five victories once, grows the pet and raises its combat assist',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,retreatGrace:120,
+  pet:{species:'dog',crawler:true,rewardPet:true,level:1,wins:5,hp:30}},
+  enemy:{name:'Training sentry',hp:150,max:150,atk:1,cool:0}});
+ const tab=page.locator('.bottom-tabs [data-tab="companions"]'),body=page.locator('#companionBody');
+ const size=()=>body.locator('canvas').first().evaluate(c=>{
+  const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  return pixels.filter((value,i)=>i%4===3&&value>0).length;
+ });
+ await tab.tap();
+ await expect(body).toContainText('strike assist +2');
+ const before=await size();
+ await page.locator('#trainRewardPet').tap();
+ await expect(body).toContainText('Level 2');
+ await expect(body).toContainText('strike assist +3');
+ expect(await size()).toBeGreaterThan(before);
+ await expect(page.locator('#trainRewardPet')).toBeDisabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.pet).toMatchObject({level:2,wins:5,hp:36});
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel-companion')).toBeVisible();
+ await expect(page.locator('.duel')).toContainText('36/36 HP · Attack 3');
+ await page.locator('[data-boss="punch"]').tap();
+ await expect(page.locator('#modalBody')).toContainText('Lost terrier strikes for 3.',{timeout:10000});
+});
+
+test('09.15 claiming rare gear keeps the current pet and cannot offer a replacement',async({page})=>{
+ const pet={species:'cat',name:'Moss',level:4,wins:18,crawler:true,hp:40};
+ await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet,inventory:[],
+  secrets:[{kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'echo-mail-3',species:'dog'}]}});
+ await page.locator('.pad-interact').tap();
+ await expect(page.locator('#rewardTake')).toBeVisible();
+ await expect(page.locator('#rewardAdopt')).toHaveCount(0);
+ await page.locator('#rewardTake').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const s=(await readRunEndingSave(page)).state;
+ expect(s.pet).toMatchObject(pet);
+ expect(s.inventory).toMatchObject([{id:'echo-mail-3',qty:1}]);
+});
+
+test('09.15 an unoccupied reward room gives its rare item without spawning a pet',async({page})=>{
+ await startRunEndingFixture(page,{floor:8,player:{collapseLeft:800,pet:null,inventory:[],
+  secrets:[{kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'rail-hammer-4',species:null}]}});
+ await page.locator('.pad-interact').tap();
+ await expect(page.locator('#rewardTake')).toBeVisible();
+ await expect(page.locator('#rewardAdopt')).toHaveCount(0);
+ await page.locator('#rewardTake').evaluate(b=>{b.click();b.click()});
+ const s=(await readRunEndingSave(page)).state;
+ expect(s.pet).toBeFalsy();
+ expect(s.inventory).toMatchObject([{id:'rail-hammer-4',rank:4,qty:1}]);
+});
