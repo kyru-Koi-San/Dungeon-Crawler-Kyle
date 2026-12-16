@@ -44,3 +44,40 @@ test('20.09 wins unlock training without automatically spending it, including ac
  while(state.pet.level<30)assert.equal(api.trainRewardPet(state.pet),true);
  assert.equal(api.trainRewardPet(state.pet),false);
 });
+
+test('09.15 a failed reward save keeps the room claimable and retries once',()=>{
+ const room={kind:'reward',opened:true,claimed:false,cx:5,cy:5,gear:'storm-glass-3',species:'dog'};
+ const state={chapter:'mine',floor:1,secretFloor:1,secrets:[room],x:5,y:5,inventory:[{id:room.gear,qty:2}],pet:null};
+ const buttons=new Map(),messages=[];
+ let fail=true,saved=null,broadcasts=0,closed=0;
+ const api=vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+
+  section('function atRewardRoom(','function interactionButtonLabel(')+
+  section('function recoverRankedGear(','function receiveLoot(')+
+  section('function persistCampaign(','function save(')+';rewardRoomMenu',{
+   state,bossFight:null,window:{},partyGuest:()=>false,canonicalDrop:()=>({slot:'weapon',name:'Stormglass',rank:3}),
+   animalNames:{dog:'Dog'},petStats:()=>({maxHp:30}),setPetTile(){},showModal(){},gearComparison:()=>'',button:()=>'',safeAttr:x=>x,
+   $:id=>{if(!buttons.has(id))buttons.set(id,{});return buttons.get(id)},socketedGear:()=>null,enchantedGear:()=>null,
+   rewardCatalog:[{id:'storm-glass',slot:'weapon'}],rankedModifiers:()=>({}),
+   writeCampaign(){if(fail)throw new Error('quota');saved=JSON.parse(JSON.stringify(state))},
+   flushPartyRounds(){},sendPartyWorld(){broadcasts++},notify(text){messages.push(text)},closeModal(){closed++},render(){}
+ });
+ api(room);
+ const claim=buttons.get('#rewardAdopt').onclick;
+ claim();
+ assert.equal(room.claimed,false);
+ assert.deepEqual(JSON.parse(JSON.stringify(state.inventory)),[{id:room.gear,qty:2}]);
+ assert.equal(state.pet,null);
+ assert.equal(saved,null);
+ assert.equal(closed,0);
+ assert.equal(broadcasts,0);
+ assert.match(messages.at(-1),/save failed/i);
+ fail=false;
+ claim();
+ claim();
+ assert.equal(saved.secrets[0].claimed,true);
+ assert.equal(saved.inventory[0].qty,3);
+ assert.equal(saved.pet.level,1);
+ assert.equal(state.inventory[0].qty,3);
+ assert.equal(broadcasts,1);
+ assert.equal(closed,1);
+});

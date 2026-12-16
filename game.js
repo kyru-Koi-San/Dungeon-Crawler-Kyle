@@ -2953,13 +2953,22 @@ function rewardRoomMenu(p){
   button('rewardTake',offer?'Take gear only':'Take gear')+button('rewardLater','Leave for later'));
  const claim=adopt=>{
   if(state.dead||bossFight||partyGuest()||window.DCKNet?.recovering||!atRewardRoom(p)||adopt&&(!offer||state.pet))return;
+  const inventory=state.inventory.map(item=>({...item}));
+  const previousPet=state.pet;
   if(!recoverRankedGear(p.gear,1))return;
   p.claimed=true;
   if(adopt){
    state.pet={species:p.species,crawler:true,rewardPet:true,level:1,wins:0};
    state.pet.hp=petStats().maxHp;setPetTile({x:p.cx,y:p.cy});
   }
-  persistCampaign();sendPartyWorld();closeModal();render();
+  try{writeCampaign()}catch{
+   state.inventory=inventory;
+   state.pet=previousPet;
+   p.claimed=false;
+   notify('Save failed. Reward room still available.');
+   return;
+  }
+  flushPartyRounds();sendPartyWorld();closeModal();render();
   notify(gear.name+' collected'+(adopt?' · '+petName+' joined at level 1':''));
  };
  if(offer)$('#rewardAdopt').onclick=()=>claim(true);
