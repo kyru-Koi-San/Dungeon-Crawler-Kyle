@@ -8,7 +8,7 @@ function section(first,last){
 }
 test('09.15 reward room avoids existing secrets and respects chance and tier boundaries',()=>{
  const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
-  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom');
+  section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom');
  const site=x=>({cx:x,cy:10,x:x-2,y:10,approachX:x-3,approachY:10});
  for(const [floor,rank] of [[1,3],[6,3],[7,4],[12,4],[13,5],[18,5]]){
   for(const [roll,expected] of [[.2499,'rabbit'],[.25,null]]){

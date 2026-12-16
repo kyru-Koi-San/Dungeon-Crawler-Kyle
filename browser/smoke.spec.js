@@ -3947,3 +3947,49 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
  expect(state.inventory.find(i=>i.id==='box-Legendary').qty).toBe(1);
  expect(state.equipment.weapon).toBeUndefined();
 });
+
+test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+  identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
+ await page.keyboard.press('j');
+ const move=id=>page.locator('[data-boss="'+id+'"]');
+ const turn=page.locator('.duel small').first();
+ const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
+ await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
+ await expect(move('punch')).not.toContainText('CRIT');
+ await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await use('kick',2);
+ await expect(page.locator('.duel')).toContainText('Critical ×1.5');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
+ await use('stomp',3);await use('stomp',4);
+ await expect(move('kick')).toBeDisabled();
+ await expect(move('punch')).toBeEnabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.combat-pools')).toContainText('Strength 12/100');
+ await use('guard',5);
+ await expect(page.locator('.combat-pools')).toContainText('Strength 57/100');
+ await move('spells').tap();await use('bell',6);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 0/35');
+ await move('spells').tap();await expect(move('bell')).toBeDisabled();
+ await move('back').tap();await use('focus',7);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 7/35');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 77/100');
+});
+
+test('03.07 intact scenery blocks walking until it breaks',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,breakables:[
+  {x:6,y:5,kind:'crate',solid:true,broken:false,hp:1,maxHp:1}
+ ]}});
+ const coords=page.locator('#coords');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.down('ArrowRight');
+ await page.waitForTimeout(450);
+ await page.keyboard.up('ArrowRight');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.press('j');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.breakables[0].broken).toBe(true);
+ await page.keyboard.press('ArrowRight');
+ await expect(coords).toHaveText('X: 06 / Y: 05');
+});

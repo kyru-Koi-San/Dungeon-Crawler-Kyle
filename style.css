@@ -344,3 +344,16 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 #modalClose svg,#inspectBack svg{color:inherit}
 #modalClose:focus-visible,#inspectBack:focus-visible{outline:3px solid #ffdb86;outline-offset:-4px}
 #modalClose:active,#inspectBack:active{background:#24201b}
+
+.combat-pools{display:flex;gap:12px;margin:6px 0 3px;color:#f2d398;font:600 12px/1.3 system-ui}
+.combat-pools div{flex:1;min-width:0}
+.combat-pools progress{display:block;width:100%;height:7px;margin-top:3px;appearance:none;background:#222530;border:0}
+.combat-pools div+div{color:#8bdbea}
+.combat-pools progress::-webkit-progress-bar{background:#222530}
+.combat-pools progress::-webkit-progress-value{background:#eab467}
+.combat-pools div+div progress::-webkit-progress-value{background:#62bdda}
+.command-fan .duel-command strong{font:inherit;transform:skewX(8deg);min-width:0}
+.command-fan .duel-command em{display:block;font:700 11px/1.25 system-ui;color:#e5cfa9;margin-top:2px}
+.command-fan .duel-command.weak-hit{border-left-color:#ffbd69;background:linear-gradient(110deg,#683a28,#2a1b22)}
+.command-fan .weak-hit em,.duel-stage .resolved-hit.critical-hit{color:#ffd276}
+.duel-stage .resolved-hit.critical-hit:before{content:'CRIT ';font:bold 12px system-ui}
