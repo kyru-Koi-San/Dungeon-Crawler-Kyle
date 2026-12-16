@@ -3674,3 +3674,70 @@ test('all 18 floor species retain three distinct markings across field, duel and
  });
  expect(result).toEqual({species:18,errors:[]});
 });
+
+for(const checkpoint of [true,false]){
+ const outcome=checkpoint?'checkpoint rolls back':'entrance revival preserves';
+ test(outcome+' equipment swap, repair and item stacks after a fatal trap', async ({page}) => {
+  const weapon='dock-knife-1', spare='rail-hammer-1';
+  await startRunEndingFixture(page,{floor:2,player:{
+   rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:1,power:11,armor:2,
+   achievements:['Suspiciously Competent Wandering'],
+   sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}],
+   hazards:{[5*16+4]:{x:4,y:5,kind:'plate'}},
+   equipment:{weapon,armor:'raincoat-1'},gearCondition:{[weapon]:{id:weapon,value:42}},
+   inventory:[
+    {id:weapon,name:'Dock knife',slot:'weapon',rank:1,mods:{power:3},qty:2},
+    {id:spare,name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6},qty:1},
+    {id:'raincoat-1',name:'Raincoat',slot:'armor',rank:1,mods:{armor:2},qty:1},
+    {id:'field-kit',name:'Field repair kit',qty:2}
+   ]
+  }});
+  const read=async()=> (await readRunEndingSave(page)).state;
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  const original=(await readRunEndingSave(page)).safeCheckpoint.state;
+  expect(original.equipment.weapon).toBe(weapon);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+  const inspect=async name=>{
+   await page.locator('#packBtn').tap();
+   await page.locator('[data-bag-section="general"]').tap();
+   await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+   await page.locator('#inspectAction').tap();
+  };
+  await inspect('Field repair kit');
+  await page.locator('#fieldRepairweapon').tap();
+  await inspect('Rail hammer');
+  await page.locator('#modalClose').tap();
+  const changed=await read();
+  expect(changed.equipment.weapon).toBe(spare);
+  expect(changed.power).toBe(14);
+  expect(changed.gearCondition[weapon].value).toBe(72);
+  expect(changed.inventory.find(i=>i.id==='field-kit').qty).toBe(1);
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('heading',{name:'The dungeon claims you'})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});
+  const choice=checkpoint?'Restart from last safe room':'Revive at entrance';
+  await page.getByRole('button',{name:choice}).tap();
+  const expected=checkpoint?original:changed;
+  const checkRecovery=async()=>{
+   await expect(page.locator('#floorTag')).toHaveText(checkpoint?'SANCTUARY':'FLOOR 02');
+   const restored=await read();
+   expect(restored.dead).toBe(false);
+   expect(restored.hazards[5*16+4].spent??false).toBe(!checkpoint);
+   for(const key of ['equipment','inventory','gearCondition','power','armor'])
+    expect(restored[key],key).toEqual(expected[key]);
+  };
+  await checkRecovery();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await checkRecovery();
+  await page.locator('#packBtn').tap();
+  await page.locator('[data-bag-section="equipped"]').tap();
+  const slot=page.locator('[data-gear="weapon"]');
+  await expect(slot).toContainText(checkpoint?'Dock knife':'Rail hammer');
+  await slot.tap();
+  await expect(page.locator('#inspectAction')).toHaveText('Unequip');
+  await page.locator('#inspectAction').tap();
+  expect((await read()).power).toBe(8);
+ });
+}
