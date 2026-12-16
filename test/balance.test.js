@@ -20,12 +20,23 @@ test('experience thresholds increase throughout campaign',()=>{
  for(let level=1;level<40;level++)assert.ok(progressionXp(level+1)>progressionXp(level));
 });
 
-test('patrol density and group limits increase within bounded budgets',()=>{
+test('all eighteen floors increase encounter pressure within bounded budgets',()=>{
+ let previous;
  for(let floor=1;floor<=18;floor++){
- const p=floorDifficulty(floor);assert.ok(p.cap<=225);assert.ok(p.reinforcements<=3);
- for(const eligible of [0,50,350,1000,10000])assert.ok(patrolBudget(floor,eligible)<=eligible);
- if(floor>1)assert.ok(p.density>=floorDifficulty(floor-1).density);
+  const profile=floorDifficulty(floor);
+  assert.ok(profile.cap<=225);
+  assert.ok(profile.reinforcements<=3);
+  for(const eligible of [0,50,350,1000,10000]){
+   assert.ok(patrolBudget(floor,eligible)<=eligible);
+  }
+  if(previous){
+   assert.ok(profile.density>previous.density,`Floor ${floor} increases patrol density`);
+   assert.ok(profile.reinforcements>=previous.reinforcements,`Floor ${floor} keeps reinforcement capacity`);
+   assert.ok(profile.groupDamage>previous.groupDamage,`Floor ${floor} increases group damage`);
+  }
+  previous=profile;
  }
+ assert.ok(previous.reinforcements>floorDifficulty(1).reinforcements);
 });
 test('grub reproduction never exceeds 500 living grubs',()=>{
  for(const [living,expected] of [[0,3],[497,3],[498,2],[499,1],[500,0],[501,0]])assert.equal(grubHatchAllowance(living),expected);
