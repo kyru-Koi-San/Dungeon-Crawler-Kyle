@@ -69,11 +69,12 @@ test('slow guardian frames show anticipation, contact and recovery without repla
  const present=source.slice(source.indexOf('function presentCreatureCounter('),source.indexOf('function presentResolvedTurn('));
  const img={isConnected:true,src:'idle'},enemy={boss:true},battle={e:enemy},frames=[];
  const stage={isConnected:true,querySelector:q=>q==='.opponent img'?img:null};
+ let requestedAt=1210;
  const show=vm.runInNewContext(pose+present+';presentCreatureCounter',{
   state:{floor:3},bossFight:battle,counterVisualRuns:new WeakMap(),ambientMotion:{matches:false},
   guardianCounterStyle:()=>({duration:600}),guardianSprite:(_,frame,pose)=>({pose}),
   duelCreatureArt:(_,art)=>({toDataURL:()=>String(art.pose)}),animateGuardianCounter(){},
-  performance:{now:()=>0},requestAnimationFrame:cb=>frames.push(cb)
+  performance:{now:()=>requestedAt},requestAnimationFrame:cb=>frames.push(cb)
  });
  show(stage,battle,enemy,'Guard',1);
  for(const [now,expected] of [[1500,'0'],[1790,'1'],[2080,'2'],[2370,'3'],[2660,'idle']]){
@@ -81,8 +82,14 @@ test('slow guardian frames show anticipation, contact and recovery without repla
   assert.equal(img.src,expected);
  }
  assert.equal(frames.length,0);
+ requestedAt=0;
  show(stage,battle,enemy,'Guard',1);
  frames.shift()(200);
+ frames.shift()(3000);
+ assert.equal(img.src,'idle');
+ assert.equal(frames.length,0);
+ // Suspension can happen before any frame has been drawn.
+ show(stage,battle,enemy,'Guard',1);
  frames.shift()(3000);
  assert.equal(img.src,'idle');
  assert.equal(frames.length,0);

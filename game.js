@@ -5028,14 +5028,15 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(signature){
   if(!ambientMotion.matches&&img?.animate)img.animate(creatureCounterPoses(fx.motion,Math.round(stage.clientWidth*.23)),{duration});
   if(!ambientMotion.matches&&img){
-   const floor=state.floor,original=img.src,frames=new Map();
+   const floor=state.floor,original=img.src,frames=new Map(),requestedAt=performance.now();
    let previous,p=0;
    const tick=now=>{
     if(!valid()||!img.isConnected)return;
     // Preserve wind-up, contact and recoil on slow frames. Discard stale poses after suspension.
-    const elapsed=previous===undefined?0:Math.max(0,now-previous);
+    const elapsed=Math.max(0,now-(previous??requestedAt));
+    if(elapsed>duration*2){img.src=original;return}
+    if(previous!==undefined)p+=Math.min(.25,elapsed/duration);
     previous=now;
-    p+=elapsed>duration*2?1:Math.min(.25,elapsed/duration);
     if(p>=1){img.src=original;return}
     const pose=guardianAttackPose(p),frame=pose===2?2:0,key=pose+'/'+frame;
     if(!frames.has(key)){const art=guardianSprite(floor,frame,pose);if(art)frames.set(key,duelCreatureArt(enemy,art).toDataURL())}
