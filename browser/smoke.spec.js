@@ -1519,6 +1519,66 @@ for (const sprint of [false,true]) {
  });
 }
 
+for (const reduced of [false, true]) {
+ test(`field sprint and idle artwork honor ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']}
+  });
+  const coords = page.locator('#coords');
+  await expect(coords).toHaveText('X: 05 / Y: 05');
+  await page.evaluate(() => {
+   const canvas = document.querySelector('#game').getContext('2d');
+   const {drawImage, fillRect} = canvas;
+   const samples = window.crawlerMotion = {idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0, upright: 0};
+   canvas.drawImage = function (image, ...args) {
+    if (args.length === 4 && args[0] === -12 && args[1] === -32 && args[2] === 24 && args[3] === 32) {
+     if (Math.abs(this.getTransform().c) > .1) samples.lean++;
+     else samples.upright++;
+    }
+    if (args.length === 8 && args[4] === -12 && args[6] === 24) {
+     if (args[1] === 0 && args[3] === image.height * 40 / 64 && args[5] !== -32) samples.idleTorsos++;
+     if (args[1] === image.height * 40 / 64 && args[5] === -12 && args[7] === 12) samples.idleLegs++;
+    }
+    return drawImage.call(this, image, ...args);
+   };
+   canvas.fillRect = function (x, y, w, h) {
+    if (this.fillStyle === '#b5a68a' && h === 1 && (w === 2 || w === 3)) samples.dust++;
+    return fillRect.call(this, x, y, w, h);
+   };
+  });
+  const samples = () => page.evaluate(() => window.crawlerMotion);
+  if (reduced) await expect.poll(async () => (await samples()).upright).toBeGreaterThan(2);
+  else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(0);
+   expect((await samples()).idleLegs).toBeGreaterThan(0);
+  }
+
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  try {
+   await expect.poll(async () => Number((await coords.textContent()).match(/X:\s*(\d+)/)[1])).toBeGreaterThan(6);
+   if (reduced) {
+    expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+   } else {
+    await expect.poll(async () => (await samples()).lean).toBeGreaterThan(0);
+    await expect.poll(async () => (await samples()).dust).toBeGreaterThan(0);
+   }
+  } finally {
+   await page.keyboard.up('ArrowRight');
+   await page.keyboard.up('Shift');
+  }
+  const afterRelease = await samples();
+  if (reduced) {
+   await expect.poll(async () => (await samples()).upright).toBeGreaterThan(afterRelease.upright + 2);
+   expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+  } else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(afterRelease.idleTorsos);
+   expect((await samples()).idleLegs).toBeGreaterThan(afterRelease.idleLegs);
+  }
+ });
+}
+
 test('touch sprint and jump respect masonry, stamina and sanctuary pursuit', async ({page}) => {
  await page.emulateMedia({reducedMotion: 'no-preference'});
  const rat = {sprite: 'sewer-rat', hp: 23, max: 23, atk: 8, small: true, cool: 0};
