@@ -81,3 +81,31 @@ test('09.15 a failed reward save keeps the room claimable and retries once',()=>
  assert.equal(broadcasts,1);
  assert.equal(closed,1);
 });
+
+test('20.09 failed training saves restore level and HP, then spend one lesson on retry',()=>{
+ const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:18,wins:5}};
+ const messages=[],button={};
+ let fail=true,saved=null,redraws=0;
+ const handler=section("  const train=$('#trainRewardPet');","  const form=$('#petNameForm');");
+ const context={state,bossFight:null,orphanedPet:()=>false,petStats:()=>({maxHp:36}),
+  $:()=>button,notify:message=>messages.push(message),render(){redraws++},companionMenu(){},
+  writeCampaign(){if(fail)throw new Error('quota');saved=JSON.parse(JSON.stringify(state))},flushPartyRounds(){}};
+ vm.runInNewContext(section('const PET_WINS_PER_LEVEL','function placeAnimal(')+
+  section('function trainRewardPet(','function petProgressMarkup(')+
+  section('function persistCampaign(','function save(')+';const pet=state.pet;'+handler,context);
+ button.onclick();
+ assert.equal(state.pet.level,1);
+ assert.equal(state.pet.hp,18);
+ assert.equal(state.pet.wins,5);
+ assert.equal(saved,null);
+ assert.equal(redraws,0);
+ assert.match(messages.at(-1),/save failed/i);
+ fail=false;
+ button.onclick();
+ button.onclick();
+ assert.equal(saved.pet.level,2);
+ assert.equal(saved.pet.hp,24);
+ assert.equal(saved.pet.wins,5);
+ assert.equal(redraws,1);
+ assert.match(messages.at(-1),/level 2/i);
+});
