@@ -1260,6 +1260,12 @@ for (const landscape of [false,true]) {
   expect(hitBox.height).toBeGreaterThanOrEqual(44);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
+  for(const back of [arrow,page.locator('#inspectBack')]){
+   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
+   const bounds=await back.boundingBox();
+   expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
+  }
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
@@ -3915,4 +3921,29 @@ test('09.15 an unoccupied reward room gives its rare item without spawning a pet
  const s=(await readRunEndingSave(page)).state;
  expect(s.pet).toBeFalsy();
  expect(s.inventory).toMatchObject([{id:'rail-hammer-4',rank:4,qty:1}]);
+});
+
+test('Back from nested loot inspection returns to the reveal then boxes without duplicating gear',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,inventory:[{id:'box-Legendary',name:'Legendary loot box',qty:2}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const random=Math.random;Math.random=()=>.07;
+  try{button.click()}finally{Math.random=random}
+ });
+ const gear=(await readRunEndingSave(page)).state.inventory.filter(i=>i.slot);
+ expect(gear).toMatchObject([{qty:1}]);
+ await page.locator('#inspectReward').tap();
+ await page.locator('#inspectBack').tap();
+ await expect(page.locator('#rewardComparison')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('.bag-layout[data-section="boxes"]')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const {state}=await readRunEndingSave(page);
+ expect(state.inventory.filter(i=>i.slot)).toEqual(gear);
+ expect(state.inventory.find(i=>i.id==='box-Legendary').qty).toBe(1);
+ expect(state.equipment.weapon).toBeUndefined();
 });
