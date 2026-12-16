@@ -33,14 +33,14 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.9 follow-up draft)
+## Candidate counts (0.49.10 draft, December 16)
 - 🔵 Implemented — verification outstanding: 87
 - 🟡 In development: 31
 - ⚪ Pending / not confirmed: 47
-- 🟠 Testing required: 37
+- 🟠 Testing required: 39
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 42
-- Total tracked requirements: 246
+- Total tracked requirements: 248
 
 
 ## 01. Seattle introduction and opening cinematic
@@ -164,6 +164,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
 - [ ] 09.13 ⚪ Pending / not confirmed — Optional challenge portals/mini-dungeons: timed detours with distinct rooms, threats and valuable rewards; show entry cost/risk and remaining collapse time, preserve floor deadline and escape routes, no forced participation, no time exploits or duplicate loot.
 - [ ] 09.14 ⚪ Pending / not confirmed — Forbidden archives and hidden restricted corporate facilities: discover previous-season records, confidential experiments, evidence of creature/equipment/environment manufacturing and original corporate lore; optional exploration, fair clues, lasting quest consequences and original art.
+- [ ] 09.15 🟠 Testing required — Reward rooms. Crawlers can discover and enter dedicated rooms while exploring the dungeon. These rooms offer rare items and a chance to meet a level 1 pet companion (20.09). Test both outcomes with and without a pet encounter. Revisiting a claimed room or reloading a save must not duplicate loot or reroll the pet encounter.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -294,6 +295,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
 - [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
+- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. The pet starts small. Training makes it visibly larger and develops its ability to help in turn-based fights. Show training progress and the next combat benefit in Companions. Preserve level, growth and abilities across floor changes and saves. Protect an existing companion when a new pet appears. Keep wild-animal befriending and biscuit transformation (20.07) available.
 
 ## 21. Achievements and dungeon AI commentary
 
@@ -919,3 +921,12 @@ The 42/246 verified count remains unchanged. [#264](https://github.com/kyru-Koi-
 | 23 User interface, controls and audio | 0/14 |
 | 24 Private multiplayer and save management | 0/13 |
 | 25 Performance, testing and commercial release readiness | 3/8 |
+
+
+## December 16, 2026 • Reward rooms and companion training
+
+The draft tracks **248 requirements, 42 verified**. Exploration has 6 of 15 verified. Companions and pets has 0 of 9. Other category counts are unchanged from the preceding table.
+
+- **09.15** A gold seal marks an additional hidden chamber where a full room fits. Enter before claiming gear. Ranks 3, 4 and 5 correspond to floors 1–6, 7–12 and 13–18. The pet encounter chance is 25% per generated room. A crawler with an existing pet keeps it. In a party the host controls the claim.
+- **20.09** A recruited dog, cat or rabbit starts at level 1. Each five victories unlock another lesson under Companions. Training increases maximum health by six per level. Attack follows the existing pet power curve. The sprite grows through level 6 and training continues to level 30. Wild pets retain their existing biscuit and leveling rules.
+- Local Chromium checks cover entering the chamber, returning after reload, accepting a pet, preserving a current pet, claiming gear without a pet, duplicate clicks, portrait growth and combat assistance. Node tests cover the chance boundary, item ranks, room spacing, lesson eligibility and level cap. A generation sample produced one room on each of the 18 floors. Physical iPhone play, hosted co-op and campaign balance remain open.
