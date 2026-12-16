@@ -3693,10 +3693,27 @@ for(const checkpoint of [true,false]){
    ]
   }});
   const read=async()=> (await readRunEndingSave(page)).state;
+  const saves=page.locator('#campaignPanel');
+  const manualSlot=number=>saves.locator('#saveSlots section').filter({
+   has:page.getByText('Slot '+number,{exact:true})
+  });
+  const storedSlots=()=>page.evaluate(key=>[1,2,3].map(number=>
+   localStorage.getItem(key+'-slot-'+number)),runEndingSaveKey);
+  const writeSlot=async number=>{
+   await page.locator('#saveBtn').tap();
+   await manualSlot(number).getByRole('button',{name:'Save',exact:true}).tap();
+   await expect(saves.getByRole('status')).toHaveText('Campaign saved to slot '+number+'.');
+   await saves.evaluate(dialog=>{
+    window.dckCampaignDialogClosed=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(true),{once:true}));
+   });
+   await saves.getByRole('button',{name:'Back',exact:true}).tap();
+   await page.evaluate(()=>window.dckCampaignDialogClosed);
+  };
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
   const original=(await readRunEndingSave(page)).safeCheckpoint.state;
   expect(original.equipment.weapon).toBe(weapon);
+  await writeSlot(1);
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
   const inspect=async name=>{
@@ -3714,6 +3731,11 @@ for(const checkpoint of [true,false]){
   expect(changed.power).toBe(14);
   expect(changed.gearCondition[weapon].value).toBe(72);
   expect(changed.inventory.find(i=>i.id==='field-kit').qty).toBe(1);
+  await writeSlot(2);
+  const manualBefore=await storedSlots();
+  expect(JSON.parse(manualBefore[0]).state.equipment.weapon).toBe(weapon);
+  expect(JSON.parse(manualBefore[1]).state.equipment.weapon).toBe(spare);
+  expect(manualBefore[2]).toBeNull();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('heading',{name:'The dungeon claims you'})).toBeVisible();
   await page.reload({waitUntil:'domcontentloaded'});
@@ -3722,6 +3744,7 @@ for(const checkpoint of [true,false]){
   const expected=checkpoint?original:changed;
   const checkRecovery=async()=>{
    await expect(page.locator('#floorTag')).toHaveText(checkpoint?'SANCTUARY':'FLOOR 02');
+   expect(await storedSlots()).toEqual(manualBefore);
    const restored=await read();
    expect(restored.dead).toBe(false);
    expect(restored.hazards[5*16+4].spent??false).toBe(!checkpoint);
@@ -3739,5 +3762,17 @@ for(const checkpoint of [true,false]){
   await expect(page.locator('#inspectAction')).toHaveText('Unequip');
   await page.locator('#inspectAction').tap();
   expect((await read()).power).toBe(8);
+  // The manual save with the opposite equipment state remains usable after recovery.
+  await page.locator('#modalClose').tap();
+  await page.locator('#saveBtn').tap();
+  const slotToLoad=checkpoint?2:1;
+  await manualSlot(slotToLoad).getByRole('button',{name:'Load',exact:true}).tap();
+  await Promise.all([
+   page.waitForNavigation({waitUntil:'domcontentloaded'}),
+   saves.getByRole('button',{name:'Confirm',exact:true}).tap()
+  ]);
+  await expect(page.locator('#floorTag')).toHaveText(checkpoint?'FLOOR 02':'SANCTUARY');
+  expect((await read()).equipment.weapon).toBe(checkpoint?spare:weapon);
+  expect(await storedSlots()).toEqual(manualBefore);
  });
 }
