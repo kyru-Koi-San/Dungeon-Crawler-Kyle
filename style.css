@@ -356,4 +356,5 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .command-fan .duel-command em{display:block;font:700 11px/1.25 system-ui;color:#e5cfa9;margin-top:2px}
 .command-fan .duel-command.weak-hit{border-left-color:#ffbd69;background:linear-gradient(110deg,#683a28,#2a1b22)}
 .command-fan .weak-hit em,.duel-stage .resolved-hit.critical-hit{color:#ffd276}
-.duel-stage .resolved-hit.critical-hit:before{content:'CRIT ';font:bold 12px system-ui}
+.duel-stage .resolved-hit.critical-hit{font-size:clamp(10px,4cqw,16px);max-width:48%;white-space:normal;overflow-wrap:anywhere;text-align:center;transform-origin:center}
+.duel-stage .resolved-hit.critical-hit:before{content:none}
