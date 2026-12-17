@@ -1,5 +1,6 @@
 // Standalone view; encounter integration intentionally deferred.
 export function mountDefenseView(root,controller,{onResult=()=>{}}={}){
+ root.classList.add('timed-defense');
  const doc=root.ownerDocument;
  const status=doc.createElement('p');status.setAttribute('role','status');
  const meter=doc.createElement('progress');meter.max=1;meter.setAttribute('aria-label','Enemy attack wind-up');
@@ -25,5 +26,5 @@ export function mountDefenseView(root,controller,{onResult=()=>{}}={}){
  function visibility(){if(doc.hidden)cancel();}
  doc.addEventListener('visibilitychange',visibility);
  tick();
- return ()=>{disposed=true;cancelAnimationFrame(frame);doc.removeEventListener('visibilitychange',visibility);cancel();root.replaceChildren();};
+ return ()=>{disposed=true;cancelAnimationFrame(frame);doc.removeEventListener('visibilitychange',visibility);cancel();root.replaceChildren();root.classList.remove('timed-defense');delete root.dataset.defensePhase;};
 }
