@@ -3110,6 +3110,10 @@ function paintBreakable(p){
   R(17-w/2,8,w-2,2,'#473528');R(19-w/2,7,w-6,4,'#553f30');
   R(17-w/2,11,w-2,1,'#ecd1a4');R(13+w/2,15,3,7,'#221d2470');
  }
+ // Faceted lighting for irregular raised obstacles, confined to their existing silhouettes.
+ if(kind==='stone effigy'){R(12,4,7,1,'#d0cec0');R(11,13,2,10,'#a3a29a');R(19,13,2,11,'#494d50');R(8,24,16,1,'#92938e');R(9,27,15,1,'#383b40')}
+ else if(kind==='ore deposit'){R(8,11,3,8,'#a19faa');R(16,10,2,10,'#4b4956');R(20,15,3,6,'#b5d0cb');R(24,20,3,6,'#363740');R(7,26,19,1,'#393842')}
+ else if(kind==='barricade'){for(let i=0;i<4;i++){R(5+i*6,7+(i%2)*3,5,1,'#c7a77a');R(9+i*6,9+(i%2)*3,1,17,'#423126')}R(3,13,26,1,'#b89a76')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
 const guardianArenaSizes={3:[12,9],6:[14,12],9:[13,13],12:[15,10],15:[14,12],18:[15,15]};
