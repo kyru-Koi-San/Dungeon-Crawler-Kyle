@@ -5093,7 +5093,14 @@ async function animateTurn(action){
           const token=crypto.randomUUID();
           root.classList.add('timed-defense');
           const mode=await chooseDefense(root,valid);
-          const response=valid()&&['dodge','parry'].includes(mode)?await promptDefense(root,{token,mode,species:enemy.sprite,attackIndex:priorTurn,valid}):null;
+          const response=valid()&&['dodge','parry'].includes(mode)?await promptDefense(root,{token,mode,species:enemy.sprite,attackIndex:priorTurn,valid,onPhase:phase=>{
+            if(!valid()||ambientMotion.matches)return;
+            const enemySprite=stage.querySelector('.opponent img'),heroSprite=stage.querySelector('.crawler img');
+            const poses=phase==='windup'?[{transform:'translateX(0)'},{transform:'translateX(5px) scale(.96)'}]:phase==='ready'?[{transform:'translateX(5px)'},{transform:'translateX(-8px)'},{transform:'translateX(0)'}]:null;
+            if(poses)enemySprite?.animate?.(poses,{duration:phase==='windup'?180:150});
+            if(phase==='dodge')heroSprite?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-12px)'},{transform:'translateX(0)'}],{duration:250});
+            if(phase==='parry')heroSprite?.animate?.([{filter:'brightness(1)'},{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:250});
+          }}):null;
           if(valid()&&['dodge','parry'].includes(response?.outcome)&&response.outcome===mode&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0,counter:mode==='parry'}};
         }
       }catch(error){console.warn('Timed defense unavailable:',error)}finally{root?.remove()}
