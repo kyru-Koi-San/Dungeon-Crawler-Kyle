@@ -8082,7 +8082,14 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   }else spriteDraw(base,0,-2,w,h);
   ctx.filter='none';
   drawCreatureInjury(e,w,h,hitAge);
-  if(hitFlash){ctx.fillStyle=creatureInjuryProfile(e).color;ctx.fillRect(-w/4,-h*.48,2,1)}
+  if(hitFlash){
+   ctx.fillStyle=creatureInjuryProfile(e).color;ctx.fillRect(-w/4,-h*.48,2,1);
+   if(!ambientMotion.matches&&hitAge>=0){
+    const spread=Math.floor(hitAge/30);
+    ctx.fillRect(Math.round(-w/4)-spread,-Math.round(h*.48)-2-spread,2,1);
+    ctx.fillRect(Math.round(w/4)+spread,-Math.round(h*.48)-spread,1,2);
+   }
+  }
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
