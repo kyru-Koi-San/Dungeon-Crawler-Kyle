@@ -8282,7 +8282,10 @@ function paintForegroundWall(x,y){
 function drawFieldLoot(e){
  const x=e.x*TILE,y=e.y*TILE;
  ctx.save();ctx.translate(x,y);
- ctx.fillStyle='#00000066';ctx.fillRect(7,25,19,3);ctx.fillRect(10,28,13,1);
+  // Ground-plane shadow: broad soft edge, stepped silhouette and dense contact core.
+ ctx.fillStyle='#080b1238';ctx.fillRect(5,26,23,3);ctx.fillRect(8,29,17,1);
+ ctx.fillStyle='#080b1268';ctx.fillRect(7,25,19,3);
+ ctx.fillStyle='#080b1290';ctx.fillRect(10,25,13,2);
  if(e.droppedBag){
    ctx.fillStyle='#30231d';ctx.fillRect(10,13,13,13);ctx.fillRect(12,10,9,5);
    ctx.fillStyle='#765037';ctx.fillRect(11,15,11,10);ctx.fillStyle='#a77b50';ctx.fillRect(12,15,3,8);
