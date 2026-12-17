@@ -16,3 +16,15 @@ export function promptDefense(root,{token,mode,species,attackIndex,valid=()=>tru
   watch=setInterval(()=>{if(!valid()||!root.isConnected)finish(null)},50);
  });
 }
+
+// Choose before the attack clock starts; leaving the encounter cancels the choice.
+export function chooseDefense(root,valid=()=>true){
+ return new Promise(resolve=>{
+  const doc=root.ownerDocument;let done=false,watch;
+  const label=doc.createElement('p');label.textContent='Choose your defense';root.replaceChildren(label);
+  function finish(mode){if(done)return;done=true;clearInterval(watch);doc.removeEventListener('visibilitychange',visibility);root.replaceChildren();resolve(valid()&&root.isConnected&&!doc.hidden?mode:null)}
+  function visibility(){if(doc.hidden)finish(null)}
+  for(const [mode,title] of [['dodge','Dodge · wider window'],['parry','Parry · precise timing'],['skip','Take the hit']]){const button=doc.createElement('button');button.type='button';button.textContent=title;button.onclick=()=>finish(mode);root.append(button)}
+  doc.addEventListener('visibilitychange',visibility);watch=setInterval(()=>{if(!valid()||!root.isConnected)finish(null)},50);
+ });
+}
