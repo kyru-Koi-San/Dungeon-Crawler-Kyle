@@ -1955,8 +1955,13 @@ function seattleDamageSprite(kind, width, height){
 function paintSeattleDamage(visible){
  if(W<44)return;
  for(const {kind,x,y,w,h} of seattleDamageSites){
-  if(!visible(x,y)&&!visible(x+w-1,y+h-1))continue;
-  ctx.drawImage(seattleDamageSprite(kind,w*TILE,h*TILE),x*TILE,y*TILE);
+  let inView=false;
+  for(let row=y;row<y+h&&!inView;row++){
+   for(let col=x;col<x+w;col++){
+    if(visible(col,row)){inView=true;break;}
+   }
+  }
+  if(inView)ctx.drawImage(seattleDamageSprite(kind,w*TILE,h*TILE),x*TILE,y*TILE);
  }
 }
 
