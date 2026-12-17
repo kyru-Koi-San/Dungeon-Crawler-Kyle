@@ -8273,6 +8273,9 @@ function paintWallCrown(g,px,py,kind,variant){
  const [dark,mid,light,detail]=wallCapProfile(kind);
  const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(px+x,py+y,w,h)};
  R(0,-8,32,8,dark);R(0,-8,32,3,mid);R(0,-8,32,1,light);R(0,-4,32,2,mid);
+ // Keep the raised crown within its original eight-pixel footprint; shade the lower return.
+ R(0,-2,32,2,'#080b1240');R(0,-5,32,1,'#080b1230');
+ R(1,-7,30,1,'#ffffff16');
  if(detail==='bolt'){for(const x of [4,27]){R(x,-7,2,2,dark);R(x,-7,1,1,light)}}
  else if(detail==='rib'){for(let x=4;x<32;x+=8)R(x,-7,1,5,light)}
  else if(detail==='plank'){R(10,-7,1,5,dark);R(22,-7,1,5,dark)}
