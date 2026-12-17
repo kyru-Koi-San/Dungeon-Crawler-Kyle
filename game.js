@@ -5080,7 +5080,24 @@ async function animateTurn(action){
     }
     // Counterattack feedback is displayed only after the resolved turn.
     if(bossFight!==battle)return;
-    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;animatingTurn=false;bossTurn(physical?'attack':action,strike,action);presentResolvedTurn(enemy,beforeEnemy,beforeHp,physical?'attack':action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
+    const enemy=battle.e,beforeHp=state.hp,beforeEnemy=enemy.hp,beforeCompanions=companionHealthSnapshot(),intent=bossIntent(battle),priorTurn=battle.turn;
+    let defenseResolution=null;
+    // Experimental solo dodge, explicitly enabled on the development branch.
+    if(window.DCKTimedDefense===true&&physical&&damage<enemy.hp&&!document.hidden){
+      let root;
+      try{
+        const [{canTimeDefense},{promptDefense}]=await Promise.all([import('./timed-defense-encounter.mjs'),import('./timed-defense-prompt.mjs')]);
+        const valid=()=>bossFight===battle&&battle.e===enemy&&battle.turn===priorTurn&&!state.dead&&stage.isConnected;
+        if(valid()&&canTimeDefense({multiplayer:!!window.DCKNet?.inRoom,guardian:!!enemy.boss,reinforcements:encounterAllies(battle).length,intent})){
+          root=document.createElement('div');stage.after(root);
+          const token=crypto.randomUUID();
+          const response=await promptDefense(root,{token,mode:'dodge',species:enemy.sprite,attackIndex:priorTurn,valid});
+          if(valid()&&response?.outcome==='dodge'&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0}};
+        }
+      }catch(error){console.warn('Timed defense unavailable:',error)}finally{root?.remove()}
+    }
+    if(bossFight!==battle||battle.e!==enemy||battle.turn!==priorTurn||state.dead)return;
+    animatingTurn=false;bossTurn(physical?'attack':action,strike,action,defenseResolution);presentResolvedTurn(enemy,beforeEnemy,beforeHp,physical?'attack':action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
   }finally{animatingTurn=false}
 }
 
