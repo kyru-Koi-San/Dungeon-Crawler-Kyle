@@ -27,12 +27,13 @@ jobs:
           node-version: 22
       - run: npm install --no-save --ignore-scripts @playwright/test
       - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - name: Startup and complete smoke suite
+      - name: Startup, surface audio, and complete smoke suite
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/dck-http.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           npx playwright test browser/smoke.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line --grep 'startup, creator, movement and save menu'
+          npx playwright test browser/surface-audio.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line
           npx playwright test browser/smoke.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line
       - uses: actions/upload-artifact@v4
         if: failure()
