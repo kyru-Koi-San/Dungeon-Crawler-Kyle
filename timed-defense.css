@@ -8,3 +8,14 @@
 .timed-defense[data-defense-phase="early"] p,.timed-defense[data-defense-phase="late"] p{color:#ffb1a3}
 .timed-defense[data-defense-phase="ready"] button{outline:2px solid #71c999;outline-offset:-3px}
 @media(prefers-reduced-motion:no-preference){.timed-defense[data-defense-phase="parry"] p{animation:defense-confirm .25s ease-out}@keyframes defense-confirm{from{transform:scale(.95)}to{transform:scale(1)}}}
+
+/* Optional arena hooks: host supplies existing sprite elements. */
+@media(prefers-reduced-motion:no-preference){
+[data-defense-phase="windup"] .defense-enemy{transform:translateX(4px) scale(.97);transition:transform .15s ease-out}
+[data-defense-phase="ready"] .defense-enemy{animation:defense-lunge .15s ease-out both}
+[data-defense-phase="dodge"] .defense-crawler{animation:defense-sidestep .25s ease-out}
+[data-defense-phase="parry"] .defense-crawler{animation:defense-block .25s ease-out}
+@keyframes defense-lunge{from{transform:translateX(4px)}to{transform:translateX(-6px)}}
+@keyframes defense-sidestep{0%,100%{transform:translateX(0)}50%{transform:translateX(-12px)}}
+@keyframes defense-block{0%,100%{filter:none}40%{filter:brightness(1.6)}}
+}
