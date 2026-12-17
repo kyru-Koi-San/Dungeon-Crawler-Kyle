@@ -3959,7 +3959,8 @@ test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and rep
  const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
  await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
  await expect(move('punch')).not.toContainText('CRIT');
- await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await expect(page.locator('.boss-speech:not(.enemy-intent)')).toContainText('easy shift');
+ await expect(page.locator('.enemy-intent')).toContainText('NEXT ENEMY MOVE');
  await use('kick',2);
  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
  await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
