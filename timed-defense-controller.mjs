@@ -1,19 +1,20 @@
 import {beginDefense,resolveDefense} from './timed-defense.mjs';
 // Caller supplies a monotonic clock and unique encounter/attack token.
 export function createDefenseController(clock=()=>performance.now()){
- let active=null;
+ let active=null, startedAt=0;
  return {
   start({token,mode,windupMs=600}){
    if(active&&!active.resolved) throw new Error('Defense already active');
    if(!Number.isFinite(windupMs)||windupMs<0) throw new TypeError('Invalid windup');
-   const opensAt=clock()+windupMs;
+   startedAt=clock();
+   const opensAt=startedAt+windupMs;
    active=beginDefense({token,mode,opensAt,closesAt:opensAt+(mode==='parry'?150:300)});
    return active;
   },
   snapshot(){
    if(!active)return null;
    const now=clock();
-   return {...active,phase:active.resolved?'resolved':now<active.opensAt?'windup':now<=active.closesAt?'ready':'expired'};
+   return {...active,progress:Math.max(0,Math.min(1,(now-startedAt)/(active.closesAt-startedAt))),phase:active.resolved?'resolved':now<active.opensAt?'windup':now<=active.closesAt?'ready':'expired'};
   },
   respond(token){const result=resolveDefense(active,{token,now:clock()});active=result.window;return result;},
   cancel(token){const result=resolveDefense(active,{token,now:clock(),cancel:true});active=result.window;return result;},
