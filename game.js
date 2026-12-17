@@ -5123,6 +5123,7 @@ async function animateTurn(action){
       }catch(error){console.warn('Timed defense unavailable:',error)}finally{root?.remove()}
     }
     if(bossFight!==battle||battle.e!==enemy||battle.turn!==priorTurn||state.dead)return;
+    if(document.hidden||!stage.isConnected)defenseResolution=null;
     animatingTurn=false;bossTurn(physical?'attack':action,strike,action,defenseResolution);presentResolvedTurn(enemy,beforeEnemy,beforeHp,physical?'attack':action,intent,priorTurn);if(bossFight===battle)showCompanionReactions($('.duel-stage'),beforeCompanions);
   }finally{animatingTurn=false}
 }
