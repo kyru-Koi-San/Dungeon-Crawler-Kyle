@@ -8296,6 +8296,10 @@ function drawFieldLoot(e){
    ctx.fillStyle='#30271e';ctx.fillRect(7,14,19,12);
    ctx.fillStyle='#775133';ctx.fillRect(8,18,17,7);ctx.fillStyle='#a77b49';ctx.fillRect(9,14,15,4);
    ctx.fillStyle='#c7a15e';ctx.fillRect(9,13,15,2);ctx.fillRect(9,17,2,8);ctx.fillRect(22,17,2,8);
+    // Recessed front panel, darker right face and lit lid bevel give the chest volume.
+   ctx.fillStyle='#503421';ctx.fillRect(24,16,2,10);ctx.fillRect(11,23,11,2);
+   ctx.fillStyle='#d8b477';ctx.fillRect(10,14,13,1);
+   ctx.fillStyle='#62432c';ctx.fillRect(11,18,11,1);
    ctx.fillStyle='#ebc77a';ctx.fillRect(15,17,4,5);ctx.fillStyle='#3d2b20';ctx.fillRect(16,19,2,2);
  }
  ctx.restore();
