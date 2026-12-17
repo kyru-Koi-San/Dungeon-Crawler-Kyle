@@ -4068,3 +4068,18 @@ test('experimental defense selection resolves once and removes its countdown',as
  expect(await page.evaluate(()=>window.defenseTestResult)).toBe('dodge');
  await expect(root).toHaveCount(0);
 });
+
+test('experimental solo encounter offers defense and skip resolves one turn',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:0,identityLocked:true,retreatGrace:120},enemy:{name:'Sewer rat',sprite:'sewer-rat',hp:600,max:600,atk:12}});
+ await page.evaluate(()=>{window.DCKTimedDefense=true});
+ await page.keyboard.press('j');
+ await expect(page.locator('.enemy-intent')).toContainText('QUICK BITE');
+ await page.locator('[data-boss="punch"]').tap();
+ const prompt=page.locator('.timed-defense');
+ await expect(prompt.getByRole('button',{name:'Take the hit'})).toBeVisible();
+ await prompt.getByRole('button',{name:'Take the hit'}).tap();
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+ await expect(prompt).toHaveCount(0);
+ await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
+});
