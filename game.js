@@ -5086,13 +5086,15 @@ async function animateTurn(action){
     if(window.DCKTimedDefense===true&&physical&&damage<enemy.hp&&!document.hidden){
       let root;
       try{
-        const [{canTimeDefense},{promptDefense}]=await Promise.all([import('./timed-defense-encounter.mjs'),import('./timed-defense-prompt.mjs')]);
+        const [{canTimeDefense},{promptDefense,chooseDefense}]=await Promise.all([import('./timed-defense-encounter.mjs'),import('./timed-defense-prompt.mjs')]);
         const valid=()=>bossFight===battle&&battle.e===enemy&&battle.turn===priorTurn&&!state.dead&&stage.isConnected;
         if(valid()&&canTimeDefense({multiplayer:!!window.DCKNet?.inRoom,guardian:!!enemy.boss,reinforcements:encounterAllies(battle).length,intent})){
           root=document.createElement('div');stage.after(root);
           const token=crypto.randomUUID();
-          const response=await promptDefense(root,{token,mode:'dodge',species:enemy.sprite,attackIndex:priorTurn,valid});
-          if(valid()&&response?.outcome==='dodge'&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0}};
+          root.classList.add('timed-defense');
+          const mode=await chooseDefense(root,valid);
+          const response=valid()&&['dodge','parry'].includes(mode)?await promptDefense(root,{token,mode,species:enemy.sprite,attackIndex:priorTurn,valid}):null;
+          if(valid()&&['dodge','parry'].includes(response?.outcome)&&response.outcome===mode&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0,counter:mode==='parry'}};
         }
       }catch(error){console.warn('Timed defense unavailable:',error)}finally{root?.remove()}
     }
