@@ -8291,6 +8291,9 @@ function drawFieldLoot(e){
    ctx.fillStyle='#765037';ctx.fillRect(11,15,11,10);ctx.fillStyle='#a77b50';ctx.fillRect(12,15,3,8);
    ctx.fillStyle='#503424';ctx.fillRect(20,16,2,9);ctx.fillRect(14,23,6,2);
    ctx.fillStyle='#d2ad75';ctx.fillRect(12,13,9,2);ctx.fillRect(16,11,2,5);
+    // Folded canvas catches light on the left shoulder and darkens at the base.
+   ctx.fillStyle='#bd9568';ctx.fillRect(13,14,5,1);ctx.fillRect(11,16,1,5);
+   ctx.fillStyle='#62422e';ctx.fillRect(18,19,2,4);ctx.fillRect(12,24,8,1);
    ctx.fillStyle='#e4c68e';ctx.fillRect(16,17,1,4);
  }else{
    ctx.fillStyle='#30271e';ctx.fillRect(7,14,19,12);
