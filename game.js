@@ -5100,6 +5100,11 @@ async function animateTurn(action){
             if(poses)enemySprite?.animate?.(poses,{duration:phase==='windup'?180:150});
             if(phase==='dodge')heroSprite?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-12px)'},{transform:'translateX(0)'}],{duration:250});
             if(phase==='parry')heroSprite?.animate?.([{filter:'brightness(1)'},{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:250});
+            if(phase==='parry'){
+              const clash=document.createElement('span');clash.setAttribute('aria-hidden','true');clash.textContent='✦';clash.style.cssText='position:absolute;left:35%;top:42%;z-index:7;color:#ffe4a3;font-size:24px;pointer-events:none;text-shadow:0 0 8px #fff';stage.append(clash);
+              const fx=clash.animate?.([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1.4)',offset:.25},{opacity:0,transform:'scale(2)'}],{duration:220});if(fx)fx.finished.then(()=>clash.remove(),()=>clash.remove());else clash.remove();
+            }
+            if(phase==='early'||phase==='late')heroSprite?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(0)'}],{duration:180});
           }}):null;
           if(valid()&&['dodge','parry'].includes(response?.outcome)&&response.outcome===mode&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0,counter:mode==='parry'}};
         }
