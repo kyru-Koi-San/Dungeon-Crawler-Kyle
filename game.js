@@ -5106,7 +5106,12 @@ async function animateTurn(action){
             }
             if(phase==='early'||phase==='late')heroSprite?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-4px)'},{transform:'translateX(0)'}],{duration:180});
           }}):null;
-          if(valid()&&['dodge','parry'].includes(response?.outcome)&&response.outcome===mode&&response.window?.token===token)defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0,counter:mode==='parry'}};
+          if(valid()&&['dodge','parry'].includes(response?.outcome)&&response.outcome===mode&&response.window?.token===token){
+            defenseResolution={battle,enemy,turn:priorTurn,intent,result:{apply:true,damage:0,counter:mode==='parry'}};
+            if(mode==='parry'&&!ambientMotion.matches){
+              try{await playDuelStrike(stage,battle,action)}catch(error){console.warn('Counter presentation skipped:',error)}
+            }
+          }
         }
       }catch(error){console.warn('Timed defense unavailable:',error)}finally{root?.remove()}
     }
