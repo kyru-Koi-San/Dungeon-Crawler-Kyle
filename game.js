@@ -5094,7 +5094,10 @@ async function animateTurn(action){
           root.classList.add('timed-defense');
           const mode=await chooseDefense(root,valid);
           const response=valid()&&['dodge','parry'].includes(mode)?await promptDefense(root,{token,mode,species:enemy.sprite,attackIndex:priorTurn,valid,onPhase:phase=>{
-            if(!valid()||ambientMotion.matches)return;
+            if(!valid())return;
+            // Audio is independent of reduced-motion preferences and remains subject to effects mute.
+            try{if(phase==='parry')window.dungeonActionEffect?.('impact');else if(phase==='dodge')window.dungeonActionEffect?.('shield');else if(phase==='early'||phase==='late')window.dungeonActionEffect?.('impact')}catch(error){console.warn('Defense audio skipped:',error)}
+            if(ambientMotion.matches)return;
             const enemySprite=stage.querySelector('.opponent img'),heroSprite=stage.querySelector('.crawler img');
             const poses=phase==='windup'?[{transform:'translateX(0)'},{transform:'translateX(5px) scale(.96)'}]:phase==='ready'?[{transform:'translateX(5px)'},{transform:'translateX(-8px)'},{transform:'translateX(0)'}]:null;
             if(poses)enemySprite?.animate?.(poses,{duration:phase==='windup'?180:150});
