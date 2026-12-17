@@ -8355,7 +8355,11 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
  if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}})
 }
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x]){
- if(!p.broken)paintSceneryContactShadow(ctx,p.x,p.y,0);
+ if(!p.broken){
+  // Match the ground contact footprint to the obstacle silhouette.
+  const shadowArt=({'barrel':1,'urn':1,'barricade':5,'broken desk':5,'stone effigy':7,'rusted cabinet':7,'cracked cache wall':5,'ore deposit':2})[p.kind]??0;
+  paintSceneryContactShadow(ctx,p.x,p.y,shadowArt);
+ }
  enqueue(p.y+.86,()=>paintBreakable(p));
 }
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
