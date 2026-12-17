@@ -5100,7 +5100,11 @@ async function animateTurn(action){
             if(ambientMotion.matches)return;
             const enemySprite=stage.querySelector('.opponent img'),heroSprite=stage.querySelector('.crawler img');
             const poses=phase==='windup'?[{transform:'translateX(0)'},{transform:'translateX(5px) scale(.96)'}]:phase==='ready'?[{transform:'translateX(5px)'},{transform:'translateX(-8px)'},{transform:'translateX(0)'}]:null;
-            if(poses)enemySprite?.animate?.(poses,{duration:phase==='windup'?180:150});
+            if(poses){
+              const motion=creatureAttackFx(enemy,intent).motion;
+              const attackPoses=phase==='ready'?creatureCounterPoses(motion,Math.max(8,Math.round(stage.clientWidth*.12))):poses;
+              enemySprite?.animate?.(attackPoses,{duration:phase==='windup'?180:150});
+            }
             if(phase==='dodge')heroSprite?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-12px)'},{transform:'translateX(0)'}],{duration:250});
             if(phase==='parry')heroSprite?.animate?.([{filter:'brightness(1)'},{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:250});
             if(phase==='parry'){
