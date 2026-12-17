@@ -4083,3 +4083,33 @@ test('experimental solo encounter offers defense and skip resolves one turn',asy
  await expect(prompt).toHaveCount(0);
  await expect(page.locator('[data-boss="punch"]')).toBeEnabled();
 });
+
+for(const success of [true,false]){
+ test('experimental dodge '+(success?'avoids direct damage':'mistimed allows damage'),async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:0,identityLocked:true,retreatGrace:120},enemy:{name:'Sewer rat',sprite:'sewer-rat',hp:600,max:600,atk:12}});
+  await page.evaluate(()=>{window.DCKTimedDefense=true});
+  await page.keyboard.press('j');
+  const before=(await readRunEndingSave(page)).state.hp;
+  await page.locator('[data-boss="punch"]').tap();
+  const prompt=page.locator('.timed-defense');
+  await prompt.getByRole('button',{name:'Dodge · wider window'}).tap();
+  await prompt.getByRole('button',{name:'Dodge',exact:true}).waitFor();
+  await page.evaluate(async good=>{
+   const root=document.querySelector('.timed-defense');
+   await new Promise((resolve,reject)=>{
+    const deadline=performance.now()+2500;
+    function tick(){
+     if(root.dataset.defensePhase===(good?'ready':'windup')){root.querySelector('button').click();resolve();return}
+     if(performance.now()>deadline){reject(new Error('Expected defense phase not reached'));return}
+     requestAnimationFrame(tick);
+    }
+    tick();
+   });
+  },success);
+  await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+  const after=(await readRunEndingSave(page)).state.hp;
+  if(success)expect(after).toBe(before);else expect(after).toBeLessThan(before);
+  await expect(prompt).toHaveCount(0);
+ });
+}
