@@ -6165,7 +6165,12 @@ function paintWallLight(px,py,x,y){
  // Keep light within revealed tiles; neighboring fog is never illuminated.
  ctx.save();ctx.beginPath();ctx.rect(px,py,32,32);ctx.clip();ctx.globalAlpha=pulse;
  ctx.drawImage(fieldLightArt(color),px-32,py-39,80,80);
- ctx.globalAlpha=1;ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);ctx.fillStyle=color;
+ ctx.globalAlpha=1;
+ // A recessed mount and lit upper edge give each fixture physical depth.
+ ctx.fillStyle='#080b1260';ctx.fillRect(px+6,py+12,9,5);
+ ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);
+ ctx.fillStyle='#ffffff28';ctx.fillRect(px+5,py+10,8,1);
+ ctx.fillStyle=color;
  if(kind==='flame'){ctx.fillRect(px+7,py+7,3,6);ctx.fillRect(px+5,py+5,7,3);ctx.fillStyle='#ffe5ac';ctx.fillRect(px+8,py+3,2,5)}
  else if(kind==='crystal'){ctx.fillRect(px+7,py+3,4,9);ctx.fillRect(px+5,py+6,8,4);ctx.fillStyle='#e0f4ee';ctx.fillRect(px+8,py+4,1,5)}
  else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
