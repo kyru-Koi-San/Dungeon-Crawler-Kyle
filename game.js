@@ -1955,8 +1955,13 @@ function seattleDamageSprite(kind, width, height){
 function paintSeattleDamage(visible){
  if(W<44)return;
  for(const {kind,x,y,w,h} of seattleDamageSites){
-  if(!visible(x,y)&&!visible(x+w-1,y+h-1))continue;
-  ctx.drawImage(seattleDamageSprite(kind,w*TILE,h*TILE),x*TILE,y*TILE);
+  let inView=false;
+  for(let row=y;row<y+h&&!inView;row++){
+   for(let col=x;col<x+w;col++){
+    if(visible(col,row)){inView=true;break;}
+   }
+  }
+  if(inView)ctx.drawImage(seattleDamageSprite(kind,w*TILE,h*TILE),x*TILE,y*TILE);
  }
 }
 
@@ -5212,14 +5217,15 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(signature){
   if(!ambientMotion.matches&&img?.animate)img.animate(creatureCounterPoses(fx.motion,Math.round(stage.clientWidth*.23)),{duration});
   if(!ambientMotion.matches&&img){
-   const floor=state.floor,original=img.src,frames=new Map();
+   const floor=state.floor,original=img.src,frames=new Map(),requestedAt=performance.now();
    let previous,p=0;
    const tick=now=>{
     if(!valid()||!img.isConnected)return;
     // Preserve wind-up, contact and recoil on slow frames. Discard stale poses after suspension.
-    const elapsed=previous===undefined?0:Math.max(0,now-previous);
+    const elapsed=Math.max(0,now-(previous??requestedAt));
+    if(elapsed>duration*2){img.src=original;return}
+    if(previous!==undefined)p+=Math.min(.25,elapsed/duration);
     previous=now;
-    p+=elapsed>duration*2?1:Math.min(.25,elapsed/duration);
     if(p>=1){img.src=original;return}
     const pose=guardianAttackPose(p),frame=pose===2?2:0,key=pose+'/'+frame;
     if(!frames.has(key)){const art=guardianSprite(floor,frame,pose);if(art)frames.set(key,duelCreatureArt(enemy,art).toDataURL())}
@@ -6405,7 +6411,7 @@ function deathStyle(e){
  const s=enemySprite(e);
  return e.hostileCrawler?'crawler':!e.boss&&earlyCreatureDeathStyles[s]?earlyCreatureDeathStyles[s]:/drone|golem|automaton/.test(s)?'machine':/skeleton|bone/.test(s)?'bones':/wraith|ghost|specter|phantom/.test(s)?'spirit':/grub|slime|ooze/.test(s)?'ooze':/spider|beetle|scorpion|crab|mite/.test(s)?'shell':/bat|moth/.test(s)?'winged':/rat|llama|dingo|hound|jackal|toad|salamander|stalker|eel/.test(s)?'beast':'fallen';
 }
-function drawCorpseSprite(e,style,ease){
+function drawCorpseSprite(e,style,ease,light=creatureLightSample(e.x,e.y,performance.now())){
  const art=style==='crawler'&&e.profile?crawlerPose('side',0,e.profile,e.profile.gear||{}):customEnemy(e,0)||nativeFloorEnemy(e,0);
  const {w,h}=creatureRenderSize(e);
  const dir=e.x%2?1:-1;
@@ -6420,7 +6426,6 @@ function drawCorpseSprite(e,style,ease){
  else if(style==='bones'){ctx.translate(0,8*ease);ctx.scale(1+ease*.12,1-ease*.65)}
  else {ctx.translate(dir*ease*6,-Math.sin(ease*Math.PI)*4);ctx.rotate(dir*ease*Math.PI*.45);ctx.scale(1,1-ease*.22)}
  ctx.translate(0,ease*h*.18);
- const light=creatureLightSample(e.x,e.y,performance.now());
  ctx.filter=creatureSpriteFilter(creatureAppearanceFilter(e,art?'none':enemyArtFilter(e)),light,ease>.65&&style!=='spirit'?'brightness(.63) saturate(.65)':'');
  if(art)ctx.drawImage(detailedCreatureArt(e,art),-w/2,-h,w,h);else spriteDraw(enemySprite(e),0,0,w,h);
  ctx.restore();
@@ -6430,24 +6435,37 @@ function creatureDeathPhase(style,age,reduced=false){
  const t=reduced||!Number.isFinite(age)||age<0||age>=duration?1:Math.max(0,age/duration);
  return {t,ease:t*t*(3-2*t),duration};
 }
+function paintRemainsShadow(x,y,w,ease,light){
+ // Keep the wider fallen silhouette grounded without bleeding across revealed tiles.
+ ctx.save();ctx.beginPath();ctx.rect(Math.floor(x/TILE)*TILE,Math.floor(y/TILE)*TILE,TILE,TILE);ctx.clip();
+ if(light.strength>.05){
+  const reach=6*light.strength;
+  ctx.fillStyle='rgba(0,0,0,'+(.16+light.strength*.16).toFixed(2)+')';
+  ctx.beginPath();ctx.ellipse(x+light.dx*reach,y+light.dy*reach,w*(.26+ease*.07),2+ease*2,Math.atan2(light.dy,light.dx),0,Math.PI*2);ctx.fill();
+ }
+ ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(x,y,w*(.26+ease*.07),3+ease*2,0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
 function drawRemains(e){
  const px=e.x*TILE,py=e.y*TILE,style=deathStyle(e),age=performance.now()-(creatureDeathClocks.get(e)??-Infinity),{t,ease}=creatureDeathPhase(style,age,ambientMotion.matches);
  const color=({spirit:'#a1c9dd',ooze:'#8ba65a',bones:'#d5cdb7',machine:'#e7bd70',shell:'#bca17e',winged:'#9b8eaa'})[style]||'#a69780';
+ const light=creatureLightSample(e.x,e.y,performance.now()),fragmentFilter=creatureSpriteFilter('none',light);
+ paintRemainsShadow(px+16,py+24,creatureRenderSize(e).w,ease,light);
  ctx.save();ctx.translate(px+16,py+23);
  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)};
- ctx.fillStyle='#0007';ctx.beginPath();ctx.ellipse(0,1,creatureRenderSize(e).w*(.26+ease*.07),3+ease*2,0,0,Math.PI*2);ctx.fill();
  if(t<1){
-  ctx.save();ctx.globalAlpha=style==='spirit'||style==='bones'||style==='ooze'?1-ease:1;drawCorpseSprite(e,style,ease);ctx.restore();
+  ctx.save();ctx.globalAlpha=style==='spirit'||style==='bones'||style==='ooze'?1-ease:1;drawCorpseSprite(e,style,ease,light);ctx.restore();
+  ctx.save();ctx.filter=fragmentFilter;
   if(earlyCreatureDeathPose(style,ease))paintEarlyDeathTrace(ctx,style,t,ease,e.x);
   else {ctx.save();ctx.globalAlpha=(1-ease)*.85;
   for(let i=0;i<7;i++){const a=i*2.399+e.x*.7,r=ease*(8+i%3*4);R(Math.cos(a)*r,Math.sin(a)*r*.45-(style==='spirit'?ease*15:Math.sin(t*Math.PI)*(3+i%3*2)),2+i%2,2,color)}
   ctx.restore();}
+  ctx.restore();
  }
  if(t>=1&&!['bones','spirit','ooze'].includes(style)){
-  ctx.save();ctx.globalAlpha=.92;drawCorpseSprite(e,style,1);ctx.restore();
-  if(style==='machine'){R(-8,2,4,2,'#66513b');R(8,0,3,2,'#806548')}
+  ctx.save();ctx.globalAlpha=.92;drawCorpseSprite(e,style,1,light);ctx.restore();
+  if(style==='machine'){ctx.save();ctx.filter=fragmentFilter;R(-8,2,4,2,'#66513b');R(8,0,3,2,'#806548');ctx.restore()}
  }else if(['bones','spirit','ooze'].includes(style)){
-  ctx.save();ctx.globalAlpha=ease*(style==='spirit'?.45:.8);
+  ctx.save();ctx.filter=fragmentFilter;ctx.globalAlpha=ease*(style==='spirit'?.45:.8);
   if(style==='bones'){for(let i=0;i<6;i++){const a=i*2.4,d=3+ease*(3+i%4);R(Math.cos(a)*d-2,Math.sin(a)*d-2,5,2,'#bfc3b6')}R(-3,-7,6,5,'#d4d3c4');R(-2,-5,1,1,'#353237');R(1,-5,1,1,'#353237')}
   else if(style==='spirit'){for(let i=0;i<7;i++){const a=i*2.4;R(Math.cos(a)*(4+ease*8),Math.sin(a)*4-(1-ease)*12,3,3,'#a0b9d1')}R(-5,0,10,2,'#53647a')}
   else {R(-10,-2,20,5,'#536d45');R(-7,-4,13,3,'#83a25e');R(-2,-3,4,2,'#aab982')}
@@ -8009,6 +8027,17 @@ function prepareEnemyPose(e,now=performance.now()){
   m.hp=e.hp;
   return {now,base,rat,spider,m,pose};
 }
+function creatureFlightLift(base,boss,now,x,y,strike,reduced=false){
+ if(boss)return 0;
+ const winged=base==='bat'||base==='prism-moth'||base==='crypt-moth',drone=base==='signal-drone'||base==='beacon-drone';
+ if(!winged&&!drone)return 0;
+ const height=drone?6:5;
+ if(reduced)return height;
+ const phase=now/(drone?210:125)+x*1.7+y*.9;
+ // Render-only height: winged creatures descend into the strike then regain altitude.
+ const dive=winged?Math.sin(Math.PI*Math.max(0,Math.min(1,strike)))*3:0;
+ return Math.max(2,Math.round(height+Math.sin(phase)*(drone?1:2)-dive));
+}
 function drawEnemy(e,prepared=prepareEnemyPose(e)){
  const {now,base,rat,spider,m,pose}=prepared;
   const x=pose.x*TILE+16,y=pose.y*TILE+27;
@@ -8016,7 +8045,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   const {w,h}=creatureRenderSize(e);
   const light=creatureLightSample(e.x,e.y,now);
   paintCreatureShadow(x,y,w,h,light);
-  ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge));
+  const flightLift=creatureFlightLift(base,e.boss,now,e.x,e.y,strike,ambientMotion.matches);
+  ctx.save();const dxAttack=state.x-e.x,dyAttack=state.y-e.y,attackDistance=Math.max(1,Math.hypot(dxAttack,dyAttack));const lunge=ambientMotion.matches?0:Math.sin(Math.PI*strike)*7;ctx.translate(Math.round(x+dxAttack/attackDistance*lunge),Math.round(y+dyAttack/attackDistance*lunge-flightLift));
   const progress=Math.max(0,Math.min(1,(now-m.start)/m.duration));
   if(!rat&&!ambientMotion.matches)ctx.rotate(.065*Math.sign(m.x-m.fromX)*Math.sin(Math.PI*progress));
   if(rat||base==='eel'||base==='flood-grub'||base==='pack-llama'||/dingo|hound|jackal|salamander|stalker/.test(base))ctx.scale(m.facing,1);
@@ -8045,8 +8075,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
-  if(e.localBoss){ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillStyle='#171015';ctx.fillRect(x-24,y-h-18,48,12);ctx.fillStyle='#e6c47d';ctx.fillText('MINIBOSS',x,y-h-9);ctx.restore()}
-  if(e.hp<e.max||e.boss||e.localBoss){const barY=y-h-3,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
+  if(e.localBoss){ctx.save();ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillStyle='#171015';ctx.fillRect(x-24,y-h-18-flightLift,48,12);ctx.fillStyle='#e6c47d';ctx.fillText('MINIBOSS',x,y-h-9-flightLift);ctx.restore()}
+  if(e.hp<e.max||e.boss||e.localBoss){const barY=y-h-3-flightLift,bw=Math.max(16,Math.min(40,Math.round(w*.72)));ctx.fillStyle='#160e12';ctx.fillRect(x-bw/2-1,barY-1,bw+2,5);ctx.fillStyle='#552728';ctx.fillRect(x-bw/2,barY,bw,3);ctx.fillStyle=e.boss?'#e2a65f':'#d45a55';ctx.fillRect(x-bw/2,barY,bw*Math.max(0,Math.min(1,e.hp/e.max)),3)}
 }
 
 const ambientMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
