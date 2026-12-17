@@ -8065,6 +8065,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
     if(spectral){ctx.translate(0,-2-Math.round(idle*2));ctx.scale(1+idle*.025,1-idle*.025)}
     else if(ooze){ctx.scale(1+idle*.06+strike*.045,1-idle*.06-strike*.045)}
     else if(insect){ctx.scale(1+strike*.08,1-strike*.06);ctx.translate(0,-Math.round(Math.abs(idle)))}
+    else if(/golem|automaton/.test(base)){ctx.translate(0,-Math.round(Math.abs(idle)*.6));ctx.scale(1+strike*.025,1-strike*.025)}
+    else if(/toad/.test(base)){ctx.scale(1+idle*.035+strike*.03,1-idle*.045-strike*.025)}
     else ctx.scale(1+idle*.014,1-idle*.025);
   }
   const injury=creatureInjuryPose(creatureInjuryLevel(e),progress<1?pose.phase:now/850,creatureInjuryProfile(e).motion,ambientMotion.matches);ctx.translate(injury.x,injury.y);ctx.rotate(injury.rotation);ctx.scale(injury.sx,injury.sy);
