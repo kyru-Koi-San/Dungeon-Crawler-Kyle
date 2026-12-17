@@ -4053,3 +4053,18 @@ test('20.09 a failed lesson save keeps the offer and persists exactly one level 
  await expect(body).toContainText('strike assist +3');
  await expect(train).toBeDisabled();
 });
+
+test('experimental defense selection resolves once and removes its countdown',async({page})=>{
+ await page.goto('http://127.0.0.1:8000/?timedDefense=1');
+ expect(await page.evaluate(()=>window.DCKTimedDefense)).toBe(true);
+ await page.evaluate(async()=>{
+  const {chooseDefense}=await import('/timed-defense-prompt.mjs');
+  const root=document.createElement('div');root.id='defense-test';root.className='timed-defense';document.body.prepend(root);
+  window.defenseTestResult=chooseDefense(root).then(mode=>{root.remove();return mode});
+ });
+ const root=page.locator('#defense-test');
+ await expect(root.getByRole('progressbar',{name:'Defense selection time remaining'})).toBeVisible();
+ await root.getByRole('button',{name:'Dodge · wider window'}).evaluate(el=>el.click());
+ expect(await page.evaluate(()=>window.defenseTestResult)).toBe('dodge');
+ await expect(root).toHaveCount(0);
+});
