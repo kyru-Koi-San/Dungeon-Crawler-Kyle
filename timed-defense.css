@@ -1,0 +1,21 @@
+.timed-defense{display:grid;gap:8px;padding:10px;border:1px solid #74664f;border-radius:8px;background:#24232a;color:#f4ead9}
+.timed-defense p{margin:0;min-height:1.5em;text-align:center;font-weight:700}
+.timed-defense progress{width:100%;height:12px;accent-color:#d4aa61}
+.timed-defense button{min-height:48px;width:100%;font:700 16px system-ui,sans-serif;touch-action:manipulation;border-radius:6px}
+.timed-defense[data-defense-phase="ready"]{border-color:#71c999}
+.timed-defense[data-defense-phase="ready"] progress,.timed-defense[data-defense-phase="dodge"] progress,.timed-defense[data-defense-phase="parry"] progress{accent-color:#71c999}
+.timed-defense[data-defense-phase="dodge"] p,.timed-defense[data-defense-phase="parry"] p{color:#9ce5b6}
+.timed-defense[data-defense-phase="early"] p,.timed-defense[data-defense-phase="late"] p{color:#ffb1a3}
+.timed-defense[data-defense-phase="ready"] button{outline:2px solid #71c999;outline-offset:-3px}
+@media(prefers-reduced-motion:no-preference){.timed-defense[data-defense-phase="parry"] p{animation:defense-confirm .25s ease-out}@keyframes defense-confirm{from{transform:scale(.95)}to{transform:scale(1)}}}
+
+/* Optional arena hooks: host supplies existing sprite elements. */
+@media(prefers-reduced-motion:no-preference){
+[data-defense-phase="windup"] .defense-enemy{transform:translateX(4px) scale(.97);transition:transform .15s ease-out}
+[data-defense-phase="ready"] .defense-enemy{animation:defense-lunge .15s ease-out both}
+[data-defense-phase="dodge"] .defense-crawler{animation:defense-sidestep .25s ease-out}
+[data-defense-phase="parry"] .defense-crawler{animation:defense-block .25s ease-out}
+@keyframes defense-lunge{from{transform:translateX(4px)}to{transform:translateX(-6px)}}
+@keyframes defense-sidestep{0%,100%{transform:translateX(0)}50%{transform:translateX(-12px)}}
+@keyframes defense-block{0%,100%{filter:none}40%{filter:brightness(1.6)}}
+}

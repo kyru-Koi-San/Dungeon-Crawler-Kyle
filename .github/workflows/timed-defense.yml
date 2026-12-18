@@ -1,0 +1,18 @@
+name: Timed defense prototype tests
+on:
+  push:
+    branches: ['combat/next-timed-defense']
+  pull_request:
+    paths: ['game.js', 'timed-defense*.mjs', 'timed-defense.css', '.github/workflows/timed-defense.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check game.js
+      - run: node --test timed-defense.test.mjs timed-defense-controller.test.mjs timed-defense-patterns.test.mjs timed-defense-damage.test.mjs timed-defense-counter.test.mjs timed-defense-encounter.test.mjs
