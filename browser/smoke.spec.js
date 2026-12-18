@@ -4113,3 +4113,33 @@ for(const success of [true,false]){
   await expect(prompt).toHaveCount(0);
  });
 }
+
+test('experimental parry avoids damage and credits one counterattack',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:0,identityLocked:true,retreatGrace:120},enemy:{name:'Sewer rat',sprite:'sewer-rat',hp:600,max:600,atk:12}});
+ await page.evaluate(()=>{window.DCKTimedDefense=true});
+ await page.keyboard.press('j');
+ const before=(await readRunEndingSave(page)).state.hp;
+ await page.locator('[data-boss="punch"]').tap();
+ const prompt=page.locator('.timed-defense');
+ await prompt.getByRole('button',{name:'Parry · precise timing'}).tap();
+ await page.evaluate(async()=>{
+  const root=document.querySelector('.timed-defense');
+  await new Promise((resolve,reject)=>{
+   const deadline=performance.now()+2500;
+   function tick(){
+    if(root.dataset.defensePhase==='ready'){const button=root.querySelector('button');button.click();button.click();resolve();return}
+    if(performance.now()>deadline){reject(new Error('Parry window not reached'));return}
+    requestAnimationFrame(tick);
+   }
+   tick();
+  });
+ });
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+ await expect(page.locator('.duel')).toContainText(/Parry counterattack: [1-9][0-9]* damage/);
+ expect((await readRunEndingSave(page)).state.hp).toBe(before);
+ await expect(prompt).toHaveCount(0);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.duel small').first()).toContainText('TURN 2');
+ expect((await readRunEndingSave(page)).state.hp).toBe(before);
+});
