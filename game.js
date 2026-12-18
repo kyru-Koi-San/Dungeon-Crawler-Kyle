@@ -3110,6 +3110,10 @@ function paintBreakable(p){
   R(17-w/2,8,w-2,2,'#473528');R(19-w/2,7,w-6,4,'#553f30');
   R(17-w/2,11,w-2,1,'#ecd1a4');R(13+w/2,15,3,7,'#221d2470');
  }
+ // Faceted lighting for irregular raised obstacles, confined to their existing silhouettes.
+ if(kind==='stone effigy'){R(12,4,7,1,'#d0cec0');R(11,13,2,10,'#a3a29a');R(19,13,2,11,'#494d50');R(8,24,16,1,'#92938e');R(9,27,15,1,'#383b40')}
+ else if(kind==='ore deposit'){R(8,11,3,8,'#a19faa');R(16,10,2,10,'#4b4956');R(20,15,3,6,'#b5d0cb');R(24,20,3,6,'#363740');R(7,26,19,1,'#393842')}
+ else if(kind==='barricade'){for(let i=0;i<4;i++){R(5+i*6,7+(i%2)*3,5,1,'#c7a77a');R(9+i*6,9+(i%2)*3,1,17,'#423126')}R(3,13,26,1,'#b89a76')}
  if(p.hp<(p.maxHp||2+Math.floor(state.floor/6))){R(12,12,1,5,'#352b2b');R(13,17,4,1,'#352b2b');R(17,18,1,5,'#352b2b')}ctx.restore();
 }
 const guardianArenaSizes={3:[12,9],6:[14,12],9:[13,13],12:[15,10],15:[14,12],18:[15,15]};
@@ -4907,7 +4911,7 @@ function encounterScreen(spellMenu=false){
   if(Object.keys(techniques).some(learned))moves.push(['spells','Spells']);
   if(enemy.boss)moves.push(['trap',battle.trapUsed?'Trap spent':'Spring trap']);
   if(spellMenu)moves.splice(0,moves.length,...prepared().map(id=>[id,moveName(id)+' · '+abilityCost(id)+' MP']),['back','Back']);
-  showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'Incoming: '+bossIntent(battle)+'</small>'+combatResources(battle)+'<div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>combatCommand(id,label,battle)).join('')+'</div></div>');
+  showModal('<div class="duel"><small>FLOOR '+state.floor+' · '+(enemy.boss?'GUARDIAN':enemy.localBoss?'HIDDEN LOCAL BOSS':enemy.chief?'ROAMING MINIBOSS':'ENCOUNTER')+' · TURN '+battle.turn+'</small><h2>'+safeAttr(enemy.name)+'</h2><div class="duel-stage"><div class="fighter crawler"><img id="duelHero" alt=""><canvas class="strike-pose" width="72" height="48" aria-hidden="true"></canvas></div><div class="fighter opponent '+(enemy.small?'small-mob':'')+'"><img src="'+safeAttr(enemy.sprite)+'.png" alt=""></div><span class="impact">✦</span></div><div class="duel-health"><span>You '+state.hp+'/'+state.maxHp+' HP</span><span>'+enemy.hp+'/'+enemy.max+' HP</span></div><p>'+safeAttr(battle.log)+'</p>'+(elementalReadout(enemy,battle)?'<small>'+safeAttr(elementalReadout(enemy,battle))+'</small>':'')+(battle.speech?'<div class="boss-speech"><small>'+safeAttr(enemy.name)+'</small><p>“'+safeAttr(battle.speech)+'”</p></div>':'')+'<button class="smallbtn" data-campaign-menu>Campaign saves</button><small>'+state.mp+' MP · '+(conditionText()?conditionText()+' · ':'')+'</small><div class="boss-speech enemy-intent" role="status"><small>NEXT ENEMY MOVE</small><p>'+safeAttr(bossIntent(battle))+'</p><small>'+safeAttr(bossIntent(battle)==='DEFENSIVE STANCE'?'Enemy preparing its defense.':bossIntent(battle)==='Standard attack'?'Regular incoming attack.':'Special move incoming — consider guarding.')+'</small></div>'+combatResources(battle)+'<div class="duel-actions command-fan">'+(spellMenu&&!prepared().length?'<p>Prepare abilities in Backpack → Skills → Spell menu.</p>':'')+moves.map(([id,label])=>combatCommand(id,label,battle)).join('')+'</div></div>');
   $('#duelHero').src=crawlerPose('side',0).toDataURL();if(enemy.hostileCrawler&&enemy.profile)$ ('.fighter.opponent img').src=duelCreatureArt(enemy,crawlerPose('side',0,enemy.profile,enemy.profile.gear)).toDataURL();
   const stage=$('.duel-stage');for(const [i,a] of recruitedCrawlers().filter(a=>!allyCaptive(a)).entries()){const img=document.createElement('img');img.className='duel-crawler-ally';img.dataset.role=a.role;img.dataset.allyId=String(a.id);img.src=crawlerPose('side',0,a.profile,allyLook(a)).toDataURL();img.alt=a.profile.name;img.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:2%;width:42px;height:56px;image-rendering:pixelated;z-index:3;pointer-events:none';styleCompanionPose(img,a.hp,a.maxHp);stage.appendChild(img);const tag=document.createElement('span');tag.style.cssText='position:absolute;left:'+(8+i*12)+'%;bottom:1%;font-size:9px;color:#e9ddc1;text-shadow:1px 1px #151219;z-index:4;pointer-events:none';tag.textContent=a.hp<=0?'DOWN':a.hp+'/'+a.maxHp;stage.appendChild(tag)}const pet=readyPet()||(!orphanedPet()&&state.pet?.crawler&&petStats()?{p:state.pet,stats:petStats()}:null);if(pet){const portrait=document.createElement('canvas');portrait.width=32;portrait.height=32;portrait.className='duel-companion';portrait.setAttribute('aria-label','Companion crawler');portrait.style.cssText='position:absolute;left:9%;bottom:9%;width:56px;height:56px;image-rendering:pixelated;pointer-events:none;z-index:3';drawAnimal(pet.p.species,0,0,true,false,portrait.getContext('2d'));styleCompanionPose(portrait,pet.p.hp,pet.stats.maxHp);stage.appendChild(portrait);const info=document.createElement('p');info.textContent=(pet.p.name||animalNames[pet.p.species])+' · '+pet.p.hp+'/'+pet.stats.maxHp+' HP · Attack '+pet.stats.power;stage.after(info)}if(allies.length){
  const roster=document.createElement('div');roster.className='group-roster enemy-target-roster';
@@ -5256,7 +5260,7 @@ function presentCreatureCounter(stage,battle,enemy,intent,damage){
  if(projectile){setTimeout(()=>{if(valid())animateCounterProjectile(stage,battle,fx,projectile,Math.round(duration*.38),valid).then(arrived=>{if(arrived&&valid())combatEffect(stage,[fx.color,projectile==='arrow'?'burst':fx.kind],fx.target,battle,380)})},Math.round(duration*.30))}
  else setTimeout(()=>{if(valid())combatEffect(stage,[fx.color,fx.kind],fx.target,battle,380)},Math.round(duration*.43));
 }
-function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind+(kind==='enemy-hit'&&bossFight.lastCritical?' critical-hit':'');tag.textContent='−'+value;const point=battleTargetPoint(stage,kind==='hero-hit'?'hero':'enemy');tag.style.left=(point.x/240*100)+'%';tag.style.top=(Math.max(2,point.y/120*100-19))+'%';tag.style.bottom='auto';stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss){show(enemyLoss,'enemy-hit');if(!ambientMotion.matches)stage.querySelector('.opponent img')?.animate?.([{opacity:1},{opacity:.65,filter:'brightness(1.7)'},{opacity:1}],{duration:220})}if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
+function presentResolvedTurn(enemy,beforeEnemy,beforeHp,action,intent,priorTurn){const stage=$('.duel-stage'),enemyLoss=Math.max(0,beforeEnemy-Math.max(0,enemy.hp)),heroLoss=Math.max(0,beforeHp-state.hp);if(!stage||!bossFight||bossFight.e!==enemy)return;const show=(value,kind)=>{const tag=document.createElement('span');tag.className='resolved-hit '+kind+(kind==='enemy-hit'&&bossFight.lastCritical?' critical-hit':'');tag.textContent=(kind==='enemy-hit'&&bossFight.lastCritical?'CRITICAL ':'')+'−'+value;const point=battleTargetPoint(stage,kind==='hero-hit'?'hero':'enemy');tag.style.left=(Math.max(2,Math.min(kind==='enemy-hit'&&bossFight.lastCritical?50:80,point.x/240*100)))+'%';tag.style.top=(Math.max(2,point.y/120*100-19))+'%';tag.style.bottom='auto';stage.appendChild(tag);setTimeout(()=>tag.remove(),850)};if(enemyLoss){show(enemyLoss,'enemy-hit');if(!ambientMotion.matches){const critical=!!bossFight.lastCritical;stage.querySelector('.opponent img')?.animate?.([{opacity:1},{opacity:critical?.85:.65,filter:critical?'brightness(2) saturate(.7)':'brightness(1.7)'},{opacity:1}],{duration:critical?320:220});}}if(bossFight.turn>priorTurn&&enemy.alive)presentCreatureCounter(stage,bossFight,enemy,intent,1);if(heroLoss){show(heroLoss,'hero-hit');if(!ambientMotion.matches)stage.querySelector('.crawler')?.animate?.([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:240})}}
 function presentFieldVictory(enemy){
  if(state.dead||bossFight||state.hall||state.cityInterior||state.chapter!=='mine')return;
  const text=enemy.localBoss?'LOCAL BOSS DEFEATED':enemy.chief?'MINIBOSS DEFEATED':'ENCOUNTER WON';
@@ -6161,7 +6165,12 @@ function paintWallLight(px,py,x,y){
  // Keep light within revealed tiles; neighboring fog is never illuminated.
  ctx.save();ctx.beginPath();ctx.rect(px,py,32,32);ctx.clip();ctx.globalAlpha=pulse;
  ctx.drawImage(fieldLightArt(color),px-32,py-39,80,80);
- ctx.globalAlpha=1;ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);ctx.fillStyle=color;
+ ctx.globalAlpha=1;
+ // A recessed mount and lit upper edge give each fixture physical depth.
+ ctx.fillStyle='#080b1260';ctx.fillRect(px+6,py+12,9,5);
+ ctx.fillStyle='#29232b';ctx.fillRect(px+5,py+10,8,5);
+ ctx.fillStyle='#ffffff28';ctx.fillRect(px+5,py+10,8,1);
+ ctx.fillStyle=color;
  if(kind==='flame'){ctx.fillRect(px+7,py+7,3,6);ctx.fillRect(px+5,py+5,7,3);ctx.fillStyle='#ffe5ac';ctx.fillRect(px+8,py+3,2,5)}
  else if(kind==='crystal'){ctx.fillRect(px+7,py+3,4,9);ctx.fillRect(px+5,py+6,8,4);ctx.fillStyle='#e0f4ee';ctx.fillRect(px+8,py+4,1,5)}
  else{ctx.fillRect(px+4,py+4,10,7);ctx.fillStyle='#20272e';ctx.fillRect(px+6,py+5,1,5);ctx.fillRect(px+11,py+5,1,5)}
@@ -8056,6 +8065,8 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
     if(spectral){ctx.translate(0,-2-Math.round(idle*2));ctx.scale(1+idle*.025,1-idle*.025)}
     else if(ooze){ctx.scale(1+idle*.06+strike*.045,1-idle*.06-strike*.045)}
     else if(insect){ctx.scale(1+strike*.08,1-strike*.06);ctx.translate(0,-Math.round(Math.abs(idle)))}
+    else if(/golem|automaton/.test(base)){ctx.translate(0,-Math.round(Math.abs(idle)*.6));ctx.scale(1+strike*.025,1-strike*.025)}
+    else if(/toad/.test(base)){ctx.scale(1+idle*.035+strike*.03,1-idle*.045-strike*.025)}
     else ctx.scale(1+idle*.014,1-idle*.025);
   }
   const injury=creatureInjuryPose(creatureInjuryLevel(e),progress<1?pose.phase:now/850,creatureInjuryProfile(e).motion,ambientMotion.matches);ctx.translate(injury.x,injury.y);ctx.rotate(injury.rotation);ctx.scale(injury.sx,injury.sy);
@@ -8071,7 +8082,14 @@ function drawEnemy(e,prepared=prepareEnemyPose(e)){
   }else spriteDraw(base,0,-2,w,h);
   ctx.filter='none';
   drawCreatureInjury(e,w,h,hitAge);
-  if(hitFlash){ctx.fillStyle=creatureInjuryProfile(e).color;ctx.fillRect(-w/4,-h*.48,2,1)}
+  if(hitFlash){
+   ctx.fillStyle=creatureInjuryProfile(e).color;ctx.fillRect(-w/4,-h*.48,2,1);
+   if(!ambientMotion.matches&&hitAge>=0){
+    const spread=Math.floor(hitAge/30);
+    ctx.fillRect(Math.round(-w/4)-spread,-Math.round(h*.48)-2-spread,2,1);
+    ctx.fillRect(Math.round(w/4)+spread,-Math.round(h*.48)-spread,1,2);
+   }
+  }
   if(!original&&state.floor===3&&!e.boss){ctx.fillStyle='#b9aa83';ctx.fillRect(-7,-12,14,2);ctx.fillRect(-5,-17,2,5);ctx.fillRect(5,-17,2,5)}
   if(!original&&e.boss&&state.floor===3){ctx.fillStyle='#bba16b';ctx.fillRect(-10,-19,20,3);ctx.fillRect(-2,-30,4,9);ctx.fillRect(-6,-27,12,3)}
   ctx.restore();
@@ -8269,6 +8287,9 @@ function paintWallCrown(g,px,py,kind,variant){
  const [dark,mid,light,detail]=wallCapProfile(kind);
  const R=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(px+x,py+y,w,h)};
  R(0,-8,32,8,dark);R(0,-8,32,3,mid);R(0,-8,32,1,light);R(0,-4,32,2,mid);
+ // Keep the raised crown within its original eight-pixel footprint; shade the lower return.
+ R(0,-2,32,2,'#080b1240');R(0,-5,32,1,'#080b1230');
+ R(1,-7,30,1,'#ffffff16');
  if(detail==='bolt'){for(const x of [4,27]){R(x,-7,2,2,dark);R(x,-7,1,1,light)}}
  else if(detail==='rib'){for(let x=4;x<32;x+=8)R(x,-7,1,5,light)}
  else if(detail==='plank'){R(10,-7,1,5,dark);R(22,-7,1,5,dark)}
@@ -8282,17 +8303,27 @@ function paintForegroundWall(x,y){
 function drawFieldLoot(e){
  const x=e.x*TILE,y=e.y*TILE;
  ctx.save();ctx.translate(x,y);
- ctx.fillStyle='#00000066';ctx.fillRect(7,25,19,3);ctx.fillRect(10,28,13,1);
+  // Ground-plane shadow: broad soft edge, stepped silhouette and dense contact core.
+ ctx.fillStyle='#080b1238';ctx.fillRect(5,26,23,3);ctx.fillRect(8,29,17,1);
+ ctx.fillStyle='#080b1268';ctx.fillRect(7,25,19,3);
+ ctx.fillStyle='#080b1290';ctx.fillRect(10,25,13,2);
  if(e.droppedBag){
    ctx.fillStyle='#30231d';ctx.fillRect(10,13,13,13);ctx.fillRect(12,10,9,5);
    ctx.fillStyle='#765037';ctx.fillRect(11,15,11,10);ctx.fillStyle='#a77b50';ctx.fillRect(12,15,3,8);
    ctx.fillStyle='#503424';ctx.fillRect(20,16,2,9);ctx.fillRect(14,23,6,2);
    ctx.fillStyle='#d2ad75';ctx.fillRect(12,13,9,2);ctx.fillRect(16,11,2,5);
+    // Folded canvas catches light on the left shoulder and darkens at the base.
+   ctx.fillStyle='#bd9568';ctx.fillRect(13,14,5,1);ctx.fillRect(11,16,1,5);
+   ctx.fillStyle='#62422e';ctx.fillRect(18,19,2,4);ctx.fillRect(12,24,8,1);
    ctx.fillStyle='#e4c68e';ctx.fillRect(16,17,1,4);
  }else{
    ctx.fillStyle='#30271e';ctx.fillRect(7,14,19,12);
    ctx.fillStyle='#775133';ctx.fillRect(8,18,17,7);ctx.fillStyle='#a77b49';ctx.fillRect(9,14,15,4);
    ctx.fillStyle='#c7a15e';ctx.fillRect(9,13,15,2);ctx.fillRect(9,17,2,8);ctx.fillRect(22,17,2,8);
+    // Recessed front panel, darker right face and lit lid bevel give the chest volume.
+   ctx.fillStyle='#503421';ctx.fillRect(24,16,2,10);ctx.fillRect(11,23,11,2);
+   ctx.fillStyle='#d8b477';ctx.fillRect(10,14,13,1);
+   ctx.fillStyle='#62432c';ctx.fillRect(11,18,11,1);
    ctx.fillStyle='#ebc77a';ctx.fillRect(15,17,4,5);ctx.fillStyle='#3d2b20';ctx.fillRect(16,19,2,2);
  }
  ctx.restore();
@@ -8341,7 +8372,11 @@ if(sceneryArt.complete&&sceneryArt.naturalWidth)for(const p of state.scenery||[]
  if(p.art>=6&&!state.investigated?.includes(p.y*W+p.x)){ctx.fillStyle='#9bd7ce';ctx.fillRect(p.x*TILE+15,p.y*TILE+3,3,3)}})
 }
 for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecret(p);for(const p of state.breakables||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x]){
- if(!p.broken)paintSceneryContactShadow(ctx,p.x,p.y,0);
+ if(!p.broken){
+  // Match the ground contact footprint to the obstacle silhouette.
+  const shadowArt=({'barrel':1,'urn':1,'barricade':5,'broken desk':5,'stone effigy':7,'rusted cabinet':7,'cracked cache wall':5,'ore deposit':2})[p.kind]??0;
+  paintSceneryContactShadow(ctx,p.x,p.y,shadowArt);
+ }
  enqueue(p.y+.86,()=>paintBreakable(p));
 }
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
