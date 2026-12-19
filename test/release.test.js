@@ -17,3 +17,14 @@ test('release versions and offline cache references agree',()=>{
 test('manifest entry and icons exist',()=>{
  assert.ok(fs.existsSync(manifest.start_url));assert.equal(manifest.display,'standalone');for(const icon of manifest.icons)assert.ok(fs.statSync(icon.src).size>0)
 });
+
+test('a versioned shell asset reads from the installed cache before the network',async()=>{
+ const handlers={},scope='https://example.test/game/',asset=shell.find(u=>u.startsWith('./game.js?')),saved={source:'installed'};
+ let network=0,result;
+ vm.runInNewContext(sw,{URL,self:{registration:{scope},location:{origin:new URL(scope).origin},addEventListener:(name,fn)=>{handlers[name]=fn}},
+  caches:{open:async name=>{assert.equal(name,cache);return {match:async request=>request.url===new URL(asset,scope).href?saved:undefined}}},
+  fetch:async()=>{network++;throw Error('unexpected network fetch')}});
+ handlers.fetch({request:{url:new URL(asset,scope).href,method:'GET',mode:'cors'},respondWith:p=>{result=p}});
+ assert.equal(await result,saved);
+ assert.equal(network,0);
+});

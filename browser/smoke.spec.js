@@ -40,7 +40,10 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
    {name: 'Cloud English', lang: 'en-US', localService: false, default: true},
    {name: 'Device English', lang: 'en-US', localService: true}
   ];
-  speech.speak = ({text, voice, pitch}) => window.dckSpeechEvents.push([text, voice.name, pitch]);
+  speech.speak = utterance => {
+   window.dckFinishSpeech = () => utterance.onend();
+   window.dckSpeechEvents.push([utterance.text, utterance.voice.name, utterance.pitch]);
+  };
   speech.cancel = () => window.dckSpeechEvents.push('cancel');
   Object.defineProperty(window, 'speechSynthesis', {value: speech});
   Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {
@@ -73,6 +76,35 @@ test('Underfloor speech is opt-in, interrupts old lines and leaves captions on',
   window.dungeonHostVoice.speak('Test ambient Underfloor line.','ambient');
  });
  expect(await events()).toEqual(duringIntro);
+ const scheduled = await page.evaluate(() => {
+  const calls = window.dckSpeechEvents;
+  const start = calls.length;
+  const host = window.dungeonHostVoice;
+  const clock = Object.getOwnPropertyDescriptor(performance, 'now');
+  let now = Math.ceil(performance.now());
+  Object.defineProperty(performance, 'now', {configurable: true, value: () => now});
+  try {
+   host.speak('Priority broadcast.', 'priority');
+   window.dckFinishSpeech();
+   now += 14_999;
+   host.speak('Too soon after priority.', 'ambient');
+   now++;
+   host.speak('First optional line.', 'ambient');
+   window.dckFinishSpeech();
+   now += 59_999;
+   host.speak('Too soon after chatter.', 'ambient');
+   now++;
+   host.speak(' FIRST  OPTIONAL LINE. ', 'ambient');
+   host.speak('Second optional line.', 'ambient');
+   host.speak('Collapse warning.', 'priority');
+   return calls.slice(start).map(entry => Array.isArray(entry) ? entry[0] : entry);
+  } finally {
+   if (clock) Object.defineProperty(performance, 'now', clock);
+   else delete performance.now;
+  }
+ });
+ expect(scheduled).toEqual(['cancel', 'Priority broadcast.', 'First optional line.',
+  'Second optional line.', 'cancel', 'Collapse warning.']);
  await settings.click();
  await voice.uncheck();
  const muted = await events();
@@ -134,7 +166,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
   const save = JSON.parse(localStorage.getItem('dck-final-save-v1'));
   Object.assign(save.state, {
    floor: 1, chapter: 'mine', guildTrained: true, rowanIntroduced: true,
-   hall: null, x: 5, y: 5, collapseLeft: 306, arena: null, sanctuaries: [],
+   hall: null, x: 5, y: 5, collapseLeft: 306, hunger: 42, minorHealUntil: Date.now()+180000, arena: null, sanctuaries: [],
    achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break'],
    safe: null, scenery: [], rivals: [], patrolFloor: 1, rivalFloor: 1,
    hazardFloor: 1, discoveryFloor: 1, secretFloor: 1
@@ -162,6 +194,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  await page.getByRole('button', {name: 'Interact: Stairs sealed'}).click();
  await expect(page.getByText('Stairs sealed until five minutes remain.', {exact: true})).toBeVisible();
  expect(await readFloor()).toBe(1);
+ const initialDeadline=(await readState()).minorHealUntil;
 
  const descend = page.getByRole('button', {name: 'Interact: Descend'});
  await expect(descend).toBeVisible({timeout: 15000});
@@ -184,12 +217,16 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
  expect(arrival.hall).toMatchObject({index:0,x:6,y:7});
  expect(arrival.recapHold.fromFloor).toBe(1);
  expect(arrival.collapseLeft).toBe(900);
+ expect(Math.ceil(arrival.hunger)).toBe(42);
+ expect(arrival.minorHealUntil).toBe(initialDeadline);
  await page.reload();
+ await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow','42');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect(page.locator('#collapseClock')).toHaveText(/^RECAP /);
  await expect(page.locator('#objective')).toContainText('FLOOR 02 SAFE ROOM');
  await expect(page.locator('#goals')).toContainText('Watching is optional');
  expect((await readState()).recapHold).toEqual(arrival.recapHold);
+ expect((await readState()).minorHealUntil).toBe(initialDeadline);
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#toast')).toContainText('exit opens when the episode recap ends');
  expect((await readState()).collapseLeft).toBe(900);
@@ -309,14 +346,18 @@ test('native touch joystick moves and resets after release',async({page})=>{
 });
 
 test('joystick reverses an active step and moves inside sanctuary rooms',async({page})=>{
- const moveStick=async(type,x,y)=>page.locator('#joystick').evaluate((el,{type,x,y})=>{
+ const moveStick=async(type,x,y,releaseImmediately=false)=>page.locator('#joystick').evaluate((el,{type,x,y,releaseImmediately})=>{
   const b=el.getBoundingClientRect();
   const touch={identifier:17,target:el,clientX:b.left+b.width*(.5+x),clientY:b.top+b.height*(.5+y)};
-  const event=new Event(type,{bubbles:true,cancelable:true});
-  const active=type==='touchend'?[]:[touch];
-  Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
-  el.dispatchEvent(event);
- },{type,x,y});
+  const dispatch=kind=>{
+   const event=new Event(kind,{bubbles:true,cancelable:true});
+   const active=kind==='touchend'?[]:[touch];
+   Object.defineProperties(event,{touches:{value:active},changedTouches:{value:[touch]}});
+   el.dispatchEvent(event);
+  };
+  dispatch(type);
+  if(releaseImmediately)dispatch('touchend');
+ },{type,x,y,releaseImmediately});
  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
 
  await page.goto('http://127.0.0.1:8000/');
@@ -359,10 +400,14 @@ test('joystick reverses an active step and moves inside sanctuary rooms',async({
  });
  await page.reload();
  await expect.poll(async()=>Boolean((await saved()).hall)).toBe(true);
- await moveStick('touchstart',0,-.42);
- await page.waitForTimeout(350);
- await moveStick('touchend',0,0);
+ // Touchstart commits one step synchronously. Release in the same browser task
+ // so a slow runner cannot keep the joystick held through a second step.
+ await moveStick('touchstart',0,-.42,true);
+ await expect.poll(()=>page.locator('#joyKnob').evaluate(el=>el.style.transform)).toBe('');
  await expect.poll(async()=>(await saved()).hall.y).toBe(6);
+ // The released joystick must remain idle for longer than one walking step.
+ await page.waitForTimeout(350);
+ expect((await saved()).hall).toMatchObject({x:6,y:6,wing:'lounge'});
 });
 
 test('surface to guild induction and backpack',async({page})=>{
@@ -667,7 +712,7 @@ async function openGuardianArenaFixture(page) {
  await page.locator('#filmSkip').click();
  await page.evaluate(()=>{
   const key='dck-final-save-v1',o=JSON.parse(localStorage.getItem(key));
-  Object.assign(o.state,{floor:3,chapter:'mine',guildTrained:true,hall:null,x:5,y:5,hp:100,maxHp:100,power:22,armor:12,collapseLeft:900,arena:{x:6,y:3,w:6,h:6,gates:[]},sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:3,rivalFloor:3,hazardFloor:3,discoveryFloor:3,secretFloor:3,achievements:['Management Has Been Terminated','Getting stronger','Scavenger'],inventory:[]});
+  Object.assign(o.state,{floor:3,chapter:'mine',guildTrained:true,hall:null,x:5,y:5,hp:100,maxHp:100,power:22,armor:12,collapseLeft:900,arena:{x:6,y:3,w:6,h:6,gates:[]},sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:3,rivalFloor:3,hazardFloor:3,discoveryFloor:3,secretFloor:3,achievements:['Management Has Been Terminated','Getting stronger','Scavenger','Suspiciously Competent Wandering'],inventory:[]});
   o.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
   o.seen=o.tiles.map(row=>row.map(()=>true));
   o.entities=[{type:'enemy',name:'Pip, Keeper of the Cage',sprite:'goblin',small:true,boss:true,alive:true,x:7,y:5,hp:45,max:45,atk:12,armor:2,xp:100,balanceVersion:1,contents:[{id:'gold',qty:9}]}];
@@ -857,6 +902,33 @@ for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger'
  });
 }
 
+test('a newly transformed pet shows the five-win progression after reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   pet: {species: 'dog', crawler: false, level: 1, wins: 4},
+   inventory: [{id: 'biscuit', name: 'Enchanted biscuit', qty: 1}]}
+ });
+ const shortcut = page.locator('.bottom-tabs [data-tab="companions"]');
+ const dialog = page.getByRole('dialog', {name: 'Companions'});
+ const progress = dialog.getByRole('progressbar', {name: 'Progress to next level'});
+ const verify = async () => {
+  await expect(dialog).toContainText('Level 1');
+  await expect(dialog).toContainText('5 victories to next level');
+  await expect(progress).toHaveAttribute('value', '0');
+  await expect(progress).toHaveAttribute('max', '5');
+  const {state} = await readRunEndingSave(page);
+  expect(state.pet).toMatchObject({species: 'dog', crawler: true, level: 1, wins: 0});
+  expect(state.inventory.some(item => item.id === 'biscuit' && item.qty > 0)).toBe(false);
+ };
+ await shortcut.tap();
+ await dialog.getByRole('button', {name: /Feed enchanted biscuit/}).tap();
+ await verify();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await shortcut.tap();
+ await verify();
+});
+
 test('skills shortcut shows available points and updates after training and reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,skillPoints:1,inventory:[],equipment:{}}});
  const shortcut=page.locator('.bottom-tabs [data-tab="skills"]'),read=async()=> (await readRunEndingSave(page)).state;
@@ -934,6 +1006,49 @@ test('resolved attacks earn distinct mastery, rank up and retain progress throug
  const mastery=page.locator('[data-path="Attack mastery"]');await mastery.locator('summary').tap();
  await expect(mastery).toContainText('Punch · Mastery 2/5');await expect(mastery).toContainText('5/15 resolved hits · +5% damage');
  await expect(mastery).toContainText('Kick · Mastery 1/5');
+});
+
+test('first victory queues two achievement banners and persists one Bronze reward', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, retreatGrace: 120, crawlAwardsStarted: true, kills: 0, xp: 0, power: 12,
+  achievements: [], achievementPrizes: {}, inventory: [], equipment: {}},
+  enemy: {name: 'First victory sentry', hp: 1, max: 1, atk: 1, xp: 1}});
+ // Keep the separate random victory drop and wandering award out of this scenario.
+ await page.evaluate(() => { Math.random = () => 0.5; });
+ const award = page.locator('#awardScreen');
+ const title = award.locator('#awardName');
+ const reward = award.locator('#awardReward');
+ const skip = award.getByRole('button', {name: 'Skip announcement'});
+ const coords = page.locator('#coords');
+ const savedAward = async () => {
+  const {state} = await readRunEndingSave(page);
+  return {kills: state.kills, prize: state.achievementPrizes['Local Pest Control'],
+   awards: state.achievements.filter(name => ['First blood', 'Local Pest Control'].includes(name)),
+   bronze: state.inventory.filter(item => item.id === 'box-Bronze').map(item => item.qty)};
+ };
+ await page.keyboard.press('Space');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(title).toHaveText('First blood');
+ await expect(award.locator('#awardDescription')).toContainText('first fight');
+ await expect(reward).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(title).toHaveText('Local Pest Control');
+ await expect(reward).toContainText('Bronze loot box ×1');
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 05');
+ await skip.tap();
+ await expect(award).toBeHidden();
+ await page.keyboard.press('ArrowDown');
+ await expect(coords).toContainText('Y: 06');
+ const earned = {kills: 1, prize: 'Bronze', awards: ['First blood', 'Local Pest Control'], bronze: [1]};
+ expect(await savedAward()).toEqual(earned);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(coords).toContainText('Y: 06');
+ await expect(award).toBeHidden();
+ expect(await savedAward()).toEqual(earned);
 });
 
 test('regular combat resolves a punch, reloads the turn and retreats from a strong enemy',async({page})=>{
@@ -1145,6 +1260,12 @@ for (const landscape of [false,true]) {
   expect(hitBox.height).toBeGreaterThanOrEqual(44);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
+  for(const back of [arrow,page.locator('#inspectBack')]){
+   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
+   const bounds=await back.boundingBox();
+   expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
+  }
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
@@ -1193,7 +1314,16 @@ test('inventory compares selected gear directly and skips comparisons for consum
  await expect(table).toContainText('Dock knife · Rank 1');
  await expect(table).toContainText('Rail hammer · Rank 2');
  await expect(table).toContainText('+4');
- await expect(table.locator('img')).toHaveCount(2);
+ const cards=compare.locator('.reward-compare-card');
+ await expect(cards).toHaveCount(2);
+ await expect(cards.nth(0)).toContainText('CURRENTLY EQUIPPED');
+ await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+ await expect(cards.nth(1)).toContainText('SELECTED ITEM');
+ await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+ await expect(compare.locator('img')).toHaveCount(2);
+ for (const image of await compare.locator('img').all()) {
+  await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+ }
  await expect(compare.locator('select')).toHaveCount(0);
  await inspect.getByRole('button',{name:'Back'}).tap();
  await page.locator('.bag-slot[title="Torch"]').tap();
@@ -1283,6 +1413,30 @@ test('universal minor heal restores only minor injuries and retains cooldown on 
  await expect(heal).toBeDisabled();
  expect((await read()).minorHealUntil).toBe(after.minorHealUntil);
  expect((await read()).hp).toBe(80);
+});
+
+test('minor heal spends one combat turn, reports healing, and stays unavailable after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,sick:true},inventory:[],equipment:{}},enemy:{name:'Drain rat',sprite:'sewer-rat',small:true,hp:30,max:30,atk:1}});
+ await page.keyboard.press('j');
+ const heal=page.locator('[data-boss="minorheal"]'),duel=page.locator('.duel');
+ await expect(heal).toBeEnabled();
+ await heal.evaluate(el=>{el.click();el.click()});
+ await expect.poll(async()=> (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ await expect(duel).toContainText('Minor heal · +10 HP · Bleeding cleared');
+ await expect(heal).toBeDisabled();
+ const after=await readRunEndingSave(page);
+ expect(after.state.hp).toBeGreaterThan(60);
+ expect(after.state.hp).toBeLessThan(70);
+ expect(after.state.mp).toBe(0);
+ expect(after.state.wounds).toEqual({sick:true});
+ expect(after.entities[0].hp).toBe(30);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(heal).toBeDisabled();
+ const reloaded=await readRunEndingSave(page);
+ expect(reloaded.encounter.turn).toBe(2);
+ expect(reloaded.state.minorHealUntil).toBe(after.state.minorHealUntil);
+ expect(reloaded.state.hp).toBe(after.state.hp);
 });
 
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
@@ -1516,6 +1670,63 @@ for (const sprint of [false,true]) {
    if(sprint)await touch('run','touchend',[]);
   }
   await expect(run).toHaveAttribute('aria-pressed','false');
+ });
+}
+
+for (const landscape of [false,true]) {
+ test('cancelled touch releases only its owner and fresh controls recover in '+(landscape?'landscape':'portrait'),async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,rowanIntroduced:true,achievements:['Suspiciously Competent Wandering']}});
+  const stick=page.locator('#joystick'),knob=page.locator('#joyKnob'),run=page.locator('#runButton'),coords=page.locator('#coords');
+  await expect(stick).toBeVisible();
+  await expect(run).toBeVisible();
+  await expect(run).toHaveAttribute('aria-pressed','false');
+  const x=async()=>Number((await coords.textContent()).match(/X:\s*(\d+)/)[1]);
+  const touch=(name,type,active,sequence=0)=>page.evaluate(({name,type,active,sequence})=>{
+   const stick=document.querySelector('#joystick'),run=document.querySelector('#runButton'),jump=document.querySelector('[data-action="jump"]');
+   const box=stick.getBoundingClientRect();
+   const points={stick:{identifier:17+sequence,target:stick,clientX:box.right-3,clientY:box.top+box.height/2},
+    run:{identifier:23+sequence,target:run},jump:{identifier:41+sequence,target:jump}};
+   const event=new Event(type,{bubbles:true,cancelable:true});
+   Object.defineProperties(event,{touches:{value:active.map(n=>points[n])},changedTouches:{value:[points[name]]}});
+   points[name].target.dispatchEvent(event);
+  },{name,type,active,sequence});
+  const knobTransform=()=>knob.evaluate(el=>el.style.transform);
+  const before=await x();
+  try {
+   await touch('run','touchstart',['run']);
+   await touch('stick','touchstart',['run','stick']);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('jump','touchstart',['run','stick','jump']);
+   await touch('jump','touchcancel',['run','stick']);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('run','touchcancel',['stick']);
+   await expect(run).toHaveAttribute('aria-pressed','false');
+   await expect.poll(knobTransform).not.toBe('');
+   await touch('stick','touchcancel',[]);
+   await expect.poll(knobTransform).toBe('');
+   // Fresh IDs after cancellation: cancel the joystick first this time.
+   await touch('run','touchstart',['run'],100);
+   await touch('stick','touchstart',['run','stick'],100);
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await expect.poll(knobTransform).not.toBe('');
+   await expect.poll(x).toBeGreaterThan(before);
+   await touch('stick','touchcancel',['run'],100);
+   await expect.poll(knobTransform).toBe('');
+   await expect(run).toHaveAttribute('aria-pressed','true');
+   await touch('run','touchcancel',[],100);
+   await expect(run).toHaveAttribute('aria-pressed','false');
+   // Allow any already accepted step to finish before checking idle stability.
+   await page.waitForTimeout(400);
+   const stopped=await coords.textContent();
+   await page.waitForTimeout(450);
+   await expect(coords).toHaveText(stopped);
+  }finally{
+   await touch('stick','touchcancel',[],100);
+   await touch('run','touchcancel',[],100);
+  }
  });
 }
 
@@ -1799,6 +2010,38 @@ test('legacy odd accessories require explicit equip and persist in independent s
  await expect(page.locator('.bag-layout')).toContainText('equip toe ring first');
 });
 
+for(const [kind,label,short,landscape] of [['basic','Enter basic refuge','Refuge',false],['guild','Enter guild sanctuary','Guild',true]]){
+ test('Interact identifies and opens the '+kind+' door without acting through settings',async({page})=>{
+  if(landscape)await page.setViewportSize({width:844,height:390});
+  const room={x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true,
+   ...(kind==='basic'?{refugeKind:'basic'}:{})};
+  await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,identityLocked:true,sanctuaries:[room]}});
+  const read=async()=>(await readRunEndingSave(page)).state;
+  const enter=page.getByRole('button',{name:'Interact: '+label,exact:true});
+  await expect(enter).toBeVisible();
+  await expect(enter).toHaveAttribute('title',label);
+  await expect(enter.locator('small')).toHaveText(short);
+  await page.locator('#soundBtn').tap();
+  const settings=page.locator('#audioPanel');
+  await expect(settings).toBeVisible();
+  await page.evaluate(()=>{
+   document.querySelector('.pad-interact').click();
+   document.dispatchEvent(new KeyboardEvent('keydown',{key:'e',bubbles:true}));
+  });
+  expect((await read()).hall).toBeNull();
+  await settings.getByRole('button',{name:'Done'}).click();
+  await enter.tap();
+  await expect.poll(async()=>(await read()).hall?.index).toBe(0);
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  if(kind==='basic')await expect(page.locator('#roomName')).toHaveText('Basic refuge');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async()=>(await read()).hall).toBeNull();
+  await expect(enter).toBeVisible();
+ });
+}
+
 test('an added sanctuary door can be entered, reloaded and exited', async ({page}) => {
  const world=require('../test/engine')();
  world.setup(1);world.generate();
@@ -2079,6 +2322,33 @@ test('central sanctuary television is usable without entering a separate lounge'
  await tv.tap();await expect(page.locator('#rivalScene')).toBeVisible();
 });
 
+test('sanctuary supplies cannot be looted from the corridor; the storage chest still works',async({page})=>{
+ const q={x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]};
+ const player={x:10,y:3,collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,sanctuaries:[q],inventory:[]};
+ await startRunEndingFixture(page,{floor:2,player,walls:[[10,4]]});
+ await page.locator('[data-action="loot"]').tap();
+ await expect(page.locator('#toast')).toContainText('No remains or cache nearby.');
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toHaveCount(0);
+ expect((await readRunEndingSave(page)).state.sanctuaries[0].cache).toBeFalsy();
+ await page.evaluate(key=>{
+  const save=JSON.parse(localStorage.getItem(key));
+  Object.assign(save.state,{x:9,y:6,hall:{index:0,wing:'storage',x:8,y:3,returnX:5,returnY:5}});
+  sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(save));
+ },runEndingSaveKey);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await page.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+ await expect(page.getByRole('heading',{name:'Nearby loot'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+ await page.getByRole('button',{name:'Take all',exact:true}).tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=(await readRunEndingSave(page)).state;
+ expect(after.inventory.find(i=>i.id==='tonic')?.qty).toBe(1);
+ expect(after.sanctuaries[0].cache).toBe(true);
+ await page.getByRole('button',{name:'Interact: Supplies',exact:true}).tap();
+ await expect(page.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+});
+
 test('basic refuge provides only food and washing and keeps services used after reload',async({page})=>{
  const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},visitedGuild:true,refugeKind:'basic'};
  await startRunEndingFixture(page,{floor:1,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:40,hp:50,maxHp:100,inventory:[],equipment:{},hall:{index:0,x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
@@ -2088,8 +2358,10 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Hot meal'}).tap();
  await expect(page.getByRole('heading',{name:'Kitchen service'})).toBeVisible();
  await expect(page.locator('#kitchenFree')).toHaveCount(0);
+ await expect(page.locator('#modal')).toContainText('up to 50 fullness, even at full health');
  await page.locator('#wingService').tap();
  expect((await read()).hp).toBe(70);
+ expect(Math.ceil((await read()).hunger)).toBe(90);
  expect((await read()).sanctuaries[0].mealUsed).toBe(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#roomName')).toHaveText('Basic refuge');
@@ -2100,6 +2372,42 @@ test('basic refuge provides only food and washing and keeps services used after 
  await page.getByRole('button',{name:'Interact: Wash up'}).tap();
  await expect(page.getByRole('heading',{name:'Washroom'})).toBeVisible();
  await page.locator('#wingBack').tap();
+});
+
+test('sanctuary kitchen feeds a full-health crawler and saves the one-serving limit',async({page})=>{
+ const room={x:9,y:9,door:{x:8,y:9},room:{x:9,y:8,w:4,h:4},residents:[],visitedGuild:true};
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,hunger:19,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hall:{index:0,wing:'kitchen',x:3,y:3,returnX:7,returnY:9},sanctuaries:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ const station=page.getByRole('button',{name:'Interact: Hot meal'});
+ const meal=page.locator('#kitchenFree');
+ await station.tap();
+ await expect(meal).toBeEnabled();
+ await expect(meal).toContainText('50 fullness');
+ // Simulate a double tap delivered to the same button as the panel repaints.
+ await meal.evaluate(el=>{el.click();el.click()});
+ await expect(meal).toBeDisabled();
+ const served=await read();
+ expect(served.hp).toBe(100);
+ expect(Math.ceil(served.hunger)).toBe(69);
+ expect(served.inventory.find(it=>it.id==='food').qty).toBe(2);
+ expect(served.sanctuaries[0].mealUsed).toBe(true);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(meal).toHaveText('Hot meal already served');
+ const cook=page.locator('#cook-stew');
+ await expect(cook).toBeEnabled();
+ await cook.tap();
+ await expect(cook).toBeDisabled();
+ const cooked=await read();
+ expect(cooked.hunger).toBe(100);
+ expect(cooked.inventory.find(it=>it.id==='food')?.qty??0).toBe(0);
+ expect(cooked.mealBuff).toMatchObject({name:'Hearty stew',stat:'armor',bonus:2});
+ await page.reload({waitUntil:'domcontentloaded'});
+ await station.tap();
+ await expect(meal).toBeDisabled();
+ await expect(cook).toBeDisabled();
+ await expect(page.locator('#modal')).toContainText('Active meal: Hearty stew');
 });
 
 test('secondary sanctuary wing arrangement is physical and persists on reload',async({page})=>{
@@ -2278,7 +2586,7 @@ test('floor collapse remains terminal after a reload', async ({page}) => {
 });
 
 test('safe-room checkpoint rolls back later rewards, inventory and death after reload',async ({page})=>{
- await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,hunger:54,gold:17,inventory:[{id:'torch',name:'Torch',qty:2}],sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}]}});
  await page.keyboard.press('ArrowRight');
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect.poll(async()=> (await readRunEndingSave(page)).safeCheckpoint?.state.hall.index).toBe(0);
@@ -2288,6 +2596,12 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  expect(checkpoint.safeCheckpoint).toBeUndefined();
  await page.keyboard.press('ArrowDown');
  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+ const heal=page.locator('#minorHealField');
+ await expect(heal).toBeEnabled();
+ await heal.tap();
+ const usedHeal=await readRunEndingSave(page),deadline=usedHeal.state.minorHealUntil;
+ expect(usedHeal.state.hp).toBe(70);
+ expect(deadline).toBeGreaterThan(Date.now());
  await page.evaluate(key=>{
   const run=JSON.parse(localStorage.getItem(key));run.state.dead=true;run.state.hp=0;run.state.gold+=100;run.state.inventory.push({id:'tonic',name:'Health tonic',qty:3});run.state.kills+=4;
   sessionStorage.setItem('dck-run-ending-fixture',JSON.stringify(run));
@@ -2300,10 +2614,13 @@ test('safe-room checkpoint rolls back later rewards, inventory and death after r
  const restored=await readRunEndingSave(page);
  for(const key of ['floor','hp','gold','kills','inventory','equipment','hall'])expect(restored.state[key]).toEqual(checkpoint.state[key]);
  expect(restored.entities).toEqual(checkpoint.entities);
+ expect(restored.state.minorHealUntil).toBe(deadline);
+ expect(restored.state.hunger).toBeCloseTo(checkpoint.state.hunger,1);
  expect(restored.safeCheckpoint.state.gold).toBe(17);
  await page.reload({waitUntil:'domcontentloaded'});
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  expect((await readRunEndingSave(page)).state.gold).toBe(17);
+ expect((await readRunEndingSave(page)).state.minorHealUntil).toBe(deadline);
 });
 
 test('checkpoint restore storage failure preserves dead run and permits retry',async({page})=>{
@@ -2592,6 +2909,12 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   const power = comparison.getByRole('row', {name: /^Power/});
   await expect(power.getByRole('cell')).toHaveText(['3', '5', '+2']);
   await expect(comparison.getByRole('rowheader', {name: 'Ability'})).toBeVisible();
+  const comparedArt = inspect.locator('.reward-compare-card img');
+  await expect(comparedArt).toHaveCount(2);
+  for (const image of await comparedArt.all()) {
+   await expect(image).toHaveAttribute('src', 'item-art.svg#dock-knife');
+   await expect.poll(() => image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+  }
   const art = inspect.locator('#inspectArt img');
   await expect(art).toHaveAttribute('src', 'item-art.svg#dock-knife');
   await expect.poll(() => art.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -2632,6 +2955,47 @@ test('guest compares a host chest, leaves it intact and collects the gear once t
   expect((await guestState()).partyLootReceipts[receipt]).toBe(true);
   expect((await guestState()).equipment.weapon).toBe('dock-knife-1');
   expect(await hostChest()).toMatchObject({alive: false, looted: true, contents: []});
+ });
+});
+
+test('guest collects sanctuary supplies once through the local relay and keeps them after reconnect',async({browser,request,browserName})=>{
+ test.setTimeout(90000);
+ await withLocalParty({browser,request,browserName},async(host,guest,endpoint)=>{
+  const index=13;
+  const rooms=Array.from({length:index},()=>({x:13,y:13,door:{x:11,y:13},room:{x:12,y:12,w:3,h:3},residents:[],visitedGuild:true,refugeKind:'basic'}));
+  rooms.push({x:9,y:6,door:{x:6,y:5},room:{x:7,y:4,w:5,h:4},residents:[],visitedGuild:true,contents:[{id:'tonic',qty:1}]});
+  const player={collapseLeft:850,rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:5,sanctuaries:rooms,inventory:[]};
+  await Promise.all([
+   startRunEndingFixture(host,{floor:2,player}),
+   startRunEndingFixture(guest,{floor:2,player:{...player,x:9,y:6,hall:{index,wing:'storage',x:8,y:3,returnX:5,returnY:5}}})
+  ]);
+  await host.evaluate(()=>window.addEventListener('dcknet',({detail})=>{
+   if(detail.type==='player_state')window.dckGuestPosition=detail.player;
+  }));
+  const {room,guestId}=await connectLocalParty(host,guest,endpoint);
+  const stateOf=async page=>(await readRunEndingSave(page)).state;
+  const supply=guest.getByRole('button',{name:'Interact: Supplies',exact:true});
+  await expect.poll(()=>host.evaluate(()=>window.dckGuestPosition?.hall)).toMatchObject({index,wing:'storage'});
+  await supply.tap();
+  await guest.getByRole('button',{name:'OPEN SUPPLY CHEST',exact:true}).tap();
+  await expect(guest.getByRole('heading',{name:'Sanctuary supply chest'})).toBeVisible();
+  await guest.getByRole('button',{name:'Take all',exact:true}).tap();
+  const tonic=async page=>(await stateOf(page)).inventory.find(i=>i.id==='tonic')?.qty??0;
+  const hostCache=async()=>(await stateOf(host)).sanctuaries[index].cache===true;
+  await expect.poll(hostCache).toBe(true);
+  await expect.poll(()=>tonic(guest)).toBe(1);
+  expect(await tonic(host)).toBe(0);
+  const receipt=Object.keys((await stateOf(guest)).partyLootReceipts??{}).find(k=>k.startsWith(room+'/'));
+  expect(receipt).toBeTruthy();
+
+  await guest.reload({waitUntil:'domcontentloaded'});
+  await guest.evaluate(()=>window.DCKNet.resumeSavedParty());
+  expect(await guest.evaluate(()=>window.DCKNet.playerId)).toBe(guestId);
+  expect(await tonic(guest)).toBe(1);
+  expect((await stateOf(guest)).partyLootReceipts[receipt]).toBe(true);
+  await supply.tap();
+  await expect(guest.getByRole('button',{name:'STORAGE — EMPTY',exact:true})).toBeVisible();
+  expect(await hostCache()).toBe(true);
  });
 });
 
@@ -2776,6 +3140,7 @@ test('loot boxes compare equipped gear and preserve kept equipped and discarded 
  await expect(compare).toContainText('CURRENTLY EQUIPPED');
  await expect(compare).toContainText('Rail hammer');
  await expect(compare).toContainText('Dock knife');
+ await expect(compare.locator('.reward-compare-card img')).toHaveCount(2);
  await expect(compare.locator('tbody tr').filter({hasText:'Power'})).toContainText('-3');
  await page.getByRole('button',{name:'Add to bag',exact:true}).click();
  let saved=await readRunEndingSave(page);
@@ -2889,4 +3254,802 @@ test('guest compares field loot using local equipment and stale inspection close
  await inspect.getByRole('button',{name:'Add to bag ×1'}).click();
  expect(await page.evaluate(()=>window.dckLootIntent)).toBe('take_session2_0');
  expect((await readRunEndingSave(page)).state.inventory.some(i=>i.id==='dock-knife-2')).toBe(false);
+});
+
+test('corpse loot and owned gear show paired artwork without opening a dropdown', async ({page}) => {
+ await startRunEndingFixture(page,{floor:1,player:{collapseLeft:900,achievements:['Scavenger'],equipment:{weapon:'rail-hammer-1'},
+  inventory:[{id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,spellBonus:-2},qty:1}]},
+  extraEntities:[{type:'enemy',x:7,y:5,name:'Fallen goblin',sprite:'goblin',alive:false,hp:0,looted:false,
+   rareMaterialRolled:true,specimenRolled:true,wholeCreatureRolled:true,contents:[{id:'dock-knife-2',qty:1}]}]});
+ await page.setViewportSize({width:320,height:568});
+ const inspect=page.locator('#inspectScreen');
+ async function checkCards() {
+  const cards=inspect.locator('.reward-compare-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Rail hammer');
+  await expect(cards.nth(1)).toContainText('Dock knife');
+  await expect(cards.nth(0).locator('img')).toHaveAttribute('src','item-art.svg#rail-hammer');
+  await expect(cards.nth(1).locator('img')).toHaveAttribute('src','item-art.svg#dock-knife');
+  await expect(inspect.locator('select')).toHaveCount(0);
+  await expect.poll(() => inspect.evaluate(dialog => ({
+   dialogOverflow: dialog.scrollWidth - dialog.clientWidth,
+   toolbarOverflow: dialog.querySelector('.inspect-buttons').scrollWidth - dialog.querySelector('.inspect-buttons').clientWidth
+  }))).toEqual({dialogOverflow:0,toolbarOverflow:0});
+ }
+ await page.locator('[data-action="loot"]').tap();
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ await inspect.getByRole('button',{name:'Leave your shit in the dungeon'}).tap();
+ expect((await readRunEndingSave(page)).entities[0].contents).toEqual([{id:'dock-knife-2',qty:1}]);
+ await page.locator('[data-take]').filter({hasText:'Dock knife'}).tap();
+ await inspect.getByRole('button',{name:'Add to bag ×1'}).tap();
+ await page.locator('#packBtn').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Dock knife'}).tap();
+ await checkCards();
+ for (const label of ['Equip','Move 1 to For sale','Leave your shit in the dungeon (×1)']) {
+  const button=inspect.getByRole('button',{name:label,exact:true});
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ }
+ await page.setViewportSize({width:568,height:320});
+ await checkCards();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.inventory.filter(i=>i.id==='dock-knife-2').map(i=>i.qty)).toEqual([1]);
+ expect((await readRunEndingSave(page)).state.equipment.weapon).toBe('rail-hammer-1');
+});
+test('combat damage indicators match both HP readouts and clear after reload', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   power: 10, armor: 0, equipment: {}, inventory: []},
+  enemy: {name: 'Damage feedback sentry', hp: 150, max: 150, atk: 12, cool: 0}
+ });
+ await page.keyboard.press('Space');
+ const duel = page.locator('.duel');
+ const health = duel.locator('.duel-health span');
+ const turn = duel.locator('small').first();
+ await expect(turn).toContainText('TURN 1');
+ await expect(health).toHaveText(['You 100/100 HP', '150/150 HP']);
+ await page.evaluate(() => {
+  const hits = window.dckDamageFeedback = [];
+  const observer = new MutationObserver(records => {
+   for (const {addedNodes} of records) for (const node of addedNodes) {
+    if (!(node instanceof HTMLElement) || !node.matches('.resolved-hit')) continue;
+    const box = node.getBoundingClientRect();
+    hits.push({
+     target: node.classList.contains('hero-hit') ? 'hero' : 'enemy',
+     amount: Number(node.textContent.slice(1)),
+     drawn: box.width > 0 && box.height > 0 && getComputedStyle(node).visibility === 'visible'
+    });
+   }
+  });
+  observer.observe(document.querySelector('#modalBody'), {childList: true, subtree: true});
+  window.disconnectDckDamageProbe = () => observer.disconnect();
+ });
+ try {
+  await duel.getByRole('button', {name: 'Punch', exact: true}).tap();
+  await expect(turn).toContainText('TURN 2');
+  const {state, entities: [enemy]} = await readRunEndingSave(page);
+  expect(state.hp).toBeLessThan(100);
+  expect(enemy.hp).toBeLessThan(150);
+  const expectedHp = [`You ${state.hp}/100 HP`, `${enemy.hp}/150 HP`];
+  await expect(health).toHaveText(expectedHp);
+  await expect.poll(() => page.evaluate(() => window.dckDamageFeedback)).toEqual([
+   {target: 'enemy', amount: 150 - enemy.hp, drawn: true},
+   {target: 'hero', amount: 100 - state.hp, drawn: true}
+  ]);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(health).toHaveText(expectedHp);
+  await expect(duel.locator('.resolved-hit')).toHaveCount(0);
+ } finally {
+  await page.evaluate(() => window.disconnectDckDamageProbe?.());
+ }
+});
+
+for (const reduced of [false, true]) {
+ test(`bow shots resolve once with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2,
+   player: {
+    collapseLeft: 850, retreatGrace: 120, power: 10,
+    achievements: ['Suspiciously Competent Wandering'],
+    equipment: {weapon: 'practice-bow-1'},
+    inventory: [{id: 'practice-bow-1', name: 'Practice bow', slot: 'weapon', look: 'bow', rank: 1, mods: {power: 3}, qty: 1}]
+   },
+   enemy: {name: 'Bow practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   window.bowShaftFrames = [];
+   const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    const {canvas} = this;
+    if (width === 21 && height === 2 && canvas.width === 240 && canvas.height === 120 && canvas.closest('.duel-stage')) {
+     const matrix = this.getTransform();
+     window.bowShaftFrames.push(matrix.a * x + matrix.e);
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
+  for (const [move, nextTurn] of [['quickshot', 2], ['aimedshot', 3]]) {
+   const before = await enemyHp();
+   await page.evaluate(() => { window.bowShaftFrames.length = 0; });
+   await page.locator(`[data-boss="${move}"]`).tap();
+   await expect(turn).toContainText(`TURN ${nextTurn}`);
+   await expect.poll(enemyHp).toBeLessThan(before);
+   const frames = await page.evaluate(() => window.bowShaftFrames);
+   if (reduced) expect(frames).toEqual([]);
+   else {
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.at(-1)).toBeGreaterThan(frames[0]);
+   }
+  }
+  const hp = await enemyHp();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 3');
+  expect(await enemyHp()).toBe(hp);
+ });
+}
+
+test('field health bar tracks a wounded enemy without revealing a healthy or occluded enemy', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const sentry = {type: 'enemy', sprite: 'goblin', alive: true, max: 80, atk: 1, xp: 1,
+  cool: 100, avoid: 100, armor: 0, balanceVersion: 1, rosterVersion: 2};
+ await startRunEndingFixture(page, {
+  floor: 2, player: {collapseLeft: 850, retreatGrace: 120, torchTurns: 40},
+  enemy: {...sentry, name: 'Wounded sentry', x: 7, y: 5, hp: 20},
+  walls: [[5, 7]],
+  extraEntities: [
+   {...sentry, name: 'Healthy sentry', x: 4, y: 5, hp: 80},
+   {...sentry, name: 'Occluded sentry', x: 5, y: 8, hp: 40}
+  ]
+ });
+ const readBars = () => page.evaluate(() => new Promise(resolve => {
+  const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+  const paints = new Map();
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+   const color = this.fillStyle;
+   if (this.canvas.id === 'game' && height === 3 && ['#552728', '#d45a55'].includes(color)) {
+    paints.set(`${x},${y},${color}`, {x, y, width, color});
+   }
+   return fillRect.call(this, x, y, width, height);
+  };
+  let frames = 0;
+  function sample() {
+   if (++frames < 8) requestAnimationFrame(sample);
+   else {
+    CanvasRenderingContext2D.prototype.fillRect = fillRect;
+    resolve([...paints.values()]);
+   }
+  }
+  requestAnimationFrame(sample);
+ }));
+ for (const afterReload of [false, true]) {
+  if (afterReload) await page.reload({waitUntil: 'domcontentloaded'});
+  const bars = await readBars();
+  expect(bars).toHaveLength(2);
+  const track = bars.find(bar => bar.color === '#552728');
+  const health = bars.find(bar => bar.color === '#d45a55');
+  expect(track).toBeDefined();
+  expect(health).toBeDefined();
+  expect(track.x + track.width / 2).toBe(7 * 32 + 16);
+  expect(health).toMatchObject({x: track.x, y: track.y, width: track.width / 4});
+ }
+});
+
+for (const reduced of [false, true]) {
+ test(`Minor Heal paints a crawler-centered seal with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, hp: 50, maxHp: 100, retreatGrace: 120,
+    achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Healing practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+   window.healingSealSamples = [];
+   CanvasRenderingContext2D.prototype.ellipse = function (x, y, radius, ...rest) {
+    const stage = this.canvas.closest('.duel-stage');
+    if (stage && this.canvas.width === 240 && y === 17 && this.strokeStyle === '#83e2a9') {
+     const hero = stage.querySelector('.crawler');
+     const heroCenter = 240 * (hero.offsetLeft + hero.offsetWidth / 2) / stage.clientWidth;
+     window.healingSealSamples.push({radius, center: this.getTransform().e + x, heroCenter});
+    }
+    return ellipse.call(this, x, y, radius, ...rest);
+   };
+  });
+  await page.locator('[data-boss="minorheal"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const seals = await page.evaluate(() => window.healingSealSamples);
+  expect(seals.length).toBeGreaterThan(0);
+  for (const seal of seals) expect(seal.center).toBeCloseTo(seal.heroCenter, 3);
+  const radii = new Set(seals.map(seal => seal.radius));
+  if (reduced) expect(radii.size).toBe(1);
+  else expect(radii.size).toBeGreaterThan(1);
+  const run = await readRunEndingSave(page);
+  expect(run.state.hp).toBeGreaterThan(50);
+  expect(run.entities[0].hp).toBe(150);
+ });
+}
+
+for (const reduced of [false, true]) {
+ test(`a punch paints a targeted impact with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Impact practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const {arc, fillRect} = CanvasRenderingContext2D.prototype;
+   window.punchImpact = {rings: [], brightCores: 0};
+   const impactStage = context => context.canvas.width === 240 && context.canvas.closest('.duel-stage');
+   CanvasRenderingContext2D.prototype.arc = function (x, y, radius, ...angles) {
+    const stage = impactStage(this);
+    if (stage && this.strokeStyle === '#e1b994' && x === 0 && y === 0) {
+     const target = stage.querySelector('.opponent');
+     const {e, f} = this.getTransform();
+     window.punchImpact.rings.push({radius, x: e, y: f,
+      targetX: 240 * (target.offsetLeft + target.offsetWidth / 2) / stage.clientWidth,
+      targetY: 120 * (target.offsetTop + target.offsetHeight * .65) / stage.clientHeight});
+    }
+    return arc.call(this, x, y, radius, ...angles);
+   };
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    if (impactStage(this) && this.fillStyle === '#fff0cf' && x === -2 && y === -2 && width === 4 && height === 4) {
+     window.punchImpact.brightCores++;
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  await page.locator('[data-boss="punch"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const {rings, brightCores} = await page.evaluate(() => window.punchImpact);
+  expect(rings.length).toBeGreaterThan(0);
+  for (const ring of rings) {
+   expect(ring.x).toBeCloseTo(ring.targetX, 3);
+   expect(ring.y).toBeCloseTo(ring.targetY, 3);
+  }
+  const radii = new Set(rings.map(ring => ring.radius));
+  if (reduced) {
+   expect(radii.size).toBe(1);
+   expect(brightCores).toBe(0);
+  } else {
+   expect(radii.size).toBeGreaterThan(1);
+   expect(brightCores).toBeGreaterThan(0);
+  }
+  const damagedHp = (await readRunEndingSave(page)).entities[0].hp;
+  expect(damagedHp).toBeLessThan(150);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  expect((await readRunEndingSave(page)).entities[0].hp).toBe(damagedHp);
+ });
+}
+
+for (const reduced of [false, true]) {
+ test(`field sprint and idle artwork honor ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, retreatGrace: 120, achievements: ['Suspiciously Competent Wandering']}
+  });
+  const coords = page.locator('#coords');
+  await expect(coords).toHaveText('X: 05 / Y: 05');
+  await page.evaluate(() => {
+   const canvas = document.querySelector('#game').getContext('2d');
+   const {drawImage, fillRect} = canvas;
+   const samples = window.crawlerMotion = {idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0, upright: 0};
+   canvas.drawImage = function (image, ...args) {
+    if (args.length === 4 && args[0] === -12 && args[1] === -32 && args[2] === 24 && args[3] === 32) {
+     if (Math.abs(this.getTransform().c) > .1) samples.lean++;
+     else samples.upright++;
+    }
+    if (args.length === 8 && args[4] === -12 && args[6] === 24) {
+     if (args[1] === 0 && args[3] === image.height * 40 / 64 && args[5] !== -32) samples.idleTorsos++;
+     if (args[1] === image.height * 40 / 64 && args[5] === -12 && args[7] === 12) samples.idleLegs++;
+    }
+    return drawImage.call(this, image, ...args);
+   };
+   canvas.fillRect = function (x, y, w, h) {
+    if (this.fillStyle === '#b5a68a' && h === 1 && (w === 2 || w === 3)) samples.dust++;
+    return fillRect.call(this, x, y, w, h);
+   };
+  });
+  const samples = () => page.evaluate(() => window.crawlerMotion);
+  if (reduced) await expect.poll(async () => (await samples()).upright).toBeGreaterThan(2);
+  else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(0);
+   expect((await samples()).idleLegs).toBeGreaterThan(0);
+  }
+
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowRight');
+  try {
+   await expect.poll(async () => Number((await coords.textContent()).match(/X:\s*(\d+)/)[1])).toBeGreaterThan(6);
+   if (reduced) {
+    expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+   } else {
+    await expect.poll(async () => (await samples()).lean).toBeGreaterThan(0);
+    await expect.poll(async () => (await samples()).dust).toBeGreaterThan(0);
+   }
+  } finally {
+   await page.keyboard.up('ArrowRight');
+   await page.keyboard.up('Shift');
+  }
+  const afterRelease = await samples();
+  if (reduced) {
+   await expect.poll(async () => (await samples()).upright).toBeGreaterThan(afterRelease.upright + 2);
+   expect(await samples()).toMatchObject({idleTorsos: 0, idleLegs: 0, lean: 0, dust: 0});
+  } else {
+   await expect.poll(async () => (await samples()).idleTorsos).toBeGreaterThan(afterRelease.idleTorsos);
+   expect((await samples()).idleLegs).toBeGreaterThan(afterRelease.idleLegs);
+  }
+ });
+}
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`Pip's duel uses the dedicated arena and sprite with ${reducedMotion} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  await openGuardianArenaFixture(page);
+  await page.keyboard.press('ArrowRight');
+  const stage = page.locator('.duel-stage');
+  const opponent = stage.locator('.opponent img');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await expect(stage).toHaveAttribute('aria-label', 'Iron cage tracks and brass locks');
+  const backdrop = await stage.evaluate(element => element.style.backgroundImage);
+  expect(backdrop).toContain('data:image/png;base64,');
+  await expect.poll(() => opponent.evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([112, 112]);
+  const idle = await opponent.getAttribute('src');
+  expect(idle).toMatch(/^data:image\/png;base64,/);
+  await page.evaluate(idleSource => {
+   const poses = new Set();
+   const observer = new MutationObserver(records => {
+    for (const {target} of records) {
+     if (!target.matches('.duel-stage .opponent img')) continue;
+     const source = target.getAttribute('src');
+     if (source?.startsWith('data:image/png;base64,') && source !== idleSource) poses.add(source);
+    }
+   });
+   observer.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['src']});
+   window.pipPoseCount = () => poses.size;
+  }, idle);
+  await page.locator('[data-boss="guard"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  if (reducedMotion === 'no-preference') {
+   await expect.poll(() => page.evaluate(() => window.pipPoseCount())).toBeGreaterThanOrEqual(2);
+  }
+  await expect(stage.locator(':scope > canvas[width="240"][height="120"]')).toHaveCount(0);
+  await expect(opponent).toHaveAttribute('src', idle);
+  if (reducedMotion === 'reduce') expect(await page.evaluate(() => window.pipPoseCount())).toBe(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(opponent).toHaveAttribute('src', idle);
+  expect(await stage.evaluate(element => element.style.backgroundImage)).toBe(backdrop);
+ });
+}
+
+test('all 18 floor species retain three distinct markings across field, duel and restored poses', async ({page}) => {
+ // Expose the production painters in this intercepted response only.
+ await page.route('**/game.js*', async route => {
+  const response = await route.fetch();
+  const source = await response.text();
+  const boundary = "if('serviceWorker' in navigator";
+  expect(source).toContain(boundary);
+  await route.fulfill({response, body: source.replace(boundary,
+   'window.poseTest={newSpecies,customEnemy,counterSpriteRenderers,customEnemyArt};\n'+boundary)});
+ });
+ await page.goto('http://127.0.0.1:8000/');
+ const result = await page.evaluate(() => {
+  const {newSpecies,customEnemy,counterSpriteRenderers,customEnemyArt} = window.poseTest;
+  const errors = [];
+  for (const [,sprite] of newSpecies) {
+   const idle = new Set(), attacks = new Set();
+   for (let v=0; v<3; v++) {
+    const enemy = {sprite,appearanceSeed:v<<23,x:4,y:7};
+    const field = customEnemy(enemy,0);
+    const still = field.toDataURL();
+    idle.add(still);
+    const duel = counterSpriteRenderers[sprite];
+    if (field !== duel(enemy,0,false)) errors.push(sprite+' changed entering combat');
+    const strike = duel(enemy,0,true).toDataURL();
+    attacks.add(strike);
+    if (strike === still) errors.push(sprite+' missing attack');
+    enemy.x++;
+    for (let frame=1; frame<12; frame++) {
+     if (customEnemy(enemy,frame) !== duel(enemy,frame,false)) errors.push(sprite+' frame '+frame);
+    }
+    customEnemyArt.clear();
+    const copy = JSON.parse(JSON.stringify(enemy));
+    if (customEnemy(copy,12).toDataURL() !== still) errors.push(sprite+' lost markings');
+   }
+   if (idle.size !== 3 || attacks.size !== 3) errors.push(sprite+' repeated variant');
+  }
+  return {species:newSpecies.length,errors};
+ });
+ expect(result).toEqual({species:18,errors:[]});
+});
+
+for(const checkpoint of [true,false]){
+ const outcome=checkpoint?'checkpoint rolls back':'entrance revival preserves';
+ test(outcome+' equipment swap, repair and item stacks after a fatal trap', async ({page}) => {
+  const weapon='dock-knife-1', spare='rail-hammer-1';
+  await startRunEndingFixture(page,{floor:2,player:{
+   rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:1,power:11,armor:2,
+   achievements:['Suspiciously Competent Wandering'],
+   sanctuaries:[{x:8,y:5,door:{x:6,y:5},room:{x:7,y:4,w:4,h:4},residents:[],visitedGuild:true}],
+   hazards:{[5*16+4]:{x:4,y:5,kind:'plate'}},
+   equipment:{weapon,armor:'raincoat-1'},gearCondition:{[weapon]:{id:weapon,value:42}},
+   inventory:[
+    {id:weapon,name:'Dock knife',slot:'weapon',rank:1,mods:{power:3},qty:2},
+    {id:spare,name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6},qty:1},
+    {id:'raincoat-1',name:'Raincoat',slot:'armor',rank:1,mods:{armor:2},qty:1},
+    {id:'field-kit',name:'Field repair kit',qty:2}
+   ]
+  }});
+  const read=async()=> (await readRunEndingSave(page)).state;
+  const saves=page.locator('#campaignPanel');
+  const manualSlot=number=>saves.locator('#saveSlots section').filter({
+   has:page.getByText('Slot '+number,{exact:true})
+  });
+  const storedSlots=()=>page.evaluate(key=>[1,2,3].map(number=>
+   localStorage.getItem(key+'-slot-'+number)),runEndingSaveKey);
+  const writeSlot=async number=>{
+   await page.locator('#saveBtn').tap();
+   await manualSlot(number).getByRole('button',{name:'Save',exact:true}).tap();
+   await expect(saves.getByRole('status')).toHaveText('Campaign saved to slot '+number+'.');
+   await saves.evaluate(dialog=>{
+    window.dckCampaignDialogClosed=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(true),{once:true}));
+   });
+   await saves.getByRole('button',{name:'Back',exact:true}).tap();
+   await page.evaluate(()=>window.dckCampaignDialogClosed);
+  };
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  const original=(await readRunEndingSave(page)).safeCheckpoint.state;
+  expect(original.equipment.weapon).toBe(weapon);
+  await writeSlot(1);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR 02');
+  const inspect=async name=>{
+   await page.locator('#packBtn').tap();
+   await page.locator('[data-bag-section="general"]').tap();
+   await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+   await page.locator('#inspectAction').tap();
+  };
+  await inspect('Field repair kit');
+  await page.locator('#fieldRepairweapon').tap();
+  await inspect('Rail hammer');
+  await page.locator('#modalClose').tap();
+  const changed=await read();
+  expect(changed.equipment.weapon).toBe(spare);
+  expect(changed.power).toBe(14);
+  expect(changed.gearCondition[weapon].value).toBe(72);
+  expect(changed.inventory.find(i=>i.id==='field-kit').qty).toBe(1);
+  await writeSlot(2);
+  const manualBefore=await storedSlots();
+  expect(JSON.parse(manualBefore[0]).state.equipment.weapon).toBe(weapon);
+  expect(JSON.parse(manualBefore[1]).state.equipment.weapon).toBe(spare);
+  expect(manualBefore[2]).toBeNull();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('heading',{name:'The dungeon claims you'})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});
+  const choice=checkpoint?'Restart from last safe room':'Revive at entrance';
+  await page.getByRole('button',{name:choice}).tap();
+  const expected=checkpoint?original:changed;
+  const checkRecovery=async()=>{
+   await expect(page.locator('#floorTag')).toHaveText(checkpoint?'SANCTUARY':'FLOOR 02');
+   expect(await storedSlots()).toEqual(manualBefore);
+   const restored=await read();
+   expect(restored.dead).toBe(false);
+   expect(restored.hazards[5*16+4].spent??false).toBe(!checkpoint);
+   for(const key of ['equipment','inventory','gearCondition','power','armor'])
+    expect(restored[key],key).toEqual(expected[key]);
+  };
+  await checkRecovery();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await checkRecovery();
+  await page.locator('#packBtn').tap();
+  await page.locator('[data-bag-section="equipped"]').tap();
+  const slot=page.locator('[data-gear="weapon"]');
+  await expect(slot).toContainText(checkpoint?'Dock knife':'Rail hammer');
+  await slot.tap();
+  await expect(page.locator('#inspectAction')).toHaveText('Unequip');
+  await page.locator('#inspectAction').tap();
+  expect((await read()).power).toBe(8);
+  // The manual save with the opposite equipment state remains usable after recovery.
+  await page.locator('#modalClose').tap();
+  await page.locator('#saveBtn').tap();
+  const slotToLoad=checkpoint?2:1;
+  await manualSlot(slotToLoad).getByRole('button',{name:'Load',exact:true}).tap();
+  await Promise.all([
+   page.waitForNavigation({waitUntil:'domcontentloaded'}),
+   saves.getByRole('button',{name:'Confirm',exact:true}).tap()
+  ]);
+  await expect(page.locator('#floorTag')).toHaveText(checkpoint?'FLOOR 02':'SANCTUARY');
+  expect((await read()).equipment.weapon).toBe(checkpoint?spare:weapon);
+  expect(await storedSlots()).toEqual(manualBefore);
+ });
+}
+
+test('16.01 charm swaps redraw four distinct silhouettes, rotate and survive reload',async({page})=>{
+ const charms=[
+  ['bell-ring','Brass bell charm','bell'],
+  ['storm-glass','Stormglass pendant','glass'],
+  ['cold-iron','Cold iron ward','iron'],
+  ['mercy-lantern','Mercy Lantern','bell']
+ ];
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,equipment:{},
+  inventory:charms.map(([id,name,look])=>({id:id+'-1',name,look,slot:'charm',rank:1,qty:1,mods:{}}))
+ }});
+ const canvas=page.locator('#bagCrawler'),turn=page.locator('#turnOutfit');
+ const pixels=()=>canvas.evaluate(c=>c.toDataURL());
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ const bare=await pixels(),fronts=new Set(),profiles=new Set();
+ // Compare occupied pixels against the unequipped shirt so recolors alone cannot pass.
+ const shirt=await canvas.evaluate(c=>Array.from(c.getContext('2d').getImageData(32,56,32,22).data));
+ const silhouettes=new Set();
+ let rear,last;
+ for(const [id,name] of charms){
+  await page.locator('.bag-slot[data-slot]').filter({hasText:name}).tap();
+  await page.locator('#inspectAction').tap();
+  await expect(page.locator('.bag-outfit dd').filter({hasText:name})).toBeVisible();
+  expect((await readRunEndingSave(page)).state.equipment.charm).toBe(id+'-1');
+  last=await pixels();
+  expect(last).not.toBe(bare);
+  fronts.add(last);
+  silhouettes.add(await canvas.evaluate((c,base)=>{
+   const data=c.getContext('2d').getImageData(32,56,32,22).data;
+   let mask='';
+   for(let i=0;i<data.length;i+=4)mask+=Number(data[i]!==base[i]||data[i+1]!==base[i+1]||data[i+2]!==base[i+2]);
+   return mask;
+  },shirt));
+  if(process.env.DCK_VISUAL_DIR)await canvas.screenshot({path:path.join(process.env.DCK_VISUAL_DIR,id+'.png')});
+  await turn.tap();profiles.add(await pixels());
+  await turn.tap();rear??=await pixels();
+  expect(await pixels()).toBe(rear);
+  await turn.tap();expect(await pixels()).not.toBe(rear);
+  await turn.tap();expect(await pixels()).toBe(last);
+ }
+ expect(fronts.size).toBe(4);
+ expect(silhouettes.size).toBe(4);
+ expect(profiles.size).toBe(4);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.locator('#packBtn').tap();
+ expect(await pixels()).toBe(last);
+ await page.locator('[data-bag-section="equipped"]').tap();
+ await page.locator('[data-gear="charm"]').tap();
+ await page.locator('#inspectAction').tap();
+ expect(await pixels()).toBe(bare);
+});
+
+test('09.15 gold seal opens a walk-in reward room with one saved claim and a trainable pet',async({page})=>{
+ const walls=[];
+ for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
+ const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
+ await startRunEndingFixture(page,{floor:2,walls,player:{secrets:[room],inventory:[],pet:null,
+  collapseLeft:820,achievements:['Suspiciously Competent Wandering']}});
+ const interact=page.locator('.pad-interact'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(interact.locator('small')).toHaveText('Inspect');
+ await interact.tap();
+ await expect.poll(async()=> (await read()).secrets[0].opened).toBe(true);
+ await expect(interact.locator('small')).not.toHaveText('Claim');
+ await page.keyboard.down('ArrowRight');
+ try{await expect(interact.locator('small')).toHaveText('Claim')}
+ finally{await page.keyboard.up('ArrowRight')}
+ await interact.tap();
+ await expect(page.locator('#modalBody')).toContainText('Stormglass pendant');
+ await page.locator('#rewardLater').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await interact.tap();
+ await page.locator('#rewardAdopt').tap();
+ const check=async()=>{
+  const s=await read();
+  expect(s.secrets[0].claimed).toBe(true);
+  expect(s.inventory.filter(i=>i.id===room.gear)).toMatchObject([{qty:1,rank:3,slot:'charm'}]);
+  expect(s.pet).toMatchObject({level:1,wins:0,species:'rabbit',crawler:true,rewardPet:true});
+  await expect(interact.locator('small')).not.toHaveText('Claim');
+ };
+ await check();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await check();
+ await page.locator('.bottom-tabs [data-tab="companions"]').tap();
+ await expect(page.locator('#trainRewardPet')).toBeDisabled();
+ await expect(page.locator('#companionBody')).toContainText('0 / 5 victories');
+});
+
+test('20.09 training spends five victories once, grows the pet and raises its combat assist',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,retreatGrace:120,
+  pet:{species:'dog',crawler:true,rewardPet:true,level:1,wins:5,hp:30}},
+  enemy:{name:'Training sentry',hp:150,max:150,atk:1,cool:0}});
+ const tab=page.locator('.bottom-tabs [data-tab="companions"]'),body=page.locator('#companionBody');
+ const size=()=>body.locator('canvas').first().evaluate(c=>{
+  const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+  return pixels.filter((value,i)=>i%4===3&&value>0).length;
+ });
+ await tab.tap();
+ await expect(body).toContainText('strike assist +2');
+ const before=await size();
+ await page.locator('#trainRewardPet').tap();
+ await expect(body).toContainText('Level 2');
+ await expect(body).toContainText('strike assist +3');
+ expect(await size()).toBeGreaterThan(before);
+ await expect(page.locator('#trainRewardPet')).toBeDisabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect((await readRunEndingSave(page)).state.pet).toMatchObject({level:2,wins:5,hp:36});
+ await page.keyboard.press('Space');
+ await expect(page.locator('.duel-companion')).toBeVisible();
+ await expect(page.locator('.duel')).toContainText('36/36 HP · Attack 3');
+ await page.locator('[data-boss="punch"]').tap();
+ await expect(page.locator('#modalBody')).toContainText('Lost terrier strikes for 3.',{timeout:10000});
+});
+
+test('09.15 claiming rare gear keeps the current pet and cannot offer a replacement',async({page})=>{
+ const pet={species:'cat',name:'Moss',level:4,wins:18,crawler:true,hp:40};
+ await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet,inventory:[],
+  secrets:[{kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'echo-mail-3',species:'dog'}]}});
+ await page.locator('.pad-interact').tap();
+ await expect(page.locator('#rewardTake')).toBeVisible();
+ await expect(page.locator('#rewardAdopt')).toHaveCount(0);
+ await page.locator('#rewardTake').tap();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const s=(await readRunEndingSave(page)).state;
+ expect(s.pet).toMatchObject(pet);
+ expect(s.inventory).toMatchObject([{id:'echo-mail-3',qty:1}]);
+});
+
+test('09.15 an unoccupied reward room gives its rare item without spawning a pet',async({page})=>{
+ await startRunEndingFixture(page,{floor:8,player:{collapseLeft:800,pet:null,inventory:[],
+  secrets:[{kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'rail-hammer-4',species:null}]}});
+ await page.locator('.pad-interact').tap();
+ await expect(page.locator('#rewardTake')).toBeVisible();
+ await expect(page.locator('#rewardAdopt')).toHaveCount(0);
+ await page.locator('#rewardTake').evaluate(b=>{b.click();b.click()});
+ const s=(await readRunEndingSave(page)).state;
+ expect(s.pet).toBeFalsy();
+ expect(s.inventory).toMatchObject([{id:'rail-hammer-4',rank:4,qty:1}]);
+});
+
+test('Back from nested loot inspection returns to the reveal then boxes without duplicating gear',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,inventory:[{id:'box-Legendary',name:'Legendary loot box',qty:2}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const random=Math.random;Math.random=()=>.07;
+  try{button.click()}finally{Math.random=random}
+ });
+ const gear=(await readRunEndingSave(page)).state.inventory.filter(i=>i.slot);
+ expect(gear).toMatchObject([{qty:1}]);
+ await page.locator('#inspectReward').tap();
+ await page.locator('#inspectBack').tap();
+ await expect(page.locator('#rewardComparison')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('.bag-layout[data-section="boxes"]')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const {state}=await readRunEndingSave(page);
+ expect(state.inventory.filter(i=>i.slot)).toEqual(gear);
+ expect(state.inventory.find(i=>i.id==='box-Legendary').qty).toBe(1);
+ expect(state.equipment.weapon).toBeUndefined();
+});
+
+test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+  identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
+ await page.keyboard.press('j');
+ const move=id=>page.locator('[data-boss="'+id+'"]');
+ const turn=page.locator('.duel small').first();
+ const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
+ await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
+ await expect(move('punch')).not.toContainText('CRIT');
+ await expect(page.locator('.boss-speech:not(.enemy-intent)')).toContainText('easy shift');
+ await expect(page.locator('.enemy-intent')).toContainText('NEXT ENEMY MOVE');
+ await use('kick',2);
+ await expect(page.locator('.duel')).toContainText('Critical ×1.5');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
+ await use('stomp',3);await use('stomp',4);
+ await expect(move('kick')).toBeDisabled();
+ await expect(move('punch')).toBeEnabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.combat-pools')).toContainText('Strength 12/100');
+ await use('guard',5);
+ await expect(page.locator('.combat-pools')).toContainText('Strength 57/100');
+ await move('spells').tap();await use('bell',6);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 0/35');
+ await move('spells').tap();await expect(move('bell')).toBeDisabled();
+ await move('back').tap();await use('focus',7);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 7/35');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 77/100');
+});
+
+test('03.07 intact scenery blocks walking until it breaks',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,breakables:[
+  {x:6,y:5,kind:'crate',solid:true,broken:false,hp:1,maxHp:1}
+ ]}});
+ const coords=page.locator('#coords');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.down('ArrowRight');
+ await page.waitForTimeout(450);
+ await page.keyboard.up('ArrowRight');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.press('j');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.breakables[0].broken).toBe(true);
+ await page.keyboard.press('ArrowRight');
+ await expect(coords).toHaveText('X: 06 / Y: 05');
+});
+
+async function clickWithFailedCampaignSave(button){
+ await button.evaluate((element,key)=>{
+  const setItem=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+   if(k===key)throw new DOMException('Test quota failure','QuotaExceededError');
+   return setItem.call(this,k,v);
+  };
+  try{element.click()}finally{Storage.prototype.setItem=setItem}
+ },runEndingSaveKey);
+}
+
+test('09.15 a failed save leaves the reward-room claim open for one durable retry',async({page})=>{
+ const room={kind:'reward',x:3,y:5,cx:5,cy:5,dx:1,dy:0,opened:true,claimed:false,gear:'echo-mail-3',species:'dog'};
+ await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet:null,inventory:[],secrets:[room]}});
+ const read=async()=> (await readRunEndingSave(page)).state;
+ await page.locator('.pad-interact').tap();
+ const adopt=page.locator('#rewardAdopt');
+ await expect(adopt).toBeVisible();
+ await clickWithFailedCampaignSave(adopt);
+ await expect(page.locator('#toast')).toContainText('Save failed. Reward room still available.');
+ await expect(adopt).toBeVisible();
+ const before=await read();
+ expect(before.secrets[0].claimed).toBe(false);
+ expect(before.inventory.filter(item=>item.id===room.gear)).toHaveLength(0);
+ expect(before.pet).toBeFalsy();
+ await adopt.tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const after=await read();
+ expect(after.secrets[0].claimed).toBe(true);
+ expect(after.inventory.filter(item=>item.id===room.gear)).toMatchObject([{qty:1,rank:3}]);
+ expect(after.pet).toMatchObject({species:'dog',level:1,wins:0});
+ await expect(page.locator('.pad-interact small')).not.toHaveText('Claim');
+});
+
+test('20.09 a failed lesson save keeps the offer and persists exactly one level after retry',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,
+  pet:{species:'dog',crawler:true,rewardPet:true,level:1,wins:5,hp:18}}});
+ const tab=page.locator('.bottom-tabs [data-tab="companions"]');
+ const body=page.locator('#companionBody'),train=page.locator('#trainRewardPet');
+ const read=async()=> (await readRunEndingSave(page)).state.pet;
+ await tab.tap();
+ await expect(train).toBeEnabled();
+ await clickWithFailedCampaignSave(train);
+ await expect(page.locator('#toast')).toContainText('Save failed. Training is still available.');
+ await expect(body).toContainText('Crawler · Level 1');
+ await expect(body).toContainText('strike assist +2');
+ await expect(train).toBeEnabled();
+ expect(await read()).toMatchObject({level:1,wins:5,hp:18});
+ await train.tap();
+ await expect(body).toContainText('Crawler · Level 2');
+ await expect(train).toBeDisabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ expect(await read()).toMatchObject({level:2,wins:5,hp:24});
+ await tab.tap();
+ await expect(body).toContainText('strike assist +3');
+ await expect(train).toBeDisabled();
 });

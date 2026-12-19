@@ -33,15 +33,56 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.8 development, expanded campaign backlog)
-- 🔵 Implemented — verification outstanding: 94
+## Candidate counts (0.49.10 draft, December 16)
+- 🔵 Implemented — verification outstanding: 87
 - 🟡 In development: 31
-- ⚪ Pending / not confirmed: 47
-- 🟠 Testing required: 42
+- ⚪ Pending / not confirmed: 46
+- 🟠 Testing required: 44
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 30
-- Total tracked requirements: 246
+- 🟢 Tested and verified: 42
+- Total tracked requirements: 252
 
+
+## December 16 request index
+
+| Request | Checklist IDs |
+| --- | --- |
+| Three-dimensional dungeon objects and collision | 03.06, 03.07, 04.02 |
+| Combat presentation, Strength and mana costs, recovery, weaknesses and critical hits | 05.05, 05.14, 05.15 |
+| Mob dialogue and dramatic reactions | 06.15 |
+| Rare reward rooms and level 1 pets that grow through training and help in fights | 09.15, 20.09 |
+| Loot boxes, reward persistence, direct gear comparisons and item actions | 17.03, 17.07, 17.09, 17.13 |
+| Reliable Back navigation and black arrow buttons | 23.07, 23.10 |
+
+### Current verification by category
+
+| Category | Verified |
+| --- | ---: |
+| 01 Seattle introduction and opening cinematic | 1/9 |
+| 02 Character creation and customization | 5/8 |
+| 03 Graphics and pixel-art quality | 0/7 |
+| 04 Character movement and animation | 1/13 |
+| 05 Combat mechanics | 1/15 |
+| 06 Enemy design and artificial intelligence | 2/15 |
+| 07 Boss encounters and guardians | 3/12 |
+| 08 All 18 dungeon floors | 2/6 |
+| 09 Environmental diversity and exploration | 6/15 |
+| 10 Safe rooms and sanctuaries | 0/12 |
+| 11 Collapse timers and dungeon rules | 4/8 |
+| 12 Television recaps and broadcasts | 4/6 |
+| 13 Campaign and story progression | 0/10 |
+| 14 NPC dialogue and personalities | 0/8 |
+| 15 Race, class and skill progression | 1/8 |
+| 16 Weapons, armor and enchantments | 1/13 |
+| 17 Inventory, looting and equipment management | 8/14 |
+| 18 Crafting and resource gathering | 0/4 |
+| 19 Vehicles and transportation | 0/4 |
+| 20 Companions and pets | 0/9 |
+| 21 Achievements and dungeon AI commentary | 0/14 |
+| 22 Cities, merchants, factions and economy | 0/7 |
+| 23 User interface, controls and audio | 0/14 |
+| 24 Private multiplayer and save management | 0/13 |
+| 25 Performance, testing and commercial release readiness | 3/8 |
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -74,6 +115,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork Graphics-first candidate: six distinct strike silhouettes, bowstring draw and arrow artwork, staff crystal and consistent carried melee art; added 14 missing or type-specific loot icons and corrected generated gear icon lookup. Focused render and SVG catalog regression tests added; CI and actual mobile visual acceptance pending.
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
 - [ ] 03.06 🟡 In development — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved. Initial Floor 1 relief prototype adds lit cap, bevel, recessed masonry courses and directional side faces entirely within discovered wall tiles. Additional environments, scenery and visual performance acceptance pending. PR #55 independently ports first-floor relief with bounded 16-entry geometry cache and fog/collision tests; CI pending. #55 floor-one relief passed push/PR Node/mobile workflows 47538582609, 47538582591, 47538587247, 47538587252; integrated into draft 0.49.4; actual hardware visual and performance acceptance pending. 0.49.4 Floor 1 prototype published and post-merge tests passed; actual hardware visuals and performance remain outstanding. Graphics-first integration: combine #69 (Floor 2–3 masonry relief and distinct palettes) and #70 (directional scenery contact shadows) on the versioned release candidate. Both independently passed Node and mobile CI; combined tests and physical visual acceptance pending. No verified promotion. Added early-floor material-specific ground trim for known wall edges: stone curb, drainage grate accents and industrial coping/rivet detail, bounded to 96 cached combinations. This is presentation only; physical review and integrated browser tests outstanding.
+- [ ] 03.07 🟠 Testing required — Solid dungeon scenery. Give physical objects visible top and side faces, grounded shadows and depth sorting. Crawlers must walk around intact obstacles instead of through them. Breaking a destructible object opens its tile. Keep routes to stairs, sanctuaries, reward rooms and required encounters accessible.
 
 ## 04. Character movement and animation
 
@@ -106,6 +148,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 05.11 🟠 Testing required — Remove the original Arc Pulse as a default combat action; X is a configurable item shortcut, not a compulsory spell. Regular human starts unarmed without magic; distinguish any later unlocked spell from old default action and remove obsolete achievement wording if applicable.
 - [ ] 05.12 🟠 Testing required — Universal minor self-healing spell available to every crawler regardless of race, class, skill tree or equipment, starting with the initial human crawler after dungeon entry. Exactly 180 seconds cooldown per crawler; visible countdown, no repeat cast during cooldown, persist cooldown through reload, floor changes, save recovery and co-op reconnect. Heal a small amount capped at maximum HP and clear only low-severity ailments; never remove poison or disease/sickness, severe injuries or encounter poison. Suggested initial balance: 10% max HP and clear bleeding, retain broken arm, no MP cost, 180-second elapsed-time deadline; tune heal strength/cost and clarify cooldown behavior during paused/offline time in acceptance. No cooldown spent for invalid/no-effect casts. Support field use and turn-based combat (one action/turn, authoritative co-op resolution, no double-cast), no revival or bypass of tutorial/guardian restrictions. Preserve Arcanist Mend and class spells. User's universal healing request supersedes no-starting-magic restriction in 05.11 and 15.06 only for this minor heal.
 - [ ] 05.13 ⚪ Pending / not confirmed — Deployable traps and barricades: gather/craft and place tactical preparations before encounters; bounded duration, costs, placement, enemy responses and collision. Preserve turn authority, legal escape paths, safe-room protection and co-op synchronization.
+- [ ] 05.14 🟠 Testing required — Combat Strength and mana. Show the cost of each offensive move and current resources before selection. Stronger moves cost more. Prevent overspending, charge each committed move once, and show how to replenish resources during combat. Preserve balances on reload and target changes. Keep exploration stamina separate.
+- [ ] 05.15 🟠 Testing required — Mob weaknesses and critical damage. Give enemies specific attack vulnerabilities. Show which available moves exploit the selected target, apply bonus damage only to the matching hit and display critical feedback. Update when switching targets. Use the tactical pacing and readable battle feedback of Expedition 33 as a reference for original turn-based combat alongside 05.05.
 
 ## 06. Enemy design and artificial intelligence
 
@@ -123,6 +167,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 - [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
 - [ ] 06.14 ⚪ Pending / not confirmed — Predator tracking by scent and blood trails: selected species follow injured crawlers or recent trail rather than omniscient pursuit; communicate threat, allow concealment/treatment/escape and respect sanctuary boundaries.
+- [ ] 06.15 🟠 Testing required — Mob commentary. Give ordinary mobs their own reactions in battle, including occasional dramatic lines when wounded or struck at a weak point. Keep dialogue distinct from AI announcements, vary it by creature, avoid repeated chatter and preserve guardian dialogue.
 
 ## 07. Boss encounters and guardians
 
@@ -144,26 +189,27 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 08.01 🔵 Implemented — verification outstanding — 18 progressively smaller and harder floors
 - [ ] 08.02 🔵 Implemented — verification outstanding — Expanded floor footprint (requested 4x then 2x)
 - [ ] 08.03 🟡 In development — Distinct themes and species per floor
-- [ ] 08.04 🔵 Implemented — verification outstanding — Greater room and corridor variation
+- [x] 08.04 🟢 Tested and verified — Greater room and corridor variation. Actual generated Floors 1 and 4 exercise eight distinct room footprints and both 3- and 4-tile corridor widths; each tested floor yields a playable landing and a single exit. Existing all-floor reachability checks remain in the suite.
 - [x] 08.05 🟢 Tested and verified — All stairs and required objectives reachable
 - [ ] 08.06 🟠 Testing required — Full 18-floor campaign
 
 ## 09. Environmental diversity and exploration
 
 - [ ] 09.01 🟡 In development — Distinct biomes, room layouts and terrain
-- [ ] 09.02 🔵 Implemented — verification outstanding — Exploration minimap with fog reveal and white/red mob dots
-- [ ] 09.03 🔵 Implemented — verification outstanding — Discoveries, hazards, secrets and shortcuts
-- [ ] 09.04 🔵 Implemented — verification outstanding — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings
+- [x] 09.02 🟢 Tested and verified — Exploration minimap with fog reveal and white/red mob dots. Actual minimap draw calls show discovered terrain, red living enemies and white remains/passive grubs. Unseen terrain, wall-hidden threats and looted bodies are omitted; previously revealed terrain remains visible as the crawler moves on.
+- [x] 09.03 🟢 Tested and verified — Discoveries, hazards, secrets and shortcuts. Field cache and secret room each credit discovery and spawn rewards once. On connected path fixtures, procedural shortcuts shorten the route and install a working trap that cannot damage the crawler twice after being spent.
+- [x] 09.04 🟢 Tested and verified — Environmental storytelling and meaningful exploration, including abandoned crawler camps and belongings. Deterministic campfire and discarded pack details have distinct draw patterns; the abandoned expedition lets the crawler recover rations safely or search for materials at a risk. The discovery, reward, and choice persist once. Fixed a double credit when it was the first recorded objective.
 - [ ] 09.05 🔵 Implemented — verification outstanding — Inventory torches and field lighting
-- [ ] 09.06 🟠 Testing required — Map indicators and discovery persistence
+- [x] 09.06 🟢 Tested and verified — Map indicators and discovery persistence. A save round trip retains fog discovery and visited city/sanctuary indicators. Current group and body icons are recomputed from sight and disappear when the crawler moves out of range; static visits stay on the map.
 - [ ] 09.07 🔵 Implemented — verification outstanding — P0 — Wider hallways, taller defined masonry, wall-blocked ordinary/torch field vision and live minimap markers, special item permitting limited wall sight without wall traversal, attacks or field looting. Preserve existing saves and verify all-floor connectivity and co-op geometry. Maintain distinct floor versus wall contrast and prevent ordinary visibility through tall walls.
-- [ ] 09.08 🔵 Implemented — verification outstanding — Discovered terrain stays readable after leaving live sight; selective darker zones, no new fog reveal or hidden live enemies.
-- [ ] 09.09 🔵 Implemented — verification outstanding — Tap either minimap to expand to a near-full-screen map with close control, current position and existing discovery/visibility rules.
+- [x] 09.08 🟢 Tested and verified — Remembered terrain remains readable after leaving live sight, with darker zones shaded separately; undiscovered terrain and hidden live enemies remain masked. Node covered all 18 floors, and both mobile browsers confirmed the visible result. See December 14 map evidence below.
+- [x] 09.09 🟢 Tested and verified — Either minimap opens the same near-full-screen map by touch. Both mobile browsers checked width over 90% of the viewport, close and resumed movement, and persistence of the current crawler marker and fog after reload. See December 14 map evidence below.
 - [ ] 09.10 🔵 Implemented — verification outstanding — Expanded map markers for visited sanctuaries and cities, other crawlers, discovered mob groups and unlooted bodies; respect current sight, remembered terrain and co-op visibility. Initial expanded-map overlay: remembered visited landmarks, currently visible crawler/body markers and live hostile group counts; no stale enemy tracking. Browser visuals, older city visit history, guest visit ownership and physical mobile review pending. Deployed in 0.49.0; combined mobile canvas regression passed. Remaining old-city visit history, guest ownership and physical visual acceptance stay open. PR #58 personal co-op guest city landmarks passed all four workflows; integrated into 0.49.5 candidate. Hosted acceptance remains outstanding. 0.49.5 personal guest markers deployed; combined and post-merge CI passed. Actual hosted acceptance remains outstanding.
 - [ ] 09.11 ⚪ Pending / not confirmed — Escalating environmental disasters: dynamic floods, spreading fires, cave-ins, toxic clouds and collapsing bridges that alter traversal over time; readable forecasts and hazards, alternate reachable routes, deterministic saved/co-op changes. Build on existing hazards, not duplicate them; never strand required exits.
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
 - [ ] 09.13 ⚪ Pending / not confirmed — Optional challenge portals/mini-dungeons: timed detours with distinct rooms, threats and valuable rewards; show entry cost/risk and remaining collapse time, preserve floor deadline and escape routes, no forced participation, no time exploits or duplicate loot.
 - [ ] 09.14 ⚪ Pending / not confirmed — Forbidden archives and hidden restricted corporate facilities: discover previous-season records, confidential experiments, evidence of creature/equipment/environment manufacturing and original corporate lore; optional exploration, fair clues, lasting quest consequences and original art.
+- [ ] 09.15 🟠 Testing required — Reward rooms. Crawlers can discover and enter dedicated rooms while exploring the dungeon. These rooms offer rare items and a chance to meet a level 1 pet companion (20.09). Test both outcomes with and without a pet encounter. Revisiting a claimed room or reloading a save must not duplicate loot or reroll the pet encounter.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -258,17 +304,17 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 17.01 🔵 Implemented — verification outstanding — Accessible backpack and quick inventory
 - [x] 17.02 🟢 Tested and verified — Body looting, dropped bags and recovery
 - [x] 17.03 🟢 Tested and verified — Separate for-sale inventory and loot-box section
-- [ ] 17.04 🔵 Implemented — verification outstanding — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
+- [x] 17.04 🟢 Tested and verified — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
-- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
+- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence. Back from inspection returns to the reveal. Back from the reveal returns to Boxes. Credit each reward exactly once even after backing out and reloading. See 17.03, 17.09 and 17.13 for the separate pocket, side-by-side gear comparison, Add to bag, Equip now and Leave actions.
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
-- [ ] 17.09 🟠 Testing required — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
+- [x] 17.09 🟢 Tested and verified — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate.
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
-- [ ] 17.12 🟠 Testing required — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence. PR #78 (ba6b9d1): independent Node/mobile passed including locker quantities; combined and hosted acceptance pending.
-- [ ] 17.13 🟠 Testing required — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09. PR #77 (25ccdc9): independent Node/mobile passed on rerun; duplicate reward artwork fixed; combined and physical acceptance pending.
-- [ ] 17.14 🟠 Testing required — Add a dedicated Crafting materials inventory pocket for materials, components and creature resources eligible for recipes; keep equipment, consumables, boxes and for-sale pockets separate. Categorize by existing recipe/material metadata, preserve ownership and quantities, allow sorting/pagination, and ensure crafting, dismantling, loot acquisition and existing saves/co-op work across pockets without duplicating items. PR #85 (52f9a46): independent Node/mobile passed; combined crafting/transfer and physical acceptance pending.
+- [x] 17.12 🟢 Tested and verified — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence. PR #78 (ba6b9d1): independent Node/mobile passed including locker quantities; combined automated acceptance now passed (see December 11 evidence). Hosted friend-play remains separate.
+- [x] 17.13 🟢 Tested and verified — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09. PR #77 (25ccdc9): independent Node/mobile passed on rerun; duplicate reward artwork fixed; combined automated acceptance now passed (see December 11 evidence). Physical-device acceptance for the new layout remains separate.
+- [x] 17.14 🟢 Tested and verified — Add a dedicated Crafting materials inventory pocket for materials, components and creature resources eligible for recipes; keep equipment, consumables, boxes and for-sale pockets separate. Categorize by existing recipe/material metadata, preserve ownership and quantities, allow sorting/pagination, and ensure crafting, dismantling, loot acquisition and existing saves/co-op work across pockets without duplicating items. PR #85 (52f9a46): independent Node/mobile passed; combined automated acceptance now passed (see December 11 evidence). Physical-device and hosted friend-play acceptance remain separate.
 
 ## 18. Crafting and resource gathering
 
@@ -294,6 +340,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
 - [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
+- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. The pet starts small. Training makes it visibly larger and develops its ability to help in turn-based fights. Show training progress and the next combat benefit in Companions. Preserve level, growth and abilities across floor changes and saves. Protect an existing companion when a new pet appears. Keep wild-animal befriending and biscuit transformation (20.07) available.
 
 ## 21. Achievements and dungeon AI commentary
 
@@ -333,7 +380,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly. 0.49.2 back arrow deployed in #51; PR #52 clears status-origin input lock and stale loot callbacks; Node passed, previous browser 98/100 with two ambiguous selector failures, corrected head 493c146 awaiting exact-head mobile results. Corrected #52 passed push and PR Node/mobile; #56 combined 102/102 mobile and 99/99 Node 22, Node 24 successful; deployed 0.49.3. Physical acceptance outstanding.
 - [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
 - [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets. 0.49.7 development: mobile Interact now shows short contextual action text while preserving the full accessible label; shared field-action dispatch rejects modal, status, paused, dead, encounter and recovery states. Browser regression extends sealed/unsealed stair and native audio-dialog coverage. CI, physical touch and remaining target coverage pending.
-- [ ] 23.10 ⚪ Pending / not confirmed — Change the visible menu Back arrow control from a white background to black (or near-black matching game UI) with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
+- [ ] 23.10 🟠 Testing required — Change the visible menu Back arrow control from a white background to black with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
 - [ ] 23.11 ⚪ Pending / not confirmed — Add visible LB/RB-style shoulder buttons to the mobile controller layout and support corresponding physical gamepad bindings when available. Default proposal: LB universal minor heal (05.12), RB assignable additional shortcut, existing X Hot List retained. Show ready/cooldown and remaining time for heal, accessible labels and 44px targets; do not obscure the joystick, canvas, existing controls or safe areas. Support portrait/landscape and independent simultaneous touch inputs; disable invalid context actions and preserve encounter turn rules. Allow bumper assignments to be changed in Controls settings (23.12).
 - [ ] 23.12 ⚪ Pending / not confirmed — Add Controls settings for player-configurable action bindings across touch buttons (including LB/RB), keyboard and supported physical gamepads; retain default scheme, offer reset to defaults, preview current assignments, detect and resolve conflicts, preserve mandatory movement/interact/menu access. Persist preferences locally across refresh, save changes and new campaigns; update action labels and accessibility names to match assignments. Remapping must not bypass cooldowns, duplicate actions or permit input through modal overlays. Validate single/multitouch, held controls, keyboard, gamepad connection/disconnection, portrait/landscape and actual iPhone usability.
 - [ ] 23.13 🟠 Testing required — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op. PR #84 (f46f865): independent Node/mobile passed for Skills access and point indicator; attack mastery, new rank levels and physical/controller acceptance remain outstanding.
@@ -367,6 +414,56 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 25.08 ⚪ Pending / not confirmed — Android and iOS store packaging, commercial security, privacy, original IP review and release compliance
 
 ## Evidence and change log
+
+### December 14 — map verification on the combined candidate
+
+- **42/246 verified on the 0.49.10 draft.** 09.08 and 09.09 carry forward from #231 using exact evidence at `80e65d1cdbbdf77537bcb9dfa94e5e30459505f8`. Both [Node jobs](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49136393279) passed the all-floor remembered shading scenario. Both [mobile jobs](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49136393284) passed the expanded-map case covering both minimaps, remembered terrain, hidden entities, touch, movement, and reload. This is automated browser evidence, not a physical iPhone playtest; 09.10 and hosted co-op remain open. This update changes only the checklist.
+
+### December 13 — exploration verified on the combined candidate
+
+- 40/246 were verified at this checkpoint; 08.04, 09.02, 09.03, 09.04 and 09.06 are newly carried forward from the historical draft. `test/checklist-environment-verification.test.js` passed 5/5 on `c02ecee08cd8d24fdb72098890045c140eb3da0d`. [Node regression](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49074285538): 190/190 in Node 22 and 24. [Mobile regression](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/49074285537): 91/91 plus startup and six upgrades per engine.
+- 21.07 / 21.08: the browser harness carries forward #220's first-victory achievement queue and single Bronze reward after reload, and #219's announcer pacing, deduplication and priority interruptions. Combined mobile verification is separate from physical iPhone listening, visual checks, and hosted co-op; these two rows remain open. This evidence update changes no game behavior or deployment.
+
+### December 12 — combined 0.49.10 test candidate
+
+- Combine inventory draft #165, hunger and healing draft #168, and sanctuary interaction draft #176 on the released 0.49.9 base. Retain separate source evidence below; the combined draft needs its own browser results. Add same-origin and offline upgrade checks from public 0.49.9 using its exact build. No verified-count promotion, publishing or public deployment. Hosted co-op and the next physical iPhone pass stay open.
+
+### December 11 — minor healing through safe-room recovery
+
+- 05.12: Found that the last safe-room checkpoint could erase a healing cooldown spent after entry. Restore no longer resets or restarts a running timer; it keeps the latest applicable deadline while continuing to roll back health, hunger, inventory and progress. The new Node regression failed before the correction and now passes with ordinary expiry and rejected-save behavior. Added a browser test that casts Minor heal, restores an earlier safe-room checkpoint, then reloads.
+- The healing and hunger draft at `1d9a975` passed [Node 22 and 24](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48732001145) and [both mobile smoke and save-upgrade profiles](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48732001021). Includes the browser checkpoint/reload check and focused per-crawler and pause timing checks.
+- 04.10 follow-up: Both meal menus state how much fullness a hot meal restores. Added browser coverage for basic refuge healing and fullness, a full-health kitchen serving, a queued duplicate click, persisted meal use and recipe costs/bonuses, and hunger carried into the next floor's recap hold and through reload. Added a focused kitchen regression for the real service handlers. Keep 04.10 and 05.12 open; new browser runs, physical/hosted acceptance and guest combat healing remain separate. No public deployment.
+
+- 05.12 follow-up: Solo combat reports actual HP recovered and bleeding cleared instead of a generic healing line. Added browser tests for a queued duplicate cast, exactly one combat turn, an enemy counterattack, cooldown after reloading mid-encounter, and the unchanged deadline through floor descent and recap arrival. Added a focused storage-failure test that verifies a failed field cast changes neither health, wounds, nor cooldown. Guest turn-based healing remains open; not deployed.
+
+### December 11 — distinguish safe-room entrances on the Interact control
+
+- Chest-access head `6214b54` passed both mobile smoke and save-upgrade jobs and Node 22/24. Follow-up sends the guest’s current position before the chest request instead of relying on periodic updates. Added a two-browser local-relay check for an extra safe room’s supply delivery, shared depletion, reload and guest reconnect. This does not count as externally hosted acceptance.
+
+- Entrance-label head `43d066e` passed Node 22/24, both mobile smoke and save-upgrade jobs. Follow-up: sanctuary supply chests require being inside the matching room and near the actual supply station, not in the corridor or another wing. The local relay now preserves higher sanctuary indices and known wings. Added focused rule and relay tests plus a browser test of blocked outside access and successful storage access/reload. Hosted co-op and physical iPhone acceptance remain open.
+
+- 23.09: Nearby basic refuges and guild sanctuaries now have distinct on-screen labels, tooltips and accessible names instead of both appearing as a generic guild prompt. Added portrait and landscape mobile browser cases for the real Interact control, blocked input through audio settings, entry, reload and exit. No change to room placement, protection, or tutorial rules. Keep 23.09 open pending wider interaction verification. No public deployment.
+
+### December 11 — automated acceptance for the 0.49.9 inventory follow-up
+
+- Verified 17.04, 17.09, 17.12, 17.13 and 17.14 on exact draft head `1a656347` (merge checkout `75836df` into deployed base `1a9384c`). Both Node versions passed 175 tests each. The [mobile run](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/48717586440) passed 85 gameplay cases on each browser, two startup checks and eight upgrade cases from 0.49.6 and 0.49.7. The corrected inventory test confirms actual equipped and selected image assets load in two cards without duplicating art inside the table.
+- Covers inventory, reward boxes, corpse and local-relay chest comparisons; quantity confirmation in the inventory and locker; and material grouping, crafting and reload. The simulated guest cancellation/replay checks and two-client local relay do not replace a hosted friend-play session. A physical iPhone check of this new layout remains separate from the earlier 0.49.9 release playtest.
+- 35/246 were verified at initial integration on public 0.49.9; see the follow-up below for the current draft total. The 92 items recorded in the separate QA draft #153 have not been carried over wholesale.
+
+### December 11 — crafting materials and inventory ownership
+
+- Added two focused local regressions for 17.14. The live renderer shows all 12 current material IDs in their own sorted pocket without moving inventory, hiding usable consumables, or adding a Hot List selector. Guest material delivery replays do not duplicate stock; guests cannot craft, and solo crafting and dismantling consume/credit the very same stacks. Counts and receipt survive reload.
+- All 11 focused materials, quantity and shared-loot checks passed on the 0.49.9 follow-up runtime. This validates simulated guest receipts, not remote friend-play. No app edits, live deployment or verified-count change.
+
+### December 11 — quantity picker edge checks
+
+- Three executable Node checks for 17.12 drive the real picker and guest-drop handlers: invalid, stale, and cancelled choices cannot move stock; a rapid second confirmation does not duplicate a transfer; a single available item needs no number picker and keeps the equipped copy reserved. The guest reserves the exact requested quantity, and save failures and repeated rejection callbacks never lose or duplicate the stock.
+- These checks use the 0.49.9 follow-up runtime and a simulated guest, not a hosted friend-play session. No gameplay changes or promotion of the checklist row here; exact browser results and hosted acceptance remain separate.
+
+### December 11 — merge-forward candidate for loot comparison
+
+- Port only the shared paired gear artwork and narrow-dialog action layout from QA draft #153 onto the exact public 0.49.9 base `1a9384c`. Retain 0.49.9's quantity selection, materials routing and save behavior. The three gear comparison paths use one component and compare only with the current same-slot item.
+- Six targeted Node checks pass locally. Added a narrow portrait/landscape corpse and inventory browser check and paired-art assertions to the guest chest and loot-box cases. Still require exact-head browser regression before promoting 17.04/17.09/17.13 on this candidate. No changes to public Pages, the QA checklist count, or the private playtest Site.
 
 - 05.06 (December 2, 2026): [build 0.48.3 source](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/commit/3182502d3b6d56f120ee426a53404cc72f7bf049). Four Playwright cases passed across iPhone 13 WebKit and Pixel 7 Chromium profiles. An ordinary encounter offers Run away, preserves both health totals, and stays closed after reload. The Floor 3 guardian offers no retreat and can still be defeated and looted. The served Pages game script matched main byte for byte. Physical iPhone acceptance remains under 25.05.
 - 0.40.0: earlier README reports Node 22/24, WebSocket and Pages tests passed; not evidence for 0.44.3.
@@ -832,3 +929,58 @@ Prioritize 06.11, 05.08, 17.08, 10.07, 16.06 and 01.07. Review draft PR #18 (enh
 
 ### Release candidate visual readiness integration — December 9, 2026
 - Exact heads #113 e9e49bc, #114 ad19202, #115 6119355, #116 a108ab4 and #117 53a5f3e each passed Node and mobile workflows. Preview package run 48254744613 passed both dedicated origin-isolation browser jobs and packaging. Visual readiness run 48256890923 passed both engines; reviewed iPhone artifact 16261547509: descent entry, central TV and basic refuge are visibly rendered after readiness polling on the original runtime. Earlier blank captures were not reproduced; no persistent rendering defect established. Integrate #117's independently passing readable entry fade and resize repaint with #114–115 packaging/capture tooling on an isolated release branch. Keep #116's expanded recap for the next update, avoid new feature additions. Combined exact-head CI, updated artifact and actual hardware/hosted acceptance still required. No production deployment or checklist promotion.
+
+## December 15 • 0.49.10 follow-up on #264
+
+The 42/246 verified count remains unchanged. [#264](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/264) at `a3553ea` brings together #254–#263. Local Node 24 passed 207/207 and Pixel 7 Chromium passed all 12 added cases. Local iPhone WebKit exposed two skipped animation phases under load. The follow-up starts projectile travel on the first frame and limits guardian sprite progression to one quarter cycle per frame, with stale poses discarded after suspension.
+
+- 04.03, 05.02–05.05 and 07.03 cover sprinting, idle poses, impacts, health, weapon motion, healing and Pip's arena. The new Node cases simulate a delayed arrow and slow guardian frames. Reduced motion remains separate.
+- 06.01–06.03 cover 18 species with three consistent variants each. See [mob realism](MOB-REALISM-CHECKLIST.md) for the render checks and remaining device review.
+- 08.01 and 08.03 cover pressure limits, palettes and species across the campaign. Full playthrough difficulty and visual acceptance remain open.
+- 25 still requires release validation, physical iPhone play and hosted co-op checks. No release or offline cache change here.
+
+| Category | Verified |
+| --- | ---: |
+| 01 Seattle introduction and opening cinematic | 1/9 |
+| 02 Character creation and customization | 5/8 |
+| 03 Graphics and pixel-art quality | 0/6 |
+| 04 Character movement and animation | 1/13 |
+| 05 Combat mechanics | 1/13 |
+| 06 Enemy design and artificial intelligence | 2/14 |
+| 07 Boss encounters and guardians | 3/12 |
+| 08 All 18 dungeon floors | 2/6 |
+| 09 Environmental diversity and exploration | 6/14 |
+| 10 Safe rooms and sanctuaries | 0/12 |
+| 11 Collapse timers and dungeon rules | 4/8 |
+| 12 Television recaps and broadcasts | 4/6 |
+| 13 Campaign and story progression | 0/10 |
+| 14 NPC dialogue and personalities | 0/8 |
+| 15 Race, class and skill progression | 1/8 |
+| 16 Weapons, armor and enchantments | 1/13 |
+| 17 Inventory, looting and equipment management | 8/14 |
+| 18 Crafting and resource gathering | 0/4 |
+| 19 Vehicles and transportation | 0/4 |
+| 20 Companions and pets | 0/8 |
+| 21 Achievements and dungeon AI commentary | 0/14 |
+| 22 Cities, merchants, factions and economy | 0/7 |
+| 23 User interface, controls and audio | 0/14 |
+| 24 Private multiplayer and save management | 0/13 |
+| 25 Performance, testing and commercial release readiness | 3/8 |
+
+
+## December 16, 2026 • Reward rooms and companion training
+
+The draft tracks **248 requirements, 42 verified**. Exploration has 6 of 15 verified. Companions and pets has 0 of 9. Other category counts are unchanged from the preceding table.
+
+- **09.15** A gold seal marks an additional hidden chamber where a full room fits. Enter before claiming gear. Ranks 3, 4 and 5 correspond to floors 1–6, 7–12 and 13–18. The pet encounter chance is 25% per generated room. A crawler with an existing pet keeps it. In a party the host controls the claim.
+- **20.09** A recruited dog, cat or rabbit starts at level 1. Each five victories unlock another lesson under Companions. Training increases maximum health by six per level. Attack follows the existing pet power curve. The sprite grows through level 6 and training continues to level 30. Wild pets retain their existing biscuit and leveling rules.
+- Local Chromium checks cover entering the chamber, returning after reload, accepting a pet, preserving a current pet, claiming gear without a pet, duplicate clicks, portrait growth and combat assistance. Node tests cover the chance boundary, item ranks, room spacing, lesson eligibility and level cap. A generation sample produced one room on each of the 18 floors. Physical iPhone play, hosted co-op and campaign balance remain open.
+
+
+## December 16 • Combat and dungeon follow-up
+
+- **05.14 and 05.15** Each encounter starts with 100 Strength. Guard restores up to 45. Focus restores up to 20 Strength and 20% of maximum mana, with a five-point minimum capped by available capacity. A matching attack deals 1.5 times the resolved strike before pet, ally and rune damage. These are draft balance values. The host tracks guest Strength by player across turns.
+- **06.15** Creatures react to the opening, critical hits and low health. The dramatic low-health line is limited to once per enemy. Guardian dialogue stays separate.
+- **03.07** New floors place breakable props with a walkable ring. Previously saved obstacles keep their prior collision behavior. Raised tops, side shading, ground shadows and depth sorting give these props volume. This remains a 2.5D rendering system.
+- **23.07, 23.10 and 17.07** Black Back buttons passed Android Chromium portrait and landscape checks. Returning from a nested item inspection to a loot reveal and then the Boxes pocket retained the reward once after reload.
+- Local checks passed for route access across all 18 floors, combat resource spending and recovery, target weaknesses, mob dialogue and a breakable obstacle. The current total remains 42 verified out of 252. Full device and hosted co-op acceptance are open.

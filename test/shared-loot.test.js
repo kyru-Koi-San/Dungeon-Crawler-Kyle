@@ -19,11 +19,12 @@ const api=vm.runInNewContext([
  section('const socketGems=','function socketQuote('),
  section('function rankedModifiers(','function variedRoomSpec('),
  section('function canonicalDrop(','function requestGuestDrop('),
+ section('function gearComparison(','function revealBoxReward('),
  section('function incomingLootItem(','function drawLoot('),
  section('function itemArt(','function equippedCondition('),
- '({incomingLootItem,lootComparisonMarkup,itemArt})'
+ '({incomingLootItem,lootComparisonMarkup,itemArt,gearComparison})'
 ].join('\n'),{state,rewardCatalog,supplies,lootNames:{gold:'Gold coins'}});
-const {incomingLootItem,lootComparisonMarkup,itemArt}=api;
+const {incomingLootItem,lootComparisonMarkup,itemArt,gearComparison}=api;
 function row(id,extra={}){return {id,qty:1,index:0,key:'0',name:'Fallen goblin',...extra}}
 test('field loot reconstructs ranked, runed and socketed gear without confusing the source with the item name',()=>{
  const cases=[['dock-knife-3',7,'Dock knife'],['dock-knife-3-rune-ember',10,'Dock knife · Ember'],['dock-knife-3-rune-ember-gem-ruby',12,'Dock knife · Ember · Ruby']];
@@ -70,4 +71,22 @@ test('field loot binds every row and take-all using the correct selector helper'
  assert.equal(inspected[0].options.allowLeave,true);assert.match(inspected[1].label,/Add to bag/);
  assert.equal(taken.length,0);inspected[0].action();actions.takeAll.onclick();
  assert.deepEqual(taken,['0','all']);
+});
+
+test('inventory, field loot and box reveals render one shared pair of art cards without duplicating icons',()=>{
+ state.inventory=[{id:'rail-hammer-1',name:'Rail hammer',slot:'weapon',rank:1,mods:{power:6,armor:-2},qty:1}];
+ state.equipment={weapon:'rail-hammer-1'};
+ const found=incomingLootItem(row('dock-knife-2'));
+ for(const [name,owned,reveal] of [['SELECTED ITEM',true,false],['FOUND GEAR',false,false],['NEW REWARD',false,true]]){
+  const html=gearComparison(found,name,owned,reveal);
+  assert.equal((html.match(/<img /g)||[]).length,2);
+  assert.match(html,/item-art\.svg#rail-hammer/);assert.match(html,/item-art\.svg#dock-knife/);
+  assert.match(html,new RegExp(name));assert.match(html,/CURRENTLY EQUIPPED/);
+  assert.match(html,/class="loss">-1/);assert.match(html,/class="gain">\+2/);
+  assert.doesNotMatch(html,/<select/);
+  assert.equal(html.includes('id="rewardComparison"'),reveal);
+  assert.ok(html.includes(owned?'Equipped versus selected item':'Equipped versus incoming loot'));
+ }
+ const supply=gearComparison(incomingLootItem(row('tonic')),'FOUND GEAR');
+ assert.match(supply,/No equipped slot/);assert.doesNotMatch(supply,/<img /);
 });
