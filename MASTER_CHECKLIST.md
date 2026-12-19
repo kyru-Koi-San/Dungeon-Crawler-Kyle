@@ -43,6 +43,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - Total tracked requirements: 252
 
 
+## December 18 playtest priority
+
+Issue #284: prioritize reward room rarity and boss gating (09.15), removal of safe-room companion introduction (20.09), and overhead mob dialogue (06.15) for the next candidate. Existing requirements remain tracked; no verification status promoted.
+
 ## December 16 request index
 
 | Request | Checklist IDs |
@@ -167,7 +171,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 - [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
 - [ ] 06.14 ⚪ Pending / not confirmed — Predator tracking by scent and blood trails: selected species follow injured crawlers or recent trail rather than omniscient pursuit; communicate threat, allow concealment/treatment/escape and respect sanctuary boundaries.
-- [ ] 06.15 🟠 Testing required — Mob commentary. Give ordinary mobs their own reactions in battle, including occasional dramatic lines when wounded or struck at a weak point. Keep dialogue distinct from AI announcements, vary it by creature, avoid repeated chatter and preserve guardian dialogue.
+- [ ] 06.15 🟠 Testing required — Mob commentary. Give ordinary mobs their own reactions in battle, including occasional dramatic lines when wounded or struck at a weak point. Keep dialogue distinct from AI announcements, vary it by creature, avoid repeated chatter and preserve guardian dialogue. December 18 playtest: move personality dialogue to overhead speech bubbles anchored to the speaking mob; retain mechanical intent warnings in the combat UI.
 
 ## 07. Boss encounters and guardians
 
@@ -209,7 +213,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
 - [ ] 09.13 ⚪ Pending / not confirmed — Optional challenge portals/mini-dungeons: timed detours with distinct rooms, threats and valuable rewards; show entry cost/risk and remaining collapse time, preserve floor deadline and escape routes, no forced participation, no time exploits or duplicate loot.
 - [ ] 09.14 ⚪ Pending / not confirmed — Forbidden archives and hidden restricted corporate facilities: discover previous-season records, confidential experiments, evidence of creature/equipment/environment manufacturing and original corporate lore; optional exploration, fair clues, lasting quest consequences and original art.
-- [ ] 09.15 🟠 Testing required — Reward rooms. Crawlers can discover and enter dedicated rooms while exploring the dungeon. These rooms offer rare items and a chance to meet a level 1 pet companion (20.09). Test both outcomes with and without a pet encounter. Revisiting a claimed room or reloading a save must not duplicate loot or reroll the pet encounter.
+- [ ] 09.15 🟠 Testing required — Reward rooms. Crawlers can discover and enter dedicated rooms while exploring the dungeon. These rooms offer rare items and a chance to meet a level 1 pet companion (20.09). Test both outcomes with and without a pet encounter. Revisiting a claimed room or reloading a save must not duplicate loot or reroll the pet encounter. December 18 playtest: reduce frequency and prevent discovery/access until first boss victory; persist gate across reload and preserve claimed rewards.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -340,7 +344,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
 - [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
-- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. The pet starts small. Training makes it visibly larger and develops its ability to help in turn-based fights. Show training progress and the next combat benefit in Companions. Preserve level, growth and abilities across floor changes and saves. Protect an existing companion when a new pet appears. Keep wild-animal befriending and biscuit transformation (20.07) available.
+- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. The pet starts small. Training makes it visibly larger and develops its ability to help in turn-based fights. Show training progress and the next combat benefit in Companions. Preserve level, growth and abilities across floor changes and saves. Protect an existing companion when a new pet appears. Keep wild-animal befriending and biscuit transformation (20.07) available. December 18 playtest: remove scripted companion introduction from safe rooms; retain discovery and training.
 
 ## 21. Achievements and dungeon AI commentary
 
