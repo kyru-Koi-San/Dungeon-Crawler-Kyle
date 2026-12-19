@@ -955,7 +955,7 @@ function markCreatureDeath(e,now=performance.now()){if(!creatureDeathClocks.has(
 function finalizeEnemyDeaths(victims,credited=true){
  const dead=[...new Set(victims)].filter(e=>e?.type==='enemy'&&e.alive&&e.hp<=0);
  for(const e of dead){e.hp=0;e.alive=false;markCreatureDeath(e)}
- for(const e of dead){if(credited){seedFirstFloorRecovery(state,e);broadcastKill(e)}else if(state.floor===2)hatchGrub(e)}
+ for(const e of dead){if(credited){if(e.boss||e.localBoss||e.chief)state.rewardRoomsUnlocked=true;seedFirstFloorRecovery(state,e);broadcastKill(e)}else if(state.floor===2)hatchGrub(e)}
  return dead;
 }
 function broadcastKill(e){
@@ -3037,7 +3037,7 @@ function populateSecrets(){
  if(clear)candidates.push({x:a,y:b,cx,cy,dx,dy,approachX:x,approachY:y});
  }}
  state.secrets=selectSecretRooms(candidates,state.floor,rand);
- addRewardRoom(candidates,state.secrets,state.floor);
+ if((state.rewardRoomsUnlocked===true||state.floor>1)&&Math.random()<.2)addRewardRoom(candidates,state.secrets,state.floor);
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
  const limit=Math.min(18,6+Math.floor(state.floor/2));
  while(state.breakables.length<limit&&spots.length){
