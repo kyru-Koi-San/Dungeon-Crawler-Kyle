@@ -3971,6 +3971,13 @@ test('06.15 group dialogue tail follows the speaking target in portrait and land
   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1},
   extraEntities:[{type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}]});
  await page.keyboard.press('j');
+ const title=page.locator('.duel h2');
+ await expect(title).toHaveText(/^(Tunnel goblin|Sewer rat)$/);
+ await expect(page.locator('.duel-stage')).toHaveClass(/group-battle/);
+ if((await title.textContent())==='Sewer rat'){
+  await page.getByRole('button',{name:'Target Tunnel goblin',exact:true}).tap();
+ }
+ await expect(title).toHaveText('Tunnel goblin');
  const bubble=page.locator('.mob-overhead-speech');
  await expect(bubble).toContainText('easy shift');
  const tailOnSpeaker=()=>page.evaluate(()=>{
@@ -3981,6 +3988,7 @@ test('06.15 group dialogue tail follows the speaking target in portrait and land
  });
  await expect.poll(tailOnSpeaker).toBe(true);
  await page.getByRole('button',{name:'Target Sewer rat',exact:true}).tap();
+ await expect(title).toHaveText('Sewer rat');
  await expect(bubble).toContainText('cheese');
  await expect.poll(tailOnSpeaker).toBe(true);
  await page.setViewportSize({width:844,height:390});
