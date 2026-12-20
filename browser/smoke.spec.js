@@ -4043,6 +4043,62 @@ for(const reducedMotion of ['no-preference','reduce']){
  });
 }
 
+test('20.06 recruited crawlers follow the pet around a right-angle turn and reconstruct their trail after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.install();
+ await page.addInitScript(()=>{
+  const canvas=CanvasRenderingContext2D.prototype;
+  const translate=canvas.translate;
+  const fillRect=canvas.fillRect;
+  const offsets=new WeakMap();
+  window.dckFollowerFrames=[];
+  canvas.translate=function(x,y){
+   if(this.canvas.id==='game')offsets.set(this,{x,y});
+   return translate.call(this,x,y);
+  };
+  canvas.fillRect=function(x,y,width,height){
+   if(this.canvas.id==='game'&&x===-9&&y===-2&&width===18&&height===3){
+    window.dckFollowerFrames.push(offsets.get(this));
+   }
+   return fillRect.call(this,x,y,width,height);
+  };
+ });
+ const allies=['Mira','Tess'].map((name,i)=>({id:'test-'+i,profile:{name,level:2,race:'Human',gender:'Nonbinary',
+  skin:2,hair:'Crop',shirt:'Tunic',shirtColor:i?'#983c48':'#397772',pants:'Trousers',shoes:'Boots',gear:{}},
+  hp:41,maxHp:41,level:2,loyalty:75,role:'Striker',wins:0}));
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,retreatGrace:120,facing:'right',
+  achievements:['Suspiciously Competent Wandering'],crawlerAllies:allies,
+  pet:{species:'rabbit',crawler:true,rewardPet:true,level:1,wins:0,hp:30}}});
+ await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)));
+ const last=()=>page.evaluate(()=>window.dckFollowerFrames.slice(-2));
+ const trace=()=>page.evaluate(()=>window.dckFollowerFrames);
+ const clear=()=>page.evaluate(()=>{window.dckFollowerFrames=[]});
+ const tap=async key=>{await page.keyboard.press(key);await page.clock.runFor(350)};
+ const position=(x,y)=>({x:x*32+16,y:y*32+27});
+ const expectFollowers=async(a,b)=>expect.poll(async()=>{
+  return (await last()).map(frame=>({x:Math.round(frame.x),y:Math.round(frame.y)}));
+ }).toEqual(expect.arrayContaining([a,b]));
+ for(let i=0;i<3;i++)await tap('ArrowRight');
+ await expectFollowers(position(6,5),position(5,5));
+ await clear();
+ await tap('ArrowDown');
+ await expectFollowers(position(7,5),position(6,5));
+ await tap('ArrowDown');
+ await expectFollowers(position(8,5),position(7,5));
+ await tap('ArrowDown');
+ await expectFollowers(position(8,6),position(8,5));
+ const moving=await trace();
+ expect(moving.some(({x,y})=>x===position(8,5).x&&y>position(8,5).y&&y<position(8,6).y)).toBe(true);
+ expect(moving.every(({x,y})=>y===position(8,5).y||x===position(8,5).x)).toBe(true);
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.clock.runFor(350);
+ expect(await trace()).toHaveLength(0);
+ for(let i=0;i<3;i++)await tap('ArrowDown');
+ await expectFollowers(position(8,9),position(8,8));
+ expect((await readRunEndingSave(page)).state.crawlerAllies.map(a=>a.profile.name)).toEqual(['Mira','Tess']);
+});
+
 test('09.15 claiming rare gear keeps the current pet and cannot offer a replacement',async({page})=>{
  const pet={species:'cat',name:'Moss',level:4,wins:18,crawler:true,hp:40};
  await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet,inventory:[],
