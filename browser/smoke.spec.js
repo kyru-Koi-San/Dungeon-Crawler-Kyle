@@ -2816,6 +2816,54 @@ async function connectLocalParty(host, guest, endpoint) {
  return {room, guestId};
 }
 
+test('09.15 private party reward seals follow the host’s earned access',async({browser,request,browserName})=>{
+ test.setTimeout(90000);
+ const seal={kind:'reward',id:'party-reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
+ const guardianRecord=[{floor:3,name:'Pip, Keeper of the Cage',turns:3,guards:1}];
+ const walls=[];
+ for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
+ for(const hostWon of [false,true]){
+  await withLocalParty({browser,request,browserName},async(host,guest,endpoint)=>{
+   const player={collapseLeft:820,identityLocked:true,layoutVersion:5,achievements:['Suspiciously Competent Wandering']};
+   await Promise.all([
+    startRunEndingFixture(host,{floor:4,walls,player:{...player,secrets:[seal],guardianRecord:hostWon?guardianRecord:[]}}),
+    startRunEndingFixture(guest,{floor:4,walls,player:{...player,secrets:[],guardianRecord:hostWon?[]:guardianRecord}})
+   ]);
+   const observeWorld=()=>guest.evaluate(()=>window.addEventListener('dcknet',({detail})=>{
+    if(detail.type==='world')window.dckRewardTestWorld=detail.world;
+   }));
+   const world=()=>guest.evaluate(()=>window.dckRewardTestWorld);
+   const hasSeal=async()=> (await world())?.secrets?.some(room=>room.id===seal.id);
+   const guestInteract=guest.locator('.pad-interact');
+   await observeWorld();
+   const {room,guestId}=await connectLocalParty(host,guest,endpoint);
+   await expect.poll(world).toMatchObject({floor:4,secrets:expect.any(Array)});
+   await expect.poll(hasSeal).toBe(hostWon);
+   if(!hostWon){
+    await expect(guestInteract).not.toHaveAttribute('aria-label',/gold seal/);
+    return;
+   }
+   await expect(guestInteract).toHaveAttribute('aria-label','Interact: Inspect gold seal');
+   await guest.reload({waitUntil:'domcontentloaded'});
+   await observeWorld();
+   const reconnect=await guest.evaluate(async()=>{
+    await window.DCKNet.resumeSavedParty();
+    return {room:window.DCKNet.roomCode,guestId:window.DCKNet.playerId};
+   });
+   expect(reconnect).toEqual({room,guestId});
+   await expect.poll(hasSeal).toBe(true);
+   await expect(guestInteract).toHaveAttribute('aria-label','Interact: Inspect gold seal');
+   await guestInteract.tap();
+   await expect(guest.locator('#toast')).toContainText('The host opens secret chambers.');
+   expect((await world()).secrets.find(room=>room.id===seal.id)).toMatchObject({opened:false,claimed:false});
+   expect((await readRunEndingSave(guest)).state.guardianRecord).toEqual([]);
+   await host.locator('.pad-interact').tap();
+   await expect.poll(async()=> (await world())?.secrets?.find(room=>room.id===seal.id)?.opened).toBe(true);
+  });
+ }
+});
+
 test('private party reload preserves identity, loot and combat receipts through the relay', async ({browser, request, browserName}) => {
  test.setTimeout(90000);
  await withLocalParty({browser, request, browserName}, async (host, guest, endpoint) => {
