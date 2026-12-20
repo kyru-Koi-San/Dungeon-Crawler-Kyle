@@ -3851,6 +3851,30 @@ test('09.15 reaching Floor 2 without a boss victory keeps a legacy gold seal hid
  expect(state.pet).toBeFalsy();
 });
 
+test('09.15 a guardian win reveals a legacy gold seal and stays recorded after reload',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
+ const walls=[];
+ for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
+ await startRunEndingFixture(page,{floor:3,walls,player:{secrets:[room],guardianRecord:[],
+  rewardRoomsUnlocked:false,collapseLeft:820,power:100,identityLocked:true,arena:{x:2,y:3,w:4,h:5,gates:[]},
+  achievements:['Management Has Been Terminated','Getting stronger','Scavenger','Suspiciously Competent Wandering']},
+  enemy:{name:'Test guardian',boss:true,x:4,y:5,hp:1,max:1,atk:1}});
+ const interact=page.locator('.pad-interact'),read=async()=> (await readRunEndingSave(page)).state;
+ await expect(interact).not.toHaveAttribute('aria-label',/gold seal/);
+ await page.keyboard.press('j');
+ await expect(page.locator('.duel h2')).toHaveText('Test guardian');
+ await page.locator('[data-boss="punch"]').tap();
+ await page.locator('#bossDone').click();
+ await expect.poll(async()=> (await read()).guardianRecord).toMatchObject([{floor:3,name:'Test guardian'}]);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(interact).toHaveAttribute('aria-label','Interact: Inspect gold seal');
+ await interact.tap();
+ await expect.poll(async()=> (await read()).secrets[0].opened).toBe(true);
+ expect((await read()).secrets[0].claimed).toBe(false);
+});
+
 test('09.15 gold seal opens a walk-in reward room with one saved claim and a trainable pet',async({page})=>{
  const walls=[];
  for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
