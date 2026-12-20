@@ -4908,17 +4908,24 @@ function mobRemark(enemy,turn,critical){
  if(critical&&turn%3===2)return 'Who told you about that spot?';
  return null;
 }
+const encounterRemarks=new WeakMap();
 function encounterScreen(spellMenu=false){
   const battle=bossFight;
   if(!battle||animatingTurn)return;
   const enemy=battle.e;
   battle.roundId??=crypto.randomUUID().replace(/-/g,'');battle.partyActions??={};
   const allies=encounterAllies(battle);
-  if(battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
-   battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
-   battle.speech=!enemy.boss&&!enemy.optionalMiniboss?mobRemark(enemy,battle.turn,battle.lastCritical):'';
-   battle.speechUntil=battle.speech?performance.now()+Math.max(3500,Math.min(8000,1800+(battle.speech.length+2)*65)):0;
+  let remarks=encounterRemarks.get(battle);
+  if(remarks?.turn!==battle.turn){
+   remarks={turn:battle.turn,lines:new Map()};
+   encounterRemarks.set(battle,remarks);
   }
+  if(!remarks.lines.has(enemy)){
+   const text=mobRemark(enemy,battle.turn,battle.lastCritical);
+   const duration=text?Math.max(3500,Math.min(8000,1800+(text.length+2)*65)):0;
+   remarks.lines.set(enemy,{text,expiresAt:performance.now()+duration});
+  }
+  const remark=remarks.lines.get(enemy);
   const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
   if(Object.keys(techniques).some(learned))moves.push(['spells','Spells']);
@@ -4946,9 +4953,9 @@ function encounterScreen(spellMenu=false){
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   if(encounterPerspective(enemy,allies.length>0)){stage.classList.add('angled-field-duel');presentFieldEncounter(stage,battle)}
-  if(opponent&&battle.speechUntil>performance.now()){
+  if(opponent&&remark.text&&remark.expiresAt>performance.now()){
    const bubble=document.createElement('div');
-   bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+battle.speech+'”';
+   bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+remark.text+'”';
    stage.appendChild(bubble);
    const place=()=>{
     const arena=stage.getBoundingClientRect(),foe=opponent.getBoundingClientRect();
@@ -4963,7 +4970,7 @@ function encounterScreen(spellMenu=false){
     if(stage.isConnected)place();else layout.disconnect();
    });
    layout.observe(stage);layout.observe(opponent);layout.observe(bubble);
-   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(0,battle.speechUntil-performance.now()));
+   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(0,remark.expiresAt-performance.now()));
   }
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});

@@ -4022,20 +4022,48 @@ test('06.15 group dialogue tail follows the speaking target in portrait and land
  await expect(bubble).toHaveCount(0);
 });
 
+test('06.15 retargeting during one turn does not restart a creature’s line',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.install();
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,hp:400,maxHp:400},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1},
+  extraEntities:[{type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}]});
+ await page.keyboard.press('j');
+ const title=page.locator('.duel h2');
+ const bubble=page.locator('.mob-overhead-speech');
+ const target=name=>page.getByRole('button',{name:'Target '+name,exact:true});
+ await expect(title).toHaveText(/^(Tunnel goblin|Sewer rat)$/);
+ if((await title.textContent())==='Sewer rat')await target('Tunnel goblin').tap();
+ await expect(bubble).toContainText('easy shift');
+ await page.clock.runFor(2500);
+ await target('Sewer rat').tap();
+ await expect(bubble).toContainText('cheese');
+ await target('Tunnel goblin').tap();
+ await expect(bubble).toContainText('easy shift');
+ await page.clock.runFor(1800);
+ await expect(bubble).toHaveCount(0,{timeout:700});
+ await target('Sewer rat').tap();
+ await target('Tunnel goblin').tap();
+ await expect(title).toHaveText('Tunnel goblin');
+ await expect(bubble).toHaveCount(0);
+ await expect(page.locator('.duel small').first()).toContainText('TURN 1');
+ await expect(page.locator('.enemy-intent')).toBeVisible();
+});
+
 test('06.15 opening mob dialogue expires once across combat menu changes',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.install();
  await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,
   specialization:'Ranger',hp:400,maxHp:400},enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
- await page.clock.install();
  await page.keyboard.press('j');
  const bubble=page.locator('.mob-overhead-speech');
  const spells=page.locator('[data-boss="spells"]');
  const back=page.locator('[data-boss="back"]');
  await expect(bubble).toContainText('easy shift');
- await page.clock.fastForward(2000);
+ await page.clock.runFor(2000);
  await spells.tap();
  await expect(bubble).toContainText('easy shift');
- await page.clock.fastForward(2200);
+ await page.clock.runFor(2200);
  await expect(bubble).toHaveCount(0,{timeout:700});
  await back.tap();
  await expect(bubble).toHaveCount(0);
