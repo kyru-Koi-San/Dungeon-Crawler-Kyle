@@ -3024,6 +3024,11 @@ function clearPropRing(x,y){
  }
  return true;
 }
+function rewardRoomsEligible(){
+ return state.rewardRoomsUnlocked===true||(Array.isArray(state.guardianRecord)&&state.guardianRecord.some(
+  record=>Number.isInteger(record?.floor)&&record.floor>=1&&record.floor<=FINAL_FLOOR&&typeof record.name==='string'&&record.name.trim()
+ ));
+}
 function populateSecrets(){
  if(state.chapter!=='mine'||state.secretFloor===state.floor)return;
  state.secretFloor=state.floor;state.secrets=[];state.breakables=[];
@@ -3037,7 +3042,7 @@ function populateSecrets(){
  if(clear)candidates.push({x:a,y:b,cx,cy,dx,dy,approachX:x,approachY:y});
  }}
  state.secrets=selectSecretRooms(candidates,state.floor,rand);
- if((state.rewardRoomsUnlocked===true||state.floor>1)&&Math.random()<.2)addRewardRoom(candidates,state.secrets,state.floor);
+ if(rewardRoomsEligible()&&Math.random()<.2)addRewardRoom(candidates,state.secrets,state.floor);
  const spots=queue.filter(([x,y])=>tile(x,y)===1&&!hazardAt(x,y)&&!inArena(x,y)&&!nearHazardObject(x,y)&&Math.hypot(x-state.x,y-state.y)>6&&!entities.some(e=>e.alive&&e.x===x&&e.y===y)&&!(state.discoveries||[]).some(d=>Math.hypot(x-d.x,y-d.y)<2));
  const limit=Math.min(18,6+Math.floor(state.floor/2));
  while(state.breakables.length<limit&&spots.length){
@@ -3049,7 +3054,11 @@ function populateSecrets(){
  }
 }
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
-function openSecret(p){if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;if(!secretRoomClear(p)){notify('This passage is obstructed.');return}const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;
+function openSecret(p){
+ if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;
+ if(p.kind==='reward'&&!p.opened&&!p.claimed&&!rewardRoomsEligible()){notify('The gold seal opens after a boss victory.');return}
+ if(!secretRoomClear(p)){notify('This passage is obstructed.');return}
+ const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;
  if(p.kind!=='reward'){
   const reward=secretRoomReward(p.kind,state.floor);
   entities.push({type:'loot',x:p.cx,y:p.cy,alive:true,...reward});

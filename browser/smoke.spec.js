@@ -3835,13 +3835,29 @@ test('16.01 charm swaps redraw four distinct silhouettes, rotate and survive rel
  expect(await pixels()).toBe(bare);
 });
 
+test('09.15 reaching Floor 2 without a boss victory leaves a legacy gold seal closed',async({page})=>{
+ const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
+ const walls=[];
+ for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
+ await startRunEndingFixture(page,{floor:2,walls,player:{secrets:[room],guardianRecord:[],
+  rewardRoomsUnlocked:false,inventory:[],pet:null,collapseLeft:820}});
+ await page.locator('.pad-interact').tap();
+ await expect(page.locator('#toast')).toHaveText('The gold seal opens after a boss victory.');
+ await page.reload({waitUntil:'domcontentloaded'});
+ const {state}=await readRunEndingSave(page);
+ expect(state.secrets[0]).toMatchObject({opened:false,claimed:false});
+ expect(state.inventory).toEqual([]);
+ expect(state.pet).toBeFalsy();
+});
+
 test('09.15 gold seal opens a walk-in reward room with one saved claim and a trainable pet',async({page})=>{
  const walls=[];
  for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
  const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
   opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
  await startRunEndingFixture(page,{floor:2,walls,player:{secrets:[room],inventory:[],pet:null,
-  collapseLeft:820,achievements:['Suspiciously Competent Wandering']}});
+  collapseLeft:820,rewardRoomsUnlocked:true,achievements:['Suspiciously Competent Wandering']}});
  const interact=page.locator('.pad-interact'),read=async()=> (await readRunEndingSave(page)).state;
  await expect(interact.locator('small')).toHaveText('Inspect');
  await interact.tap();
