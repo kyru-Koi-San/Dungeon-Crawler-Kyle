@@ -3835,15 +3835,15 @@ test('16.01 charm swaps redraw four distinct silhouettes, rotate and survive rel
  expect(await pixels()).toBe(bare);
 });
 
-test('09.15 reaching Floor 2 without a boss victory leaves a legacy gold seal closed',async({page})=>{
+test('09.15 reaching Floor 2 without a boss victory keeps a legacy gold seal hidden',async({page})=>{
  const room={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
   opened:false,claimed:false,gear:'storm-glass-3',species:'rabbit'};
  const walls=[];
  for(let y=3;y<=7;y++)for(let x=6;x<=10;x++)walls.push([x,y]);
  await startRunEndingFixture(page,{floor:2,walls,player:{secrets:[room],guardianRecord:[],
   rewardRoomsUnlocked:false,inventory:[],pet:null,collapseLeft:820}});
- await page.locator('.pad-interact').tap();
- await expect(page.locator('#toast')).toHaveText('The gold seal opens after a boss victory.');
+ await expect(page.locator('.pad-interact')).not.toHaveAttribute('aria-label',/gold seal/);
+ await page.keyboard.press('e');
  await page.reload({waitUntil:'domcontentloaded'});
  const {state}=await readRunEndingSave(page);
  expect(state.secrets[0]).toMatchObject({opened:false,claimed:false});
@@ -3962,6 +3962,32 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
  expect(state.inventory.filter(i=>i.slot)).toEqual(gear);
  expect(state.inventory.find(i=>i.id==='box-Legendary').qty).toBe(1);
  expect(state.equipment.weapon).toBeUndefined();
+});
+
+test('06.15 group dialogue tail follows the speaking target in portrait and landscape',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,hp:400,maxHp:400},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1},
+  extraEntities:[{type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}]});
+ await page.keyboard.press('j');
+ const bubble=page.locator('.mob-overhead-speech');
+ await expect(bubble).toContainText('easy shift');
+ const tailOnSpeaker=()=>page.evaluate(()=>{
+  const bubble=document.querySelector('.mob-overhead-speech');
+  const sprite=document.querySelector('.fighter.opponent img').getBoundingClientRect();
+  const tail=bubble.getBoundingClientRect().left+bubble.clientLeft+parseFloat(getComputedStyle(bubble,'::after').left);
+  return Math.abs(tail-(sprite.left+sprite.right)/2)<1;
+ });
+ await expect.poll(tailOnSpeaker).toBe(true);
+ await page.getByRole('button',{name:'Target Sewer rat',exact:true}).tap();
+ await expect(bubble).toContainText('cheese');
+ await expect.poll(tailOnSpeaker).toBe(true);
+ await page.setViewportSize({width:844,height:390});
+ await expect.poll(tailOnSpeaker).toBe(true);
+ await expect(page.locator('.enemy-intent')).toBeVisible();
+ await page.locator('[data-boss="retreat"]').tap();
+ await expect(bubble).toHaveCount(0);
 });
 
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{

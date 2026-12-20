@@ -361,5 +361,5 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .duel-stage .resolved-hit.critical-hit:before{content:none}
 
 /* Creature speech stays separate from mechanical attack intent. */
-.mob-overhead-speech::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#f4e8cf;border-bottom:0}
-.mob-overhead-speech{box-shadow:0 2px 4px #0006}
+.mob-overhead-speech::after{content:'';position:absolute;top:100%;left:var(--speech-tail,50%);transform:translateX(-50%);border:5px solid transparent;border-top-color:#f4e8cf;border-bottom:0}
+.mob-overhead-speech{position:absolute;width:max-content;max-width:48%;padding:4px 7px;background:#f4e8cf;color:#201b24;border:1px solid #403446;border-radius:7px;font-size:clamp(10px,3cqw,13px);line-height:1.2;text-align:center;overflow-wrap:anywhere;z-index:12;pointer-events:none;box-shadow:0 2px 4px #0006}

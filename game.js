@@ -2511,7 +2511,7 @@ function interactionTarget(){
   if(near(state.wildAnimal,1.65))return {kind:"animal",label:"Meet "+animalNames[state.wildAnimal.species]};
   const room=(state.secrets||[]).find(atRewardRoom);
   if(room)return {kind:'rewardRoom',label:'Claim reward',room};
-  const secret=(state.secrets||[]).find(p=>!p.opened&&near(p,1.45));if(secret)return {kind:'secret',label:secret.kind==='reward'?'Inspect gold seal':'Inspect cracked wall',secret};
+  const secret=(state.secrets||[]).find(p=>!p.opened&&!rewardSealConcealed(p)&&near(p,1.45));if(secret)return {kind:'secret',label:secret.kind==='reward'?'Inspect gold seal':'Inspect cracked wall',secret};
   const discovery=(state.discoveries||[]).find(d=>!d.used&&near(d));if(discovery)return {kind:'discovery',label:discoveryInfo(discovery)[0],discovery};
   const site=state.scenery?.find(p=>p.art>=3&&near(p,1.6));
   if(site)return {kind:'site',label:site.art>=6?'Examine site':'Inspect hideout',site};
@@ -3029,6 +3029,9 @@ function rewardRoomsEligible(){
   record=>Number.isInteger(record?.floor)&&record.floor>=1&&record.floor<=FINAL_FLOOR&&typeof record.name==='string'&&record.name.trim()
  ));
 }
+function rewardSealConcealed(p){
+ return p.kind==='reward'&&!p.opened&&!p.claimed&&!rewardRoomsEligible();
+}
 function populateSecrets(){
  if(state.chapter!=='mine'||state.secretFloor===state.floor)return;
  state.secretFloor=state.floor;state.secrets=[];state.breakables=[];
@@ -3056,7 +3059,7 @@ function populateSecrets(){
 function carveSecret(p){if(!p||p.opened)return false;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++)tiles[p.cy+j][p.cx+i]=Math.abs(i)===2||Math.abs(j)===2?2:1;tiles[p.y][p.x]=1;tiles[p.y+p.dy][p.x+p.dx]=1;p.opened=true;return true}
 function openSecret(p){
  if(partyGuest()||state.chapter!=='mine'||state.dead||bossFight||state.hall||!state.secrets?.includes(p)||!near(p,1.65))return;
- if(p.kind==='reward'&&!p.opened&&!p.claimed&&!rewardRoomsEligible()){notify('The gold seal opens after a boss victory.');return}
+ if(rewardSealConcealed(p))return;
  if(!secretRoomClear(p)){notify('This passage is obstructed.');return}
  const quest=campaignRecord();if(!carveSecret(p))return;quest.finds++;
  if(p.kind!=='reward'){
@@ -3089,7 +3092,7 @@ function rareContainerMaterial(kind,floor,roll=Math.random){
 }
 function breakableLoot(kind,floor){const rare=rareContainerMaterial(kind,floor),special=scenerySalvage(kind,floor);if(special.length)return special;return [...(rare?[{id:rare,qty:1}]:[]),{id:'gold',qty:4+floor*2},{id:kind==='urn'?'shard':kind==='barrel'?'food':kind==='supply chest'?'tonic':'torch',qty:1},...(floor>=3?[{id:kind==='urn'||kind==='supply chest'?'wire':'scrap',qty:kind==='supply chest'?2:1}]:[])]}
 function strikeBreakable(){const p=(state.breakables||[]).find(p=>!p.broken&&Math.hypot(p.x-state.x,p.y-state.y)<=1.65);if(!p)return false;p.hp=Math.max(0,p.hp-(gearLook().weapon==='hammer'?2:1));particles.push({x:p.x,y:p.y,t:0,kind:'hit',text:'CRACK'});if(p.hp<=0){p.broken=true;p.shatterAt=performance.now();entities.push({type:'loot',name:'Broken '+(p.kind||'crate'),x:p.x,y:p.y,alive:true,contents:breakableLoot(p.kind,state.floor)});beep(95,.12,'triangle');notify((p.kind||'Container')+' destroyed — salvage exposed.')}else notify((p.kind||'Container')+' · '+p.hp+'/'+(p.maxHp||p.hp)+' integrity');persistCampaign();sendPartyWorld();render();return true}
-function paintSecret(p){if(p.kind==='reward')return paintRewardRoom(p);if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
+function paintSecret(p){if(p.kind==='reward'){if(!rewardSealConcealed(p))paintRewardRoom(p);return}if(p.opened)return;const x=p.x*TILE,y=p.y*TILE;ctx.save();ctx.strokeStyle='#ad9b75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+9,y+4);ctx.lineTo(x+14,y+13);ctx.lineTo(x+11,y+20);ctx.lineTo(x+19,y+27);ctx.stroke();ctx.restore()}
 function paintBreakable(p){
  const x=p.x*TILE,y=p.y*TILE,kind=p.kind||'crate',color=kind==='urn'?'#a79c8d':kind==='supply chest'?'#a28b58':'#936943';ctx.save();
  const R=(a,b,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x+a,y+b,w,h)};
@@ -4913,7 +4916,7 @@ function encounterScreen(spellMenu=false){
   const allies=encounterAllies(battle);
   if(battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
    battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
-   if(!enemy.boss&&!enemy.optionalMiniboss)battle.speech=mobRemark(enemy,battle.turn,battle.lastCritical);
+   battle.speech=!enemy.boss&&!enemy.optionalMiniboss?mobRemark(enemy,battle.turn,battle.lastCritical):'';
   }
   const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
@@ -4942,7 +4945,24 @@ function encounterScreen(spellMenu=false){
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   if(encounterPerspective(enemy,allies.length>0)){stage.classList.add('angled-field-duel');presentFieldEncounter(stage,battle)}
-  if(battle.speech){const bubble=document.createElement('div');bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+battle.speech+'”';bubble.style.cssText='position:absolute;right:3%;top:2%;max-width:48%;padding:4px 7px;background:#f4e8cf;color:#201b24;border:1px solid #403446;border-radius:7px;font-size:clamp(10px,3cqw,13px);line-height:1.2;text-align:center;overflow-wrap:anywhere;z-index:12;pointer-events:none';stage.appendChild(bubble);const anchor=stage.querySelector('.fighter.opponent');if(anchor){const arena=stage.getBoundingClientRect(),foe=anchor.getBoundingClientRect(),width=bubble.offsetWidth,height=bubble.offsetHeight;const left=Math.max(4,Math.min(arena.width-width-4,foe.left-arena.left+(foe.width-width)/2));bubble.style.right='auto';bubble.style.left=left+'px';bubble.style.top=Math.max(3,foe.top-arena.top-height-4)+'px';}}
+  if(battle.speech&&opponent){
+   const bubble=document.createElement('div');
+   bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+battle.speech+'”';
+   stage.appendChild(bubble);
+   const place=()=>{
+    const arena=stage.getBoundingClientRect(),foe=opponent.getBoundingClientRect();
+    const speaker=(foe.left+foe.right)/2-arena.left-stage.clientLeft;
+    const left=Math.max(4,Math.min(stage.clientWidth-bubble.offsetWidth-4,speaker-bubble.offsetWidth/2));
+    bubble.style.left=left+'px';
+    bubble.style.top=Math.max(3,foe.top-arena.top-stage.clientTop-bubble.offsetHeight-5)+'px';
+    bubble.style.setProperty('--speech-tail',speaker-left-bubble.clientLeft+'px');
+   };
+   place();
+   const layout=new ResizeObserver(()=>{
+    if(stage.isConnected)place();else layout.disconnect();
+   });
+   layout.observe(stage);layout.observe(opponent);layout.observe(bubble);
+  }
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
 }
