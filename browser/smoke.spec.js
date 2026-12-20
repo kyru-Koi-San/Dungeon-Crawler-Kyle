@@ -4015,10 +4015,12 @@ for(const reducedMotion of ['no-preference','reduce']){
   await expect.poll(async()=> (await frames()).at(-1)).toMatchObject({x:144,y:184,paw:-5});
   await page.evaluate(()=>{window.dckRabbitFrames=[]});
   const drive=async key=>{
-   await page.keyboard.down(key);
-   try{await page.clock.runFor(520)}
-   finally{await page.keyboard.up(key)}
-   await page.clock.runFor(420);
+   // The rabbit crosses the crawler's old tile first when reversing.
+   // Complete three single steps so the net motion follows the new direction.
+   for(let i=0;i<3;i++){
+    await page.keyboard.press(key);
+    await page.clock.runFor(350);
+   }
   };
   await drive('ArrowRight');
   const forward=await frames();
