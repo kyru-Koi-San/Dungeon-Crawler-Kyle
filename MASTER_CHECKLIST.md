@@ -33,6 +33,10 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
+## December 20 release verification audit
+
+Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `24425bf955ec546cd09ed7cc85976a241dc7ee2e`. Regression run [50407143602](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50407143602) passed Node 22 and 24; mobile run [50407143569](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50407143569) passed Chromium and WebKit smoke and upgrade jobs. Released source contains focused browser coverage for 03.07 collision, 05.14/05.15 combat resources and weakness, 09.15 reward room outcomes and failed-save retry, 20.09 pet training, and 23.07 nested navigation. These are automated evidence, not full acceptance of every requirement. Physical iPhone, visual review, live co-op and December 18 feedback (#284) remain open. No checkbox promotion in this audit pending requirement-level coverage review.
+
 ## Candidate counts (0.49.10 draft, December 16)
 - 🔵 Implemented — verification outstanding: 87
 - 🟡 In development: 31
