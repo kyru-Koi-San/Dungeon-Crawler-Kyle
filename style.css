@@ -359,3 +359,7 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .command-fan .weak-hit em,.duel-stage .resolved-hit.critical-hit{color:#ffd276}
 .duel-stage .resolved-hit.critical-hit{font-size:clamp(10px,4cqw,16px);max-width:48%;white-space:normal;overflow-wrap:anywhere;text-align:center;transform-origin:center}
 .duel-stage .resolved-hit.critical-hit:before{content:none}
+
+/* Creature speech stays separate from mechanical attack intent. */
+.mob-overhead-speech::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#f4e8cf;border-bottom:0}
+.mob-overhead-speech{box-shadow:0 2px 4px #0006}
