@@ -4962,6 +4962,7 @@ function encounterScreen(spellMenu=false){
     if(stage.isConnected)place();else layout.disconnect();
    });
    layout.observe(stage);layout.observe(opponent);layout.observe(bubble);
+   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(3500,Math.min(8000,1800+bubble.textContent.length*65)));
   }
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
