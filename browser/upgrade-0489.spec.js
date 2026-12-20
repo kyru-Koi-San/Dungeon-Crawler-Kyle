@@ -117,6 +117,76 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
  }
 });
 
+test('09.15 / 20.09 a trained reward companion keeps its next lesson through the 0.49.10 upgrade',async({page})=>{
+ test.skip(process.env.DCK_PREVIOUS_VERSION!=='0.49.10','Reward companions were introduced in 0.49.10');
+ const server=await startUpgradeServer(process.env.DCK_PREVIOUS_ROOT);
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ const cacheNames=()=>page.evaluate(()=>caches.keys());
+ const pet={species:'rabbit',name:'Fern',crawler:true,rewardPet:true,level:2,wins:10,hp:26};
+ const reward={kind:'reward',x:6,y:5,cx:8,cy:5,dx:1,dy:0,approachX:5,approachY:5,
+  opened:true,claimed:true,gear:'storm-glass-3',species:'rabbit'};
+ try{
+  await page.goto(server.url);
+  await expect(page.locator('.brand small')).toContainText('0.49.10');
+  await page.getByRole('button',{name:'Begin on the surface'}).click();
+  await page.locator('#filmSkip').click();
+  await page.evaluate(({pet,reward})=>{
+   const run=JSON.parse(localStorage.getItem('dck-final-save-v1'));
+   Object.assign(run.state,{chapter:'mine',floor:2,guildTrained:true,rowanIntroduced:true,hall:null,x:8,y:5,collapseLeft:850,
+    safe:null,sanctuaries:[],scenery:[],rivals:[],patrolFloor:2,rivalFloor:2,hazardFloor:2,discoveryFloor:2,secretFloor:2,
+    guardianRecord:[],secrets:[reward],pet,inventory:[{id:reward.gear,name:'Stormglass pendant',qty:1,rank:3,slot:'charm'}]});
+   run.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));
+   run.seen=run.tiles.map(row=>row.map(()=>true));
+   run.entities=[];
+   run.encounter=null;
+   sessionStorage.setItem('dck-warm-reward-fixture',JSON.stringify(run));
+  },{pet,reward});
+  await page.addInitScript(()=>{
+   const fixture=sessionStorage.getItem('dck-warm-reward-fixture');
+   if(!fixture)return;
+   localStorage.setItem('dck-final-save-v1',fixture);
+   sessionStorage.removeItem('dck-warm-reward-fixture');
+  });
+  const companions=page.locator('.bottom-tabs [data-tab="companions"]');
+  const body=page.locator('#companionBody');
+  const lesson=page.locator('#trainRewardPet');
+  const assertReward=async()=>{
+   const state=await read();
+   expect(state.guardianRecord).toEqual([]);
+   expect(state.secrets[0]).toMatchObject(reward);
+   expect(state.inventory.filter(item=>item.id===reward.gear)).toMatchObject([{qty:1,rank:3,slot:'charm'}]);
+   await expect(page.locator('.pad-interact')).not.toHaveAttribute('aria-label',/Claim/);
+   return state.pet;
+  };
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  await expect.poll(cacheNames).toContain('dck-shell-v4910');
+  expect(await assertReward()).toMatchObject(pet);
+  await companions.tap();
+  await expect(lesson).toHaveText('Train to level 3');
+  await expect(lesson).toBeEnabled();
+  server.useCandidate();
+  await page.evaluate(async()=>{const registration=await navigator.serviceWorker.ready;await registration.update()});
+  await expect.poll(cacheNames,{timeout:20000}).toContain('dck-shell-v4911');
+  await expect.poll(cacheNames,{timeout:20000}).not.toContain('dck-shell-v4910');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.locator('.brand small')).toContainText('0.49.11');
+  expect(await assertReward()).toMatchObject(pet);
+  await companions.tap();
+  await expect(body).toContainText('Fern');
+  await expect(body).toContainText('5 / 5 victories');
+  await expect(lesson).toHaveText('Train to level 3');
+  await lesson.tap();
+  await expect(body).toContainText('Level 3');
+  await expect(lesson).toBeDisabled();
+  await page.reload({waitUntil:'domcontentloaded'});
+  expect(await assertReward()).toMatchObject({...pet,level:3,hp:32});
+  await companions.tap();
+  await expect(body).toContainText('0 / 5 victories');
+  await expect(lesson).toBeDisabled();
+ }finally{await server.close()}
+});
+
 test('previous release arrival recap survives an in-place 0.49.11 upgrade',async({page,context})=>{
  test.setTimeout(90_000);
  const previous=process.env.DCK_PREVIOUS_ROOT,version=process.env.DCK_PREVIOUS_VERSION;
