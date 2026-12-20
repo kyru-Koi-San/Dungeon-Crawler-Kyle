@@ -3985,6 +3985,62 @@ test('20.09 training spends five victories once, grows the pet and raises its co
  await expect(page.locator('#modalBody')).toContainText('Lost terrier strikes for 3.',{timeout:10000});
 });
 
+for(const reducedMotion of ['no-preference','reduce']){
+ test('20.05 companion trail renders through a corridor reversal with '+reducedMotion+' motion',async({page})=>{
+  await page.emulateMedia({reducedMotion});
+  await page.clock.install();
+  await page.addInitScript(()=>{
+   const prototype=CanvasRenderingContext2D.prototype;
+   const translate=prototype.translate;
+   const fillRect=prototype.fillRect;
+   const offsets=new WeakMap();
+   window.dckRabbitFrames=[];
+   prototype.translate=function(x,y){
+    if(this.canvas.id==='game')offsets.set(this,{x,y});
+    return translate.call(this,x,y);
+   };
+   prototype.fillRect=function(x,y,width,height){
+    if(this.canvas.id==='game'&&x<0&&y===-2&&width===3&&height===3&&this.fillStyle==='#e4cfaa'){
+     window.dckRabbitFrames.push({...offsets.get(this),paw:x});
+    }
+    return fillRect.call(this,x,y,width,height);
+   };
+  });
+  const walls=[];
+  for(let x=3;x<=12;x++)walls.push([x,4],[x,6]);
+  await startRunEndingFixture(page,{floor:2,walls,player:{collapseLeft:820,retreatGrace:120,facing:'right',
+   pet:{species:'rabbit',crawler:true,rewardPet:true,level:1,wins:0,hp:30,
+    trail:{x:4,y:5,floor:2,hall:null,scene:'2/mine/field/main'}}}});
+  const frames=()=>page.evaluate(()=>window.dckRabbitFrames);
+  await expect.poll(async()=> (await frames()).at(-1)).toMatchObject({x:144,y:184,paw:-5});
+  await page.evaluate(()=>{window.dckRabbitFrames=[]});
+  const drive=async key=>{
+   await page.keyboard.down(key);
+   try{await page.clock.runFor(520)}
+   finally{await page.keyboard.up(key)}
+   await page.clock.runFor(420);
+  };
+  await drive('ArrowRight');
+  const forward=await frames();
+  expect(new Set(forward.map(frame=>frame.x)).size).toBeGreaterThan(4);
+  expect(forward.at(-1).x).toBeGreaterThan(forward[0].x);
+  await page.evaluate(()=>{window.dckRabbitFrames=[]});
+  await drive('ArrowLeft');
+  const reverse=await frames();
+  expect(new Set(reverse.map(frame=>frame.x)).size).toBeGreaterThan(4);
+  expect(reverse.at(-1).x).toBeLessThan(reverse[0].x);
+  expect([...forward,...reverse].every(frame=>frame.y>=181&&frame.y<=184)).toBe(true);
+  const paws=new Set([...forward,...reverse].map(frame=>frame.paw));
+  if(reducedMotion==='reduce')expect([...paws]).toEqual([-5]);
+  else expect(paws.size).toBeGreaterThan(2);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  const trail=(await readRunEndingSave(page)).state.pet.trail;
+  expect(trail).toMatchObject({floor:2,y:5,scene:'2/mine/field/main'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect.poll(async()=> (await frames()).at(-1)).toMatchObject({x:trail.x*32+16,y:184,paw:-5});
+ });
+}
+
 test('09.15 claiming rare gear keeps the current pet and cannot offer a replacement',async({page})=>{
  const pet={species:'cat',name:'Moss',level:4,wins:18,crawler:true,hp:40};
  await startRunEndingFixture(page,{floor:3,player:{collapseLeft:800,pet,inventory:[],
