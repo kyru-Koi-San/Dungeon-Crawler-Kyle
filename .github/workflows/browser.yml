@@ -67,7 +67,7 @@ jobs:
         run: |
           previous=$(mktemp -d)
           trap 'rm -rf "$previous"' EXIT
-          for release in '0.49.6 bcdfba9a62ff2063ba77e6f8047030ec756192d1' '0.49.7 8d5b0c08c16ef81dbad6bf764b3eedaa3545c64c' '0.49.9 1a9384c309d4e49049d872b511fa95c5e83b396a'; do
+          for release in '0.49.6 bcdfba9a62ff2063ba77e6f8047030ec756192d1' '0.49.7 8d5b0c08c16ef81dbad6bf764b3eedaa3545c64c' '0.49.9 1a9384c309d4e49049d872b511fa95c5e83b396a' '0.49.10 24425bf955ec546cd09ed7cc85976a241dc7ee2e'; do
             read -r version sha <<< "$release"
             mkdir "$previous/$version"
             git fetch --no-tags --depth=1 origin "$sha"
