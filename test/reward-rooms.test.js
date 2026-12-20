@@ -6,6 +6,27 @@ function section(first,last){
  assert.ok(start>=0&&end>start);
  return source.slice(start,end);
 }
+test('09.15 floor generation attempts fewer reward rooms and never rolls before a boss win',()=>{
+ const generator=section('function rewardRoomsEligible(){','function carveSecret(');
+ const countAttempts=(evidence)=>{
+  let attempts=0;
+  for(let i=0;i<100;i++){
+   const state={chapter:'mine',floor:4,x:5,y:5,...evidence};
+   vm.runInNewContext(generator+'\npopulateSecrets()',{
+    state,FINAL_FLOOR:18,W:16,H:16,entities:[],
+    Math:Object.assign(Object.create(Math),{random:()=>(i+.5)/100}),
+    rng:()=>()=>0,solid:()=>true,sanctuaryAt:()=>false,hazardAt:()=>false,tile:()=>0,
+    selectSecretRooms:()=>[],addRewardRoom:()=>attempts++
+   });
+  }
+  return attempts;
+ };
+ assert.equal(countAttempts({guardianRecord:[]}),0);
+ assert.equal(countAttempts({guardianRecord:[{floor:3}]}),0);
+ const afterGuardian=countAttempts({guardianRecord:[{floor:3,name:'Test guardian'}]});
+ assert.ok(afterGuardian>0&&afterGuardian<100,'eligible floors should sometimes, but not always, attempt a reward room');
+ assert.equal(countAttempts({rewardRoomsUnlocked:true}),afterGuardian);
+});
 test('09.15 reward room avoids existing secrets and respects chance and tier boundaries',()=>{
  const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
   section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom');
