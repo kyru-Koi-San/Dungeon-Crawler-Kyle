@@ -4022,6 +4022,29 @@ test('06.15 group dialogue tail follows the speaking target in portrait and land
  await expect(bubble).toHaveCount(0);
 });
 
+test('06.15 opening mob dialogue expires once across combat menu changes',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,
+  specialization:'Ranger',hp:400,maxHp:400},enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
+ await page.clock.install();
+ await page.keyboard.press('j');
+ const bubble=page.locator('.mob-overhead-speech');
+ const spells=page.locator('[data-boss="spells"]');
+ const back=page.locator('[data-boss="back"]');
+ await expect(bubble).toContainText('easy shift');
+ await page.clock.fastForward(2000);
+ await spells.tap();
+ await expect(bubble).toContainText('easy shift');
+ await page.clock.fastForward(2200);
+ await expect(bubble).toHaveCount(0,{timeout:700});
+ await back.tap();
+ await expect(bubble).toHaveCount(0);
+ await spells.tap();
+ await expect(bubble).toHaveCount(0);
+ await expect(page.locator('.duel small').first()).toContainText('TURN 1');
+ await expect(page.locator('.enemy-intent')).toBeVisible();
+});
+
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,

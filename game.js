@@ -4917,6 +4917,7 @@ function encounterScreen(spellMenu=false){
   if(battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
    battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
    battle.speech=!enemy.boss&&!enemy.optionalMiniboss?mobRemark(enemy,battle.turn,battle.lastCritical):'';
+   battle.speechUntil=battle.speech?performance.now()+Math.max(3500,Math.min(8000,1800+(battle.speech.length+2)*65)):0;
   }
   const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
@@ -4945,7 +4946,7 @@ function encounterScreen(spellMenu=false){
   if(state.equipment?.weapon)stage.classList.add('armed');
   roundRoster(battle);
   if(encounterPerspective(enemy,allies.length>0)){stage.classList.add('angled-field-duel');presentFieldEncounter(stage,battle)}
-  if(battle.speech&&opponent){
+  if(opponent&&battle.speechUntil>performance.now()){
    const bubble=document.createElement('div');
    bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+battle.speech+'”';
    stage.appendChild(bubble);
@@ -4962,7 +4963,7 @@ function encounterScreen(spellMenu=false){
     if(stage.isConnected)place();else layout.disconnect();
    });
    layout.observe(stage);layout.observe(opponent);layout.observe(bubble);
-   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(3500,Math.min(8000,1800+bubble.textContent.length*65)));
+   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(0,battle.speechUntil-performance.now()));
   }
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});
