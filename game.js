@@ -4956,13 +4956,19 @@ function encounterScreen(spellMenu=false){
   if(opponent&&remark.text&&remark.expiresAt>performance.now()){
    const bubble=document.createElement('div');
    bubble.className='mob-overhead-speech';bubble.setAttribute('role','status');bubble.textContent='“'+remark.text+'”';
-   stage.appendChild(bubble);
+   const speechRow=allies.length?document.createElement('div'):null;
+   if(speechRow){
+    speechRow.className='duel-speech-row';
+    stage.before(speechRow);
+   }
+   const host=speechRow||stage;
+   host.appendChild(bubble);
    const place=()=>{
-    const arena=stage.getBoundingClientRect(),foe=opponent.getBoundingClientRect();
-    const speaker=(foe.left+foe.right)/2-arena.left-stage.clientLeft;
-    const left=Math.max(4,Math.min(stage.clientWidth-bubble.offsetWidth-4,speaker-bubble.offsetWidth/2));
+    const bounds=host.getBoundingClientRect(),foe=opponent.getBoundingClientRect();
+    const speaker=(foe.left+foe.right)/2-bounds.left-host.clientLeft;
+    const left=Math.max(4,Math.min(host.clientWidth-bubble.offsetWidth-4,speaker-bubble.offsetWidth/2));
     bubble.style.left=left+'px';
-    bubble.style.top=Math.max(3,foe.top-arena.top-stage.clientTop-bubble.offsetHeight-5)+'px';
+    if(!speechRow)bubble.style.top=Math.max(3,foe.top-bounds.top-host.clientTop-bubble.offsetHeight-5)+'px';
     bubble.style.setProperty('--speech-tail',speaker-left-bubble.clientLeft+'px');
    };
    place();
@@ -4970,7 +4976,11 @@ function encounterScreen(spellMenu=false){
     if(stage.isConnected)place();else layout.disconnect();
    });
    layout.observe(stage);layout.observe(opponent);layout.observe(bubble);
-   setTimeout(()=>{layout.disconnect();bubble.remove()},Math.max(0,remark.expiresAt-performance.now()));
+   setTimeout(()=>{
+    layout.disconnect();
+    if(speechRow)speechRow.style.minHeight=bubble.offsetHeight+'px';
+    bubble.remove();
+   },Math.max(0,remark.expiresAt-performance.now()));
   }
   presentBossEntrance(stage,battle,enemy,theme);
   $$('[data-boss]').forEach(button=>{if(battle.hostChoice){button.disabled=true;return}button.onclick=()=>{const id=button.dataset.boss;if(id==='spells'||id==='back')encounterScreen(id==='spells');else animateTurn(id)}});

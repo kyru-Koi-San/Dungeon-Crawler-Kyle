@@ -4022,6 +4022,37 @@ test('06.15 group dialogue tail follows the speaking target in portrait and land
  await expect(bubble).toHaveCount(0);
 });
 
+test('06.15 group dialogue leaves enemy HP badges and combat controls visible',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.clock.install();
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,hp:400,maxHp:400},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1},
+  extraEntities:[
+   {type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1},
+   {type:'enemy',name:'Tunnel shaman',sprite:'shaman',x:6,y:7,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}
+  ]});
+ await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)));
+ await page.keyboard.press('j');
+ const title=page.locator('.duel h2');
+ const bubble=page.locator('.mob-overhead-speech');
+ await expect(page.locator('.duel-extra-enemy')).toHaveCount(2);
+ for(const name of ['Tunnel goblin','Sewer rat','Tunnel shaman']){
+  if((await title.textContent())!==name)await page.getByRole('button',{name:'Target '+name,exact:true}).tap();
+  await expect(title).toHaveText(name);
+  await expect(bubble).toBeVisible();
+  for(const [width,height] of [[320,568],[390,844],[844,390]]){
+   await page.setViewportSize({width,height});
+   await expect.poll(()=>bubble.evaluate(node=>{
+    const b=node.getBoundingClientRect();
+    return [...document.querySelectorAll('.extra-enemy-hp,.duel-command,.enemy-intent')].filter(control=>{
+     const c=control.getBoundingClientRect();
+     return b.left<c.right&&b.right>c.left&&b.top<c.bottom&&b.bottom>c.top;
+    }).map(control=>control.textContent);
+   })).toEqual([]);
+  }
+ }
+});
+
 test('06.15 retargeting during one turn does not restart a creature’s line',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.clock.install();
