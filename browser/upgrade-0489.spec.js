@@ -28,7 +28,8 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
  test.setTimeout(90000);
  const previous=process.env.DCK_PREVIOUS_ROOT;
  const previousVersion=process.env.DCK_PREVIOUS_VERSION;
- expect(['0.49.6','0.49.7','0.49.9','0.49.10']).toContain(previousVersion);
+ expect(['0.49.6','0.49.7','0.49.9','0.49.10','0.49.11']).toContain(previousVersion);
+ const previousHasHunger=['0.49.9','0.49.10','0.49.11'].includes(previousVersion);
  expect(previous,'checkout the exact previous release before running').toBeTruthy();
  const server=await startUpgradeServer(previous);
  try{
@@ -36,19 +37,19 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
   const save=()=>page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   const cacheNames=()=>page.evaluate(()=>caches.keys());
-  const oldCache='dck-shell-v'+previousVersion.slice(2).replaceAll('.',''),newCache='dck-shell-v4911';
+  const oldCache='dck-shell-v'+previousVersion.slice(2).replaceAll('.',''),newCache='dck-shell-v4911-crit1';
   await page.goto(url);
   await expect(page.locator('.brand small')).toContainText(previousVersion);
   await page.locator('[name=crawlerName]').fill('Upgrade Crawler');
   await page.getByRole('button',{name:'Begin on the surface'}).click();
   await page.locator('#filmSkip').click();
-  await page.evaluate(prior=>{
+  await page.evaluate(hasHunger=>{
    const run=JSON.parse(localStorage.getItem('dck-final-save-v1'));
    Object.assign(run.state,{chapter:'mine',floor:1,guildTrained:true,rowanIntroduced:true,hall:null,x:5,y:5,collapseLeft:900,sanctuaries:[],safe:null,scenery:[],rivals:[],patrolFloor:1,rivalFloor:1,hazardFloor:1,discoveryFloor:1,secretFloor:1,inventory:[{id:'odd-toe-ring',name:'Toe Ring of Brutality',qty:2},{id:'odd-button',name:'Unremarkable Button',qty:1},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',rank:1,qty:1,mods:{power:3}},{id:'scrap',name:'Metal scrap',qty:7}],skillPoints:2,equipment:{weapon:'dock-knife-1'},gold:37});
    run.tiles=Array.from({length:16},(_,y)=>Array.from({length:16},(_,x)=>x>0&&y>0&&x<15&&y<15?1:2));run.seen=run.tiles.map(row=>row.map(()=>true));run.entities=[];run.encounter=null;
-   if(['0.49.9','0.49.10'].includes(prior))Object.assign(run.state,{hunger:42,minorHealUntil:Date.now()+180000});
+   if(hasHunger)Object.assign(run.state,{hunger:42,minorHealUntil:Date.now()+180000});
    sessionStorage.setItem('dck-upgrade-fixture',JSON.stringify(run));
-  },previousVersion);
+  },previousHasHunger);
   await page.addInitScript(()=>{
    const raw=sessionStorage.getItem('dck-upgrade-fixture');
    if(raw){localStorage.setItem('dck-final-save-v1',raw);sessionStorage.removeItem('dck-upgrade-fixture')}
@@ -70,7 +71,7 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.locator('.brand small')).toContainText('0.49.11');
   await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
-  await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow',['0.49.9','0.49.10'].includes(previousVersion)?'42':'100');
+  await expect(page.getByRole('meter',{name:'Hunger fullness'})).toHaveAttribute('aria-valuenow',previousHasHunger?'42':'100');
   await expect(page.locator('#collapseClock')).toHaveText(/^FLOOR COLLAPSE [0-9]{2}:[0-9]{2}$/);
   await expect(page.locator('.bottom-tabs [data-tab="skills"] .skill-point-count')).toHaveText('2 SP');
   await page.locator('#packBtn').tap();
@@ -87,7 +88,7 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
   expect(identity(after)).toEqual(identity(before));
   expect(after.inventory.find(i=>i.id==='odd-toe-ring')).toMatchObject({slot:'toe',qty:2,mods:{}});
   expect(after.inventory.find(i=>i.id==='odd-button')).toMatchObject({slot:'pin',qty:1,mods:{}});
-  if(['0.49.9','0.49.10'].includes(previousVersion)){
+  if(previousHasHunger){
    expect(Math.ceil(after.hunger)).toBe(42);
    expect(after.minorHealUntil).toBe(before.minorHealUntil);
    expect(after.minorHealUntil).toBeGreaterThan(Date.now());
@@ -98,7 +99,7 @@ test('previous release to 0.49.11 same-origin upgrade preserves campaign and rep
   for(const asset of ['game.js','music.js','style.css','multiplayer.js']){
    const expected=createHash('sha256').update(fs.readFileSync(asset)).digest('hex');
    await expect.poll(()=>page.evaluate(async file=>{
-    const response=await (await caches.open('dck-shell-v4911')).match('./'+file+'?v=04911');
+    const response=await (await caches.open('dck-shell-v4911-crit1')).match('./'+file+'?v=04911-crit1');
     if(!response)return null;
     const digest=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
     return [...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -167,7 +168,7 @@ test('09.15 / 20.09 a trained reward companion keeps its next lesson through the
   await expect(lesson).toBeEnabled();
   server.useCandidate();
   await page.evaluate(async()=>{const registration=await navigator.serviceWorker.ready;await registration.update()});
-  await expect.poll(cacheNames,{timeout:20000}).toContain('dck-shell-v4911');
+  await expect.poll(cacheNames,{timeout:20000}).toContain('dck-shell-v4911-crit1');
   await expect.poll(cacheNames,{timeout:20000}).not.toContain('dck-shell-v4910');
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.locator('.brand small')).toContainText('0.49.11');
@@ -227,7 +228,7 @@ test('previous release arrival recap survives an in-place 0.49.11 upgrade',async
   await expect.poll(cachesOnPage).toContain(oldCache);
   server.useCandidate();
   await page.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
-  await expect.poll(cachesOnPage,{timeout:20000}).toContain('dck-shell-v4911');
+  await expect.poll(cachesOnPage,{timeout:20000}).toContain('dck-shell-v4911-crit1');
   await expect.poll(cachesOnPage,{timeout:20000}).not.toContain(oldCache);
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.locator('.brand small')).toContainText('0.49.11');

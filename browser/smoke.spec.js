@@ -4215,6 +4215,43 @@ test('06.15 group dialogue leaves enemy HP badges and combat controls visible',a
  }
 });
 
+for(const lethal of [false,true]){
+ test('06.15 a '+(lethal?'lethal':'nonlethal')+' critical hit does not give the reaction to another creature',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.clock.install();
+  await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,hp:400,maxHp:400},
+   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:lethal?1:600,max:600,atk:1},
+   extraEntities:[{type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}]});
+  await page.keyboard.press('j');
+  const title=page.locator('.duel h2'),bubble=page.locator('.mob-overhead-speech');
+  const turn=page.locator('.duel small').first();
+  const target=name=>page.getByRole('button',{name:'Target '+name,exact:true});
+  await expect(title).toHaveText(/^(Tunnel goblin|Sewer rat)$/);
+  if((await title.textContent())==='Sewer rat')await target('Tunnel goblin').tap();
+  const kick=page.locator('[data-boss="kick"]');
+  await expect(kick).toContainText('CRIT ×1.5');
+  await kick.tap();
+  await expect(turn).toContainText('TURN 2');
+  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
+  if(lethal){
+   await expect(page.locator('.duel')).toContainText('Tunnel goblin falls');
+  }else{
+   await expect(bubble).toContainText('Who told you about that spot?');
+   await target('Sewer rat').tap();
+  }
+  await expect(title).toHaveText('Sewer rat');
+  await expect(bubble).toHaveCount(0,{timeout:700});
+  await expect(page.locator('.enemy-intent')).toContainText('NEXT ENEMY MOVE');
+  if(!lethal){
+   await page.clock.runFor(4700);
+   await target('Tunnel goblin').tap();
+   await expect(title).toHaveText('Tunnel goblin');
+   await expect(bubble).toHaveCount(0);
+   await expect(turn).toContainText('TURN 2');
+  }
+ });
+}
+
 test('06.15 retargeting during one turn does not restart a creature’s line',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.clock.install();
