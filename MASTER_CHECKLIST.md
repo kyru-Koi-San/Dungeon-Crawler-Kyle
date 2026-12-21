@@ -38,12 +38,12 @@ For each build, the integration lead records the exact candidate commit, runs No
 Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `24425bf955ec546cd09ed7cc85976a241dc7ee2e`. Regression run [50407143602](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50407143602) passed Node 22 and 24; mobile run [50407143569](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50407143569) passed Chromium and WebKit smoke and upgrade jobs. Released source contains focused browser coverage for 03.07 collision, 05.14/05.15 combat resources and weakness, 09.15 reward room outcomes and failed-save retry, 20.09 pet training, and 23.07 nested navigation. These are automated evidence, not full acceptance of every requirement. Physical iPhone, visual review, live co-op and December 18 feedback (#284) remain open. No checkbox promotion in this audit pending requirement-level coverage review.
 
 ## Candidate counts (0.49.10 draft, December 16)
-- 🔵 Implemented — verification outstanding: 87
+- 🔵 Implemented — verification outstanding: 85
 - 🟡 In development: 31
 - ⚪ Pending / not confirmed: 46
 - 🟠 Testing required: 44
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 42
+- 🟢 Tested and verified: 44
 - Total tracked requirements: 252
 
 
@@ -78,14 +78,14 @@ Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `244
 | 14 NPC dialogue and personalities | 0/8 |
 | 15 Race, class and skill progression | 1/8 |
 | 16 Weapons, armor and enchantments | 1/13 |
-| 17 Inventory, looting and equipment management | 8/14 |
+| 17 Inventory, looting and equipment management | 9/14 |
 | 18 Crafting and resource gathering | 0/4 |
 | 19 Vehicles and transportation | 0/4 |
 | 20 Companions and pets | 0/9 |
 | 21 Achievements and dungeon AI commentary | 0/14 |
 | 22 Cities, merchants, factions and economy | 0/7 |
 | 23 User interface, controls and audio | 0/14 |
-| 24 Private multiplayer and save management | 0/13 |
+| 24 Private multiplayer and save management | 1/13 |
 | 25 Performance, testing and commercial release readiness | 3/8 |
 
 ## 01. Seattle introduction and opening cinematic
@@ -314,7 +314,7 @@ Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `244
 - [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence. Back from inspection returns to the reveal. Back from the reveal returns to Boxes. Credit each reward exactly once even after backing out and reloading. See 17.03, 17.09 and 17.13 for the separate pocket, side-by-side gear comparison, Add to bag, Equip now and Leave actions.
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [x] 17.09 🟢 Tested and verified — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
-- [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate.
+- [x] 17.10 🟢 Tested and verified — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate. Current 0.49.10 release `24425bf`: [Chromium](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50460567112/job/155698943887) and [WebKit](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50460567112/job/155698943929) passed reverse order, rank ties, pocket separation, pagination, unchanged item identity/equipment and reload.
 - [ ] 17.11 🔵 Implemented — verification outstanding — Assign or replace the Hot List (X) shortcut directly from owned eligible item inspection; current assignment indicator, saved selection, depleted-item chooser and no consumption on assignment. Initially limited to direct-use healing, mana and visibility consumables; exclude gear, crafting materials, loot boxes and items requiring a target. Browser and physical mobile verification pending. Merged into 0.49.1 via PR #41; physical acceptance remains outstanding.
 - [x] 17.12 🟢 Tested and verified — Prompt for quantity before moving a stack between inventory pockets, sale/storage/drop or other applicable transfer destinations; display available quantity, allow 1–max, All and Cancel, validate against current ownership, and commit exactly the confirmed quantity. Do not prompt for unstackable single items; preserve equipped-item restrictions, stack metadata and atomic co-op transfers. Verify cancellation, partial/all moves, invalid quantities, rapid taps and persistence. PR #78 (ba6b9d1): independent Node/mobile passed including locker quantities; combined automated acceptance now passed (see December 11 evidence). Hosted friend-play remains separate.
 - [x] 17.13 🟢 Tested and verified — User-reported comparison dropdown annoyance: remove automatic opening of comparison dropdowns in inventory, reward boxes, bodies and chests. Show found and currently equipped same-slot items directly side by side when relevant; no forced selector or automatic nested pop-up. Explicit comparison/inspection remains optional; retain Add to bag/Equip/Leave actions and accessible mobile layout. Regression follow-up to 17.04 and 17.09. PR #77 (25ccdc9): independent Node/mobile passed on rerun; duplicate reward artwork fixed; combined automated acceptance now passed (see December 11 evidence). Physical-device acceptance for the new layout remains separate.
@@ -396,7 +396,7 @@ Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `244
 - [ ] 24.02 🔵 Implemented — verification outstanding — Private parties up to four, host-synchronized world/combat, trading, shared loot and reconnect foundation (README)
 - [ ] 24.03 ⚪ Pending / not confirmed — Hosted secure relay and real remote device verification
 - [ ] 24.04 🔵 Implemented — verification outstanding — Autosave, manual save slots, load and restart
-- [ ] 24.05 🔵 Implemented — verification outstanding — Offline shell and compatible save keys
+- [x] 24.05 🟢 Tested and verified — Offline shell and compatible save keys — 0.49.10 release `24425bf`: Chromium and WebKit [smoke](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50460567112) passed service-worker-controlled offline reload and retained the crawler save; [Chromium upgrades](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50460567112/job/155698943884) and [WebKit upgrades](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/50460567112/job/155698943646) each passed six cases from 0.49.6, 0.49.7 and 0.49.9. Physical Home Screen and hardware acceptance remain separate.
 - [ ] 24.06 ⚪ Pending / not confirmed — Cloud saves and accounts
 - [ ] 24.07 🟠 Testing required — Disconnect, recovery, duplicate receipts and mobile suspension
 - [ ] 24.08 🔵 Implemented — verification outstanding — Optional restart from last entered safe house on combat death, restoring full solo same-floor snapshot (world, inventory, rewards, stats and position); preserve manual slots, prevent recursive snapshots, disable during co-op and clear on floor descent. Collapse remains terminal. Test rollback, reload, co-op restriction, storage failure and mobile UI. Deployed in 0.49.0 with browser rollback/reload regression; quota, pending transactions and physical-device acceptance still open. PR #59 adds snapshot transaction/recursion guards and quota-failure retry regression. Node workflows and push mobile passed; PR mobile 109/110, pre-existing sprint/jump test stopped at x7 rather than x8 on WebKit. Exact-head retry requested; no assertion relaxation. Combined CI and repeat run pending. #59 exact-head rerun passed, #60 combined 112/112 mobile and 107/107 Node 22; 0.49.5 deployed and post-merge CI passed. Real-device storage and hosted acceptance remain open.
