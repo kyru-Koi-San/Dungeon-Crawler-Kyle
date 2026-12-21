@@ -4925,7 +4925,7 @@ function encounterScreen(spellMenu=false){
    encounterRemarks.set(battle,remarks);
   }
   if(!remarks.lines.has(enemy)){
-   const text=mobRemark(enemy,battle.turn,battle.lastCritical);
+   const text=mobRemark(enemy,battle.turn,remarks.criticalTarget===enemy);
    const duration=text?Math.max(3500,Math.min(8000,1800+(text.length+2)*65)):0;
    remarks.lines.set(enemy,{text,expiresAt:performance.now()+duration});
   }
@@ -5394,6 +5394,7 @@ function bossTurn(action,strike,selectedAction=action){let b=bossFight;if(!b||st
  b.strength=nextStrength;
  if(d>0){if(action==='attack'){d=Math.max(1,d-wornPenalty('weapon'));wearEquipped('weapon',2)}else if(techniques[action]){d=Math.max(1,d-wornPenalty('charm'));wearEquipped('charm',2)}const magical=!!techniques[action]&&(['magic','mana'].includes(techniques[action].scale)||['bell','tide','catalyst'].includes(action)||(action==='racial'&&racialEffect().magic));d=resolvedStrike(d,e,intent,magical);d=masteryDamage(state,masteryKey,d);}
  b.lastCritical=d>0&&hitsWeakPoint(e,selectedAction);
+ if(b.lastCritical)encounterRemarks.set(b,{turn:b.turn+1,criticalTarget:e,lines:new Map()});
  d=criticalStrike(d,e,selectedAction);
  const critLog=b.lastCritical?'Critical ×1.5 · '+d+' damage. ':'';
  if(b.lastCritical&&d>=e.hp)notify('CRITICAL · '+d+' damage');

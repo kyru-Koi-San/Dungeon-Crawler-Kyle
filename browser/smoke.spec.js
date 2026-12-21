@@ -4066,7 +4066,9 @@ test('20.06 recruited crawlers follow the pet around a right-angle turn and reco
  const allies=['Mira','Tess'].map((name,i)=>({id:'test-'+i,profile:{name,level:2,race:'Human',gender:'Nonbinary',
   skin:2,hair:'Crop',shirt:'Tunic',shirtColor:i?'#983c48':'#397772',pants:'Trousers',shoes:'Boots',gear:{}},
   hp:41,maxHp:41,level:2,loyalty:75,role:'Striker',wins:0}));
+ // Keep this trail fixture clear of Floor 2's roaming camp grubs and tidal crossings.
  await startRunEndingFixture(page,{floor:2,player:{collapseLeft:820,retreatGrace:120,facing:'right',
+  worksiteFloor:2,worksites:[],relay:{floor:2,x:2,y:2,camp:{x:2,y:3},water:[],used:true},
   achievements:['Suspiciously Competent Wandering'],crawlerAllies:allies,
   pet:{species:'rabbit',crawler:true,rewardPet:true,level:1,wins:0,hp:30}}});
  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now()+1000)));
@@ -4091,12 +4093,16 @@ test('20.06 recruited crawlers follow the pet around a right-angle turn and reco
  expect(moving.some(({x,y})=>x===position(8,5).x&&y>position(8,5).y&&y<position(8,6).y)).toBe(true);
  expect(moving.every(({x,y})=>y===position(8,5).y||x===position(8,5).x)).toBe(true);
  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ expect((await readRunEndingSave(page)).state).toMatchObject({x:8,y:8});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.clock.runFor(350);
  expect(await trace()).toHaveLength(0);
  for(let i=0;i<3;i++)await tap('ArrowDown');
  await expectFollowers(position(8,9),position(8,8));
- expect((await readRunEndingSave(page)).state.crawlerAllies.map(a=>a.profile.name)).toEqual(['Mira','Tess']);
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ const {state}=await readRunEndingSave(page);
+ expect(state).toMatchObject({x:8,y:11});
+ expect(state.crawlerAllies.map(a=>a.profile.name)).toEqual(['Mira','Tess']);
 });
 
 test('09.15 claiming rare gear keeps the current pet and cannot offer a replacement',async({page})=>{
@@ -4214,6 +4220,43 @@ test('06.15 group dialogue leaves enemy HP badges and combat controls visible',a
   }
  }
 });
+
+for(const lethal of [false,true]){
+ test('06.15 a '+(lethal?'lethal':'nonlethal')+' critical hit does not give the reaction to another creature',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.clock.install();
+  await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,identityLocked:true,retreatGrace:120,hp:400,maxHp:400},
+   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:lethal?1:600,max:600,atk:1},
+   extraEntities:[{type:'enemy',name:'Sewer rat',sprite:'sewer-rat',x:7,y:6,alive:true,hp:600,max:600,atk:1,armor:0,xp:1,rosterVersion:2,balanceVersion:1}]});
+  await page.keyboard.press('j');
+  const title=page.locator('.duel h2'),bubble=page.locator('.mob-overhead-speech');
+  const turn=page.locator('.duel small').first();
+  const target=name=>page.getByRole('button',{name:'Target '+name,exact:true});
+  await expect(title).toHaveText(/^(Tunnel goblin|Sewer rat)$/);
+  if((await title.textContent())==='Sewer rat')await target('Tunnel goblin').tap();
+  const kick=page.locator('[data-boss="kick"]');
+  await expect(kick).toContainText('CRIT ×1.5');
+  await kick.tap();
+  await expect(turn).toContainText('TURN 2');
+  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
+  if(lethal){
+   await expect(page.locator('.duel')).toContainText('Tunnel goblin falls');
+  }else{
+   await expect(bubble).toContainText('Who told you about that spot?');
+   await target('Sewer rat').tap();
+  }
+  await expect(title).toHaveText('Sewer rat');
+  await expect(bubble).toHaveCount(0,{timeout:700});
+  await expect(page.locator('.enemy-intent')).toContainText('NEXT ENEMY MOVE');
+  if(!lethal){
+   await page.clock.runFor(4700);
+   await target('Tunnel goblin').tap();
+   await expect(title).toHaveText('Tunnel goblin');
+   await expect(bubble).toHaveCount(0);
+   await expect(turn).toContainText('TURN 2');
+  }
+ });
+}
 
 test('06.15 retargeting during one turn does not restart a creature’s line',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
