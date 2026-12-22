@@ -2439,13 +2439,14 @@ test('new sanctuary twin-aisle layout survives reload and retains exit access',a
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
 });
 
-test('a physical safe room keeps a pursuit outside and survives reload', async ({page}) => {
+for (const [name, refugeKind] of [['physical safe room', 'guild'], ['basic refuge', 'basic']]) {
+test(`a ${name} keeps a pursuit outside and survives reload`, async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 1,
   player: {
    collapseLeft: 900, rowanIntroduced: true,
    sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
-    residents: [], visitedGuild: true}]
+    residents: [], visitedGuild: true, refugeKind}]
   },
   enemy: {name: 'Pursuing rat', sprite: 'sewer-rat', x: 3, y: 5, hp: 23, max: 23,
    atk: 8, small: true, pursuit: 8, pursuitDelay: 2}
@@ -2455,6 +2456,7 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
  const sheltered = await readRunEndingSave(page);
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ if (refugeKind === 'basic') await expect(page.locator('#roomName')).toHaveText('Basic refuge');
  await page.locator('#packBtn').click();
  await expect(page.locator('.bag-layout')).toBeVisible();
  await expect(page.locator('.bag-layout')).not.toContainText('Enemies can attack');
@@ -2469,6 +2471,7 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
  await page.keyboard.press('j');
  await expect(page.locator('.duel')).toBeVisible();
 });
+}
 
 
 test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
