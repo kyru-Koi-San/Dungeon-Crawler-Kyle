@@ -3049,6 +3049,56 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+test('a save without city visit history only marks a city service after a real visit', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 6,
+  player: {
+   rowanIntroduced: true, identityLocked: true, collapseLeft: 850, retreatGrace: 120,
+   cityServiceFloor: 6, cityServiceVersion: 3,
+   cityServices: [{id: 'market', x: 6, y: 5}, {id: 'forge', x: 7, y: 5}]
+  }
+ });
+ const savedState = async () => (await readRunEndingSave(page)).state;
+ const cityMarkers = async () => {
+  await page.evaluate(() => {
+   if (window.dckCityMapPaint) {
+    window.dckCityMapPaint.frames = 0;
+    return;
+   }
+   const context = document.querySelector('#expandedMap').getContext('2d');
+   const {fillText, clearRect} = context;
+   const paint = window.dckCityMapPaint = {frames: 0, cityMarkers: 0};
+   context.clearRect = function (...args) {
+    paint.frames++;
+    paint.cityMarkers = 0;
+    return clearRect.apply(this, args);
+   };
+   context.fillText = function (label, ...args) {
+    if (label === 'C') paint.cityMarkers++;
+    return fillText.call(this, label, ...args);
+   };
+  });
+  await page.locator('.field-map').tap();
+  await expect(page.locator('#expandedMapDialog')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.dckCityMapPaint.frames)).toBeGreaterThan(0);
+  const count = await page.evaluate(() => window.dckCityMapPaint.cityMarkers);
+  await page.getByRole('button', {name: 'Close expanded map'}).tap();
+  return count;
+ };
+
+ expect((await savedState()).mapCityVisits).toBeUndefined();
+ expect(await cityMarkers()).toBe(0);
+ await page.keyboard.press('e');
+ await expect.poll(async () => (await savedState()).cityInterior?.id).toBe('market');
+ await page.keyboard.press('ArrowDown');
+ await expect.poll(async () => (await savedState()).cityInterior ?? null).toBeNull();
+ expect((await savedState()).mapCityVisits).toEqual({6: {market: true}});
+ expect(await cityMarkers()).toBe(1);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ expect((await savedState()).mapCityVisits).toEqual({6: {market: true}});
+ expect(await cityMarkers()).toBe(1);
+});
+
 test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
  await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
  await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
