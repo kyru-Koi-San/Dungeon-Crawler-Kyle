@@ -4053,3 +4053,57 @@ test('20.09 a failed lesson save keeps the offer and persists exactly one level 
  await expect(body).toContainText('strike assist +3');
  await expect(train).toBeDisabled();
 });
+
+
+test('23.10 Back controls use black surfaces, 44px targets and visible keyboard focus', async ({page}) => {
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,inventory:[{id:'box-Legendary',name:'Legendary loot box',qty:1}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ const close=page.locator('#modalClose');
+ await expect(close).toBeVisible();
+ const closeStyle=await close.evaluate(button=>({
+  background:getComputedStyle(button).backgroundColor,
+  rect:button.getBoundingClientRect().toJSON()
+ }));
+ expect(closeStyle.background).toBe('rgb(8, 11, 16)');
+ expect(closeStyle.rect.width).toBeGreaterThanOrEqual(44);
+ expect(closeStyle.rect.height).toBeGreaterThanOrEqual(44);
+ const assertKeyboardFocus=async button=>{
+  await button.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const focus=await button.evaluate(element=>({
+   visible:element.matches(':focus-visible'),
+   outline:getComputedStyle(element).outlineStyle,
+   width:getComputedStyle(element).outlineWidth
+  }));
+  expect(focus).toEqual({visible:true,outline:'solid',width:'3px'});
+ };
+ await assertKeyboardFocus(close);
+
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const random=Math.random;Math.random=()=>.07;
+  try{button.click()}finally{Math.random=random}
+ });
+ await page.locator('#inspectReward').tap();
+ const back=page.locator('#inspectBack');
+ await expect(back).toBeVisible();
+ const backStyle=await back.evaluate(button=>({
+  background:getComputedStyle(button).backgroundColor,
+  rect:button.getBoundingClientRect().toJSON()
+ }));
+ expect(backStyle.background).toBe('rgb(8, 11, 16)');
+ expect(backStyle.rect.width).toBeGreaterThanOrEqual(44);
+ expect(backStyle.rect.height).toBeGreaterThanOrEqual(44);
+ await assertKeyboardFocus(back);
+ const focusRule=await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>{
+  try{return Array.from(sheet.cssRules).some(rule=>
+   rule.selectorText==='#modalClose:focus-visible, #inspectBack:focus-visible' &&
+   rule.style.outlineWidth==='3px' && rule.style.outlineStyle==='solid');
+  }catch{return false}
+ }));
+ expect(focusRule).toBe(true);
+ await back.tap();
+ await expect(page.locator('#rewardComparison')).toBeVisible();
+});
