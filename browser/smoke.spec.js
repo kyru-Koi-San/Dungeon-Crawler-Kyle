@@ -887,6 +887,52 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('04.08 restores sprint exhaustion and recovers while standing still', async ({page}) => {
+ await page.addInitScript(() => {
+  const observer = new MutationObserver(() => {
+   const stamina = document.querySelector('.stamina-stat');
+   if (!stamina?.textContent.includes('EXHAUSTED')) return;
+   observer.disconnect();
+   window.dispatchEvent(new Event('pagehide'));
+   const run = document.querySelector('#runButton');
+   const touch = {identifier: 23, target: run};
+   const event = new Event('touchstart', {bubbles: true, cancelable: true});
+   Object.defineProperties(event, {
+    touches: {value: [touch]},
+    changedTouches: {value: [touch]}
+   });
+   run.dispatchEvent(event);
+   window.staminaRestore = {
+    pressed: run.getAttribute('aria-pressed'),
+    meter: stamina.textContent
+   };
+  });
+  observer.observe(document, {childList: true, subtree: true});
+ });
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   stamina: 0, runExhausted: true}
+ });
+ await expect.poll(() => page.evaluate(() => window.staminaRestore)).toEqual({
+  pressed: 'false', meter: 'STA 0/100 · EXHAUSTED'
+ });
+ const depleted = (await readRunEndingSave(page)).state;
+ expect(depleted.runExhausted).toBe(true);
+ expect(depleted.stamina).toBeLessThan(25);
+
+ const run = page.getByRole('button', {name: 'Hold to run'});
+ // Recovery re-enables the held sprint control even without movement.
+ await expect(run).toHaveAttribute('aria-pressed', 'true');
+ await expect(page.locator('.stamina-stat')).not.toContainText('EXHAUSTED');
+ await expect(page.locator('.stamina-stat')).toHaveText('STA 100/100', {timeout: 12000});
+ await expect(page.locator('#coords')).toHaveText('X: 05 / Y: 05');
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('.stamina-stat')).toHaveText('STA 100/100');
+ await expect(run).toHaveAttribute('aria-pressed', 'false');
+ await expect(page.locator('#coords')).toHaveText('X: 05 / Y: 05');
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
