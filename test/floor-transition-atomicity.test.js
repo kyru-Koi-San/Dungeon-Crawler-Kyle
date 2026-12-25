@@ -18,7 +18,7 @@ function fixture(failAt=Infinity){
   state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
   campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[1],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
-  writeCampaign(){attempts++;if(attempts===failAt)throw Error('quota exceeded');stored=clone(state);writes.push(clone(state))},
+  writeCampaign(){attempts++;if(failAt==='all'||attempts===failAt)throw Error('quota exceeded');stored=clone(state);writes.push(clone(state))},
   save(){try{context.writeCampaign()}catch{}},
   partyGuest:()=>false,partyGuestState:null,dead:false,
   evacuationOpen:()=>true,tile:()=>3,recruitedCrawlers:()=>[],allyCaptive:()=>false,
@@ -33,7 +33,7 @@ function fixture(failAt=Infinity){
  return {state,attempts,writes,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint}};
 }
 test('all rejected writes do not settle, advance, announce loot, or broadcast a floor transition',()=>{
- const f=fixture(1);
+ const f=fixture('all');
  assert.equal(f.state.floor,1);
  assert.equal(f.state.gold,20);
  assert.equal(f.state.xp,4);
