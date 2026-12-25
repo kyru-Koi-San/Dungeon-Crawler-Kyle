@@ -988,6 +988,83 @@ test('level gains aggregate into a nonblocking announcement and persistent skill
  await page.locator('#modalClose').tap();await expect(points).toHaveCount(0);
 });
 
+test('starter combat keeps Arc Pulse retired and preserves the legacy award', async ({page}) => {
+ const legacy = 'Unauthorized Indoor Fireworks';
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {rowanIntroduced: true, collapseLeft: 850, retreatGrace: 120, mp: 0, maxMp: 0,
+   inventory: [], equipment: {}, weapon: null, achievements: [legacy], achievementPrizes: {[legacy]: 'Silver'}},
+  enemy: {name: 'Starter training sentry', hp: 100, max: 100, atk: 3, avoid: 120}
+ });
+
+ await page.keyboard.press('KeyX');
+ await expect(page.getByRole('heading', {name: 'X · Hot list'})).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ // Space can activate a focused button after Back. J invokes the same field attack.
+ await page.keyboard.press('j');
+ const duel = page.locator('.duel');
+ await expect(duel.getByRole('button', {name: 'Punch', exact: true})).toBeVisible();
+ await expect(duel.getByRole('button', {name: /arc pulse|spells|focus/i})).toHaveCount(0);
+ await duel.getByRole('button', {name: 'Run away', exact: true}).tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+
+ const {state} = await readRunEndingSave(page);
+ expect(state.achievements.filter(name => name === legacy)).toHaveLength(1);
+ expect(state.achievementPrizes[legacy]).toBe('Silver');
+ expect(state.inventory).toEqual([]);
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await page.locator('#mobileStatus').tap();
+ const entry = page.locator('#achievements .earned-award').filter({hasText: legacy});
+ await entry.locator('summary').tap();
+ await expect(entry).toContainText('Legacy achievement from an earlier expedition.');
+ await expect(entry).toContainText('Silver loot box ×1');
+});
+
+test('a later class spell must be prepared and spends mana only when cast', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ await startRunEndingFixture(page, {
+  floor: 4,
+  player: {rowanIntroduced: true, identityLocked: true, specialization: 'Alchemist', collapseLeft: 850,
+   retreatGrace: 120, mp: 18, maxMp: 18, spellLoadout: [], inventory: [], equipment: {}},
+  enemy: {name: 'Spell training sentry', hp: 120, max: 120, atk: 3, avoid: 120}
+ });
+
+ const saved = async () => (await readRunEndingSave(page)).state;
+ const duel = page.locator('.duel');
+ const spells = duel.getByRole('button', {name: 'Spells', exact: true});
+ const catalyst = duel.getByRole('button', {name: 'Catalytic burst · 7 MP', exact: true});
+ await page.keyboard.press('j');
+ await spells.tap();
+ await expect(catalyst).toHaveCount(0);
+ await duel.getByRole('button', {name: 'Back', exact: true}).tap();
+ await duel.getByRole('button', {name: 'Run away', exact: true}).tap();
+
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="skills"]').tap();
+ const loadout = page.locator('[data-path="Spells"]');
+ await loadout.locator('summary').tap();
+ await expect(loadout.locator('[data-prepare="mend"]')).toHaveCount(0);
+ const prepare = loadout.locator('[data-prepare="catalyst"]');
+ await prepare.tap();
+ await expect(prepare).toHaveAttribute('aria-pressed', 'true');
+ expect(await saved()).toMatchObject({spellLoadout: ['catalyst'], mp: 18});
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await page.keyboard.press('j');
+ await spells.tap();
+ await expect(catalyst).toBeEnabled();
+ await expect(duel.getByRole('button', {name: /Arc Pulse/i})).toHaveCount(0);
+ expect(await saved()).toMatchObject({spellLoadout: ['catalyst'], mp: 18});
+ await catalyst.tap();
+ await expect(duel.locator('small').first()).toContainText('TURN 2');
+ const foe = (await readRunEndingSave(page)).entities.find(entry => entry.name === 'Spell training sentry');
+ expect(foe.hp).toBeLessThan(120);
+ await expect(duel.locator('.duel-health span').last()).toHaveText(`${foe.hp}/120 HP`);
+ expect(await saved()).toMatchObject({spellLoadout: ['catalyst'], mp: 11});
+});
+
 test('resolved attacks earn distinct mastery, rank up and retain progress through reload',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,power:10,armor:8,attackMastery:{punch:4},equipment:{},inventory:[]},enemy:{name:'Mastery regression sentry',hp:150,max:150,atk:8,cool:0,xp:20}});
