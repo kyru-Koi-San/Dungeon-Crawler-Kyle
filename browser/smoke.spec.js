@@ -887,6 +887,55 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('mounted bike artwork follows field movement and disappears after dismount', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 3, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, worksiteFloor: 3, worksites: [{kind: 'craft', x: 6, y: 5, claimed: true}],
+  bike: {durability: 100, mounted: false}, achievements: ['Suspiciously Competent Wandering']}});
+ const workshop = page.getByRole('button', {name: 'Interact: Crafting table', exact: true});
+ const bike = page.locator('#bikeMount');
+ await page.locator('#game').evaluate(canvas => {
+  const ctx = canvas.getContext('2d');
+  const fillRect = ctx.fillRect.bind(ctx);
+  const samples = [];
+  let wheels = [];
+  let frame = 0;
+  function tick() { frame++; requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+  ctx.fillRect = function (x, y, w, h) {
+   fillRect(x, y, w, h);
+   if (this.fillStyle === '#25272d' && w === 10 && h === 8) {
+    wheels.push({x, y, frame});
+    wheels = wheels.slice(-2);
+   }
+   if (this.fillStyle === '#92734e' && w === 24 && h === 5 && wheels.length === 2 &&
+       wheels.every(wheel => wheel.frame === frame && wheel.y === y + 4) &&
+       wheels[0].x === x - 5 && wheels[1].x === x + 19) {
+    samples.push({x, y, frame});
+   }
+  };
+  window.dckBikePaint = {samples, frame: () => frame};
+ });
+ const observations = () => page.evaluate(() => ({
+  ys: window.dckBikePaint.samples.map(p => p.y), frame: window.dckBikePaint.frame(),
+  lastPaint: window.dckBikePaint.samples.at(-1)?.frame ?? null
+ }));
+ await workshop.tap();
+ expect((await observations()).lastPaint).toBeNull();
+ await bike.tap();
+ const start = 5 * 32 + 17, finish = 6 * 32 + 17;
+ await expect.poll(async () => (await observations()).ys.includes(start)).toBe(true);
+ await page.keyboard.press('ArrowDown');
+ await expect(page.locator('#coords')).toContainText('Y: 06');
+ await expect.poll(async () => (await observations()).ys.includes(finish)).toBe(true);
+ expect((await observations()).ys.some(y => y > start && y < finish)).toBe(true);
+ await workshop.tap();
+ await expect(bike).toHaveText('Dismount bike');
+ await bike.tap();
+ const dismounted = await observations();
+ await expect.poll(async () => (await observations()).frame - dismounted.frame).toBeGreaterThan(4);
+ expect((await observations()).lastPaint).toBe(dismounted.lastPaint);
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
