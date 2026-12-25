@@ -3049,6 +3049,41 @@ test('both minimaps expand remembered terrain without revealing fog or hidden en
  expect(errors).toEqual([]);
 });
 
+for (const [floor, tip] of [
+ [1, 'Ring the brass bell to draw nearby patrols to the rope.'],
+ [2, 'Two bells signal high water. Start the pump to drain the blue crossings and open the crew’s evacuation route.'],
+]) {
+ test(`a rival shares the Floor ${floor} tip without giving gear or repeat trust`, async ({page}) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const rival = {id: 'floor-tip-rival', x: 6, y: 5, trust: 0, met: false, cooldown: 120,
+   profile: {name: 'Test Crawler', race: 'Human', job: 'Survivor', level: 2, temper: 'friendly', gear: {weapon: 'knife'}}};
+  await startRunEndingFixture(page, {floor, player: {rowanIntroduced: true, collapseLeft: 850,
+   retreatGrace: 120, npc: null, relay: null, rivals: [rival], inventory: [], equipment: {}}});
+  const talk = page.getByRole('button', {name: 'Interact: Talk to Test Crawler', exact: true});
+  const ask = page.getByRole('button', {name: /Ask about the floor$/});
+  const askAndVerify = async () => {
+   expect(errors).toEqual([]);
+   await expect(ask).toBeVisible();
+   await ask.tap();
+   await expect(page.locator('#conversationLine')).toHaveText(tip);
+   const {state} = await readRunEndingSave(page);
+   expect(state.rivals.find(entry => entry.id === rival.id)).toMatchObject({trust: 1, sharedTip: true});
+   expect(state.inventory).toEqual([]);
+   expect(state.equipment).toEqual({});
+  };
+  await expect(talk).toBeVisible();
+  await talk.tap();
+  await expect(page.locator('#modal')).toContainText('Test Crawler');
+  await askAndVerify();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(talk).toBeVisible();
+  await talk.tap();
+  await askAndVerify();
+ });
+}
+
 test('guest city landmark records personal visit without opening or trading at the shop',async({page})=>{
  await startRunEndingFixture(page,{floor:6,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,gold:17,inventory:[],cityServiceFloor:6,cityServiceVersion:3,cityServices:[{id:'market',x:6,y:5},{id:'forge',x:12,y:12}],mapCityVisits:{}}});
  await page.evaluate(()=>{window.DCKNet={...window.DCKNet,inRoom:true,isHost:false,sendState(){},sendIntent(){window.dckCityIntent=true}}});
