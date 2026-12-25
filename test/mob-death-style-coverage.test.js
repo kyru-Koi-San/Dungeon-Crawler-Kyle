@@ -10,7 +10,7 @@ const species=[
  ['drone','machine'],['golem','machine'],['automaton','machine'],
  ['skeleton','bones'],['bone-champion','bones'],
  ['wraith','spirit'],['ghost','spirit'],
- ['grub','ooze'],['ink-ooze','ooze'],['mimic','ooze'],
+ ['grub','ooze'],['ink-ooze','ooze'],['mimic','fallen'],
  ['spider','shell'],['beetle','shell'],['scorpion','shell'],['crab','shell'],['mite','shell'],
  ['bat','winged'],['moth','winged'],
  ['rat','beast'],['dingo-hound','beast'],['jackal','beast'],['toad','beast'],['salamander','beast'],['rope-stalker','beast'],['eel','beast'],
@@ -31,10 +31,7 @@ test('corpse settle timing is bounded, deterministic and reduced-motion safe for
   assert.equal(middle.t,.5,style+' advances monotonically');
   assert.equal(middle.ease,.5,style+' uses a stable midpoint');
   assert.equal(finish.t,1,style+' reaches a settled pose');
-  for(const reduced of [true,false]){
-   const p=api.creatureDeathPhase(style,0,reduced);
-   if(reduced)assert.equal(p.t,1,style+' settles immediately with reduced motion');
-  }
+  assert.equal(api.creatureDeathPhase(style,0,true).t,1,style+' settles immediately with reduced motion');
   for(const age of [NaN,Infinity,-1])assert.equal(api.creatureDeathPhase(style,age).t,1,style+' handles invalid or stale clocks safely');
  }
 });
