@@ -2665,11 +2665,11 @@ test('combat death can be revived after reload on the same floor', async ({page}
  await expect(title).toBeHidden();
 });
 
-test('final guardian unlocks campaign victory and the all-clear survives reload', async ({page}) => {
+test('final guardian awards premium loot and the campaign all-clear survives reload', async ({page}) => {
  await startRunEndingFixture(page, {
   floor: 18, stairs: true,
   player: {
-   identityLocked: true, power: 100, collapseLeft: 240,
+   identityLocked: true, power: 100, collapseLeft: 240, inventory: [],
    arena: {x: 4, y: 3, w: 8, h: 6, gates: []},
    // Keep random movement awards from interrupting the victory flow under test.
    achievements: ['Management Has Been Terminated', 'Getting stronger', 'Scavenger', 'Suspiciously Competent Wandering']
@@ -2689,12 +2689,16 @@ test('final guardian unlocks campaign victory and the all-clear survives reload'
  const won = await readRunEndingSave(page);
  expect(won.state).toMatchObject({floor: 18, campaignWon: true});
  expect(won.entities[0].alive).toBe(false);
+ const premiumBoxes = run => run.state.inventory.filter(item => ['box-Gold', 'box-Celestial'].includes(item.id))
+  .map(({id, qty}) => ({id, qty})).sort((a, b) => a.id.localeCompare(b.id));
+ expect(premiumBoxes(won)).toEqual([{id: 'box-Celestial', qty: 1}, {id: 'box-Gold', qty: 1}]);
  await page.getByRole('button', {name: 'Return to the floor'}).click();
  await page.reload({waitUntil: 'domcontentloaded'});
  await expect(page.locator('#objective')).toHaveText('CAMPAIGN COMPLETE');
  await expect(page.locator('#collapseClock')).toHaveText('ALL CLEAR');
  const restored = await readRunEndingSave(page);
  expect(restored.state).toMatchObject({floor: 18, campaignWon: true, collapseLeft: won.state.collapseLeft});
+ expect(premiumBoxes(restored)).toEqual(premiumBoxes(won));
 });
 
 test('party guardian bar follows the guest across the arena boundary', async ({page}) => {
