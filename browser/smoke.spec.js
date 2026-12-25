@@ -3088,6 +3088,31 @@ test('expanded map paints remembered visited landmarks and only visible unlooted
  await expect(expanded).toBeHidden();
 });
 
+test('Rowan is available before induction while ordinary sanctuary residents stay absent', async ({page}) => {
+ const room = {x: 9, y: 9, door: {x: 8, y: 9}, room: {x: 9, y: 8, w: 4, h: 4},
+  residents: [], visitedGuild: true, interiorLayout: 2};
+ await startRunEndingFixture(page, {floor: 1, player: {
+  collapseLeft: 600, guildTrained: false, rowanIntroduced: false,
+  hall: {index: 0, x: 6, y: 5, returnX: 7, returnY: 9}, sanctuaries: [room]
+ }});
+ const state = async () => (await readRunEndingSave(page)).state;
+ await expect.poll(async () => {
+  const [minutes, seconds] = (await page.locator('#collapseClock .collapse-value').textContent()).split(':').map(Number);
+  return minutes * 60 + seconds;
+ }).toBeLessThan(600);
+ expect((await state()).sanctuaries[0].residents).toEqual([]);
+ await page.keyboard.press('ArrowUp');
+ await expect(page.getByRole('heading', {name: 'Guild Master Rowan'})).toBeVisible();
+ await page.getByRole('button', {name: 'Continue listening'}).tap();
+ expect((await state()).rowanIntroPage).toBe(1);
+ expect((await state()).guildTrained).toBe(false);
+ expect((await state()).sanctuaries[0].residents).toEqual([]);
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.getByRole('heading', {name: 'Guild Master Rowan'})).toBeVisible();
+ await expect(page.locator('.conversation-head')).toContainText('THE SURVIVOR · 2 / 3');
+ expect((await state()).sanctuaries[0].residents).toEqual([]);
+});
+
 test('an empty sanctuary stages new resident arrivals and preserves them after reload', async ({page}) => {
  const errors = [];
  page.on('pageerror', e => errors.push(e.message));
