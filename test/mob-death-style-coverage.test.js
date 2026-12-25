@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync('game.js','utf8');
-const start=source.indexOf('const earlyCreatureDeathStyles='),end=source.indexOf('function drawCorpseSprite(',start);
+const start=source.indexOf('const earlyCreatureDeathStyles='),end=source.indexOf('function paintRemainsShadow(',start);
 assert.ok(start>=0&&end>start,'corpse presentation helpers must remain testable');
 const api=vm.runInNewContext(source.slice(start,end)+';({deathStyle,creatureDeathPhase})',{enemySprite:e=>e.sprite});
 
