@@ -1629,6 +1629,55 @@ test(`equipping and removing ${weapon.name} updates combat moves and survives re
 });
 }
 
+for (const reduced of [false, true]) {
+ test(`bow shots resolve once with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2,
+   player: {
+    collapseLeft: 850, retreatGrace: 120, power: 10,
+    achievements: ['Suspiciously Competent Wandering'],
+    equipment: {weapon: 'practice-bow-1'},
+    inventory: [{id: 'practice-bow-1', name: 'Practice bow', slot: 'weapon', look: 'bow', rank: 1, mods: {power: 3}, qty: 1}]
+   },
+   enemy: {name: 'Bow practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   window.bowShaftFrames = [];
+   const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+   CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    const {canvas} = this;
+    if (width === 21 && height === 2 && canvas.width === 240 && canvas.height === 120 && canvas.closest('.duel-stage')) {
+     const matrix = this.getTransform();
+     window.bowShaftFrames.push(matrix.a * x + matrix.e);
+    }
+    return fillRect.call(this, x, y, width, height);
+   };
+  });
+  const enemyHp = async () => (await readRunEndingSave(page)).entities[0].hp;
+  for (const [move, nextTurn] of [['quickshot', 2], ['aimedshot', 3]]) {
+   const before = await enemyHp();
+   await page.evaluate(() => { window.bowShaftFrames.length = 0; });
+   await page.locator(`[data-boss="${move}"]`).tap();
+   await expect(turn).toContainText(`TURN ${nextTurn}`);
+   await expect.poll(enemyHp).toBeLessThan(before);
+   const frames = await page.evaluate(() => window.bowShaftFrames);
+   if (reduced) expect(frames).toEqual([]);
+   else {
+    expect(frames.length).toBeGreaterThan(1);
+    expect(frames.at(-1)).toBeGreaterThan(frames[0]);
+   }
+  }
+  const hp = await enemyHp();
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 3');
+  expect(await enemyHp()).toBe(hp);
+ });
+}
+
 for (const sprint of [false,true]) {
  test('jump starts without releasing '+(sprint?'sprint and joystick':'walking joystick')+' touches',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
