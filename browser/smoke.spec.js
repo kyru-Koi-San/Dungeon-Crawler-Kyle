@@ -1361,6 +1361,42 @@ test('inventory quantity picker confirms partial and all moves without moving eq
  expect((await read()).tradeInventory.find(i=>i.id==='dock-knife-1').qty).toBe(2);
 });
 
+test('Floor 2 community supplies, trade and donation stay single-use after reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 2, player: {collapseLeft: 850, rowanIntroduced: true,
+  identityLocked: true, worksiteFloor: 2, worksites: [{kind: 'grub', campType: 0, x: 6, y: 5}],
+  inventory: [{id: 'food', name: 'Ration', qty: 1}, {id: 'tonic', name: 'Health tonic', qty: 1}]}});
+ const interact = page.getByRole('button', {name: 'Interact: Grub community', exact: true});
+ const take = page.locator('#grubTake');
+ const trade = page.locator('#grubTrade');
+ const donate = page.locator('#grubDonate');
+ const read = async () => {
+  const {state} = await readRunEndingSave(page);
+  const stock = id => state.inventory.find(item => item.id === id)?.qty ?? 0;
+  return {site: state.worksites[0], food: stock('food'), tonic: stock('tonic'),
+   scrap: stock('scrap'), rubber: stock('rubber'), wire: stock('wire'), fuel: stock('fuel')};
+ };
+ await interact.tap();
+ await expect(page.getByRole('heading', {name: 'Reed Nest'})).toBeVisible();
+ await expect(trade).toBeDisabled();
+ await take.tap();
+ await expect(take).toBeDisabled();
+ expect(await read()).toMatchObject({food: 3, tonic: 1, scrap: 3, rubber: 2, wire: 2, fuel: 1});
+ await expect(trade).toHaveText('Trade 2 rations for 3 wire');
+ await trade.tap();
+ expect(await read()).toMatchObject({food: 1, tonic: 1, scrap: 3, rubber: 2, wire: 5, fuel: 1});
+ await donate.tap();
+ const exchanged = await read();
+ expect(exchanged).toMatchObject({site: {claimed: true, traded: true, donated: true},
+  food: 1, tonic: 0, scrap: 5, rubber: 2, wire: 6, fuel: 1});
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await interact.tap();
+ await expect(take).toHaveText('Supplies collected');
+ await expect(trade).toHaveText('Trade completed');
+ await expect(donate).toHaveText('Nursery tended');
+ for (const control of [take, trade, donate]) await expect(control).toBeDisabled();
+ expect(await read()).toEqual(exchanged);
+});
+
 test('hunger meter follows stamina and rations replenish fullness at maximum health',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,retreatGrace:120,hunger:40,hp:100,maxHp:100,inventory:[{id:'food',name:'Trail ration',qty:2}],equipment:{},hotItem:'food'}});
  const meter=page.getByRole('meter',{name:'Hunger fullness'}),read=async()=> (await readRunEndingSave(page)).state;

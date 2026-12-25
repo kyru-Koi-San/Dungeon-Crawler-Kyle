@@ -323,7 +323,7 @@ Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `244
 ## 18. Crafting and resource gathering
 
 - [ ] 18.01 🔵 Implemented — verification outstanding — Crafting tables after Floor 2
-- [ ] 18.02 🟡 In development — Grub communities with supplies and crafting materials
+- [ ] 18.02 🟡 In development — Grub communities with supplies and crafting materials. On released 0.49.9 (`1a9384c`), the mobile Reed Nest menu on Floor 2 awards the configured supplies, exchanges two rations for three wire, and accepts one tonic for two scrap and one wire. Inventory and all three single-use controls survive reload. Three consecutive local Pixel 7 Chromium runs passed. Broader community and hosted co-op acceptance remain open.
 - [ ] 18.03 🔵 Implemented — verification outstanding — Gathering, recipes and dismantling
 - [ ] 18.04 🟠 Testing required — Crafting costs and progression
 
