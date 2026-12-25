@@ -1629,6 +1629,44 @@ test(`equipping and removing ${weapon.name} updates combat moves and survives re
 });
 }
 
+for (const reduced of [false, true]) {
+ test(`Minor Heal paints a crawler-centered seal with ${reduced ? 'reduced' : 'full'} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+  await startRunEndingFixture(page, {
+   floor: 2, player: {collapseLeft: 850, hp: 50, maxHp: 100, retreatGrace: 120,
+    achievements: ['Suspiciously Competent Wandering']},
+   enemy: {name: 'Healing practice sentry', hp: 150, max: 150, atk: 1, cool: 0}
+  });
+  await page.keyboard.press('Space');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await page.evaluate(() => {
+   const ellipse = CanvasRenderingContext2D.prototype.ellipse;
+   window.healingSealSamples = [];
+   CanvasRenderingContext2D.prototype.ellipse = function (x, y, radius, ...rest) {
+    const stage = this.canvas.closest('.duel-stage');
+    if (stage && this.canvas.width === 240 && y === 17 && this.strokeStyle === '#83e2a9') {
+     const hero = stage.querySelector('.crawler');
+     const heroCenter = 240 * (hero.offsetLeft + hero.offsetWidth / 2) / stage.clientWidth;
+     window.healingSealSamples.push({radius, center: this.getTransform().e + x, heroCenter});
+    }
+    return ellipse.call(this, x, y, radius, ...rest);
+   };
+  });
+  await page.locator('[data-boss="minorheal"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  const seals = await page.evaluate(() => window.healingSealSamples);
+  expect(seals.length).toBeGreaterThan(0);
+  for (const seal of seals) expect(seal.center).toBeCloseTo(seal.heroCenter, 3);
+  const radii = new Set(seals.map(seal => seal.radius));
+  if (reduced) expect(radii.size).toBe(1);
+  else expect(radii.size).toBeGreaterThan(1);
+  const run = await readRunEndingSave(page);
+  expect(run.state.hp).toBeGreaterThan(50);
+  expect(run.entities[0].hp).toBe(150);
+ });
+}
+
 for (const sprint of [false,true]) {
  test('jump starts without releasing '+(sprint?'sprint and joystick':'walking joystick')+' touches',async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
