@@ -366,7 +366,7 @@ Merged PR #281, candidate `2d97d465ca6e0107256415c767f60f2b50c92cfe`, merge `244
 ## 22. Cities, merchants, factions and economy
 
 - [ ] 22.01 🟡 In development — Detailed cities, settlements and unique interiors
-- [ ] 22.02 🔵 Implemented — verification outstanding — Merchants, sale inventory and city exchanges
+- [ ] 22.02 🔵 Implemented — verification outstanding — Merchants, sale inventory and city exchanges. On released 0.49.9 (`1a9384c`), the Floor 6 mobile exchange accepts a preserved rat after it is moved to For sale, pays 30 gold once, and leaves an unlisted fang in the backpack. Reload preserves the proceeds and depleted sale stock. Other merchant and hosted acceptance remains open.
 - [ ] 22.03 🔵 Implemented — verification outstanding — Faction reputation, quests and unique rewards
 - [ ] 22.04 🟡 In development — Faction territories and betrayal events
 - [ ] 22.05 🟠 Testing required — Economy, trade and reward balance
