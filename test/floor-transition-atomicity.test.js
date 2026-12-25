@@ -1,0 +1,54 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const source=fs.readFileSync('game.js','utf8');
+function section(first,last){
+ const start=source.indexOf(first),end=source.indexOf(last,start);
+ assert.ok(start>=0&&end>start, 'source section exists: '+first);
+ return source.slice(start,end);
+}
+const transition=section('function settleCampaignFloor(){','function expeditionGoal(')+
+ section('function nextFloor(){','function checkpointHasPartyTransactions(');
+const clone=x=>JSON.parse(JSON.stringify(x));
+function fixture(failAt=Infinity){
+ const state={chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}};
+ let attempts=0,stored=clone(state),broadcasts=0;
+ const writes=[],announcements=[];
+ const nodes={'#floorTag':{},'#roomName':{}};
+ const context={
+  state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
+  campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[1],
+  checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
+  writeCampaign(){attempts++;if(failAt==='all'||attempts===failAt)throw Error('quota exceeded');stored=clone(state);writes.push(clone(state))},
+  save(){try{context.writeCampaign()}catch{}},
+  partyGuest:()=>false,partyGuestState:null,dead:false,
+  evacuationOpen:()=>true,tile:()=>3,recruitedCrawlers:()=>[],allyCaptive:()=>false,
+  showModal(){},button(){},closeModal(){},allyReaction(){},ridiculous(label,tier){announcements.push(label+' '+tier)},
+  season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(){},caption(){},
+  holdForArrivalRecap:()=>false,sendPartyWorld(){broadcasts++},feed(message){announcements.push(message)},
+  unlock(message){announcements.push(message)},notify(message){announcements.push(message)},
+  $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
+  Date,Math,FINAL_FLOOR:18
+ };
+ vm.runInNewContext(transition+';nextFloor()',context);
+ return {state,attempts,writes,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint}};
+}
+test('all rejected writes do not settle, advance, announce loot, or broadcast a floor transition',()=>{
+ const f=fixture('all');
+ assert.equal(f.state.floor,1);
+ assert.equal(f.state.gold,20);
+ assert.equal(f.state.xp,4);
+ assert.deepEqual(f.stored,{chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}});
+ assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
+ assert.equal(f.broadcasts,0);
+});
+test('destination-write rejection leaves the prior floor snapshot wholly intact',()=>{
+ const f=fixture(2);
+ assert.equal(f.state.floor,1);
+ assert.equal(f.state.gold,20);
+ assert.equal(f.state.xp,4);
+ assert.equal(f.stored.floor,1);
+ assert.equal(f.stored.gold,20);
+ assert.equal(f.stored.xp,4);
+ assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
+ assert.equal(f.broadcasts,0);
+});
