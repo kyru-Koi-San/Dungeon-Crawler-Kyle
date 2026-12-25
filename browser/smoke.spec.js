@@ -887,6 +887,33 @@ function readRunEndingSave(page) {
  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), runEndingSaveKey);
 }
 
+test('descending from Floor 2 generates living Cage dingos that survive reload', async ({page}) => {
+ await startRunEndingFixture(page, {floor: 2, stairs: true, player: {
+  collapseLeft: 250, rowanIntroduced: true, identityLocked: true,
+  achievements: ['Elevator Out of Service', 'Deeper down', 'Even Cowards Need a Break']
+ }});
+ const save = () => readRunEndingSave(page);
+ const dingos = run => run.entities.filter(e => e.sprite === 'dingo');
+ expect(dingos(await save())).toEqual([]);
+ await page.getByRole('button', {name: 'Interact: Descend'}).tap();
+ await expect.poll(async () => (await save()).state.floor).toBe(3);
+ const arrival = await save();
+ expect(arrival.state.recapHold.fromFloor).toBe(2);
+ const patrols = dingos(arrival);
+ expect(patrols.length).toBeGreaterThan(0);
+ for (const dingo of patrols) {
+  expect(dingo.name).toContain('Cage dingo');
+  expect(dingo).toMatchObject({type: 'enemy', alive: true, boss: false, den: {x: dingo.x, y: dingo.y}});
+  expect(dingo.hp).toBeGreaterThan(0);
+  expect(arrival.tiles[dingo.y][dingo.x]).toBe(1);
+ }
+ const roster = run => dingos(run).map(({name, den, hp, appearanceSeed}) => ({name, den, hp, appearanceSeed}));
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ expect((await save()).state.floor).toBe(3);
+ expect(roster(await save())).toEqual(roster(arrival));
+});
+
 for (const [remaining,phase,landscape] of [[299,'evacuation',false],[59,'danger',true],[9,'critical',false]]) {
  test('prominent collapse clock shows '+phase+' without covering field controls',async({page})=>{
   if(landscape)await page.setViewportSize({width:844,height:390});
