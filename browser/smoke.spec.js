@@ -1890,6 +1890,76 @@ test('an unequipped Floor 1 crawler earns recovery gear through combat and looti
  expect(restored.entities[0].looted).toBe(true);
 });
 
+test('Floor 1 pack llama cargo can be looted and reserved for sale once', async ({page}) => {
+ await page.emulateMedia({reducedMotion: 'reduce'});
+ const game = require('../test/engine')();
+ game.setup(1);
+ const llama = game.floorEnemy(1, 4, 6, 5);
+ expect(llama.sprite).toBe('pack-llama');
+ await startRunEndingFixture(page, {
+  floor: 1,
+  player: {rowanIntroduced: true, collapseLeft: 850, retreatGrace: 120, power: 100,
+   firstFloorRecoveryAwarded: true, inventory: [], tradeInventory: [],
+   achievements: ['First blood', 'Local Pest Control', 'Scavenger']},
+  enemy: {...llama, avoid: 120}
+ });
+ const cargo = 'meth-cargo';
+ const saved = () => readRunEndingSave(page);
+ const loot = page.locator('[data-action="loot"]');
+ const takeAll = page.locator('#takeAll');
+ await page.keyboard.press('j');
+ await page.getByRole('button', {name: 'Punch', exact: true}).tap();
+ await expect(page.locator('.duel')).toBeHidden();
+ expect((await saved()).entities[0]).toMatchObject({alive: false, contents: expect.arrayContaining([{id: cargo, qty: 1}])});
+
+ await loot.tap();
+ await expect(page.locator('.loot-pocket').getByText('Sealed meth cargo', {exact: false})).toBeVisible();
+ await takeAll.tap();
+ expect((await saved()).state.inventory.filter(item => item.id === cargo)).toEqual([expect.objectContaining({qty: 1})]);
+ expect((await saved()).entities[0]).toMatchObject({looted: true, contents: []});
+
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="general"]').tap();
+ await page.locator('.bag-slot[title="Sealed meth cargo"]').tap();
+ await page.getByRole('button', {name: 'Move 1 to For sale', exact: true}).tap();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await loot.tap();
+ await expect(takeAll).toBeHidden();
+ const after = await saved();
+ expect(after.state.inventory.filter(item => item.id === cargo && item.qty > 0)).toEqual([]);
+ expect(after.state.tradeInventory.filter(item => item.id === cargo)).toEqual([expect.objectContaining({qty: 1})]);
+ expect(after.entities[0]).toMatchObject({looted: true, contents: []});
+});
+
+for (const [floor, price] of [[6, 30], [12, 60], [18, 90]]) {
+ test('pack llama cargo sells once for ' + price + ' gold on Floor ' + floor, async ({page}) => {
+  const cargo = {id: 'meth-cargo', name: 'Sealed meth cargo', qty: 1};
+  await startRunEndingFixture(page, {floor, player: {
+   rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   cityServiceFloor: floor, cityServiceVersion: 3,
+   cityServices: [{id: 'market', x: 6, y: 5}],
+   cityInterior: {id: 'market', floor, x: 6, y: 3},
+   gold: 10, inventory: [], tradeInventory: [cargo]
+  }});
+  const merchant = page.getByRole('button', {name: 'Interact: Talk to Merrit', exact: true});
+  const modal = page.locator('#modal');
+  const sale = modal.locator('[data-sell]');
+  await merchant.tap();
+  await expect(modal.getByRole('heading', {name: 'City exchange'})).toBeVisible();
+  await expect(sale).toHaveText(cargo.name + ' ×1 · ' + price + ' gold each');
+  await sale.tap();
+  await expect(sale).toHaveCount(0);
+  await expect(modal).toContainText('Gold: ' + (10 + price));
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await merchant.tap();
+  await expect(sale).toHaveCount(0);
+  await expect(modal).toContainText('Gold: ' + (10 + price));
+  const {state} = await readRunEndingSave(page);
+  expect(state.gold).toBe(10 + price);
+  expect(state.tradeInventory.some(item => item.id === cargo.id && item.qty > 0)).toBe(false);
+ });
+}
+
 test('loot action sound schedules once, respects mute and is not replayed on reload',async({page})=>{
  await page.addInitScript(()=>{localStorage.setItem('dck-music','off');});
  await startRunEndingFixture(page,{floor:1,player:{rowanIntroduced:true,collapseLeft:900,inventory:[{id:'box-Bronze',name:'Bronze loot box',qty:2}]}});
