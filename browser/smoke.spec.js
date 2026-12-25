@@ -2471,6 +2471,58 @@ test('a physical safe room keeps a pursuit outside and survives reload', async (
 });
 
 
+test('a field repair kit changes only the selected gear and persists each use', async ({page}) => {
+ const weapon = 'dock-knife-1', armor = 'raincoat';
+ await startRunEndingFixture(page, {
+  floor: 3,
+  player: {rowanIntroduced: true, identityLocked: true, collapseLeft: 850,
+   inventory: [{id: 'field-kit', name: 'Field repair kit', qty: 3},
+    {id: weapon, name: 'Dock knife', slot: 'weapon', qty: 1},
+    {id: armor, name: 'Riveted raincoat', slot: 'armor', qty: 1}],
+   equipment: {weapon, armor},
+   gearCondition: {[weapon]: {id: weapon, value: 45}, [armor]: {id: armor, value: 86}}}
+ });
+ const modal = page.locator('#modal');
+ const useKit = async () => {
+  await page.locator('#packBtn').tap();
+  await page.locator('[data-bag-section="general"]').tap();
+  await page.locator('.bag-slot[data-slot]').filter({hasText: 'Field repair kit'}).tap();
+  await page.getByRole('button', {name: 'Use', exact: true}).tap();
+  await expect(modal.getByRole('heading', {name: 'Field repair kit'})).toBeVisible();
+ };
+ const checkGear = async (weaponCondition, armorCondition, kits) => {
+  const {state} = await readRunEndingSave(page);
+  expect(state.equipment).toMatchObject({weapon, armor});
+  expect(state.gearCondition[weapon]).toEqual({id: weapon, value: weaponCondition});
+  expect(state.gearCondition[armor]).toEqual({id: armor, value: armorCondition});
+  expect(state.inventory.find(item => item.id === 'field-kit').qty).toBe(kits);
+ };
+
+ await useKit();
+ await expect(page.locator('#fieldRepairweapon')).toHaveText('weapon · 45% → 75%');
+ await expect(page.locator('#fieldRepairarmor')).toHaveText('armor · 86% → 100%');
+ await modal.getByRole('button', {name: 'Cancel', exact: true}).tap();
+ await expect(modal).toBeHidden();
+ await checkGear(45, 86, 3);
+
+ await useKit();
+ await page.locator('#fieldRepairweapon').tap();
+ await expect(page.locator('#toast')).toContainText('Equipment repaired to 75%');
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await checkGear(75, 86, 2);
+
+ await useKit();
+ await expect(page.locator('#fieldRepairweapon')).toHaveText('weapon · 75% → 100%');
+ await page.locator('#fieldRepairarmor').tap();
+ await expect(page.locator('#toast')).toContainText('Equipment repaired to 100%');
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await checkGear(75, 100, 1);
+
+ await useKit();
+ await expect(page.locator('#fieldRepairarmor')).toHaveCount(0);
+ await expect(page.locator('#fieldRepairweapon')).toBeVisible();
+});
+
 test('wallglass reveals live markers without bypassing masonry and expires after 24 steps', async ({page}) => {
  test.setTimeout(90000);
  const walls = Array.from({length: 14}, (_, i) => [6, i + 1]);
