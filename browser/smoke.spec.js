@@ -4067,6 +4067,18 @@ test('23.10 Back controls use black surfaces, 44px targets and visible keyboard 
  expect(closeStyle.background).toBe('rgb(8, 11, 16)');
  expect(closeStyle.rect.width).toBeGreaterThanOrEqual(44);
  expect(closeStyle.rect.height).toBeGreaterThanOrEqual(44);
+ const assertKeyboardFocus=async button=>{
+  await button.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const focus=await button.evaluate(element=>({
+   visible:element.matches(':focus-visible'),
+   outline:getComputedStyle(element).outlineStyle,
+   width:getComputedStyle(element).outlineWidth
+  }));
+  expect(focus).toEqual({visible:true,outline:'solid',width:'3px'});
+ };
+ await assertKeyboardFocus(close);
 
  await page.locator('[data-bag-section="boxes"]').tap();
  await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).tap();
@@ -4084,6 +4096,7 @@ test('23.10 Back controls use black surfaces, 44px targets and visible keyboard 
  expect(backStyle.background).toBe('rgb(8, 11, 16)');
  expect(backStyle.rect.width).toBeGreaterThanOrEqual(44);
  expect(backStyle.rect.height).toBeGreaterThanOrEqual(44);
+ await assertKeyboardFocus(back);
  const focusRule=await page.evaluate(()=>Array.from(document.styleSheets).some(sheet=>{
   try{return Array.from(sheet.cssRules).some(rule=>
    rule.selectorText==='#modalClose:focus-visible, #inspectBack:focus-visible' &&
