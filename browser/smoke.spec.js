@@ -4415,3 +4415,77 @@ test('20.09 a failed lesson save keeps the offer and persists exactly one level 
  await expect(body).toContainText('strike assist +3');
  await expect(train).toBeDisabled();
 });
+
+
+// Browser-level counterpart to the gameplay team's function tests in #287.
+// The write interceptor is scoped to the campaign key and is always restored.
+for (const failureMode of ['every campaign write', 'destination floor 2 snapshots only']) {
+ test('stairs keep floor and rewards atomic when '+failureMode+' fail, then retry once', async ({page}) => {
+  test.setTimeout(120_000);
+  await startRunEndingFixture(page, {
+   floor: 1,
+   stairs: true,
+   player: {
+    rowanIntroduced: true, guildTrained: true, identityLocked: true,
+    collapseLeft: 299, retreatGrace: 120, achievements: [],
+    inventory: [], equipment: {},
+    pet: {name: 'Fern', species: 'dog', crawler: true, rewardPet: true, level: 2, wins: 10, hp: 36}
+   }
+  });
+  const key = runEndingSaveKey;
+  const initial = await readRunEndingSave(page);
+  expect(initial.state.floor).toBe(1);
+  expect(initial.state.achievements).not.toContain('Elevator Out of Service');
+  expect(initial.state.pet).toMatchObject({name: 'Fern', level: 2, wins: 10, hp: 36});
+
+  await page.evaluate(({key, mode}) => {
+   const original = Storage.prototype.setItem;
+   window.__dckStairOriginalSetItem = original;
+   Storage.prototype.setItem = function(k, value) {
+    if (k === key) {
+     const snapshot = JSON.parse(value);
+     if (mode === 'every campaign write' || snapshot.state?.floor === 2) {
+      throw new DOMException('Injected campaign write failure', 'QuotaExceededError');
+     }
+    }
+    return original.call(this, k, value);
+   };
+  }, {key, mode: failureMode});
+
+  try {
+   await page.getByRole('button', {name: 'Interact: Descend'}).tap();
+   const failedSnapshot = await readRunEndingSave(page);
+   // Soft assertions collect both the in-memory UI transition and durable
+   // snapshot/reward regressions in one run before storage is restored.
+   expect.soft(page.locator('#floorTag')).toHaveText('FLOOR 01');
+   expect.soft(failedSnapshot.state.floor).toBe(1);
+   expect.soft(failedSnapshot.state.campaignObjectives?.[1]?.cleared).not.toBe(true);
+   expect.soft(failedSnapshot.state.achievements).not.toContain('Elevator Out of Service');
+   expect.soft(failedSnapshot.state.inventory.filter(item => item.id === 'box-silver')).toHaveLength(0);
+   expect.soft(failedSnapshot.state.pet).toMatchObject({name: 'Fern', level: 2, wins: 10, hp: 36});
+  } finally {
+   await page.evaluate(() => {
+    if (window.__dckStairOriginalSetItem) {
+     Storage.prototype.setItem = window.__dckStairOriginalSetItem;
+     delete window.__dckStairOriginalSetItem;
+    }
+   });
+  }
+
+  // Recover from the durable prior snapshot without reseeding. Retry twice
+  // in the same input turn to exercise duplicate transition/reward protection.
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+  const descend = page.getByRole('button', {name: 'Interact: Descend'});
+  await expect(descend).toBeVisible();
+  await descend.evaluate(button => { button.click(); button.click(); });
+  await expect.poll(async () => (await readRunEndingSave(page)).state.floor).toBe(2);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  const finalSave = await readRunEndingSave(page);
+  expect(finalSave.state.floor).toBe(2);
+  expect(finalSave.state.achievements.filter(name => name === 'Elevator Out of Service')).toHaveLength(1);
+  expect(finalSave.state.inventory.filter(item => item.id === 'box-silver').reduce((sum, item) => sum + item.qty, 0)).toBe(1);
+  expect(finalSave.state.campaignObjectives?.[1]?.cleared).toBe(true);
+  expect(finalSave.state.pet).toMatchObject({name: 'Fern', level: 2, wins: 10, hp: 36});
+ });
+}
