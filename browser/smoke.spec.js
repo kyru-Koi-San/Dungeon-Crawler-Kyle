@@ -750,6 +750,48 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
  });
 }
 
+for (const reducedMotion of ['no-preference', 'reduce']) {
+ test(`Pip's duel uses the dedicated arena and sprite with ${reducedMotion} motion`, async ({page}) => {
+  await page.emulateMedia({reducedMotion});
+  await openGuardianArenaFixture(page);
+  await page.keyboard.press('ArrowRight');
+  const stage = page.locator('.duel-stage');
+  const opponent = stage.locator('.opponent img');
+  const turn = page.locator('.duel small').first();
+  await expect(turn).toContainText('TURN 1');
+  await expect(stage).toHaveAttribute('aria-label', 'Iron cage tracks and brass locks');
+  const backdrop = await stage.evaluate(element => element.style.backgroundImage);
+  expect(backdrop).toContain('data:image/png;base64,');
+  await expect.poll(() => opponent.evaluate(image => [image.naturalWidth, image.naturalHeight])).toEqual([112, 112]);
+  const idle = await opponent.getAttribute('src');
+  expect(idle).toMatch(/^data:image\/png;base64,/);
+  await page.evaluate(idleSource => {
+   const poses = new Set();
+   const observer = new MutationObserver(records => {
+    for (const {target} of records) {
+     if (!target.matches('.duel-stage .opponent img')) continue;
+     const source = target.getAttribute('src');
+     if (source?.startsWith('data:image/png;base64,') && source !== idleSource) poses.add(source);
+    }
+   });
+   observer.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['src']});
+   window.pipPoseCount = () => poses.size;
+  }, idle);
+  await page.locator('[data-boss="guard"]').tap();
+  await expect(turn).toContainText('TURN 2');
+  if (reducedMotion === 'no-preference') {
+   await expect.poll(() => page.evaluate(() => window.pipPoseCount())).toBeGreaterThanOrEqual(2);
+  }
+  await expect(stage.locator(':scope > canvas[width="240"][height="120"]')).toHaveCount(0);
+  await expect(opponent).toHaveAttribute('src', idle);
+  if (reducedMotion === 'reduce') expect(await page.evaluate(() => window.pipPoseCount())).toBe(0);
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await expect(turn).toContainText('TURN 2');
+  await expect(opponent).toHaveAttribute('src', idle);
+  expect(await stage.evaluate(element => element.style.backgroundImage)).toBe(backdrop);
+ });
+}
+
 test('guardian battle controls, victory and corpse loot',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await openGuardianArenaFixture(page);
