@@ -2706,6 +2706,8 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
   Object.assign(save.state, {
    floor: 3, chapter: 'mine', guildTrained: true, hall: null, x: 5, y: 5,
    collapseLeft: 900, arena: {x: 6, y: 3, w: 6, h: 6, gates: []},
+   // Keep unrelated walking awards from intercepting arena movement.
+   steps: 0, achievements: ['Suspiciously Competent Wandering'],
    sanctuaries: [], safe: null, scenery: [], rivals: [],
    patrolFloor: 3, rivalFloor: 3, hazardFloor: 3, discoveryFloor: 3, secretFloor: 3
   });
@@ -2750,11 +2752,15 @@ test('party guardian bar follows the guest across the arena boundary', async ({p
  const bar = page.locator('#bossbar');
  await expect(bar).toBeHidden();
 
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await expect(page.locator('#modal')).toBeHidden();
  await page.keyboard.press('ArrowRight');
  await expect.poll(guestPosition).toBe(6);
  await expect(bar).toBeVisible();
  await expect(page.locator('#bossHpText')).toHaveText('32 / 45');
 
+ await expect(page.locator('#awardScreen')).toBeHidden();
+ await expect(page.locator('#modal')).toBeHidden();
  await page.keyboard.press('ArrowLeft');
  await expect.poll(guestPosition).toBe(5);
  await expect(bar).toBeHidden();
