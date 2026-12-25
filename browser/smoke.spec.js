@@ -2212,6 +2212,53 @@ test('sanctuary locker quantity picker preserves stacks and equipped copy across
  await expect(page.locator('[data-withdraw]').filter({hasText:'Dock knife'})).toHaveCount(0);
 });
 
+test('guild supply purchases preserve gold, inventory and depleted stock across reload', async ({page}) => {
+ await startRunEndingFixture(page, {
+  floor: 2,
+  player: {identityLocked: true, rowanIntroduced: true, collapseLeft: 900, gold: 70,
+   inventory: [{id: 'torch', name: 'Torch', qty: 1}],
+   hall: {index: 0, x: 9, y: 5, returnX: 5, returnY: 5, wing: 'storage'},
+   sanctuaries: [{x: 8, y: 5, door: {x: 6, y: 5}, room: {x: 7, y: 4, w: 4, h: 4},
+    residents: [], visitedGuild: true, interiorLayout: 0}]
+  }
+ });
+ const openExchange = async () => {
+  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+  await page.getByRole('button', {name: 'Interact: Trade', exact: true}).tap();
+  await expect(page.getByRole('heading', {name: 'Limited sanctuary supplies'})).toBeVisible();
+ };
+ const buyTorch = page.locator('#supplyBuytorch');
+ const torchStock = page.locator('.campaign-task').filter({has: buyTorch});
+ const checkPurchase = async count => {
+  const {state} = await readRunEndingSave(page);
+  expect(state.gold).toBe(70 - 10 * count);
+  expect(state.inventory.find(item => item.id === 'torch').qty).toBe(1 + count);
+  expect(state.sanctuaries[0].supplySold.torch).toBe(count);
+  await expect(torchStock).toContainText(`Torch · ${3 - count} left`);
+ };
+
+ await openExchange();
+ await expect(torchStock).toContainText('Torch · 3 left');
+ await expect(buyTorch).toHaveText('Buy · 10 gold');
+ await expect(page.locator('#supplyBuyscrap')).toBeEnabled();
+ await expect(page.locator('#supplyBuyfield-kit')).toHaveCount(0);
+ await buyTorch.tap();
+ await checkPurchase(1);
+
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openExchange();
+ await checkPurchase(1);
+ for (const count of [2, 3]) {
+  await buyTorch.tap();
+  await checkPurchase(count);
+ }
+ await expect(buyTorch).toBeDisabled();
+ await page.reload({waitUntil: 'domcontentloaded'});
+ await openExchange();
+ await checkPurchase(3);
+ await expect(buyTorch).toBeDisabled();
+});
+
 test('sanctuary locker clothing changes redraw the portrait and survive reload', async ({page}) => {
  const character = {name: 'Locker Crawler', race: 'Human', skin: 2,
   gender: 'Nonbinary', hair: 'Crop', shirt: 'T-shirt', shirtColor: '#667565',
