@@ -9,13 +9,13 @@ function section(first,last){
 const transition=section('function settleCampaignFloor(){','function expeditionGoal(')+
  section('function nextFloor(){','function checkpointHasPartyTransactions(');
 const clone=x=>JSON.parse(JSON.stringify(x));
-function fixture(failMode=null){
- const state={chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}};
+function fixture(failMode=null,floor=1){
+ const state={chapter:'mine',floor,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
   state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
-  campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[1],
+  campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[state.floor],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
   awardBox(tier,announce=true){const id='box-'+tier,item=state.inventory.find(i=>i.id===id);if(item)item.qty++;else state.inventory.push({id,qty:1});if(announce)announcements.push(tier+' loot box awarded')},
   achievementBanner(name,tier){announcements.push(name+(tier?' '+tier:''))},
@@ -70,4 +70,15 @@ test('successful descent commits exactly one Silver reward with the destination 
  assert.deepEqual(f.stored.achievements,['Elevator Out of Service','Deeper down']);
  assert.equal(f.broadcasts,1);
  assert.equal(f.announcements.some(x=>/descend to floor 2/i.test(x)),true);
+});
+
+test('failed final-floor completion restores the run and does not announce victory',()=>{
+ const f=fixture('all',18);
+ assert.equal(f.state.floor,18);
+ assert.notEqual(f.state.campaignWon,true);
+ assert.equal(f.stored.floor,18);
+ assert.notEqual(f.stored.campaignWon,true);
+ assert.equal(f.broadcasts,0);
+ assert.equal(f.announcements.some(x=>/last bell|all-clear|descend to floor/i.test(x)),false);
+ assert.equal(f.renders,1);
 });
