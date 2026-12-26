@@ -3972,13 +3972,15 @@ function populatePatrols(upgrading=false){
  }
  // A paid off-world hunter is a deliberately rare, one-per-floor encounter.
  const hunterSpots=spots.filter(p=>!entities.some(e=>e.alive&&e.x===p.x&&e.y===p.y));
- if(state.floor>=4&&random()<.025&&hunterSpots.length){
+ if(state.floor>=4&&state.paidHunterRollFloor!==state.floor){
+  state.paidHunterRollFloor=state.floor;
+  if(random()<.025&&hunterSpots.length){
   const spot=hunterSpots[Math.floor(random()*hunterSpots.length)];
   const hunter=offworldHunter(state.floor,spot.x,spot.y);entities.push(hunter);
   state.paidHunterFloor=state.floor;
   notify('OFF-WORLD ENTRY · '+hunter.name+' has purchased a crawler-hunting license.');
   feed('A paid hunter from another planet has entered the dungeon. The crawler is the target.');
-  ai('A licensed off-world hunter has paid to enter the show. This is not a standard dungeon creature.', 'priority');
+  ai('A licensed off-world hunter has paid to enter the show. This is not a standard dungeon creature.', 'priority');  }
  }
  state.patrolFloor=state.floor;classifyGrubs();
 }
