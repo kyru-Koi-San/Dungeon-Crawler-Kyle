@@ -32,7 +32,7 @@ function fixture(failMode=null,floor=1,withTask=false){
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
   Date,Math,FINAL_FLOOR:18
  };
- vm.runInNewContext("'use strict';\n"+transition+';nextFloor()',context);
+ vm.runInNewContext("'use strict';\\n"+transition+';nextFloor()',context);
  return {get state(){return context.state},attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},get tiles(){return context.tiles},get seen(){return context.seen},get entities(){return context.entities},get dimensions(){return [context.W,context.H,context.spawnedFloor]},get particles(){return context.particles},get last(){return context.last},get attackCooldown(){return context.attackCooldown},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
@@ -132,4 +132,10 @@ test('failed descent rolls back settled objective rewards and claim flags',()=>{
  assert.equal(f.announcements.some(x=>/objective complete|loot box awarded|AI: floor quip/.test(x)),false);
 });
 
-test('failed descent restores pre-transition particles and combat timing',()=>{\n const f=fixture('destination');\n assert.deepEqual(f.particles,[{id:'old-particle',t:.2}]);\n assert.equal(f.last,1234);\n assert.equal(f.attackCooldown,2.5);\n assert.equal(f.state.floor,1);\n});\n
+test('failed descent restores pre-transition particles and combat timing',()=>{
+ const f=fixture('destination');
+ assert.deepEqual(f.particles,[{id:'old-particle',t:.2}]);
+ assert.equal(f.last,1234);
+ assert.equal(f.attackCooldown,2.5);
+ assert.equal(f.state.floor,1);
+});
