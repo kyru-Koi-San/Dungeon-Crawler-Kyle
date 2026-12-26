@@ -435,7 +435,7 @@ test('field interaction prompts respect masonry even when Wallglass is active',(
  const entities=[],blocked=new Set(['6/5','6/4']);
  const context={state,entities,window:{DCKNet:{inRoom:true}},tile:()=>1,
   recruitedCrawlers:()=>[],activeCourier:()=>null,courierHideout:()=>null,
-  animalNames:{cat:'Cat'},sanctuaryAt:()=>false,inArena:()=>false,
+  animalNames:{cat:'Cat'},atRewardRoom:()=>false,sanctuaryAt:()=>false,inArena:()=>false,
   sightOpaque:(x,y)=>blocked.has(x+'/'+y)};
  const target=vm.runInNewContext(
   section('function enemyLineOfSight(','function enemyTracking(')+
@@ -513,4 +513,276 @@ test('grubs and spiders have separate attack poses without changing passive grub
  }
  const passive={appearanceSeed:12345,passiveGrub:true};
  assert.equal(api.realisticGrubArt(passive,4,false),api.realisticGrubArt(passive,4,true));
+});
+
+
+test('race and class registration starts on Floor 3 while preserving legacy Floor 4 saves',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function identityRegistrationRequired('),end=source.indexOf('function nextFloor()',start);
+ assert.ok(start>=0&&end>start);
+ const required=vm.runInNewContext(source.slice(start,end)+';identityRegistrationRequired');
+ assert.equal(required(1,false),false);
+ assert.equal(required(2,false),false);
+ assert.equal(required(3,false),true);
+ assert.equal(required(4,false),true,'unregistered migrated Floor 4 saves can still finish registration');
+ assert.equal(required(18,false),true);
+ assert.equal(required(3,true),false);
+ assert.match(source,/function guildIdentity\(\)\{\s*if\(state\.identityLocked\|\|state\.floor<3\)return;/);
+ assert.match(source,/holdForArrivalRecap\(arrivalHold\);if\(\(state\.floor===3\|\|state\.floor===4\)&&!state\.identityLocked\)\{const q=state\.sanctuaries\?\.\[0\];if\(q\)enterHall\(q\)\}/);
+});
+
+
+test('planned city floors expose services, residents and exchange access',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function isCityFloor('),end=source.indexOf('function populateCityServices()',start);
+ assert.ok(start>=0&&end>start);
+ const isCityFloor=new Function(source.slice(start,end)+';return isCityFloor')();
+ for(const floor of [3,6,9,11,13,15,17])assert.equal(isCityFloor(floor),true);
+ for(const floor of [1,2,4,5,7,8,10,12,14,16,18])assert.equal(isCityFloor(floor),false);
+ assert.match(source,/state\.cityServices\?\?=\[\];if\(!isCityFloor\(state\.floor\)\)return/);
+ assert.match(source,/state\.cityResidents=\[\];if\(!isCityFloor\(state\.floor\)\)return/);
+ assert.match(source,/function courierAccess\(site\)\{return state\.chapter==='mine'&&isCityFloor\(state\.floor\)/);
+ assert.match(source,/if\(isCityFloor\(state\.floor\)\)choices\.push\(\{label:'City exchange'/);
+});
+
+
+test('daytime city protectors eliminate ordinary invading mobs, while night remains dangerous',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function isCityFloor('),end=source.indexOf('function populateCityServices()',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:3,collapseLeft:600,cityServices:[{x:10,y:10}]};
+ const entities=[
+  {type:'enemy',alive:true,hp:20,x:12,y:10},
+  {type:'enemy',alive:true,hp:30,x:16,y:10},
+  {type:'enemy',alive:true,hp:40,x:11,y:11,localBoss:true},
+  {type:'enemy',alive:true,hp:50,x:10,y:10,hostileCrawler:true},
+  {type:'enemy',alive:true,hp:60,x:10,y:10,paidHunter:true}
+ ];
+ const notices=[];
+ const api=vm.runInNewContext(source.slice(start,end)+';({isCityFloor,cityDaylight,cityProtectionAt,purgeCityInvaders})',{state,entities,notify:s=>notices.push(s),Math});
+ assert.equal(api.cityDaylight(),true);
+ assert.equal(api.cityProtectionAt(15,10),true);
+ assert.equal(api.cityProtectionAt(16,10),false);
+ assert.equal(api.purgeCityInvaders(),1);
+ assert.equal(entities[0].alive,false);assert.equal(entities[0].cityPurged,true);
+ assert.equal(entities[1].alive,true);
+ assert.equal(entities[2].alive,true,'local bosses are not silently removed');
+ assert.equal(entities[3].alive,true,'hostile crawlers are not treated as ordinary mobs');
+ assert.equal(entities[4].alive,true,'paid off-world hunters remain a separate encounter type');
+ assert.equal(notices.length,1);
+ state.collapseLeft=300;
+ assert.equal(api.cityDaylight(),false);
+ assert.equal(api.cityProtectionAt(10,10),false);
+ assert.equal(api.purgeCityInvaders(),0);
+ assert.equal(entities[1].alive,true,'night permits ordinary mobs to enter the city');
+ state.floor=4;state.collapseLeft=900;
+ assert.equal(api.cityDaylight(),false,'non-city floors do not gain a city protection zone');
+});
+
+
+test('daytime city protectors are visible beside active city services and disappear at night',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function drawCityProtectors\(visible\)\{\s*if\(!cityDaylight\(\)\|\|state\.cityServiceFloor!==state\.floor\)return/);
+ assert.match(source,/drawCityServices\(visible\);drawCityResidents\(visible\);drawCityProtectors\(visible\);/);
+ assert.match(source,/function enemyTick\(dt\)\{[^}]*purgeCityInvaders\(\)/);
+});
+
+
+test('attacking a city resident or warden records hostility and summons a high-level protector',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function cityAssaultTarget(){'),end=source.indexOf('function citySupplyPrice',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:3,x:10,y:11,facing:'down',maxHp:100,cityServices:[{id:'guild',x:10,y:10}],cityResidents:[{x:10,y:11,i:0}]};
+ const entities=[],rep=[],feed=[],notices=[],begun=[];
+ const api=vm.runInNewContext(source.slice(start,end)+';({cityAssaultTarget,provokeCityProtector})',{
+  state,entities,cityResidents:[{name:'Mara'}],cityServices:{guild:{npc:'Guild attendant'}},
+  isCityFloor:f=>[3,6,9,11,13,15,17].includes(f),cityDaylight:()=>true,
+  crawlerLineClear:()=>true,Math,Date,bossFight:null,partyGuest:()=>false,sanctuaryAt:()=>false,
+  recordReputation:(id,delta,reason)=>rep.push({id,delta,reason}),notify:v=>notices.push(v),
+  feed:v=>feed.push(v),ai:v=>feed.push(v),persistCampaign:()=>{},beginBoss:e=>begun.push(e)
+ });
+ const target=api.cityAssaultTarget();
+ assert.ok(target,'nearby city resident or protector must be attackable');
+ assert.equal(api.provokeCityProtector(target),true);
+ assert.equal(state.cityHostility[3].attacks,1);
+ assert.equal(rep[0].delta,-10);
+ assert.equal(entities.length,1);
+ assert.equal(entities[0].cityProtector,true);
+ assert.ok(entities[0].hp>=650&&entities[0].atk>=55&&entities[0].armor>=22);
+ assert.equal(entities[0].xp,0);
+ assert.equal(begun[0],entities[0]);
+ assert.ok(notices.some(v=>v.includes('CITY ASSAULT')));
+ assert.match(source,/const cityTarget=cityAssaultTarget\(\);if\(cityTarget\).*cityAssaultWarning\(cityTarget\)/);
+ assert.match(source,/CITY SERVICES DENIED · You are hostile to this settlement/);
+ assert.match(source,/Wardens will retaliate with overwhelming force[\s\S]*reputation will fall by 10[\s\S]*city services on this floor will be denied/);
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.xp+=e.xp'))
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter&&Math.random()<.4)'))
+});
+
+
+test('city service attendants are attackable only at their actual indoor counter',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/if\(state\.cityInterior\)\{const site=interiorSite\(\),h=state\.cityInterior/);
+ assert.match(source,/if\(state\.cityInterior\)\{const cityTarget=cityAssaultTarget\(\);if\(cityTarget\)\{cityAssaultWarning\(cityTarget\)/);
+ assert.match(source,/return \[\.\.\.wardens,\.\.\.residents\]\.sort/);
+ assert.doesNotMatch(source,/const services=\(state\.cityServices\|\|\[\]\)\.filter\(p=>Math\.hypot\(p\.x-state\.x/);
+});
+
+test('13.11 rare paid off-world hunters are distinct, powerful, and do not reward farming',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function offworldHunter('),end=source.indexOf('function spawnEnemy(',start);
+ assert.ok(start>=0&&end>start);
+ const state={maxHp:100};
+ const make=vm.runInNewContext(source.slice(start,end)+';offworldHunter',{state,creatureAppearanceSeed:()=>77,Math});
+ const hunter=make(8,12,14);
+ assert.equal(hunter.paidHunter,true);
+ assert.equal(hunter.offworldSpecies,'Veyr');
+ assert.equal(hunter.hunterLicense,'PAID ENTRY · OFF-WORLD');
+ assert.ok(hunter.hp>=260&&hunter.atk>=46&&hunter.armor>=18);
+ assert.equal(hunter.xp,0);
+ assert.equal(hunter.gold,0);
+ assert.deepEqual(JSON.parse(JSON.stringify(hunter.contents)),[]);
+ assert.ok(source.includes('state.floor>=4&&state.paidHunterRollFloor!==state.floor'));
+ assert.ok(source.includes('state.paidHunterRollFloor=state.floor'));
+ assert.ok(source.includes('if(random()<.025&&hunterSpots.length)'));
+ assert.ok(source.includes('paidHunterFloor=state.floor'));
+ assert.ok(source.includes('An off-world hunter has paid to enter the dungeon'));
+ assert.ok(source.includes('Your species has a price. I intend to collect.'));
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.kills++'));
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.xp+=e.xp'));
+ assert.ok(source.includes('!e.cityProtector&&!e.paidHunter&&!e.hatchling'));
+ assert.ok(source.includes('!e.cityProtector&&!e.paidHunter&&Math.random()<.4'));
+ assert.ok(source.includes("e.paidHunter?'The off-world hunter is defeated. The audience gets no bounty payout.'"));
+});
+
+test('13.12 the campaign journal preserves the Floor 13 historical ceiling and reveals the hidden society beyond it',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const campaignStories=['),end=source.indexOf('function campaignRecord()',start);
+ assert.ok(start>=0&&end>start);
+ const stories=source.slice(start,end);
+ assert.match(stories,/Floor 13/);
+ assert.match(stories,/no crawler in the show’s history has ever survived beyond Floor 13/);
+ assert.match(stories,/hidden districts, guarded estates and factions living in comfort beneath the Underfloor AI/);
+ assert.match(stories,/Their residents believe Floor 13 is the end of every crawler story/);
+ assert.match(stories,/wealthy patrons trade favors and contracts beneath the dungeon/);
+});
+
+test('13.11 paid Veyr hunters use a dedicated alien bounty-hunter sprite',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function paidHunterArt\(e,frame=0\)/);
+ assert.match(source,/if\(e\.paidHunter\)return paidHunterArt\(e,frame\)/);
+ assert.match(source,/PAID ENTRY · OFF-WORLD/);
+});
+
+test('13.11 off-world hunter entry is announced as a paid audience intrusion',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/OFF-WORLD ENTRY · '\+hunter\.name\+' has purchased a crawler-hunting license/);
+ assert.match(source,/A paid hunter from another planet has entered the dungeon/);
+ assert.match(source,/A licensed off-world hunter has paid to enter the show/);
+});
+
+test('13.12 Floors 14–18 populate an explorable hidden society with faction residents',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function populateHiddenSociety\(\)/);
+ assert.match(source,/state\.floor<14/);
+ assert.match(source,/The Gilded Court/);
+ assert.match(source,/The Continuity Trust/);
+ assert.match(source,/The Quiet House/);
+ assert.match(source,/The broadcast always ends at Thirteen/);
+ assert.match(source,/function hiddenSocietyTalk\(p\)/);
+ assert.match(source,/function drawHiddenSociety\(visible\)/);
+ assert.match(source,/kind:'hiddenSociety'/);
+ assert.match(source,/hiddenSocietyTalk\(target\.site\)/);
+ assert.match(source,/populateCityResidents\(\);populateHiddenSociety\(\)/);
+ assert.match(source,/drawCityResidents\(visible\);drawHiddenSocietyEstates\(visible\);drawHiddenSociety\(visible\)/);
+});
+
+test('13.12 hidden society generation is limited to Floors 14–18 and persists three distinct residents',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const hiddenSocietyPeople=['),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:14,x:25,y:20,hiddenSocietyFloor:0};
+ const api=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:(floor,index)=>({name:'Resident '+index})});
+ api();
+ assert.equal(state.hiddenSocietyResidents.length,3);
+ assert.equal(state.hiddenSocietyStructures.length,3);
+ assert.ok(state.hiddenSocietyStructures.every(p=>p.blocked.length===5&&p.style));
+ assert.ok(state.hiddenSocietyStructures.every(p=>p.grounds&&p.grounds.w===7&&p.grounds.h===6),'each faction estate has a walkable courtyard footprint');
+ assert.match(source,/const g=p\.grounds\|\|\{x:p\.x-2,y:p\.y-2,w:7,h:5\}/);
+ assert.deepEqual(state.hiddenSocietyResidents.map(p=>p.faction),['The Gilded Court','The Continuity Trust','The Quiet House']);
+ assert.ok(state.hiddenSocietyResidents.every(p=>Math.hypot(p.x-state.x,p.y-state.y)>=7&&Math.hypot(p.x-state.x,p.y-state.y)<=15));
+ const saved=JSON.parse(JSON.stringify(state));
+ assert.equal(saved.hiddenSocietyFloor,14);
+ assert.equal(saved.hiddenSocietyResidents.length,3);
+ const locked={chapter:'mine',floor:13,x:25,y:20,hiddenSocietyFloor:0};
+ const noSociety=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state:locked,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:()=>({})});
+ noSociety();assert.equal(locked.hiddenSocietyResidents.length,0);
+});
+
+
+
+test('13.12 hidden-society house contracts are accepted and rewarded once per floor',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function hiddenSocietyContract('),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const resident={faction:'The Gilded Court'},record={kills:0,finds:0};
+ const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{}};
+ const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
+  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,
+  campaignRecord:()=>record,showModal:()=>{},safeAttr:x=>x,
+  $:id=>({set onclick(fn){handlers[id]=fn}}),
+  persistCampaign:()=>{},notify:()=>{},feed:()=>{},
+  changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing+=delta;return true}
+ });
+ assert.equal(api(resident),true);
+ handlers['#acceptEstateContract']();
+ assert.equal(state.hiddenSocietyContracts['14-court'].accepted,true);
+ assert.equal(api(resident),true);
+ record.kills=3;api(resident);
+ handlers['#claimEstateContract']();
+ assert.equal(state.gold,30);assert.equal(state.xp,25);
+ assert.equal(state.factions.lantern.standing,1);
+ assert.equal(state.hiddenSocietyContracts['14-court'].claimed,true);
+ api(resident);assert.equal(state.gold,30,'claimed contract cannot pay twice');
+});
+
+test('13.12 hidden-society faction pledges persist and award standing only once',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function hiddenSocietyPledge('),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const resident={faction:'The Gilded Court'};
+ const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],factions:{},hiddenSocietyPledges:{}};
+ const api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyPledge',{state,partyGuest:()=>false,changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing+=delta;return true},crawlerFactions:{lantern:{name:'Lantern Pact'}},feed:()=>{},persistCampaign:()=>{},notify:()=>{},bossFight:false});
+ assert.equal(api(resident),true);
+ assert.equal(state.factions.lantern.standing,2);
+ assert.equal(api(resident),false);
+ assert.equal(state.factions.lantern.standing,2);
+ const saved=JSON.parse(JSON.stringify(state));
+ assert.equal(saved.hiddenSocietyPledges.lantern,true);
+});
+
+
+test('13.12 hidden-society estates render as faction-specific architecture and block their footprint',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function drawHiddenSocietyEstates\(visible\)/);
+ const start=source.indexOf('function solid(x,y){'),end=source.indexOf('let mapRevealRevision=',start);
+ assert.ok(start>=0&&end>start);
+ const state={hiddenSocietyStructures:[{blocked:[{x:9,y:8},{x:10,y:8},{x:11,y:8},{x:9,y:9},{x:11,y:9}]}],scenery:[],breakables:[]};
+ const api=vm.runInNewContext(source.slice(start,end)+';solid',{state,tile:()=>1,bossFight:null});
+ assert.equal(api(10,8),true,'estate facade blocks traversal');
+ assert.equal(api(10,9),false,'estate doorway remains open');
+});
+
+
+test('13.12 existing Floor 14 saves gain estate facades without rerolling residents',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function populateHiddenSociety(){'),end=source.indexOf('function hiddenSocietyPledge(',start);
+ assert.ok(start>=0&&end>start);
+ const residents=[{x:20,y:20,faction:'The Gilded Court'},{x:28,y:20,faction:'The Continuity Trust'}];
+ const state={chapter:'mine',floor:14,hiddenSocietyFloor:14,hiddenSocietyResidents:residents};
+ const api=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state});
+ api();
+ assert.equal(state.hiddenSocietyResidents,residents,'migration preserves existing NPC identities and positions');
+ assert.equal(state.hiddenSocietyStructures.length,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(state.hiddenSocietyStructures.map(p=>p.style))),['court','archive']);
 });

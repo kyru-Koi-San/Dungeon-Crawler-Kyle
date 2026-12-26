@@ -6,7 +6,7 @@ Baseline: repository build 0.44.3, 2026-11-29. Consolidated from recovered chat 
 - ⚪ Pending / not confirmed; 🟡 In development; 🔵 Implemented; 🟠 Testing required; 🟢 Tested and verified; 🔴 Bug or blocker.
 - Keep stable IDs and all requirements in every update; append new requests, never silently remove or merge away a requirement. Attach a summary of all 25 categories in each development update; link the full master list.
 - Check a box only with current test evidence; record commit, test and result. Preserve earlier evidence separately; regressions reopen items.
-- **Latest user priority (December 8, 2026): graphics first.** Prioritize visible art and presentation improvements (03.01–03.06, 06.01–06.03, 04 animation, 01 Seattle/descent, 07 boss presentation, 10 sanctuary art, 12.06 cinematic recap) ahead of new nonvisual gameplay systems. Keep existing release-critical safety, save, crash, combat and acceptance gates active; preserve all seven previously requested P0 fixes and all 246 stable requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, original detailed modern pixel art, eventual commercial release. Do not deploy untested builds.
+- **Latest user priority (December 8, 2026): graphics first.** Prioritize visible art and presentation improvements (03.01–03.06, 06.01–06.03, 04 animation, 01 Seattle/descent, 07 boss presentation, 10 sanctuary art, 12.06 cinematic recap) ahead of new nonvisual gameplay systems. Keep existing release-critical safety, save, crash, combat and acceptance gates active; preserve all seven previously requested P0 fixes and all 260 stable requirements. Keep solo plus private co-op, mobile-first iPhone accessibility, original detailed modern pixel art, eventual commercial release. Do not deploy untested builds.
 - This is a public repository: do not record personal or secret information.
 
 ## Graphics-first development order — user priority December 8, 2026
@@ -33,15 +33,61 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.10 draft, December 16)
-- 🔵 Implemented — verification outstanding: 87
-- 🟡 In development: 31
-- ⚪ Pending / not confirmed: 47
-- 🟠 Testing required: 39
+## Candidate counts (reconciled checklist, December 25)
+- 🔵 Implemented — verification outstanding: 86
+- 🟡 In development: 42
+- ⚪ Pending / not confirmed: 49
+- 🟠 Testing required: 40
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 42
-- Total tracked requirements: 248
+- 🟢 Tested and verified: 41
+- Total tracked requirements: 260
+- Floor 3 identity and city work is partial: the Floor 3 registration gate/safe-room arrival and scheduled city service/resident/exchange eligibility are in development. Transformation, hundreds-choice catalog, city architecture, protectors and remaining story systems are not complete or verified.
 
+
+## December 16 request index
+
+| Request | Checklist IDs |
+| --- | --- |
+| Three-dimensional dungeon objects and collision | 03.06, 03.07, 04.02 |
+| Combat presentation, Strength and mana costs, recovery, weaknesses and critical hits | 05.05, 05.14, 05.15 |
+| Mob dialogue and dramatic reactions | 06.15 |
+| Rare reward rooms and level 1 pets that grow through training and help in fights | 09.15, 20.09 |
+| Loot boxes, reward persistence, direct gear comparisons and item actions | 17.03, 17.07, 17.09, 17.13 |
+| Reliable Back navigation and black arrow buttons | 23.07, 23.10 |
+| Floor 3 race/class selection and transformation | 15.01, 15.09, 15.10 |
+| Personal guide whose mob appearance changes by floor | 10.13 |
+| City placements, protectors, day/night safety and hostility | 22.08–22.10 |
+| Rare off-world paid hunters and post-Floor-13 society reveal | 13.11–13.12 |
+
+### Current verification by category
+
+| Category | Verified |
+| --- | ---: |
+| 01 Seattle introduction and opening cinematic | 1/9 |
+| 02 Character creation and customization | 5/8 |
+| 03 Graphics and pixel-art quality | 0/7 |
+| 04 Character movement and animation | 1/13 |
+| 05 Combat mechanics | 1/15 |
+| 06 Enemy design and artificial intelligence | 2/15 |
+| 07 Boss encounters and guardians | 3/12 |
+| 08 All 18 dungeon floors | 2/6 |
+| 09 Environmental diversity and exploration | 6/15 |
+| 10 Safe rooms and sanctuaries | 0/13 |
+| 11 Collapse timers and dungeon rules | 4/8 |
+| 12 Television recaps and broadcasts | 4/6 |
+| 13 Campaign and story progression | 0/12 |
+| 14 NPC dialogue and personalities | 0/8 |
+| 15 Race, class and skill progression | 0/10 |
+| 16 Weapons, armor and enchantments | 1/13 |
+| 17 Inventory, looting and equipment management | 8/14 |
+| 18 Crafting and resource gathering | 0/4 |
+| 19 Vehicles and transportation | 0/4 |
+| 20 Companions and pets | 0/9 |
+| 21 Achievements and dungeon AI commentary | 0/14 |
+| 22 Cities, merchants, factions and economy | 0/10 |
+| 23 User interface, controls and audio | 0/14 |
+| 24 Private multiplayer and save management | 0/13 |
+| 25 Performance, testing and commercial release readiness | 3/8 |
 
 ## 01. Seattle introduction and opening cinematic
 
@@ -74,6 +120,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 03.04 🔵 Implemented — verification outstanding — Unique detailed equipment artwork Graphics-first candidate: six distinct strike silhouettes, bowstring draw and arrow artwork, staff crystal and consistent carried melee art; added 14 missing or type-specific loot icons and corrected generated gear icon lookup. Focused render and SVG catalog regression tests added; CI and actual mobile visual acceptance pending.
 - [ ] 03.05 ⚪ Pending / not confirmed — Match reference images in actual gameplay
 - [ ] 03.06 🟡 In development — More three-dimensional modern pixel art (2.5D/HD-2D): Pokémon-style elevated three-quarter camera, visible wall tops and shaded faces, believable height and depth on scenery, layered foreground occlusion, directional contact shadows, torch lighting and depth in stairs, Seattle streets, sanctuaries, cities and encounters. Prototype one floor first; preserve pixel sprites, touch controls, collision, fog/minimap rules, saved coordinates, co-op world state and mobile performance. Compare before/after on iPhone and Android; defer full 3D engine replacement unless specifically approved. Initial Floor 1 relief prototype adds lit cap, bevel, recessed masonry courses and directional side faces entirely within discovered wall tiles. Additional environments, scenery and visual performance acceptance pending. PR #55 independently ports first-floor relief with bounded 16-entry geometry cache and fog/collision tests; CI pending. #55 floor-one relief passed push/PR Node/mobile workflows 47538582609, 47538582591, 47538587247, 47538587252; integrated into draft 0.49.4; actual hardware visual and performance acceptance pending. 0.49.4 Floor 1 prototype published and post-merge tests passed; actual hardware visuals and performance remain outstanding. Graphics-first integration: combine #69 (Floor 2–3 masonry relief and distinct palettes) and #70 (directional scenery contact shadows) on the versioned release candidate. Both independently passed Node and mobile CI; combined tests and physical visual acceptance pending. No verified promotion. Added early-floor material-specific ground trim for known wall edges: stone curb, drainage grate accents and industrial coping/rivet detail, bounded to 96 cached combinations. This is presentation only; physical review and integrated browser tests outstanding.
+- [ ] 03.07 🟡 In development — Solid dungeon scenery. Give physical objects visible top and side faces, grounded shadows and depth sorting. Crawlers must walk around intact obstacles instead of through them. Breaking a destructible object opens its tile. Keep routes to stairs, sanctuaries, reward rooms and required encounters accessible.
 
 ## 04. Character movement and animation
 
@@ -106,6 +153,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 05.11 🟠 Testing required — Remove the original Arc Pulse as a default combat action; X is a configurable item shortcut, not a compulsory spell. Regular human starts unarmed without magic; distinguish any later unlocked spell from old default action and remove obsolete achievement wording if applicable.
 - [ ] 05.12 🟠 Testing required — Universal minor self-healing spell available to every crawler regardless of race, class, skill tree or equipment, starting with the initial human crawler after dungeon entry. Exactly 180 seconds cooldown per crawler; visible countdown, no repeat cast during cooldown, persist cooldown through reload, floor changes, save recovery and co-op reconnect. Heal a small amount capped at maximum HP and clear only low-severity ailments; never remove poison or disease/sickness, severe injuries or encounter poison. Suggested initial balance: 10% max HP and clear bleeding, retain broken arm, no MP cost, 180-second elapsed-time deadline; tune heal strength/cost and clarify cooldown behavior during paused/offline time in acceptance. No cooldown spent for invalid/no-effect casts. Support field use and turn-based combat (one action/turn, authoritative co-op resolution, no double-cast), no revival or bypass of tutorial/guardian restrictions. Preserve Arcanist Mend and class spells. User's universal healing request supersedes no-starting-magic restriction in 05.11 and 15.06 only for this minor heal.
 - [ ] 05.13 ⚪ Pending / not confirmed — Deployable traps and barricades: gather/craft and place tactical preparations before encounters; bounded duration, costs, placement, enemy responses and collision. Preserve turn authority, legal escape paths, safe-room protection and co-op synchronization.
+- [ ] 05.14 🟡 In development — Combat Strength and mana. Show the cost of each offensive move and current resources before selection. Stronger moves cost more. Prevent overspending, charge each committed move once, and show how to replenish resources during combat. Preserve balances on reload and target changes. Keep exploration stamina separate.
+- [ ] 05.15 🟡 In development — Mob weaknesses and critical damage. Give enemies specific attack vulnerabilities. Show which available moves exploit the selected target, apply bonus damage only to the matching hit and display critical feedback. Update when switching targets. Use the tactical pacing and readable battle feedback of Expedition 33 as a reference for original turn-based combat alongside 05.05.
 
 ## 06. Enemy design and artificial intelligence
 
@@ -123,6 +172,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 06.12 🔵 Implemented — verification outstanding — Running noise alerts nearby mobs with distance and wall-aware hearing; no noise pursuit inside sanctuaries.
 - [ ] 06.13 🔵 Implemented — verification outstanding — Threatening mobs can chase a fleeing crawler; retreat is not automatic safety. Validate bounded pursuit after fleeing, collision, walls, sanctuary protection and difficulty without unavoidable repeat encounters.
 - [ ] 06.14 ⚪ Pending / not confirmed — Predator tracking by scent and blood trails: selected species follow injured crawlers or recent trail rather than omniscient pursuit; communicate threat, allow concealment/treatment/escape and respect sanctuary boundaries.
+- [ ] 06.15 🟡 In development — Mob commentary. Give ordinary mobs their own reactions in battle, including occasional dramatic lines when wounded or struck at a weak point. Keep dialogue distinct from AI announcements, vary it by creature, avoid repeated chatter and preserve guardian dialogue.
 
 ## 07. Boss encounters and guardians
 
@@ -164,7 +214,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 09.12 ⚪ Pending / not confirmed — Unpredictable encounter network: wounded crawlers, abandoned camps, suspicious merchants, trapped creatures and distress signals, with genuine rescue and deceptive variants; meaningful choices, telegraphed danger, persistent outcomes and varied encounter seeds. Extend existing discoveries.
 - [ ] 09.13 ⚪ Pending / not confirmed — Optional challenge portals/mini-dungeons: timed detours with distinct rooms, threats and valuable rewards; show entry cost/risk and remaining collapse time, preserve floor deadline and escape routes, no forced participation, no time exploits or duplicate loot.
 - [ ] 09.14 ⚪ Pending / not confirmed — Forbidden archives and hidden restricted corporate facilities: discover previous-season records, confidential experiments, evidence of creature/equipment/environment manufacturing and original corporate lore; optional exploration, fair clues, lasting quest consequences and original art.
-- [ ] 09.15 🟠 Testing required — Reward rooms. Crawlers can discover and enter dedicated rooms while exploring the dungeon. These rooms offer rare items and a chance to meet a level 1 pet companion (20.09). Test both outcomes with and without a pet encounter. Revisiting a claimed room or reloading a save must not duplicate loot or reroll the pet encounter.
+- [ ] 09.15 🟠 Testing required — Rare reward rooms. Mark the entrance with a gold seal and generate a full additional chamber on only 20% of eligible floors, and do not generate or reveal it until the crawler has defeated at least the first floor guardian. Reward ranks 3, 4 and 5 correspond to floors 1–6, 7–12 and 13–18. A generated room offers rare items and retains a separate 25% chance to meet a level 1 pet companion (20.09); an existing pet must be preserved. In a party, the host controls the claim. Test floors before and after the first boss, both room-spawn outcomes, both pet outcomes, existing-pet protection, host authority and reloads. Revisiting a claimed room must not duplicate loot or reroll its encounter.
 
 ## 10. Safe rooms and sanctuaries
 
@@ -180,6 +230,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 10.10 🟡 In development — User playtest feedback: rearrange whole sanctuary interiors, including entry hall and room/service placement, so refuges have distinct recognizable layouts rather than repeating a common floor plan with recolored furniture. Use deterministic seeded layouts, keep entrances/exits accessible, preserve resident schedules and existing saves/co-op geometry. Extend 10.03; verify visual and walkable differences across multiple new safe rooms on the same floor and across floors. First focused candidate: three deterministic side-wing arrangements for new secondary sanctuaries, plus legacy arrangement for existing/first rooms. Collision, arch labels, transitions and minimap share fixed physical slots; synchronized host layout selection. Main service locations and lounge unchanged. Full floor-plan geometry, relocated services and continuous-room layouts remain open; exact-head browser and hosted tests pending.
 - [ ] 10.11 🟡 In development — Add bare-bones safe-room archetypes with only food and a bathroom, no default guild master, wardrobe, beds, crafting, merchants, or full lounge services. Keep full-service guild sanctuaries available, including mandatory induction/identity and recap-arrival locations; all refuge types retain attack protection and legal exits. Preserve access to required services and safe checkpoints; validate map/service labeling, solo/co-op reload and layouts. First single-room archetype candidate: new secondary refuges only, first two always full guilds. Food and wash service, protected exit, saved one-use limits, no Rowan, lounge, residents, wardrobe, locker or supply chest. Host kind synchronization and unit/mobile tests added; hosted and checkpoint acceptance pending.
 - [ ] 10.12 🟠 Testing required — User sanctuary redesign follow-up: all interior rooms within each safe room must be open and freely accessible from the common area, without locked doors, room unlock quests, or unnecessary separate-screen transitions. Design continuous walkable connections and clear doorways/open arches; preserve bathroom, food, wardrobe and other services appropriate to each refuge archetype. Place each available TV in a prominent unobstructed common area with an accessible interaction tile, visible map marker and readable prompt; full-service and recap-arrival sanctuaries must have a TV. Minimal food/bathroom refuges from 10.11 remain minimal unless user later requests universal TVs; clearly label nearest broadcast refuge and preserve timely recap access. Verify all generated layouts and legacy safe rooms, connected room paths, NPC/furniture clearance, entry/exit, protection, iPhone touch and co-op geometry. Graphics-first art candidate adds a detailed common-area and lounge broadcast screen with distinct idle/live states, anchored to the real TV station and static under reduced motion. Open arches, central station relocation and alternate refuge candidates now combined; access and visual verification remain required.
+
+- [ ] 10.13 ⚪ Pending / not confirmed — Each crawler has a distinct personal safe-room guide. Preserve that guide's identity, personality, voice, knowledge, memories, dialogue traits and relationship continuity across the campaign, while changing the guide's visible species/model into a different type of mob on each new floor. The floor-specific mob appearance must not replace or reset the guide's underlying characteristics. Persist the mapping across reloads and co-op; verify the same crawler sees the same guide identity while its mob form changes with floor progression.
 
 ## 11. Collapse timers and dungeon rules
 
@@ -216,6 +268,9 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 13.09 ⚪ Pending / not confirmed — Multi-floor treasure hunts and hidden questlines: gather fragments, cryptic clues, keys and odd items across several floors to unlock rare vaults, lore, recipes or extraordinary rewards. Telegraph missed opportunities, support alternative clues when needed and respect no-return rule; optional missed rewards may remain permanently missed.
 - [ ] 13.10 ⚪ Pending / not confirmed — Multiple campaign endings: escape, negotiate with operator or challenge/dismantle the system, based on alliances, evidence, decisions and survival; original epilogues, credits, recap of consequences and rewards. Preserve viable conclusion for ordinary first-time runs, no mandatory secret completion.
 
+- [ ] 13.11 🟡 In development — Rare off-world paid hunter encounters: implemented a 2.5% once-per-floor roll on Floors 4–18, one hunter maximum per floor, with a persisted roll marker so reloads cannot reroll a missed opportunity. Veyr hunters have a dedicated alien sprite, high floor/health-scaled stats, paid-entry broadcast/AI announcement and unique combat dialogue; they remain outside daytime city purge rules and give no farming rewards or kill credit. Remaining: verify co-op replication and save/reload on devices, tune encounter frequency/difficulty, and connect the hunters more deeply to sponsorship/corporate-entry systems.
+- [ ] - [ ] 13.12 🟡 In development — Establish Floor 13 as the show's historical survival ceiling, then reveal the fundamentally different world beyond it. Floors 14–18 seed three discoverable, interactable wealthy faction residents—The Gilded Court, The Continuity Trust and The Quiet House—with distinct formal profiles and dialogue expressing disbelief that a crawler reached them. The campaign journal reveals hidden districts and wealthy estates under the AI. Residents offer a persistent one-time pledge mapped to existing faction standing: Gilded Court → Lantern Pact, Continuity Trust → Sound Salvage, Quiet House → Night Shift (+2 standing, saved, no repeat; guest crawlers blocked). New faction-specific estate facades are generated beside these residents and saved in campaign state. Their five-tile wall footprint blocks movement while leaving the central approach open; they render behind residents in the exploration scene. Existing Floor 14–18 saves with already-generated residents receive the facades on load without rerolling NPC identities or positions. Focused tests cover estate generation, serialization, render integration, collision and legacy-save migration. Remaining: connect facades into larger traversable luxury districts, add interior spaces, deeper faction contracts/politics, additional residents, broadcast reactions and a staged in-world reveal while preserving the mystery before Floor 14.
+
 ## 14. NPC dialogue and personalities
 
 - [ ] 14.01 🔵 Implemented — verification outstanding — Interactive attention-grabbing dialogue for NPCs and bosses NPCs move naturally and offer varied/random contextual lines; dialogue is interactive, including bosses.
@@ -229,14 +284,17 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 15. Race, class and skill progression
 
-- [x] 15.01 🟢 Tested and verified — Floor 4 guild tutorial before race/class selection
-- [ ] 15.02 🔵 Implemented — verification outstanding — Eight races, six classes, twelve subclasses reported in README
+- [ ] 15.01 🟡 In development — Move race/class selection from Floor 4 to Floor 3. At the start of Floor 3, spawn the crawler inside a safe room for character identity selection; after selecting class and race, run the transformation/waking sequence, then let the crawler leave the safe room and enter the city. Remove the old Floor 4 selection gate while preserving earlier human/no-gear survival and the tutorial's progression logic. Re-test new and migrated saves, solo/party host/guest, floor transitions and reload.
+- [ ] 15.02 🟡 In development — Expansive race/class catalog with hundreds of meaningful combinations; see 15.09–15.10. Replace the current small fixed roster without breaking skill prerequisites, character saves, balance or mobile selection usability.
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
 - [ ] 15.05 🟠 Testing required — Race/class registration, skill prerequisites and respec behavior
-- [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 4 identity registration separately.
+- [ ] 15.06 🔵 Implemented — verification outstanding — Initial Rowan induction/tutorial gating: begin as a regular human, introduce mechanics before unlocking personal menus and leaving the guild; prevent premature gear/magic and verify reload, interaction controls, skip/review and Floor 3 race/class registration separately.
 - [ ] 15.07 🟠 Testing required — Make each upgrade visibly increase the corresponding skill rank/level, including basic stat training, racial and class branches, and learned attack skills. Show current rank, next rank benefit, point cost, prerequisites and maximum rank before spending; update immediately after a successful upgrade and persist through reload/floor changes. Migrate existing trained ranks and stats without duplicating bonuses or silently resetting progress. Distinguish character level, purchased skill rank and earned attack mastery. Verify spent/unspent points and save/co-op consistency.
 - [ ] 15.08 🟠 Testing required — Use-based attack mastery: crawlers gain proficiency specifically in attacks they successfully use (e.g., punch, kick, stomp, weapon-specific attacks and spells), independently of general character XP and spendable skill points. Display each attack's mastery level and progress to next level; improve that attack's strength or effectiveness as proficiency rises. Track individual move identifiers, not generic combat wins, and preserve proficiency when equipment changes. Proposed balance: credit resolved meaningful attacks once, no XP for blocked/invalid commands or animation replays, bounded gradual bonuses and safeguards against farming trivial targets or repeated network messages. Persist per crawler across floors, saves and reconnect; verify solo/host/guest authoritative resolution, distinct attacks, mastery rank-ups, class restrictions and conditional gear effects. Exact XP curve and bonus values to be tuned.
+
+- [ ] 15.09 ⚪ Pending / not confirmed — Provide hundreds of race and class choices, with a broad, well-organized catalog, clear descriptions, strengths, weaknesses, starting traits and meaningful compatibility/combination rules. Keep selection readable on mobile with search, filters, categories, previews and comparison; support accessibility and avoid making choices cosmetic-only. Balance and content can be expanded over time, but the intended breadth is hundreds of available choices rather than the current small roster. Preserve saved identity and avoid invalid combinations during migration.
+- [ ] 15.10 ⚪ Pending / not confirmed — After the crawler selects both race and class in the Floor 3 safe room, play a distinct transformation sequence that applies the selected identity and then has the crawler wake up. Persist the selected race/class and transformation completion atomically; never duplicate or skip the sequence after reload, party reconnect or floor transition. The crawler remains in the safe room until the selection and wake-up sequence complete, then can walk out into the city.
 
 ## 16. Weapons, armor and enchantments
 
@@ -262,7 +320,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [x] 17.04 🟢 Tested and verified — Item, weapon and armor comparison Show actual item images during interactions, loot and inspection, including compared gear and relevant stats.
 - [ ] 17.05 🔵 Implemented — verification outstanding — Potions, torches, supplies and gold
 - [ ] 17.06 🔵 Implemented — verification outstanding — Ability to collect unusual items including mobs as requested Distinguish collectible mob specimens and permitted whole-creature inventory behavior; do not assume specimens alone fulfill the original request.
-- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence
+- [ ] 17.07 🟠 Testing required — Loot-box opening, transfer, comparison and refresh persistence. Back from inspection returns to the reveal. Back from the reveal returns to Boxes. Credit each reward exactly once even after backing out and reloading. See 17.03, 17.09 and 17.13 for the separate pocket, side-by-side gear comparison, Add to bag, Equip now and Leave actions.
 - [x] 17.08 🟢 Tested and verified — P0 — Backpack inspection outside a safe room does not suspend enemy simulation or prevent attacks; interrupt inventory safely on encounter, preserve items and keep sanctuary protection.
 - [x] 17.09 🟢 Tested and verified — P0 — Shared incoming loot comparison for opened reward boxes, bodies and chests: directly show equipped same-slot item versus found gear, art, rank, stats and abilities; no dropdown. Add to bag, Equip now for box rewards when valid, leave unclaimed field loot in place, and rename inventory/reward drop to “Leave your shit in the dungeon”. Verify solo and guest loot delivery, refresh, existing equipped item, mobile layouts and saves.
 - [ ] 17.10 🔵 Implemented — verification outstanding — One-tap backpack organization: reversible A–Z sorting by name, higher rank first for ties, separate general/box/sale sections, persistent preference and unchanged ownership/equipment. Validate mobile UI, sorting before pagination and reload. #61 adds accessible pocket stack count and multi-pocket sorting/inspection tests; corrected native inspection dialog selectors, exact head af87103 push Node and mobile workflows passed. Integrated into 0.49.6 candidate.
@@ -295,7 +353,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 20.06 🔵 Implemented — verification outstanding — Pet and recruited crawler trail spacing: followers visibly walk behind without overlapping the player, interpolate through turns and reset on scene changes; test corners, run/jump, stairs, sanctuaries and co-op.
 - [ ] 20.07 🔵 Implemented — verification outstanding — Random encounter animals can be befriended and transformed into crawler companions by rare enchanted biscuit from Pet loot boxes; validate rarity, ownership, appearance, level progression and reload.
 - [ ] 20.08 🔵 Implemented — verification outstanding — Recruited crawler companions and transformed pets participate in turn-based fight sequence, with visible sprites, combat assistance, health and persistence; verify companion actions, downed state and shared combat.
-- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. The pet starts small. Training makes it visibly larger and develops its ability to help in turn-based fights. Show training progress and the next combat benefit in Companions. Preserve level, growth and abilities across floor changes and saves. Protect an existing companion when a new pet appears. Keep wild-animal befriending and biscuit transformation (20.07) available.
+- [ ] 20.09 🟠 Testing required — Train a reward-room pet from level 1. A recruited dog, cat or rabbit starts small; each five victories unlocks another lesson under Companions, and training increases maximum health by six per level. The sprite grows visibly larger through level 6 and training continues to level 30; attack follows the existing pet power curve. Show training progress and the next combat benefit. Preserve level, growth and abilities across floor changes and saves, and protect an existing companion when a new pet appears. Do not introduce pets or trigger a companion tutorial/dialogue in safe rooms; the first pet introduction belongs only to the rare post-first-boss reward-room encounter. Keep wild-animal befriending and biscuit transformation (20.07) available.
 
 ## 21. Achievements and dungeon AI commentary
 
@@ -324,6 +382,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 22.06 ⚪ Pending / not confirmed — Faction Contract tutorial with suited fish-person contract representative: explain existing Sound Salvage, Night Shift and Lantern Pact, reputation, eligibility, floor-specific objectives (kills/rescue, relay/signal, discoveries/survey), progress, rewards, rival standing and consequences of choices. Distinguish faction contracts from audience sponsor broadcast contracts. Guide crawler to actual faction board and show how to inspect, accept/decline where supported, track and claim without auto-enrollment, duplicate rewards or bypassed prerequisites. Teach only currently available content, explain unavailable contracts, persist and allow replay. Existing saves missing tutorial flags should get an appropriate introduction; verify solo, guest/host authority, contract state and safe-room return.
 - [ ] 22.07 ⚪ Pending / not confirmed — Black-market merchants: rare hidden vendors with prohibited fictional spells, unusual equipment, confidential information and risk/reputation tradeoffs; distinct inventory, fair prices and optional access, preserve existing regular merchants and faction exchanges.
 
+- [ ] 22.08 🟡 In development — Add major cities to Floors 3, 6, 9, 11, 13, 15 and 17. Cities are additional playable locations within those floors and must not reduce, replace or shrink the floor's planned square footage or exploration area. Preserve the full floor map/area and connect each city naturally to its surrounding floor. Keep city placement, entrances, travel, safe zones and generated geometry consistent across saves and co-op.
+- [ ] 22.09 🟡 In development — City protector system: during daytime, cities are guarded by very high-level protectors who defend the settlement and kill hostile mobs that wander into city limits. Crawlers are safe inside city boundaries during the day, with that protection ending at nightfall; communicate the day/night boundary clearly and persist the city's state. After dark, cities no longer guarantee crawler safety and normal dungeon threats may enter. Do not silently change the rules or trap crawlers. First runtime slice on PR #273: daylight lasts while more than five minutes remain on the floor collapse clock; the final five minutes are night. Ordinary hostile mobs entering a five-tile radius of city service sites are eliminated by the protector system, and visible WARDEN figures render beside city services during daylight. Bosses, hostile crawlers, courier guards and future paid hunters are excluded. City-boundary coverage, actual protector combat/levels, warning UI, NPC hostility consequences, co-op synchronization, save migration and device acceptance remain open.
+- [ ] 22.10 🟡 In development — Crawler hostility toward city guards and NPCs is permitted as a player choice, not an accidental interaction. Attacking a protector or city NPC must provoke a response from extremely high-level protectors and carry meaningful consequences (e.g. city hostility, faction/reputation changes, pursuit or denied services). Make the danger obvious before the first attack, prevent easy exploitation or low-level farming, and preserve the consequences across reloads and co-op. First runtime slice on PR #273: the normal attack action can target a nearby WARDEN, resident or city-service attendant when no hostile mob is in reach; ordinary mobs retain attack priority. Assault records per-floor city hostility, deducts 10 crawler reputation per assault, summons a very high-HP/attack/armor protector into combat, and denies that floor's city services thereafter. Defeating the protector grants no XP, gold, kill count, achievement or loot. Save/reload persistence, co-op host/guest behavior, visible warning before assault, repeat assault balancing and full resident/guard AI remain outstanding.
+
 ## 23. User interface, controls and audio
 
 - [ ] 23.01 🔵 Implemented — verification outstanding — Mobile joystick, HP/MP/XP, gold and bottom menus
@@ -335,7 +397,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 23.07 🔴 Bug or blocker — P0 — Fix the menu Exit/Close/Back button and reliable return to gameplay. Reproduce on mobile; audit backpack, equipment inspection, skills, companion, journal, expanded map, settings and campaign-save menus. Ensure nested dialogs dismiss in order, overlay and input locks clear, joystick and timer resume correctly, and no accidental campaign reset or bypass of mandatory tutorial/guardian rules. Add portrait/landscape WebKit and Chromium regression coverage; physical iPhone acceptance required. User-reported, reproduction and root cause not yet established. Initial fix: sticky 44px close target and explicit field return clear status overlay/input locks; retain mandatory intro, identity and combat gates, use existing retreat action. Browser regression added; current user-reported behavior not reproduced on physical device. PR #45 adds a visible vector Back arrow, 44px touch target and nested previous-screen navigation; focused tests reported, combined CI and physical device pending. PR #44 is a separate overlapping implementation; reconcile rather than merge blindly. 0.49.2 back arrow deployed in #51; PR #52 clears status-origin input lock and stale loot callbacks; Node passed, previous browser 98/100 with two ambiguous selector failures, corrected head 493c146 awaiting exact-head mobile results. Corrected #52 passed push and PR Node/mobile; #56 combined 102/102 mobile and 99/99 Node 22, Node 24 successful; deployed 0.49.3. Physical acceptance outstanding.
 - [ ] 23.08 🟠 Testing required — Prior feedback: game screen scrolls too far. Constrain gameplay to visible mobile viewport; prevent page scrolling from joystick/action touches while allowing intentional long-menu scrolling. Verify portrait/landscape, safe areas, resize, keyboard and browser/Home Screen modes.
 - [ ] 23.09 🟠 Testing required — Interaction button reliability: visible accessible Interact/Loot actions, context-specific labels, activate only appropriate nearby target; verify mobile hit areas, tutorial dialogue, safe-room doors, discoveries, chest/body interactions and blocked/hidden targets. 0.49.7 development: mobile Interact now shows short contextual action text while preserving the full accessible label; shared field-action dispatch rejects modal, status, paused, dead, encounter and recovery states. Browser regression extends sealed/unsealed stair and native audio-dialog coverage. CI, physical touch and remaining target coverage pending.
-- [ ] 23.10 ⚪ Pending / not confirmed — Change the visible menu Back arrow control from a white background to black (or near-black matching game UI) with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
+- [ ] 23.10 🟠 Testing required — Change the visible menu Back arrow control from a white background to black with a contrasting light arrow, accessible focus state and at least 44px touch area. Apply consistently to menu and nested inspection Back controls in portrait/landscape, preserving previous-screen navigation and mandatory tutorial/combat restrictions. Follow-up to 23.07.
 - [ ] 23.11 ⚪ Pending / not confirmed — Add visible LB/RB-style shoulder buttons to the mobile controller layout and support corresponding physical gamepad bindings when available. Default proposal: LB universal minor heal (05.12), RB assignable additional shortcut, existing X Hot List retained. Show ready/cooldown and remaining time for heal, accessible labels and 44px targets; do not obscure the joystick, canvas, existing controls or safe areas. Support portrait/landscape and independent simultaneous touch inputs; disable invalid context actions and preserve encounter turn rules. Allow bumper assignments to be changed in Controls settings (23.12).
 - [ ] 23.12 ⚪ Pending / not confirmed — Add Controls settings for player-configurable action bindings across touch buttons (including LB/RB), keyboard and supported physical gamepads; retain default scheme, offer reset to defaults, preview current assignments, detect and resolve conflicts, preserve mandatory movement/interact/menu access. Persist preferences locally across refresh, save changes and new campaigns; update action labels and accessibility names to match assignments. Remapping must not bypass cooldowns, duplicate actions or permit input through modal overlays. Validate single/multitouch, held controls, keyboard, gamepad connection/disconnection, portrait/landscape and actual iPhone usability.
 - [ ] 23.13 🟠 Testing required — Give Skills a prominent dedicated one-tap entry in the main mobile/status interface instead of burying progression inside the backpack. Highlight when unspent points exist; show accessible count, skill tree/attack mastery tabs or clearly separated sections, current levels, upgrade affordances and progress toward next rank. Preserve existing backpack access and initial tutorial gating, 44px touch targets, safe areas, customizable controls, unobstructed playfield, previous-screen navigation and no enemy-simulation pause outside safe rooms. Verify portrait/landscape, physical iPhone, keyboard/controller and co-op. PR #84 (f46f865): independent Node/mobile passed for Skills access and point indicator; attack mastery, new rank levels and physical/controller acceptance remain outstanding.
@@ -905,19 +967,19 @@ The 42/246 verified count remains unchanged. [#264](https://github.com/kyru-Koi-
 | 07 Boss encounters and guardians | 3/12 |
 | 08 All 18 dungeon floors | 2/6 |
 | 09 Environmental diversity and exploration | 6/14 |
-| 10 Safe rooms and sanctuaries | 0/12 |
+| 10 Safe rooms and sanctuaries | 0/13 |
 | 11 Collapse timers and dungeon rules | 4/8 |
 | 12 Television recaps and broadcasts | 4/6 |
-| 13 Campaign and story progression | 0/10 |
+| 13 Campaign and story progression | 0/12 |
 | 14 NPC dialogue and personalities | 0/8 |
-| 15 Race, class and skill progression | 1/8 |
+| 15 Race, class and skill progression | 0/10 |
 | 16 Weapons, armor and enchantments | 1/13 |
 | 17 Inventory, looting and equipment management | 8/14 |
 | 18 Crafting and resource gathering | 0/4 |
 | 19 Vehicles and transportation | 0/4 |
 | 20 Companions and pets | 0/8 |
 | 21 Achievements and dungeon AI commentary | 0/14 |
-| 22 Cities, merchants, factions and economy | 0/7 |
+| 22 Cities, merchants, factions and economy | 0/10 |
 | 23 User interface, controls and audio | 0/14 |
 | 24 Private multiplayer and save management | 0/13 |
 | 25 Performance, testing and commercial release readiness | 3/8 |
@@ -930,3 +992,51 @@ The draft tracks **248 requirements, 42 verified**. Exploration has 6 of 15 veri
 - **09.15** A gold seal marks an additional hidden chamber where a full room fits. Enter before claiming gear. Ranks 3, 4 and 5 correspond to floors 1–6, 7–12 and 13–18. The pet encounter chance is 25% per generated room. A crawler with an existing pet keeps it. In a party the host controls the claim.
 - **20.09** A recruited dog, cat or rabbit starts at level 1. Each five victories unlock another lesson under Companions. Training increases maximum health by six per level. Attack follows the existing pet power curve. The sprite grows through level 6 and training continues to level 30. Wild pets retain their existing biscuit and leveling rules.
 - Local Chromium checks cover entering the chamber, returning after reload, accepting a pet, preserving a current pet, claiming gear without a pet, duplicate clicks, portrait growth and combat assistance. Node tests cover the chance boundary, item ranks, room spacing, lesson eligibility and level cap. A generation sample produced one room on each of the 18 floors. Physical iPhone play, hosted co-op and campaign balance remain open.
+
+
+## December 16 • Combat and dungeon follow-up
+
+- **05.14 and 05.15** Each encounter starts with 100 Strength. Guard restores up to 45. Focus restores up to 20 Strength and 20% of maximum mana, with a five-point minimum capped by available capacity. A matching attack deals 1.5 times the resolved strike before pet, ally and rune damage. These are draft balance values. The host tracks guest Strength by player across turns.
+- **06.15** Creatures react to the opening, critical hits and low health. The dramatic low-health line is limited to once per enemy. Guardian dialogue stays separate.
+- **03.07** New floors place breakable props with a walkable ring. Previously saved obstacles keep their prior collision behavior. Raised tops, side shading, ground shadows and depth sorting give these props volume. This remains a 2.5D rendering system.
+- **23.07, 23.10 and 17.07** Black Back buttons passed Android Chromium portrait and landscape checks. Returning from a nested item inspection to a loot reveal and then the Boxes pocket retained the reward once after reload.
+- Local checks passed for route access across all 18 floors, combat resource spending and recovery, target weaknesses, mob dialogue and a breakable obstacle. The current total remains 42 verified out of 252. Full device and hosted co-op acceptance are open.
+
+
+## December 25, 2026 • Floor 3 identity, personal guides, cities and expanded show lore
+
+Added eight permanent requirements (bringing the active checklist from 252 to **260 requirements**). These are design requests, not implemented or verified features. No verified count changes.
+
+- **15.01 / 15.09 / 15.10:** Move race/class selection to the Floor 3 safe room, provide hundreds of choices, then transform and wake the crawler before city exploration. Earlier human/no-gear survival remains intact. Floor 4 is no longer the selection gate.
+- **10.13:** Each crawler has a unique persistent safe-room guide whose personality and characteristics remain the same while its visible mob type changes each floor.
+- **22.08–22.10:** Cities appear on Floors 3, 6, 9, 11, 13, 15 and 17 without reducing floor square footage. Daytime protectors kill invading mobs; crawlers are safe in cities until dark. Players may attack guards/NPCs, but protectors are exceptionally high-level and attacks have persistent consequences.
+- **13.11–13.12:** Rare powerful off-world paid hunters may enter to hunt crawlers. The show's multi-planet history has no crawler past Floor 13; deeper floors reveal factions and wealthy residents living luxuriously under the AI, assuming crawlers never reach them.
+
+All eight new requirements are pending design/implementation/acceptance.
+- **13.12 (in development):** Campaign journal lore now establishes Floor 13 as the historical ceiling and reveals the concealed factions, guarded estates and wealthy patrons from Floor 14 onward. The residents believe crawlers never pass Floor 13. Full explorable districts, faction systems, NPC populations and in-world reveal scenes remain outstanding.
+- **13.11 (in development):** Rare paid off-world hunter encounter added to eligible Floor 4–18 patrol generation at a 2.5% per-floor roll, capped at one hunter per floor. Hunters use a distinct Veyr identity, custom alien bounty-hunter sprite, profile and encounter dialogue; their strong HP, attack and armor scale with floor and crawler health. The AI announces their paid entry to the audience and crawler. They are excluded from daytime city mob purges. Defeating a hunter grants no XP, gold, loot cache, reward box, kill credit, pet/ally victory credit or First Blood credit. Spawn-rate balance, visual identity, save/reload, multiplayer synchronization, and device acceptance remain open.
+ Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
+
+
+## December 26, 2026 • City assault consequences
+
+- **22.10 (in development):** PR #273 adds an optional city-assault path to the existing attack control. Nearby WARDEN protectors and city residents can be attacked when no hostile mob is in reach; ordinary enemies keep priority. City service attendants are attackable at their actual counter inside a service building, not by striking an empty outdoor building. Assaulting a city target records floor-specific hostility, reduces crawler reputation by 10 per assault, summons a high-level protector encounter (at least 650 HP, 42+ attack, 18+ armor; scales with floor/player HP), and denies city services on that floor. Defeating the protector yields no XP, gold, kill credit, achievement or loot. The new focused test covers target discovery, reputation, hostility, protector stats and encounter handoff. A confirmation dialog warns of overwhelming retaliation, a 10-point reputation loss and service denial before the assault proceeds. Indoor service counters are valid targets only when the crawler is standing beside the actual attendant. Full Node/browser CI, persisted save/reload and co-op validation, city-wide response coverage and NPC/protector AI remain outstanding.
+
+## December 26, 2026 • Floor 3 registration and city-schedule implementation
+
+- **Commit range:** Floor 3 identity gate and safe-room arrival, followed by city-floor eligibility and regression coverage on the active PR #273 branch.
+- **15.01 (in development):** Registration now unlocks on Floor 3. The descent gate, Rowan interaction, guild identity screen, safe-room entry/exit and registration prompt use a shared Floor 3 gate. Unregistered Floor 4 saves remain eligible for migration completion. The crawler is routed into the first safe room on Floor 3 while the recap hold remains active. The race/class transformation-and-waking sequence, full mobile selection experience, co-op/reload acceptance and physical iPhone acceptance remain outstanding.
+- **22.08 (in development):** City services, residents, courier access and city exchange eligibility now use the requested floor schedule: 3, 6, 9, 11, 13, 15 and 17. The existing floor-size formula is unchanged. City districts/architecture, city boundaries, entry/exit and co-op/save acceptance remain outstanding.
+- **22.09 (in development):** First daytime protection slice added to PR #273. The floor collapse clock provides ten minutes of daylight followed by five minutes of night. Ordinary mobs entering a five-tile radius around city service sites are removed by the protector system during daylight; visible WARDEN figures render beside city services. Bosses, hostile crawlers, courier guards and paid hunters are not auto-removed. The protector NPC combat/level model, warning/transition UI, complete city boundary coverage, nightfall presentation, hostility consequences, co-op sync and save/device acceptance are still incomplete. Focused regression coverage and exact-head CI are pending.
+- **Regression coverage:** added focused tests for Floor 3 registration boundaries, migrated Floor 4 saves and the complete city-floor schedule. JavaScript syntax and direct helper checks passed. GitHub Actions for the latest candidate are queued; no full test pass or physical iPhone acceptance is claimed.
+
+
+## December 26, 2026 • Hidden society faction pledge interaction
+
+- **13.12 (in development):** Hidden-society residents now offer optional floor-scoped house contracts. The Gilded Court asks for three hostile encounters (Lantern Pact), the Continuity Trust asks for two discoveries (Sound Salvage), and the Quiet House asks for one activated relay (Night Shift). Contracts require explicit acceptance, show progress, and pay 30 gold, 25 XP and +1 corresponding faction standing once claimed. Acceptance/claim state is campaign-persistent and keyed by floor and house; guest crawlers cannot accept or claim. Focused regression coverage checks acceptance, progress, reward and duplicate prevention. These are first-pass house commissions, not the complete faction politics/contract network.
+- **13.12 (in development):** Added an optional one-time pledge interaction to each of the three hidden-society faction residents on Floors 14–18. The pledge grants +2 standing with the corresponding existing faction (Gilded Court → Lantern Pact, Continuity Trust → Sound Salvage, Quiet House → Night Shift), records a campaign-persistent claim, and blocks repeat pledges. Guest crawlers cannot pledge. A focused Node regression test checks standing, duplicate prevention and serialized persistence. JavaScript syntax checks pass; full Node/browser CI and actual iPhone/co-op acceptance remain outstanding. This is a first faction-choice slice, not completion of the luxury districts or full contract system.
+
+
+## December 26, 2026 • Hidden-society estate environment slice
+
+- **13.12 / 22.01 (in development):** Floors 14–18 now generate three persistent faction estate facades alongside hidden-society residents. The Gilded Court, Continuity Trust and Quiet House use separate architectural palettes and window/entry detailing. Each facade reserves a five-tile blocked footprint and leaves its central approach tile passable; `solid()` enforces collision. Facades render in the exploration scene before actors, so residents remain in front. Focused regression coverage checks three-structure generation, serialization, faction-style metadata, render integration, collision and migration of existing late-floor saves. `game.js` and `test/priority-survival.test.js` pass syntax parsing. Full Node/mobile workflows and iPhone acceptance remain pending. These are small exterior structures, not yet complete explorable districts or interiors.
