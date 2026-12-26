@@ -34,7 +34,8 @@ test('03.07 intact breakables render raised top planes and shaded side returns b
   calls.length=0;paint({x:4,y:7,kind,hp:3,maxHp:3,broken:false});
   assert.ok(calls.some(c=>c.color===top),kind+' should expose a lit top plane');
   assert.ok(calls.some(c=>c.color===side),kind+' should expose a shaded side/return');
-  const allowedRightEdge=kind==='cracked cache wall'?5*32+1:5*32;\n  assert.ok(calls.every(c=>c.x>=4*32&&c.y>=7*32&&c.x+c.w<=allowedRightEdge&&c.y+c.h<=8*32),kind+' paint must remain in its tile (the cache-wall bevel may overhang one pixel)');
+  const allowedRightEdge=kind==='cracked cache wall'?5*32+1:5*32;
+  assert.ok(calls.every(c=>c.x>=4*32&&c.y>=7*32&&c.x+c.w<=allowedRightEdge&&c.y+c.h<=8*32),kind+' paint must remain in its tile (the cache-wall bevel may overhang one pixel)');
  }
 });
 
