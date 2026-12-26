@@ -35,8 +35,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (reconciled checklist, December 25)
 - 🔵 Implemented — verification outstanding: 86
-- 🟡 In development: 39
-- ⚪ Pending / not confirmed: 52
+- 🟡 In development: 40
+- ⚪ Pending / not confirmed: 51
 - 🟠 Testing required: 40
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 41
@@ -384,7 +384,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 - [ ] 22.08 🟡 In development — Add major cities to Floors 3, 6, 9, 11, 13, 15 and 17. Cities are additional playable locations within those floors and must not reduce, replace or shrink the floor's planned square footage or exploration area. Preserve the full floor map/area and connect each city naturally to its surrounding floor. Keep city placement, entrances, travel, safe zones and generated geometry consistent across saves and co-op.
 - [ ] 22.09 🟡 In development — City protector system: during daytime, cities are guarded by very high-level protectors who defend the settlement and kill hostile mobs that wander into city limits. Crawlers are safe inside city boundaries during the day, with that protection ending at nightfall; communicate the day/night boundary clearly and persist the city's state. After dark, cities no longer guarantee crawler safety and normal dungeon threats may enter. Do not silently change the rules or trap crawlers. First runtime slice on PR #273: daylight lasts while more than five minutes remain on the floor collapse clock; the final five minutes are night. Ordinary hostile mobs entering a five-tile radius of city service sites are eliminated by the protector system, and visible WARDEN figures render beside city services during daylight. Bosses, hostile crawlers, courier guards and future paid hunters are excluded. City-boundary coverage, actual protector combat/levels, warning UI, NPC hostility consequences, co-op synchronization, save migration and device acceptance remain open.
-- [ ] 22.10 ⚪ Pending / not confirmed — Crawler hostility toward city guards and NPCs is permitted as a player choice, not an accidental interaction. Attacking a protector or city NPC must provoke a response from extremely high-level protectors and carry meaningful consequences (e.g. city hostility, faction/reputation changes, pursuit or denied services). Make the danger obvious before the first attack, prevent easy exploitation or low-level farming, and preserve the consequences across reloads and co-op.
+- [ ] 22.10 🟡 In development — Crawler hostility toward city guards and NPCs is permitted as a player choice, not an accidental interaction. Attacking a protector or city NPC must provoke a response from extremely high-level protectors and carry meaningful consequences (e.g. city hostility, faction/reputation changes, pursuit or denied services). Make the danger obvious before the first attack, prevent easy exploitation or low-level farming, and preserve the consequences across reloads and co-op. First runtime slice on PR #273: the normal attack action can target a nearby WARDEN, resident or city-service attendant when no hostile mob is in reach; ordinary mobs retain attack priority. Assault records per-floor city hostility, deducts 10 crawler reputation per assault, summons a very high-HP/attack/armor protector into combat, and denies that floor's city services thereafter. Defeating the protector grants no XP, gold, kill count, achievement or loot. Save/reload persistence, co-op host/guest behavior, visible warning before assault, repeat assault balancing and full resident/guard AI remain outstanding.
 
 ## 23. User interface, controls and audio
 
@@ -1014,6 +1014,10 @@ Added eight permanent requirements (bringing the active checklist from 252 to **
 
 All eight new requirements are pending design/implementation/acceptance. Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
 
+
+## December 26, 2026 • City assault consequences
+
+- **22.10 (in development):** PR #273 adds an optional city-assault path to the existing attack control. Nearby WARDEN protectors, city residents and service attendants can be attacked when no hostile mob is in reach; ordinary enemies keep priority. Assaulting a city target records floor-specific hostility, reduces crawler reputation by 10 per assault, summons a high-level protector encounter (at least 650 HP, 42+ attack, 18+ armor; scales with floor/player HP), and denies city services on that floor. Defeating the protector yields no XP, gold, kill credit, achievement or loot. The new focused test covers target discovery, reputation, hostility, protector stats and encounter handoff. Full Node/browser CI, persisted save/reload and co-op validation, clear pre-attack warning, city-wide response coverage and NPC/protector AI remain outstanding.
 
 ## December 26, 2026 • Floor 3 registration and city-schedule implementation
 
