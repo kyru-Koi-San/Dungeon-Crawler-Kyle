@@ -8,11 +8,11 @@ function section(first,last){
 }
 test('09.15 reward room avoids existing secrets and respects chance and tier boundaries',()=>{
  const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
-  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom');
+  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom',{state:{guardianRecord:[{floor:3}]}});
  const site=x=>({cx:x,cy:10,x:x-2,y:10,approachX:x-3,approachY:10});
  for(const [floor,rank] of [[1,3],[6,3],[7,4],[12,4],[13,5],[18,5]]){
   for(const [roll,expected] of [[.2499,'rabbit'],[.25,null]]){
-   const rooms=[site(10)],rolls=[0,roll,.99];
+   const rooms=[site(10)],rolls=[.1,0,roll,.99];
    add([site(12),site(20)],rooms,floor,()=>rolls.shift());
    assert.equal(rooms.length,2);
    assert.equal(rooms[1].cx,20);
@@ -23,6 +23,14 @@ test('09.15 reward room avoids existing secrets and respects chance and tier bou
    assert.equal(rooms.length,2);
   }
  }
+});
+test('09.15 reward rooms stay absent before the first guardian and are uncommon afterward',()=>{
+ const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
+  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom',{state:{guardianRecord:[]}});
+ const site={cx:20,cy:10,x:18,y:10,approachX:17,approachY:10};
+ const before=[];add([site],before,1,()=>0);assert.equal(before.length,0);
+ const after=[];add([site],after,4,()=>.9);assert.equal(after.length,0);
+ const rare=[];add([site],rare,4,()=>.1);assert.equal(rare.length,1);
 });
 test('20.09 wins unlock training without automatically spending it, including across a save',()=>{
  const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:30,wins:0}};
