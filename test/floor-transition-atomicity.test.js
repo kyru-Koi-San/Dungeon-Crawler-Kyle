@@ -114,3 +114,19 @@ test('descent claims completed floor tasks in the same single campaign write',()
  assert.equal(f.stored.inventory.filter(i=>i.id==='box-Bronze').reduce((n,i)=>n+i.qty,0),1);
  assert.equal(f.announcements.some(x=>/objective complete|loot box awarded/i.test(x)),false);
 });
+
+test('failed descent rolls back settled objective rewards and claim flags',()=>{
+ const f=fixture('destination',1,true);
+ assert.equal(f.state.floor,1);
+ assert.equal(f.state.gold,20);
+ assert.equal(f.state.xp,4);
+ assert.equal(f.state.inventory.length,0);
+ assert.equal(f.state.campaignObjectives[1].claimed.hunt,undefined);
+ assert.equal(f.stored.floor,1);
+ assert.equal(f.stored.gold,20);
+ assert.equal(f.stored.xp,4);
+ assert.equal(f.stored.campaignObjectives[1].claimed.hunt,undefined);
+ assert.equal(f.attempts,1);
+ assert.equal(f.broadcasts,0);
+ assert.equal(f.announcements.some(x=>/objective complete|loot box awarded|AI: floor quip/.test(x)),false);
+});
