@@ -5952,6 +5952,11 @@ function nextFloor(){
  if(typeof spawnedFloor!=='undefined')prior.spawnedFloor=spawnedFloor;
  if(typeof particles!=='undefined')prior.particles=JSON.parse(JSON.stringify(particles));
  if(typeof last!=='undefined')prior.last=last;
+ if(typeof acc!=='undefined')prior.acc=acc;
+ if(typeof walkUntil!=='undefined')prior.walkUntil=walkUntil;
+ if(typeof attackStarted!=='undefined')prior.attackStarted=attackStarted;
+ if(typeof hurtAt!=='undefined')prior.hurtAt=hurtAt;
+ if(typeof visualFloor!=='undefined')prior.visualFloor=visualFloor;
  if(typeof attackCooldown!=='undefined')prior.attackCooldown=attackCooldown;
  let campaignComplete=false,crewSavedOnDescent=false,guildVisitNew=false,elevatorAchievementNew=false,deeperAchievementNew=false,generatedFloor=null;
  const restore=()=>{
@@ -5964,6 +5969,11 @@ function nextFloor(){
   if(Object.hasOwn(prior,'spawnedFloor'))spawnedFloor=prior.spawnedFloor;
   if(Object.hasOwn(prior,'particles'))particles=prior.particles;
   if(Object.hasOwn(prior,'last'))last=prior.last;
+  if(Object.hasOwn(prior,'acc'))acc=prior.acc;
+  if(Object.hasOwn(prior,'walkUntil'))walkUntil=prior.walkUntil;
+  if(Object.hasOwn(prior,'attackStarted'))attackStarted=prior.attackStarted;
+  if(Object.hasOwn(prior,'hurtAt'))hurtAt=prior.hurtAt;
+  if(Object.hasOwn(prior,'visualFloor'))visualFloor=prior.visualFloor;
   if(Object.hasOwn(prior,'attackCooldown'))attackCooldown=prior.attackCooldown;
   if(typeof step!=='undefined')step=null;
   if(typeof clearMovement==='function')clearMovement();
