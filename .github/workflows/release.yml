@@ -24,7 +24,7 @@ jobs:
         run: |
           node scripts/package-preview.cjs "$RUNNER_TEMP/dck-preview" "$(git rev-parse HEAD)"
           cd "$RUNNER_TEMP"
-          node -e "const p=require(process.env.RUNNER_TEMP+\x27/dck-preview/preview-build.json\x27); if (\x27v\x27+p.version!==process.env.GITHUB_REF_NAME) throw new Error(\x27Tag must match packaged game version: v\x27+p.version)"
+          node -e 'const p=require(process.env.RUNNER_TEMP+"/dck-preview/preview-build.json"); if ("v"+p.version!==process.env.GITHUB_REF_NAME) throw new Error("Tag must match packaged game version: v"+p.version)'
           zip -qr "dungeon-crawler-kyle-${GITHUB_REF_NAME}.zip" dck-preview
       - name: Upload versioned preview artifact
         uses: actions/upload-artifact@v4
