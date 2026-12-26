@@ -68,3 +68,54 @@ test('09.15 the first recorded guardian victory persists as the reward-room unlo
  add([site],rooms,2,()=>.1);
  assert.equal(rooms.length,1);
 });
+
+test('09.15 claimed reward rooms cannot be interacted with again after reload',()=>{
+ const room={kind:'reward',opened:true,claimed:false,cx:20,cy:10};
+ const state={chapter:'mine',hall:null,cityInterior:null,secretFloor:4,floor:4,x:20,y:10,secrets:[room]};
+ const at=vm.runInNewContext(section('function atRewardRoom(','function interactionButtonLabel(')+';atRewardRoom',{state});
+ assert.equal(at(room),true);
+ room.claimed=true;
+ const restored=JSON.parse(JSON.stringify(room));
+ state.secrets=[restored];
+ assert.equal(at(restored),false);
+ assert.equal(state.secrets.length,1);
+});
+test('09.15 an existing companion is preserved when the reward-room pet offer is declined',()=>{
+ const room={kind:'reward',opened:true,claimed:false,cx:20,cy:10,gear:'storm-glass-3',species:'dog'};
+ const existing={species:'cat',crawler:true,level:7,wins:30};
+ const state={chapter:'mine',hall:null,cityInterior:null,secretFloor:4,floor:4,x:20,y:10,secrets:[room],pet:existing,inventory:[]};
+ const nodes={};
+ const api=vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+
+  ';rewardRoomMenu(room)',{
+   state,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
+   atRewardRoom:p=>p===room&&!p.claimed,partyGuest:()=>false,canonicalDrop:id=>({id,name:'Stormglass pendant',slot:'charm',rank:3}),
+   safeAttr:x=>String(x),gearComparison:()=>'',button:(id,label)=>'<button id="'+id+'">'+label+'</button>',
+   showModal(html){nodes.html=html},$:id=>nodes[id]||(nodes[id]={onclick:null}),
+   recoverRankedGear(){state.inventory.push({id:'storm-glass-3'});return true},
+   persistCampaign(){state.saved=(state.saved||0)+1},sendPartyWorld(){state.broadcasts=(state.broadcasts||0)+1},
+   closeModal(){state.closed=true},render(){state.rendered=true},notify(){},petStats:()=>({maxHp:36}),setPetTile(){},
+   window:{DCKNet:null},bossFight:null
+  });
+ assert.match(nodes.html,/Your companion greets a lost terrier/);
+ assert.doesNotMatch(nodes.html,/rewardAdopt/);
+ nodes.rewardTake.onclick();
+ assert.equal(state.pet.species,'cat');
+ assert.equal(state.pet.level,7);
+ assert.equal(room.claimed,true);
+ assert.equal(state.inventory.length,1);
+ assert.equal(state.saved,1);
+ assert.equal(state.broadcasts,1);
+});
+test('09.15 only the party host may claim the shared reward room',()=>{
+ const room={kind:'reward',opened:true,claimed:false,cx:20,cy:10,gear:'storm-glass-3',species:null};
+ const state={chapter:'mine',hall:null,cityInterior:null,secretFloor:4,floor:4,x:20,y:10,secrets:[room],inventory:[]};
+ let modal=false,message='';
+ vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+';rewardRoomMenu(room)',{
+  state,atRewardRoom:()=>true,partyGuest:()=>true,notify:value=>message=value,showModal(){modal=true},
+  window:{DCKNet:null},bossFight:null
+ });
+ assert.equal(modal,false);
+ assert.match(message,/party host/);
+ assert.equal(room.claimed,false);
+ assert.equal(state.inventory.length,0);
+});
