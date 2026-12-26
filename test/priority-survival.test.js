@@ -652,3 +652,15 @@ test('13.11 rare paid off-world hunters are distinct, powerful, and do not rewar
  assert.ok(source.includes('!e.cityProtector&&!e.paidHunter&&Math.random()<.4'));
  assert.ok(source.includes("e.paidHunter?'The off-world hunter is defeated. The audience gets no bounty payout.'"));
 });
+
+test('13.12 the campaign journal preserves the Floor 13 historical ceiling and reveals the hidden society beyond it',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const campaignStories=['),end=source.indexOf('function campaignRecord()',start);
+ assert.ok(start>=0&&end>start);
+ const stories=source.slice(start,end);
+ assert.match(stories,/Floor 13/);
+ assert.match(stories,/no crawler in the show’s history has ever survived beyond Floor 13/);
+ assert.match(stories,/hidden districts, guarded estates and factions living in comfort beneath the Underfloor AI/);
+ assert.match(stories,/Their residents believe Floor 13 is the end of every crawler story/);
+ assert.match(stories,/wealthy patrons trade favors and contracts beneath the dungeon/);
+});
