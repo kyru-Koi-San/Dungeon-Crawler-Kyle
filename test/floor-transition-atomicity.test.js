@@ -31,7 +31,7 @@ function fixture(failMode=null){
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
   Date,Math,FINAL_FLOOR:18
  };
- vm.runInNewContext("'use strict';\\n"+transition+';nextFloor()',context);
+ vm.runInNewContext("'use strict';\n"+transition+';nextFloor()',context);
  return {state,attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
