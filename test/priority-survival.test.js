@@ -786,3 +786,26 @@ test('13.12 existing Floor 14 saves gain estate facades without rerolling reside
  assert.equal(state.hiddenSocietyStructures.length,2);
  assert.deepEqual(JSON.parse(JSON.stringify(state.hiddenSocietyStructures.map(p=>p.style))),['court','archive']);
 });
+
+test('13.12 hidden-society commissions create one-time rivalry consequences and resident reactions',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function hiddenSocietyContract('),end=source.indexOf('function hiddenSocietyTalk(',start);
+ const resident={faction:'The Quiet House'},record={kills:0,finds:0};
+ const state={chapter:'mine',floor:15,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{salvage:{standing:2,events:[]},night:{standing:0,events:[]}},relay:{used:false}};
+ const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
+  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,campaignRecord:()=>record,
+  showModal:()=>{},safeAttr:x=>x,$:id=>({set onclick(fn){handlers[id]=fn}}),
+  persistCampaign:()=>{},notify:()=>{},feed:()=>{},
+  crawlerFactions:{salvage:{name:'Sound Salvage'},night:{name:'Night Shift'},lantern:{name:'Lantern Pact'}},
+  changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing=Math.max(-20,Math.min(20,f.standing+delta));return true}
+ });
+ assert.equal(api(resident),true);handlers['#acceptEstateContract']();
+ state.relay.used=true;api(resident);handlers['#claimEstateContract']();
+ assert.equal(state.factions.night.standing,1);
+ assert.equal(state.factions.salvage.standing,1,'rival faction loses one standing');
+ assert.ok(state.factions.salvage.events.includes('hidden-estate-rival-15-quiet'));
+ const saved=JSON.parse(JSON.stringify(state));
+ assert.equal(saved.factions.salvage.standing,1,'rival penalty is campaign-persistent');
+ api(resident);assert.equal(state.factions.salvage.standing,1,'repeat interaction cannot apply the rivalry penalty twice');
+ assert.match(source,/rival house has begun closing ranks/);
+});
