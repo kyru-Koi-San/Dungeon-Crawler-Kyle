@@ -514,3 +514,19 @@ test('grubs and spiders have separate attack poses without changing passive grub
  const passive={appearanceSeed:12345,passiveGrub:true};
  assert.equal(api.realisticGrubArt(passive,4,false),api.realisticGrubArt(passive,4,true));
 });
+
+
+test('race and class registration starts on Floor 3 while preserving legacy Floor 4 saves',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function identityRegistrationRequired('),end=source.indexOf('function nextFloor()',start);
+ assert.ok(start>=0&&end>start);
+ const required=vm.runInNewContext(source.slice(start,end)+';identityRegistrationRequired');
+ assert.equal(required(1,false),false);
+ assert.equal(required(2,false),false);
+ assert.equal(required(3,false),true);
+ assert.equal(required(4,false),true,'unregistered migrated Floor 4 saves can still finish registration');
+ assert.equal(required(18,false),true);
+ assert.equal(required(3,true),false);
+ assert.match(source,/function guildIdentity\(\)\{\s*if\(state\.identityLocked\|\|state\.floor<3\)return;/);
+ assert.match(source,/holdForArrivalRecap\(arrivalHold\);if\(\(state\.floor===3\|\|state\.floor===4\)&&!state\.identityLocked\)\{const q=state\.sanctuaries\?\.\[0\];if\(q\)enterHall\(q\)\}/);
+});
