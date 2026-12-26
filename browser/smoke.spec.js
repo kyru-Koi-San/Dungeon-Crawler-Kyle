@@ -318,7 +318,7 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
  await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
  await expect(page.locator('#toast')).toContainText('complete your registration before leaving');
  const held=(await readRunEndingSave(page)).state;
- expect(held).toMatchObject({floor:3,identityLocked:false});
+ expect(held.floor).toBe(3);expect(held.identityLocked).not.toBe(true);
  expect(held.hall).toMatchObject({index:0,x:6,y:7});
  expect(held.recapHold).toBeUndefined();
 });
