@@ -35,13 +35,13 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (reconciled checklist, December 25)
 - 🔵 Implemented — verification outstanding: 86
-- 🟡 In development: 36
-- ⚪ Pending / not confirmed: 54
-- 🟠 Testing required: 41
+- 🟡 In development: 38
+- ⚪ Pending / not confirmed: 53
+- 🟠 Testing required: 40
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 41
 - Total tracked requirements: 260
-- Floor 3 identity, guide, city and story additions are design-only; none is marked implemented or verified.
+- Floor 3 identity and city work is partial: the Floor 3 registration gate/safe-room arrival and scheduled city service/resident/exchange eligibility are in development. Transformation, hundreds-choice catalog, city architecture, protectors and remaining story systems are not complete or verified.
 
 
 ## December 16 request index
@@ -284,7 +284,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## 15. Race, class and skill progression
 
-- [ ] 15.01 🟠 Testing required — Move race/class selection from Floor 4 to Floor 3. At the start of Floor 3, spawn the crawler inside a safe room for character identity selection; after selecting class and race, run the transformation/waking sequence, then let the crawler leave the safe room and enter the city. Remove the old Floor 4 selection gate while preserving earlier human/no-gear survival and the tutorial's progression logic. Re-test new and migrated saves, solo/party host/guest, floor transitions and reload.
+- [ ] 15.01 🟡 In development — Move race/class selection from Floor 4 to Floor 3. At the start of Floor 3, spawn the crawler inside a safe room for character identity selection; after selecting class and race, run the transformation/waking sequence, then let the crawler leave the safe room and enter the city. Remove the old Floor 4 selection gate while preserving earlier human/no-gear survival and the tutorial's progression logic. Re-test new and migrated saves, solo/party host/guest, floor transitions and reload.
 - [ ] 15.02 🟡 In development — Expansive race/class catalog with hundreds of meaningful combinations; see 15.09–15.10. Replace the current small fixed roster without breaking skill prerequisites, character saves, balance or mobile selection usability.
 - [ ] 15.03 🔵 Implemented — verification outstanding — Expanding branching skill tree
 - [ ] 15.04 🔵 Implemented — verification outstanding — Prepared spells and ability menus
@@ -382,7 +382,7 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 22.06 ⚪ Pending / not confirmed — Faction Contract tutorial with suited fish-person contract representative: explain existing Sound Salvage, Night Shift and Lantern Pact, reputation, eligibility, floor-specific objectives (kills/rescue, relay/signal, discoveries/survey), progress, rewards, rival standing and consequences of choices. Distinguish faction contracts from audience sponsor broadcast contracts. Guide crawler to actual faction board and show how to inspect, accept/decline where supported, track and claim without auto-enrollment, duplicate rewards or bypassed prerequisites. Teach only currently available content, explain unavailable contracts, persist and allow replay. Existing saves missing tutorial flags should get an appropriate introduction; verify solo, guest/host authority, contract state and safe-room return.
 - [ ] 22.07 ⚪ Pending / not confirmed — Black-market merchants: rare hidden vendors with prohibited fictional spells, unusual equipment, confidential information and risk/reputation tradeoffs; distinct inventory, fair prices and optional access, preserve existing regular merchants and faction exchanges.
 
-- [ ] 22.08 ⚪ Pending / not confirmed — Add major cities to Floors 3, 6, 9, 11, 13, 15 and 17. Cities are additional playable locations within those floors and must not reduce, replace or shrink the floor's planned square footage or exploration area. Preserve the full floor map/area and connect each city naturally to its surrounding floor. Keep city placement, entrances, travel, safe zones and generated geometry consistent across saves and co-op.
+- [ ] 22.08 🟡 In development — Add major cities to Floors 3, 6, 9, 11, 13, 15 and 17. Cities are additional playable locations within those floors and must not reduce, replace or shrink the floor's planned square footage or exploration area. Preserve the full floor map/area and connect each city naturally to its surrounding floor. Keep city placement, entrances, travel, safe zones and generated geometry consistent across saves and co-op.
 - [ ] 22.09 ⚪ Pending / not confirmed — City protector system: during daytime, cities are guarded by very high-level protectors who defend the settlement and kill hostile mobs that wander into city limits. Crawlers are safe inside city boundaries during the day, with that protection ending at nightfall; communicate the day/night boundary clearly and persist the city's state. After dark, cities no longer guarantee crawler safety and normal dungeon threats may enter. Do not silently change the rules or trap crawlers. Test mobs approaching from every entrance, protector response, safe-boundary checks, time changes and party sync.
 - [ ] 22.10 ⚪ Pending / not confirmed — Crawler hostility toward city guards and NPCs is permitted as a player choice, not an accidental interaction. Attacking a protector or city NPC must provoke a response from extremely high-level protectors and carry meaningful consequences (e.g. city hostility, faction/reputation changes, pursuit or denied services). Make the danger obvious before the first attack, prevent easy exploitation or low-level farming, and preserve the consequences across reloads and co-op.
 
@@ -1013,3 +1013,11 @@ Added eight permanent requirements (bringing the active checklist from 252 to **
 - **13.11–13.12:** Rare powerful off-world paid hunters may enter to hunt crawlers. The show's multi-planet history has no crawler past Floor 13; deeper floors reveal factions and wealthy residents living luxuriously under the AI, assuming crawlers never reach them.
 
 All eight new requirements are pending design/implementation/acceptance. Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
+
+
+## December 26, 2026 • Floor 3 registration and city-schedule implementation
+
+- **Commit range:** Floor 3 identity gate and safe-room arrival, followed by city-floor eligibility and regression coverage on the active PR #273 branch.
+- **15.01 (in development):** Registration now unlocks on Floor 3. The descent gate, Rowan interaction, guild identity screen, safe-room entry/exit and registration prompt use a shared Floor 3 gate. Unregistered Floor 4 saves remain eligible for migration completion. The crawler is routed into the first safe room on Floor 3 while the recap hold remains active. The race/class transformation-and-waking sequence, full mobile selection experience, co-op/reload acceptance and physical iPhone acceptance remain outstanding.
+- **22.08 (in development):** City services, residents, courier access and city exchange eligibility now use the requested floor schedule: 3, 6, 9, 11, 13, 15 and 17. The existing floor-size formula is unchanged. This is not yet a complete city build: city districts/architecture, protected boundaries, day/night behavior, city entry/exit and co-op/save acceptance remain outstanding.
+- **Regression coverage:** added focused tests for Floor 3 registration boundaries, migrated Floor 4 saves and the complete city-floor schedule. JavaScript syntax and direct helper checks passed. GitHub Actions for the latest candidate are queued; no full test pass or physical iPhone acceptance is claimed.
