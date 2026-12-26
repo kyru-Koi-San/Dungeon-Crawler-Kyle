@@ -6004,7 +6004,6 @@ function nextFloor(){
  if(state.floor===2&&state.season?.crew==='lost')highlight('Nell reached the cage alone. Tess missed the last boat.',8);
  ridiculous('Elevator Out of Service','Silver');
  unlock('Deeper down');
- persistCampaign();
  feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');
  if(state.floor===2&&state.relay)caption('Iven’s radio','Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.',true);
  else if(state.floor===2)caption('Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.',true);
