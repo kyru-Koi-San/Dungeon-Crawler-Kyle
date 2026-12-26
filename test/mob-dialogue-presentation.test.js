@@ -11,3 +11,7 @@ test('06.15 ordinary mob dialogue floats above the selected creature, not in the
  assert.match(css,/\.mob-speech\{position:absolute;left:50%;bottom:calc\(100% - 4px\)/);
  assert.match(css,/\.mob-speech::after/);
 });
+
+test('06.15 changing to a guardian or miniboss clears the previous mob speech bubble',()=>{
+ assert.match(game,/battle\\.speech=\\(!enemy\\.boss&&!enemy\\.optionalMiniboss\\)\\?mobRemark\\(enemy,battle\\.turn,battle\\.lastCritical\\):null/);
+});
