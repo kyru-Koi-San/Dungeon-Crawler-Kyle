@@ -13,7 +13,7 @@ test('06.15 ordinary mob dialogue floats above the selected creature, not in the
 });
 
 test('06.15 changing to a guardian or miniboss clears the previous mob speech bubble',()=>{
- assert.ok(game.includes('battle.speech=(!enemy.boss&&!enemy.optionalMiniboss)?mobRemark(enemy,battle.turn,battle.lastCritical):null'));
+ const start=game.indexOf('function encounterScreen('),end=game.indexOf('function ',start+12),encounter=game.slice(start,end);assert.ok(encounter.includes('battle.speech=(!enemy.boss&&!enemy.optionalMiniboss)?mobRemark(enemy,battle.turn,battle.lastCritical):null'));
 });
 
 test('06.15 dialogue refreshes when a different creature occupies the same entity slot',()=>{
