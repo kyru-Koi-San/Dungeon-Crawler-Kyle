@@ -381,8 +381,8 @@ function recruitedCrawlers(){return state.crawlerAllies??=[]}
 const allyPersonalities=['Loyalist','Survivor','Mercenary','Idealist'];
 function allyPersonality(a){if(!a.personality){const seed=String(a.id||a.profile.name).split('').reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,0);a.personality=allyPersonalities[seed%4]}return a.personality}
 function allyMood(a){return a.loyalty>=75?'Devoted':a.loyalty>=45?'Steady':a.loyalty>=25?'Uneasy':a.loyalty>=10?'Resentful':'Ready to leave'}
-function changeAllyLoyalty(a,delta,reason){const old=a.loyalty;a.loyalty=Math.max(0,Math.min(100,old+delta));a.lastConcern=reason;if(delta<0&&[45,25,10].some(t=>old>=t&&a.loyalty<t)){notify(a.profile.name+' · '+allyMood(a));feed(safeAttr(a.profile.name)+' warns: '+safeAttr(reason))}return a.loyalty}
-function allyReaction(event){if(event==='challenge'&&recruitedCrawlers().some(a=>allyPersonality(a)==='Idealist')&&recruitedCrawlers().some(a=>allyPersonality(a)==='Mercenary'))partyBondChange(-8,'Disagreed over attacking a non-hostile crawler');for(const a of recruitedCrawlers()){const p=allyPersonality(a);if(event==='retreat')changeAllyLoyalty(a,p==='Survivor'?3:p==='Loyalist'?-2:-4,'We need to agree when to fight and when to retreat.');if(event==='descent')changeAllyLoyalty(a,a.hp<a.maxHp*.3?-10:p==='Mercenary'?-3:2,a.hp<a.maxHp*.3?'I need treatment before we go deeper.':'We made it to the next floor.');if(event==='challenge')changeAllyLoyalty(a,p==='Idealist'?-12:p==='Mercenary'?2:-3,'I have reservations about attacking other crawlers.');}}
+function changeAllyLoyalty(a,delta,reason,options={}){const old=a.loyalty;a.loyalty=Math.max(0,Math.min(100,old+delta));a.lastConcern=reason;if(options.effects!==false&&delta<0&&[45,25,10].some(t=>old>=t&&a.loyalty<t)){notify(a.profile.name+' · '+allyMood(a));feed(safeAttr(a.profile.name)+' warns: '+safeAttr(reason))}return a.loyalty}
+function allyReaction(event,options={}){if(event==='challenge'&&recruitedCrawlers().some(a=>allyPersonality(a)==='Idealist')&&recruitedCrawlers().some(a=>allyPersonality(a)==='Mercenary'))partyBondChange(-8,'Disagreed over attacking a non-hostile crawler');for(const a of recruitedCrawlers()){const p=allyPersonality(a);if(event==='retreat')changeAllyLoyalty(a,p==='Survivor'?3:p==='Loyalist'?-2:-4,'We need to agree when to fight and when to retreat.',options);if(event==='descent')changeAllyLoyalty(a,a.hp<a.maxHp*.3?-10:p==='Mercenary'?-3:2,a.hp<a.maxHp*.3?'I need treatment before we go deeper.':'We made it to the next floor.',options);if(event==='challenge')changeAllyLoyalty(a,p==='Idealist'?-12:p==='Mercenary'?2:-3,'I have reservations about attacking other crawlers.',options);}}
 function resolveAllyDeparture(a){
  if(!recruitedCrawlers().includes(a)||a.loyalty>0)return false;
  const p=allyPersonality(a),hostile=p==='Mercenary'&&a.hp>0,spot=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:state.x+dx,y:state.y+dy})).find(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
@@ -6003,8 +6003,8 @@ function nextFloor(){
   const recapHeld=holdForArrivalRecap(arrivalHold,{effects:false,checkpoint:false,persist:false,render:false});
   if(!recapHeld&&state.floor===4&&!state.identityLocked&&arrivalSanctuary)enterHall(arrivalSanctuary,{effects:false,checkpoint:false,persist:false,render:false});
   guildVisitNew=!!arrivalSanctuary&&!visitedBefore&&!!arrivalSanctuary.visitedGuild;
-  if(state.hall)captureSafeCheckpoint({persist:false});
-  allyReaction('descent');
+  if(state.hall)captureSafeCheckpoint({persist:false,effects:false});
+  allyReaction('descent',{effects:false});
   state.achievements??=[];
   elevatorAchievementNew=!state.achievements.includes('Elevator Out of Service');
   if(elevatorAchievementNew){state.achievements.push('Elevator Out of Service');(state.achievementPrizes??={})['Elevator Out of Service']='Silver';awardBox('Silver',false)}
@@ -6050,7 +6050,7 @@ function captureSafeCheckpoint(options={}){
   const candidate=JSON.parse(JSON.stringify({state,tiles,seen,entities,encounter:null,savedAt:Date.now()}));
   if(!checkpointEligible(candidate,state))return false;
   safeCheckpoint=candidate;if(options.persist!==false)writeCampaign();return true;
- }catch{safeCheckpoint=previous;notify('Safe-room checkpoint could not be saved.');return false}
+ }catch{safeCheckpoint=previous;if(options.effects!==false)notify('Safe-room checkpoint could not be saved.');return false}
 }
 function canRestoreSafeCheckpoint(){return !!(state.dead&&!state.collapsed&&!checkpointPartyBlocked()&&checkpointEligible(safeCheckpoint,state))}
 function restoreSafeCheckpoint(){
