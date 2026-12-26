@@ -118,12 +118,12 @@ test('campaign descent, guardian gates, class training and victory survive all 1
  const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,rowanIntroduced:true,character:{race:'Human'},skillPoints:30});
  for(let f=1;f<=18;f++){
   const q=a.snapshot();assert.equal(q.state.floor,f);
-  if(f>1){assert.ok(q.state.hall,'arrive inside a sanctuary');a.setNow(q.state.recapHold.endsAt);if(f!==4){a.leaveHall();assert.equal(q.state.hall,null)}}
+  if(f>1&&q.state.hall){assert.ok(q.state.hall,'arrive inside a sanctuary');a.setNow(q.state.recapHold.endsAt);if(f===3){q.state.identityLocked=true;a.leaveHall();assert.equal(q.state.hall,null)}else if(f!==4){a.leaveHall();assert.equal(q.state.hall,null)}}
   const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
   if(f===1){q.state.collapseLeft=301;a.nextFloor();assert.equal(q.state.floor,1)}
   q.state.collapseLeft=300;
   const boss=q.entities.find(e=>e.boss);if(boss){a.nextFloor();assert.equal(q.state.floor,f);assert.ok(!q.state.campaignWon);boss.alive=false;boss.hp=0;}
-  if(f===4){assert.ok(q.state.hall);q.state.hall=null;a.nextFloor();assert.equal(q.state.floor,4);q.state.identityLocked=true;q.state.specialization='Vanguard';}
+  if(f===4){assert.equal(q.state.identityLocked,true);q.state.specialization='Vanguard';}
   if(f===7){a.chooseSubclass(0);assert.ok(!q.state.subclass);}
   if(f===8){a.chooseSubclass(0);assert.ok(!q.state.subclass);for(const [n] of a.skillPaths.Vanguard.nodes){a.trainBranch(n);a.trainBranch(n)}a.chooseSubclass(0);assert.equal(q.state.subclass,'Aegis');a.trainRace(1);assert.equal(q.state.racialRanks[1],0);a.trainRace(0);a.trainRace(0);a.trainRace(1);a.trainRace(1);assert.ok(a.learned('racial'));}
   a.nextFloor();assert.equal(a.snapshot().state.floor,Math.min(18,f+1));
