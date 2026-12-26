@@ -17,6 +17,9 @@ function fixture(failMode=null){
   state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
   campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[1],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
+  awardBox(tier,announce=true){const id='box-'+tier,item=state.inventory.find(i=>i.id===id);if(item)item.qty++;else state.inventory.push({id,qty:1});if(announce)announcements.push(tier+' loot box awarded')},
+  achievementBanner(name,tier){announcements.push(name+(tier?' '+tier:''))},
+  recordReputation(){},changeFaction(){},
   writeCampaign(){attempts++;if(failMode==='all'||(failMode==='destination'&&state.floor===2))throw Error('quota exceeded');stored=clone(state)},
   save(){try{context.writeCampaign()}catch{}},
   partyGuest:()=>false,partyGuestState:null,dead:false,
@@ -50,4 +53,14 @@ test('a rejected destination-floor snapshot restores the prior in-memory campaig
  assert.equal(f.stored.xp,4);
  assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
  assert.equal(f.broadcasts,0);
+});
+
+test('successful descent commits exactly one Silver reward with the destination floor',()=>{
+ const f=fixture();
+ assert.equal(f.state.floor,2);
+ assert.equal(f.stored.floor,2);
+ assert.equal(f.stored.inventory.filter(i=>i.id==='box-Silver').reduce((n,i)=>n+i.qty,0),1);
+ assert.deepEqual(f.stored.achievements,['Elevator Out of Service','Deeper down']);
+ assert.equal(f.broadcasts,1);
+ assert.equal(f.announcements.some(x=>/descend to floor 2/i.test(x)),true);
 });
