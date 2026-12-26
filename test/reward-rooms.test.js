@@ -156,7 +156,7 @@ test('20.09 each reward-pet training level adds six maximum HP and survives seri
  const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:30,wins:5}};
  const api=vm.runInNewContext(section('function petStats(','function petTrailScene(')+
   section('function trainRewardPet(','function petProgressMarkup(')+
-  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false,PET_MAX_LEVEL:30});
+  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false});
  assert.equal(api.petStats().maxHp,30);
  assert.equal(api.trainRewardPet(state.pet),true);
  assert.equal(state.pet.level,2);
