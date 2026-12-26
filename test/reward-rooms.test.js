@@ -197,3 +197,15 @@ test('09.15 wild companion recruitment remains outside safe rooms',()=>{
  assert.equal(state.wildAnimal.x>=5&&state.wildAnimal.x<=10&&state.wildAnimal.y>=5&&state.wildAnimal.y<=10,false,
   'wild companion must not spawn inside the safe-room footprint');
 });
+
+
+test('09.15 reward-room chance includes values below 20 percent and excludes the exact cutoff',()=>{
+ const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
+  section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom',{state:{guardianRecord:[{floor:1}]}});
+ const site={cx:20,cy:10,x:18,y:10,approachX:17,approachY:10};
+ const below=[];let rolls=[.199999,0,.25];add([site],below,5,()=>rolls.shift());
+ assert.equal(below.length,1,'a chance roll below 0.20 should create a room');
+ assert.equal(below[0].species,null,'the pet chance cutoff is exclusive');
+ const cutoff=[];rolls=[.2];add([site],cutoff,5,()=>rolls.shift());
+ assert.equal(cutoff.length,0,'a chance roll of exactly 0.20 should not create a room');
+});
