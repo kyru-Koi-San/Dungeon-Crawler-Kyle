@@ -1,0 +1,50 @@
+---
+name: Feature request
+description: Propose a game feature or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: checklist
+    attributes:
+      label: Master checklist ID(s)
+      description: Use existing stable IDs where possible; propose a new ID only for a genuinely new requirement.
+      placeholder: "e.g. 13.12"
+    validations:
+      required: true
+  - type: textarea
+    id: player_value
+    attributes:
+      label: Player experience
+      description: What should the crawler be able to see, do, or feel?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable, testable outcomes.
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Area
+      options:
+        - Gameplay
+        - Combat
+        - World and exploration
+        - Art and animation
+        - Save and progression
+        - Co-op and networking
+        - Mobile UX and accessibility
+        - Build and release tooling
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Save, co-op, and mobile risks
+      description: Note migration, host/guest, touch, performance, or accessibility impact.
+    validations:
+      required: false
