@@ -14,7 +14,7 @@ function fixture(failMode=null,floor=1){
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
-  state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
+  state,FINAL_FLOOR:18,bossFight:null,entities:[],tiles:[[1,1],[1,1]],seen:[[true,false],[false,true]],W:2,H:2,spawnedFloor:1,safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
   campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[state.floor],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
   awardBox(tier,announce=true){const id='box-'+tier,item=state.inventory.find(i=>i.id===id);if(item)item.qty++;else state.inventory.push({id,qty:1});if(announce)announcements.push(tier+' loot box awarded')},
@@ -25,14 +25,14 @@ function fixture(failMode=null,floor=1){
   partyGuest:()=>false,partyGuestState:null,dead:false,
   evacuationOpen:()=>true,tile:()=>3,recruitedCrawlers:()=>[],allyCaptive:()=>false,
   showModal(){},button(){},closeModal(){},allyReaction(){},ridiculous(label,tier){announcements.push(label+' '+tier)},
-  season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(){},caption(){},
+  season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(){context.tiles=[[9]];context.seen=[[false]];context.entities.push({id:'destination-only'});context.W=1;context.H=1;context.spawnedFloor=2},caption(){},
   holdForArrivalRecap:()=>false,sendPartyWorld(){broadcasts++},feed(message){announcements.push(message)},render(){renders++},
   unlock(message){announcements.push(message)},notify(message){announcements.push(message)},
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
   Date,Math,FINAL_FLOOR:18
  };
  vm.runInNewContext("'use strict';\n"+transition+';nextFloor()',context);
- return {get state(){return context.state},attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},nodes};
+ return {get state(){return context.state},attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},get tiles(){return context.tiles},get seen(){return context.seen},get entities(){return context.entities},get dimensions(){return [context.W,context.H,context.spawnedFloor]},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
  const f=fixture('all');
@@ -85,4 +85,15 @@ test('failed final-floor completion restores the run and does not announce victo
  assert.equal(f.attempts,1);
  assert.equal(f.announcements.some(x=>/last bell|all-clear|descend to floor/i.test(x)),false);
  assert.equal(f.renders,1);
+});
+
+
+test('failed destination generation restores map geometry, fog, entities and dimensions',()=>{
+ const f=fixture('destination');
+ assert.deepEqual(f.tiles,[[1,1],[1,1]]);
+ assert.deepEqual(f.seen,[[true,false],[false,true]]);
+ assert.deepEqual(f.entities,[]);
+ assert.deepEqual(f.dimensions,[2,2,1]);
+ assert.equal(f.state.floor,1);
+ assert.equal(f.attempts,1);
 });
