@@ -2063,7 +2063,7 @@ function claimCampaignTask(id,options={}){
  if(state.chapter!=='mine'||state.dead||bossFight)return false;
  const r=campaignRecord(),task=campaignTasks().find(t=>t.id===id);
  if(!task||r.claimed[id]||task.value<task.need)return false;
- r.claimed[id]=true;const gold=15+state.floor*5;state.gold+=gold;state.xp+=20+state.floor*8;awardBox(id==='story'||state.floor>=10?'Silver':'Bronze',options.announce===true);checkLevel();
+ r.claimed[id]=true;const gold=15+state.floor*5;state.gold+=gold;state.xp+=20+state.floor*8;awardBox(id==='story'||state.floor>=10?'Silver':'Bronze',options.announce===true);checkLevel({effects:options.announce!==false});
  if(options.announce===true)highlight('Objective complete: '+task.label,15+state.floor*3);
  if(options.persist!==false)persistCampaign();
  return true;
@@ -2079,7 +2079,7 @@ function settleCampaignFloor(){
  if(state.chapter!=='mine')return false;
  for(const t of campaignTasks())if(t.value>=t.need)claimCampaignTask(t.id,{persist:false,announce:false});
  const r=campaignRecord();
- if(!r.cleared){r.cleared=true;state.gold+=10+state.floor*3;state.xp+=15+state.floor*5;checkLevel()}
+ if(!r.cleared){r.cleared=true;state.gold+=10+state.floor*3;state.xp+=15+state.floor*5;checkLevel({effects:false})}
  return true;
 }
 function expeditionGoal(floor,guardianAlive,won,identityLocked){
@@ -5543,7 +5543,15 @@ const chasing=!!tracking;
 const target=tracking||e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);let moved=false;for(let [ax,ay] of opts)if((ax||ay)&&!(e.x+ax===state.x&&e.y+ay===state.y)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!submerged(e.x+ax,e.y+ay)&&tile(e.x+ax,e.y+ay)!==3&&!state.sanctuaries?.some(q=>q.door?.x===e.x+ax&&q.door?.y===e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);moved=true;break}if(!moved&&pursuitBudget>0&&(dx||dy)){pursuitBudget--;release(e);pursueCrawler(e,target);occupy(e)}}}enemyOccupancy=null}
 let progressionNotice=null;
-function checkLevel(){
+function announceLevelUps(gained){
+ if(!gained)return;
+ const available=state.skillPoints,line='LEVEL '+state.level+' · +'+gained+' SP · '+available+' SP AVAILABLE';
+ progressionNotice={owner:state,level:state.level,gained,available,line,until:performance.now()+6500};
+ feed('<b>LEVEL UP!</b> '+line+'. Stats increased.');
+ notify(line);unlock('Getting stronger');beep(660,.2,'sine');
+ window.dungeonHostVoice?.speak('Level '+state.level+'. '+gained+' skill '+(gained===1?'point':'points')+' earned. '+available+' available.','ambient');
+}
+function checkLevel(options={}){
  let gained=0;
  while(state.xp>=state.nextXp){
   state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);
@@ -5551,14 +5559,8 @@ function checkLevel(){
   if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}
   state.power+=2;state.skillPoints++;gained++;
  }
- if(!gained)return;
- const available=state.skillPoints;
- const line='LEVEL '+state.level+' · +'+gained+' SP · '+available+' SP AVAILABLE';
- progressionNotice={owner:state,level:state.level,gained,available,line,until:performance.now()+6500};
- feed('<b>LEVEL UP!</b> '+line+'. Stats increased.');
- notify(line);unlock('Getting stronger');beep(660,.2,'sine');
- // Ambient voice respects mute, story priority, repetition and frequency limits.
- window.dungeonHostVoice?.speak('Level '+state.level+'. '+gained+' skill '+(gained===1?'point':'points')+' earned. '+available+' available.','ambient');
+ if(options.effects!==false)announceLevelUps(gained);
+ return gained;
 }
 function updateProgressionNotice(){
  const banner=$('#levelNotice');
@@ -6017,6 +6019,7 @@ function nextFloor(){
   notify('Descent could not be saved. You remain on this floor; try the stairs again.');
   return;
  }
+ if(state.level>prior.state.level)announceLevelUps(state.level-prior.state.level);
  if(campaignComplete){
   feed('The last bell rings. Seattle hears the all-clear.');
   sendPartyWorld();
