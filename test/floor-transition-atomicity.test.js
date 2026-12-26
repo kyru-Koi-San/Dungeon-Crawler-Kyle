@@ -11,7 +11,7 @@ const transition=section('function claimCampaignTask(','function campaignJournal
  section('function nextFloor(){','function checkpointHasPartyTransactions(');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture(failMode=null,floor=1,withTask=false){
- const state={chapter:'mine',floor,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
+ const state={chapter:'mine',floor,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],identityLocked:true,campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
@@ -47,7 +47,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.nodes['#roomName'].textContent,'ONE');
  assert.equal(f.renders,1);
  assert.equal(f.attempts,1);
- assert.deepEqual(f.checkpoint,{marker:'old'});
+ assert.equal(JSON.stringify(f.checkpoint),JSON.stringify({marker:'old'}));
  assert.equal(f.announcements.some(x=>/premature floor announcement|AI: floor quip/.test(x)),false);
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
@@ -134,7 +134,7 @@ test('failed descent rolls back settled objective rewards and claim flags',()=>{
 
 test('failed descent restores pre-transition particles, frame timing, movement and combat clocks',()=>{
  const f=fixture('destination');
- assert.deepEqual(f.particles,[{id:'old-particle',t:.2}]);
+ assert.equal(JSON.stringify(f.particles),JSON.stringify([{id:'old-particle',t:.2}]));
  assert.equal(f.last,1234);
  assert.equal(f.acc,4.2);
  assert.equal(f.walkUntil,2345);
