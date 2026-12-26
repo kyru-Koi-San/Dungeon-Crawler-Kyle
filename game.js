@@ -3974,8 +3974,11 @@ function populatePatrols(upgrading=false){
  const hunterSpots=spots.filter(p=>!entities.some(e=>e.alive&&e.x===p.x&&e.y===p.y));
  if(state.floor>=4&&random()<.025&&hunterSpots.length){
   const spot=hunterSpots[Math.floor(random()*hunterSpots.length)];
-  entities.push(offworldHunter(state.floor,spot.x,spot.y));
+  const hunter=offworldHunter(state.floor,spot.x,spot.y);entities.push(hunter);
   state.paidHunterFloor=state.floor;
+  notify('OFF-WORLD ENTRY · '+hunter.name+' has purchased a crawler-hunting license.');
+  feed('A paid hunter from another planet has entered the dungeon. The crawler is the target.');
+  ai('A licensed off-world hunter has paid to enter the show. This is not a standard dungeon creature.', 'priority');
  }
  state.patrolFloor=state.floor;classifyGrubs();
 }
