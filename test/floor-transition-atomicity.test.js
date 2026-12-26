@@ -32,7 +32,7 @@ function fixture(failMode=null){
   Date,Math,FINAL_FLOOR:18
  };
  vm.runInNewContext("'use strict';\n"+transition+';nextFloor()',context);
- return {state,attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},nodes};
+ return {get state(){return context.state},attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
  const f=fixture('all');
@@ -45,6 +45,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
  assert.equal(f.nodes['#roomName'].textContent,'ONE');
  assert.equal(f.renders,1);
+ assert.deepEqual(f.checkpoint,{marker:'old'});
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
  const f=fixture('destination');
