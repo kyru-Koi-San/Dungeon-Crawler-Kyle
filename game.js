@@ -3184,7 +3184,7 @@ function carveGuardianArena(grid,a){
 }
 function corridorWidth(wide){return wide?4:3}
 function carveCorridorBand(carve,x,y,width,horizontal){for(let offset=-Math.floor((width-1)/2);offset<=Math.floor(width/2);offset++)carve(x+(horizontal?0:offset),y+(horizontal?offset:0));}
-function generate(layoutVersion=5){
+function generate(layoutVersion=5,options={}){
 // A generated floor is a new coordinate space: never carry a held input,
 // interpolated step, attack cooldown or previous camera across the boundary.
 clearMovement();step=null;last=0;cameraX=null;cameraY=null;visualX=null;visualY=null;attackCooldown=0;
@@ -3228,7 +3228,7 @@ if(state.floor%3===0){
   entities=entities.filter(e=>!inArena(e.x,e.y));spawnBoss(room.cx,room.cy);
  }
 }else state.arena=null;
-buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();populateOptionalMinibosses();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
+buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();populateOptionalMinibosses();const floorQuip=quips[Math.floor(r()*quips.length)];if(options.effects!==false){feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(floorQuip)}reveal();if(options.render!==false)render();return {quipp:floorQuip};}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
  [['Flood grub','flood-grub'],['Mire leprechaun','mire-leprechaun']],
@@ -5950,7 +5950,10 @@ function nextFloor(){
  if(typeof W!=='undefined')prior.W=W;
  if(typeof H!=='undefined')prior.H=H;
  if(typeof spawnedFloor!=='undefined')prior.spawnedFloor=spawnedFloor;
- let campaignComplete=false,crewSavedOnDescent=false,guildVisitNew=false,elevatorAchievementNew=false,deeperAchievementNew=false;
+ if(typeof particles!=='undefined')prior.particles=JSON.parse(JSON.stringify(particles));
+ if(typeof last!=='undefined')prior.last=last;
+ if(typeof attackCooldown!=='undefined')prior.attackCooldown=attackCooldown;
+ let campaignComplete=false,crewSavedOnDescent=false,guildVisitNew=false,elevatorAchievementNew=false,deeperAchievementNew=false,generatedFloor=null;
  const restore=()=>{
   state=prior.state;entities=prior.entities;
   if(Object.hasOwn(prior,'tiles'))tiles=prior.tiles;
@@ -5959,6 +5962,9 @@ function nextFloor(){
   if(Object.hasOwn(prior,'W'))W=prior.W;
   if(Object.hasOwn(prior,'H'))H=prior.H;
   if(Object.hasOwn(prior,'spawnedFloor'))spawnedFloor=prior.spawnedFloor;
+  if(Object.hasOwn(prior,'particles'))particles=prior.particles;
+  if(Object.hasOwn(prior,'last'))last=prior.last;
+  if(Object.hasOwn(prior,'attackCooldown'))attackCooldown=prior.attackCooldown;
   if(typeof step!=='undefined')step=null;
   if(typeof clearMovement==='function')clearMovement();
   if(typeof visualX!=='undefined')visualX=state.x;
@@ -5987,7 +5993,7 @@ function nextFloor(){
   safeCheckpoint=null;state.floor++;
   if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}
   state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;
-  generate();
+  generatedFloor=generate(5,{effects:false,render:false});
   $('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');
   $('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
   const reports={
@@ -6019,6 +6025,7 @@ function nextFloor(){
   notify('Descent could not be saved. You remain on this floor; try the stairs again.');
   return;
  }
+ if(!campaignComplete){render();if(generatedFloor?.quipp)ai(generatedFloor.quipp);feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.')}
  if(state.level>prior.state.level)announceLevelUps(state.level-prior.state.level);
  if(campaignComplete){
   feed('The last bell rings. Seattle hears the all-clear.');
@@ -6026,7 +6033,7 @@ function nextFloor(){
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
   $('#campaignDone').onclick=closeModal;return;
  }
- if(guildVisitNew){ridiculous('Even Cowards Need a Break');const q=state.sanctuaries?.[state.hall?.index];if(q)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);render()}
+ if(guildVisitNew){ridiculous('Even Cowards Need a Break');const q=state.sanctuaries?.[state.hall?.index];if(q)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true)}
  if(crewSavedOnDescent){recordReputation('rescue-tess',4,'Helped rescue Tess');changeFaction('salvage','tess',3);highlight('Sound Salvage brought both crew members out alive.',80);caption('Nell','Tess is clear. Use our call sign at the Capitol Hill lift.',true)}
  if(elevatorAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Elevator Out of Service','Silver');feed('Achievement unlocked: <b>Elevator Out of Service</b>.')}
  if(deeperAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Deeper down',null);feed('Achievement unlocked: <b>Deeper down</b>.')}
