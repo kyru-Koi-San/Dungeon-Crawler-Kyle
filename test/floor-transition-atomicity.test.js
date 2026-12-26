@@ -6,7 +6,8 @@ function section(first,last){
  assert.ok(start>=0&&end>start,'source section exists: '+first);
  return source.slice(start,end);
 }
-const transition=section('function settleCampaignFloor(){','function expeditionGoal(')+
+const transition=section('function claimCampaignTask(','function campaignJournal(')+
+ section('function settleCampaignFloor(){','function expeditionGoal(')+
  section('function nextFloor(){','function checkpointHasPartyTransactions(');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture(failMode=null,floor=1,withTask=false){
