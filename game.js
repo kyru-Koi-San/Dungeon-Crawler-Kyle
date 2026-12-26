@@ -5948,6 +5948,7 @@ function nextFloor(){
  if(typeof W!=='undefined')prior.W=W;
  if(typeof H!=='undefined')prior.H=H;
  if(typeof spawnedFloor!=='undefined')prior.spawnedFloor=spawnedFloor;
+ let campaignComplete=false,crewSavedOnDescent=false,guildVisitNew=false,elevatorAchievementNew=false,deeperAchievementNew=false;
  const restore=()=>{
   state=prior.state;entities=prior.entities;
   if(Object.hasOwn(prior,'tiles'))tiles=prior.tiles;
