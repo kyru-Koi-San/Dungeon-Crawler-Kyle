@@ -83,7 +83,6 @@ test('03.07 renderer paints ground shadows before y-sorted obstacle sprites and 
  const section=source.slice(shadowStart,shadowEnd);
  assert.ok(section.indexOf('paintSceneryContactShadow(ctx,p.x,p.y,shadowArt)')<
            section.indexOf('enqueue(p.y+.86,()=>paintBreakable(p))'));
- assert.match(source,/function paintDepthQueue\\(queue\\)\\{queue\\.sort\\(\\(a,b\\)=>a\\.y-b\\.y\\|\\|a\\.order-b\\.order\\)/);
  assert.ok(source.includes('function paintDepthQueue(queue){queue.sort((a,b)=>a.y-b.y||a.order-b.order)'), 'depth queue uses stable y/order sorting');
  assert.ok(source.includes('function solid(x,y){return !!state.breakables?.some'), 'solid tiles include intact breakables');
 });
