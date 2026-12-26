@@ -4190,13 +4190,13 @@ function hiddenSocietyPledge(p){
 function hiddenSocietyContract(p){
  if(!p||!state.hiddenSocietyResidents?.includes(p)||state.floor<14||partyGuest()||state.dead||bossFight)return false;
  const group=({'The Gilded Court':'lantern','The Continuity Trust':'salvage','The Quiet House':'night'})[p.faction];
- const spec=({lantern:{id:'court',label:'Prove the wardens can be outmaneuvered',field:'kills',need:3},salvage:{id:'trust',label:'Recover records from the lower halls',field:'finds',need:2},night:{id:'quiet',label:'Restore a silent signal relay',field:'relay',need:1}})[group];
+ const spec=({lantern:{id:'court',label:'Prove the wardens can be outmaneuvered',field:'kills',need:3,rival:null},salvage:{id:'trust',label:'Recover records from the lower halls',field:'finds',need:2,rival:'night'},night:{id:'quiet',label:'Restore a silent signal relay',field:'relay',need:1,rival:'salvage'}})[group];
  if(!spec)return false;
  const key=state.floor+'-'+spec.id,all=state.hiddenSocietyContracts??={},entry=all[key]??={accepted:false,claimed:false};
  const record=campaignRecord(),progress=spec.field==='relay'?(state.relay?.used?1:0):(record[spec.field]||0);
  if(entry.claimed){notify('This house contract has already been claimed on this floor.');return false}
  if(!entry.accepted){
-  showModal('<small>'+safeAttr(p.faction.toUpperCase())+' · PRIVATE CONTRACT</small><h2>'+safeAttr(spec.label)+'</h2><p>Complete '+spec.need+' '+(spec.field==='kills'?'hostile encounters':spec.field==='finds'?'discoveries':'signal relay activation')+' on this floor. Reward: 30 gold, 25 XP and +1 faction standing.</p><button class="widebtn" id="acceptEstateContract">Accept contract</button><button class="widebtn" id="leaveEstateContract">Decline</button>');
+  showModal('<small>'+safeAttr(p.faction.toUpperCase())+' · PRIVATE CONTRACT</small><h2>'+safeAttr(spec.label)+'</h2><p>Complete '+spec.need+' '+(spec.field==='kills'?'hostile encounters':spec.field==='finds'?'discoveries':'signal relay activation')+' on this floor. Reward: 30 gold, 25 XP and +1 faction standing.'+(spec.rival?' The rival '+crawlerFactions[spec.rival].name+' will lose 1 standing.':'')+'</p><button class="widebtn" id="acceptEstateContract">Accept contract</button><button class="widebtn" id="leaveEstateContract">Decline</button>');
   $('#acceptEstateContract').onclick=()=>{entry.accepted=true;all[key]=entry;persistCampaign();notify('House contract accepted.');hiddenSocietyContract(p)};
   $('#leaveEstateContract').onclick=closeModal;return true;
  }
@@ -4204,14 +4204,17 @@ function hiddenSocietyContract(p){
   showModal('<small>'+safeAttr(p.faction.toUpperCase())+' · CONTRACT ACTIVE</small><h2>'+safeAttr(spec.label)+'</h2><p>Progress: '+Math.min(progress,spec.need)+' / '+spec.need+'. Return when the objective is complete.</p><button class="widebtn" id="leaveEstateContract">Return</button>');
   $('#leaveEstateContract').onclick=closeModal;return true;
  }
- showModal('<small>'+safeAttr(p.faction.toUpperCase())+' · CONTRACT COMPLETE</small><h2>'+safeAttr(spec.label)+'</h2><p>Objective complete. Claim 30 gold, 25 XP and +1 faction standing.</p><button class="widebtn" id="claimEstateContract">Claim reward</button><button class="widebtn" id="leaveEstateContract">Later</button>');
- $('#claimEstateContract').onclick=()=>{if(entry.claimed||!entry.accepted)return;entry.claimed=true;state.gold+=30;state.xp+=25;changeFaction(group,'hidden-estate-contract-'+key,1);checkLevel();feed('House contract completed for '+p.faction+'.');persistCampaign();notify('Contract reward claimed.');hiddenSocietyContract(p)};
+ showModal('<small>'+safeAttr(p.faction.toUpperCase())+' · CONTRACT COMPLETE</small><h2>'+safeAttr(spec.label)+'</h2><p>Objective complete. Claim 30 gold, 25 XP and +1 faction standing.'+(spec.rival?' The rival '+crawlerFactions[spec.rival].name+' will lose 1 standing.':'')+'</p><button class="widebtn" id="claimEstateContract">Claim reward</button><button class="widebtn" id="leaveEstateContract">Later</button>');
+ $('#claimEstateContract').onclick=()=>{if(entry.claimed||!entry.accepted)return;entry.claimed=true;state.gold+=30;state.xp+=25;changeFaction(group,'hidden-estate-contract-'+key,1);if(spec.rival)changeFaction(spec.rival,'hidden-estate-rival-'+key,-1);checkLevel();feed('House contract completed for '+p.faction+'.'+(spec.rival?' '+crawlerFactions[spec.rival].name+' standing fell by 1.':''));persistCampaign();notify('Contract reward claimed.');hiddenSocietyContract(p)};
  $('#leaveEstateContract').onclick=closeModal;return true;
 }
 function hiddenSocietyTalk(p){
  if(!p||!state.hiddenSocietyResidents?.includes(p)||state.floor<14)return;
  const group=({'The Gilded Court':'lantern','The Continuity Trust':'salvage','The Quiet House':'night'})[p.faction],pledged=!!state.hiddenSocietyPledges?.[group];
- dialogueFrame(p.name,p.line,p.profile,[{label:'Discuss a house contract',disabled:partyGuest(),run:()=>hiddenSocietyContract(p)},{label:'Ask about the factions',run:()=>dialogueFrame(p.faction,'The old houses divided the protected districts between them. Their contracts, estates and comforts were built on the assumption that Floor Thirteen was the end of the crawl. Each house watches the others closely; a public pledge is remembered.',p.profile,[{label:pledged?'Pledge already recorded':'Pledge your support',disabled:pledged||partyGuest(),run:()=>{if(hiddenSocietyPledge(p))hiddenSocietyTalk(p);else closeModal()}},{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],p.faction.toUpperCase());
+ const rival=group==='salvage'?'night':group==='night'?'salvage':null;
+ const rivalStanding=rival?factionRecord(rival).standing:0;
+ const reaction=rival&&rivalStanding<0?' The rival house has begun closing ranks; its people now treat your commission as proof that you chose a side.':rival&&rivalStanding>0?' The rival house is displeased, but its agents still consider you useful.':' The other houses are watching to see whether this is the start of a larger feud.';
+ dialogueFrame(p.name,p.line+(state.hiddenSocietyContracts&&Object.values(state.hiddenSocietyContracts).some(q=>q.claimed)?reaction:''),p.profile,[{label:'Discuss a house contract',disabled:partyGuest(),run:()=>hiddenSocietyContract(p)},{label:'Ask about the factions',run:()=>dialogueFrame(p.faction,'The old houses divided the protected districts between them. Their contracts, estates and comforts were built on the assumption that Floor Thirteen was the end of the crawl. Each house watches the others closely; a public pledge is remembered.',p.profile,[{label:pledged?'Pledge already recorded':'Pledge your support',disabled:pledged||partyGuest(),run:()=>{if(hiddenSocietyPledge(p))hiddenSocietyTalk(p);else closeModal()}},{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],p.faction.toUpperCase());
 }
 function drawHiddenSociety(visible){
  if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor!==state.floor)return;
