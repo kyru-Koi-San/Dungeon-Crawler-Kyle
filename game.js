@@ -7698,7 +7698,23 @@ function realisticMimicArt(e,frame=0,reveal=true){
  R(42,top+10,12,13,d);R(44,top+11,8,10,metal);R(47,top+14,2,5,d);
  return retainArt(customEnemyArt,key,c,96);
 }
+function paidHunterArt(e,frame=0){
+ const key='paid-hunter/'+(frame%4),old=cachedArt(customEnemyArt,key);if(old)return old;
+ const c=document.createElement('canvas');c.width=40;c.height=48;const g=c.getContext('2d');
+ const R=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ const P=(pts,col)=>{g.fillStyle=col;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()};
+ const step=[0,1,0,-1][frame%4],dark='#111923',armor='#245b68',edge='#61c8c4',glow='#e46bc8';
+ P([[12,8],[20,3],[28,8],[34,18],[30,37],[10,37],[6,18]],dark);
+ P([[14,9],[20,5],[26,9],[31,19],[27,33],[13,33],[9,19]],armor);
+ R(14,12,12,7,'#172c3a');R(16,14,8,3,glow);R(17,14,2,2,'#fff0ff');R(22,14,2,2,'#fff0ff');
+ P([[8,17],[14,13],[13,27],[7,31],[4,23]],dark);P([[26,13],[33,17],[36,23],[32,31],[27,27]],dark);
+ R(10,20,4,10,edge);R(27,20,4,10,edge);R(15,23,10,7,'#163e4a');R(17,25,6,2,glow);
+ R(12,34,6,10+step,dark);R(23,34,6,10-step,dark);R(11,43+step,8,3,edge);R(22,43-step,8,3,edge);
+ R(33,18,2,19,'#a9d8d4');R(32,15,4,5,glow);R(32,36,4,3,edge);
+ return retainArt(customEnemyArt,key,c,96);
+}
 function customEnemy(e,frame=0){
+ if(e.paidHunter)return paidHunterArt(e,frame);
  if(e.boss){const guardian=guardianSprite(state.floor,frame);if(guardian)return guardian;}
  if(!e.boss&&e.sprite==='goblin')return realisticGoblinArt(e,frame);
  if(!e.boss&&e.sprite==='flood-grub')return realisticGrubArt(e,frame);
