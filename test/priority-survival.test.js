@@ -696,3 +696,21 @@ test('13.12 Floors 14–18 populate an explorable hidden society with faction re
  assert.match(source,/populateCityResidents\(\);populateHiddenSociety\(\)/);
  assert.match(source,/drawCityResidents\(visible\);drawHiddenSociety\(visible\)/);
 });
+
+test('13.12 hidden society generation is limited to Floors 14–18 and persists three distinct residents',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('const hiddenSocietyPeople=['),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:14,x:25,y:20,hiddenSocietyFloor:0};
+ const api=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:(floor,index)=>({name:'Resident '+index})});
+ api();
+ assert.equal(state.hiddenSocietyResidents.length,3);
+ assert.deepEqual(state.hiddenSocietyResidents.map(p=>p.faction),['The Gilded Court','The Continuity Trust','The Quiet House']);
+ assert.ok(state.hiddenSocietyResidents.every(p=>Math.hypot(p.x-state.x,p.y-state.y)>=7&&Math.hypot(p.x-state.x,p.y-state.y)<=15));
+ const saved=JSON.parse(JSON.stringify(state));
+ assert.equal(saved.hiddenSocietyFloor,14);
+ assert.equal(saved.hiddenSocietyResidents.length,3);
+ const locked={chapter:'mine',floor:13,x:25,y:20,hiddenSocietyFloor:0};
+ const noSociety=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state:locked,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:()=>({})});
+ noSociety();assert.equal(locked.hiddenSocietyResidents.length,0);
+});
