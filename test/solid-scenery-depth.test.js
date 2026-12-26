@@ -7,12 +7,8 @@ const source=fs.readFileSync('game.js','utf8');
 
 function extract(start,end){
  const a=source.indexOf(start),b=source.indexOf(end,a+1);
- assert.ok(a>=0&&b>a, start);
+ assert.ok(a>=0&&b>a,start);
  return source.slice(a,b);
-}
-
-function painter(start,end,globals){
- return vm.runInNewContext(extract(start,end)+'\n'+start.slice(start.indexOf('function '),start.indexOf('(')) ,globals);
 }
 
 test('03.07 intact breakables render raised top planes and shaded side returns by material',()=>{
@@ -20,7 +16,7 @@ test('03.07 intact breakables render raised top planes and shaded side returns b
  const ctx={fillStyle:'',save(){},restore(){},fillRect(x,y,w,h){calls.push({x,y,w,h,color:this.fillStyle})}};
  const paint=vm.runInNewContext(
   extract('function paintBreakable(p)','const guardianArenaSizes=')+'\npaintBreakable',
-  {ctx,state:{floor:2},ambientMotion:{matches:true},performance:{now:()=>1000}}
+  {ctx,TILE:32,state:{floor:2},ambientMotion:{matches:true},performance:{now:()=>1000}}
  );
  const profiles={
   crate:['#f3c585','#51331f'],
@@ -57,22 +53,26 @@ test('03.07 contact shadows are layered, directional-footprint-sized ground pixe
  assert.equal(shadow.paintSceneryContactShadow({fillRect(){}},0,0,99),false);
 });
 
-test('03.07 intact props block their tile, broken props release it, and placement preserves an eight-tile ring',()=>{
- const solid=vm.runInNewContext(
-  extract('function tile(x,y){','let mapRevealRevision='),
-  {state:{breakables:[{x:2,y:3,solid:true,broken:false}],scenery:[]},tiles:[[1]],bossFight:false}
+test('03.07 intact props block their tile, broken props release it, and placement preserves a clear ring',()=>{
+ const tiles=Array.from({length:48},()=>Array(72).fill(1));
+ const state={breakables:[{x:2,y:3,solid:true,broken:false}],scenery:[]};
+ const world=vm.runInNewContext(
+  extract('function tile(x,y){','let mapRevealRevision=')+'\n({tile,solid})',
+  {state,tiles,bossFight:false}
  );
- assert.equal(solid(2,3),true);
- const globals={
-  tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false
- };
+ assert.equal(world.tile(2,3),1);
+ assert.equal(world.solid(2,3),true,'intact breakable must block its walkable base tile');
+ state.breakables[0].broken=true;
+ assert.equal(world.tile(2,3),1,'underlying floor remains walkable');
+ assert.equal(world.solid(2,3),false,'broken prop must release its tile');
+
  const ring=vm.runInNewContext(
   extract('function clearPropRing(x,y){','function populateSecrets()')+'\nclearPropRing',
-  globals
+  {tile:world.tile,solid:world.solid,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false}
  );
- assert.equal(ring(5,5),true);
- globals.tile=(x,y)=>x===6&&y===5?2:1;
- assert.equal(ring(5,5),false);
+ assert.equal(ring(5,5),true,'candidate placement has a clear 3x3 walkable ring');
+ state.breakables.push({x:6,y:5,solid:true,broken:false});
+ assert.equal(ring(5,5),false,'an actual neighboring solid prop invalidates the placement ring');
 });
 
 test('03.07 renderer paints ground shadows before y-sorted obstacle sprites and actors',()=>{
@@ -82,6 +82,6 @@ test('03.07 renderer paints ground shadows before y-sorted obstacle sprites and 
  const section=source.slice(shadowStart,shadowEnd);
  assert.ok(section.indexOf('paintSceneryContactShadow(ctx,p.x,p.y,shadowArt)')<
            section.indexOf('enqueue(p.y+.86,()=>paintBreakable(p))'));
- assert.match(source,/queue\.sort\(\(a,b\)=>a\.y-b\.y\|\|a\.order-b\.order\)/);
- assert.match(source,/function solid\(x,y\)\{[^}]*state\.breakables\?\./);
+ assert.match(source,/queue\\.sort\\(\\(a,b\\)=>a\\.y-b\\.y\\|\\|a\\.order-b\\.order\\)/);
+ assert.match(source,/function solid\\(x,y\\)\\{[^}]*state\\.breakables\\?\\./);
 });
