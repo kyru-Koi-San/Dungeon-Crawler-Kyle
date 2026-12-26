@@ -1268,6 +1268,8 @@ for (const landscape of [false,true]) {
    const bounds=await back.boundingBox();
    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
   }
+  await expect(arrow).toHaveCSS('color','rgb(255, 242, 206)');
+  await expect(page.locator('#inspectBack')).toHaveCSS('color','rgb(245, 238, 226)');
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
