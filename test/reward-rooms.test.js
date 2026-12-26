@@ -25,11 +25,13 @@ test('09.15 reward room avoids existing secrets and respects chance and tier bou
  }
 });
 test('09.15 reward rooms stay absent before the first guardian and are uncommon afterward',()=>{
+ const state={guardianRecord:[]};
  const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
-  section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom',{state:{guardianRecord:[]}});
+  section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom',{state});
  const site={cx:20,cy:10,x:18,y:10,approachX:17,approachY:10};
  const before=[];add([site],before,1,()=>0);assert.equal(before.length,0);
  const after=[];add([site],after,4,()=>.9);assert.equal(after.length,0);
+ state.guardianRecord=[{floor:1}];
  const rare=[];add([site],rare,4,()=>.1);assert.equal(rare.length,1);
 });
 test('20.09 wins unlock training without automatically spending it, including across a save',()=>{
@@ -63,7 +65,7 @@ test('09.15 the first recorded guardian victory persists as the reward-room unlo
  record(1,'Duplicate record',4,0);
  assert.equal(state.guardianRecord.length,1);
  const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
-  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom',{state:saved.state});
+  section('function addRewardRoom(','function rewardRoomMenu(')+';addRewardRoom',{state:saved.state});
  const site={cx:20,cy:10,x:18,y:10,approachX:17,approachY:10},rooms=[];
  add([site],rooms,2,()=>.1);
  assert.equal(rooms.length,1);
@@ -87,7 +89,7 @@ test('09.15 an existing companion is preserved when the reward-room pet offer is
  const nodes={};
  const api=vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+
   ';rewardRoomMenu(room)',{
-   state,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
+   state,room,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
    atRewardRoom:p=>p===room&&!p.claimed,partyGuest:()=>false,canonicalDrop:id=>({id,name:'Stormglass pendant',slot:'charm',rank:3}),
    safeAttr:x=>String(x),gearComparison:()=>'',button:(id,label)=>'<button id="'+id+'">'+label+'</button>',
    showModal(html){nodes.html=html},$:id=>nodes[id]||(nodes[id]={onclick:null}),
@@ -111,7 +113,7 @@ test('09.15 only the party host may claim the shared reward room',()=>{
  const state={chapter:'mine',hall:null,cityInterior:null,secretFloor:4,floor:4,x:20,y:10,secrets:[room],inventory:[]};
  let modal=false,message='';
  vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+';rewardRoomMenu(room)',{
-  state,atRewardRoom:()=>true,partyGuest:()=>true,notify:value=>message=value,showModal(){modal=true},
+  state,room,atRewardRoom:()=>true,partyGuest:()=>true,notify:value=>message=value,showModal(){modal=true},
   window:{DCKNet:null},bossFight:null
  });
  assert.equal(modal,false);
@@ -154,7 +156,7 @@ test('20.09 each reward-pet training level adds six maximum HP and survives seri
  const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:30,wins:5}};
  const api=vm.runInNewContext(section('function petStats(','function petTrailScene(')+
   section('function trainRewardPet(','function petProgressMarkup(')+
-  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false});
+  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false,PET_MAX_LEVEL:30});
  assert.equal(api.petStats().maxHp,30);
  assert.equal(api.trainRewardPet(state.pet),true);
  assert.equal(state.pet.level,2);
