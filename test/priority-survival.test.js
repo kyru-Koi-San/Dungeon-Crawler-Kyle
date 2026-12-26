@@ -530,3 +530,17 @@ test('race and class registration starts on Floor 3 while preserving legacy Floo
  assert.match(source,/function guildIdentity\(\)\{\s*if\(state\.identityLocked\|\|state\.floor<3\)return;/);
  assert.match(source,/holdForArrivalRecap\(arrivalHold\);if\(\(state\.floor===3\|\|state\.floor===4\)&&!state\.identityLocked\)\{const q=state\.sanctuaries\?\.\[0\];if\(q\)enterHall\(q\)\}/);
 });
+
+
+test('planned city floors expose services, residents and exchange access',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function isCityFloor('),end=source.indexOf('function populateCityServices()',start);
+ assert.ok(start>=0&&end>start);
+ const isCityFloor=new Function(source.slice(start,end)+';return isCityFloor')();
+ for(const floor of [3,6,9,11,13,15,17])assert.equal(isCityFloor(floor),true);
+ for(const floor of [1,2,4,5,7,8,10,12,14,16,18])assert.equal(isCityFloor(floor),false);
+ assert.match(source,/state\.cityServices\?\?=\[\];if\(!isCityFloor\(state\.floor\)\)return/);
+ assert.match(source,/state\.cityResidents=\[\];if\(!isCityFloor\(state\.floor\)\)return/);
+ assert.match(source,/function courierAccess\(site\)\{return state\.chapter==='mine'&&isCityFloor\(state\.floor\)/);
+ assert.match(source,/if\(isCityFloor\(state\.floor\)\)choices\.push\(\{label:'City exchange'/);
+});
