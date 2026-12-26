@@ -90,9 +90,9 @@ test('failed final-floor completion restores the run and does not announce victo
 
 test('failed destination generation restores map geometry, fog, entities and dimensions',()=>{
  const f=fixture('destination');
- assert.deepEqual(f.tiles,[[1,1],[1,1]]);
- assert.deepEqual(f.seen,[[true,false],[false,true]]);
- assert.deepEqual(f.entities,[]);
+ assert.equal(JSON.stringify(f.tiles),JSON.stringify([[1,1],[1,1]]));
+ assert.equal(JSON.stringify(f.seen),JSON.stringify([[true,false],[false,true]]));
+ assert.equal(JSON.stringify(f.entities),JSON.stringify([]));
  assert.deepEqual(f.dimensions,[2,2,1]);
  assert.equal(f.state.floor,1);
  assert.equal(f.attempts,1);
