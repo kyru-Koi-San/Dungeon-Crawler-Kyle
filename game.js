@@ -1013,7 +1013,7 @@ function advanceRowan(dt){
  if(!state.hall||activeBasicRefuge()||sanctuaryWing())return;const p=rowanPosition(),r=rowanWalk,h=state.hall;
  if(modalOpen()||state.dead)return;
  if(r.index!==r.next){r.progress=Math.min(1,r.progress+dt*2);if(r.progress===1){r.index=r.next;r.progress=0;r.rest=1.1}return}
- if(Math.hypot(p.x-h.x,p.y-h.y)<=1.6){r.rest=.8;if(!step&&!r.greeted&&(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked))){r.greeted=true;guildMaster()}return}
+ if(Math.hypot(p.x-h.x,p.y-h.y)<=1.6){r.rest=.8;if(!step&&!r.greeted&&(!state.rowanIntroduced||personalMenusLocked()||identityRegistrationRequired(state.floor,state.identityLocked))){r.greeted=true;guildMaster()}return}
  r.greeted=false;
  r.rest-=dt;if(r.rest>0)return;
  const next=(r.index+1)%rowanRoute.length,[x,y]=rowanRoute[next];
@@ -1199,7 +1199,7 @@ function hallWalkable(x,y){
 function enterHall(q){
   const index=state.sanctuaries.indexOf(q);
   if(index<0)return;
-  if(basicRefuge(q)&&(state.chapter!=='mine'||personalMenusLocked()||!state.rowanIntroduced||(state.floor>=4&&!state.identityLocked))){notify('Visit a full-service guild sanctuary to register first.');return}
+  if(basicRefuge(q)&&(state.chapter!=='mine'||personalMenusLocked()||!state.rowanIntroduced||identityRegistrationRequired(state.floor,state.identityLocked))){notify('Visit a full-service guild sanctuary to register first.');return}
   if(!q.door||!q.room){
     const outside=[[1,0],[-1,0],[0,-1],[0,1]].map(([dx,dy])=>({x:q.x+dx,y:q.y+dy})).find(p=>!solid(p.x,p.y));
     if(!outside)return;
@@ -1220,7 +1220,7 @@ function leaveHall(){
     state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;
     notify('The safe-room exit opens when the episode recap ends.');return;
   }
-  if(!state.rowanIntroduced||personalMenusLocked()||(state.floor>=4&&!state.identityLocked)){
+  if(!state.rowanIntroduced||personalMenusLocked()||identityRegistrationRequired(state.floor,state.identityLocked)){
     state.hall.x=6;state.hall.y=7;clearMovement();visualX=6;visualY=7;notify('Approach Rowan and complete your registration before leaving.');return;
   }
   if(state.chapter==='descent'){state.chapter='mine';state.hall=null;generate();caption('The Underfloor AI','Broadcast live. Achievements and reward boxes are now active. Find the keeper and survive.',true);activateCrawlAwards();delete state.pendingRivalRecap;persistCampaign();return}
@@ -2127,7 +2127,7 @@ function chapterHUD(){
   if(state.chapter==='descent'){$('#roomName').textContent='THE DESCENT · GUILD ENTRANCE';$('#floorTag').textContent='ENTRANCE';$('#objective').textContent='FOLLOW THE DIM LIGHTS';$('#goals').textContent='Reach the guild door at the end of the passage.';return}
   if(!surface){
     if(state.campaignWon){$('#objective').textContent='CAMPAIGN COMPLETE';return}
-    $('#objective').textContent=state.floor>=4&&!state.identityLocked?'REGISTER AT THE GUILD':evacuationOpen(state.collapseLeft)?'STAIRS OPEN • TV RECAP LIVE':'EXPLORE • STAIRS SEALED';
+    $('#objective').textContent=identityRegistrationRequired(state.floor,state.identityLocked)?'REGISTER AT THE GUILD':evacuationOpen(state.collapseLeft)?'STAIRS OPEN • TV RECAP LIVE':'EXPLORE • STAIRS SEALED';
     if(state.chapter==='mine'){
       const rec=campaignRecord(),tasks=campaignTasks();$('#goals').insertAdjacentHTML('afterbegin','<div class="goal"><b>'+safeAttr(campaignStories[state.floor-1][0])+'</b> · '+tasks.filter(t=>t.value>=t.need).length+'/'+tasks.length+' objectives</div><button class="smallbtn" id="campaignObjectives">Campaign objectives</button>');$('#campaignObjectives').onclick=campaignJournal;
       const goal=state.foundKeeper?'Investigate the current floor and look for evidence of the missing crew.':'Find the rope keeper on the first floor. Stand beside him and tap Interact to talk.';
