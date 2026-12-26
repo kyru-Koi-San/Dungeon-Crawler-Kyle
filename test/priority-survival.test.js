@@ -517,7 +517,7 @@ test('grubs and spiders have separate attack poses without changing passive grub
 
 
 test('race and class registration starts on Floor 3 while preserving legacy Floor 4 saves',()=>{
- const source=fs.readFileSync('game.js','utf8');
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
  const start=source.indexOf('function identityRegistrationRequired('),end=source.indexOf('function nextFloor()',start);
  assert.ok(start>=0&&end>start);
  const required=vm.runInNewContext(source.slice(start,end)+';identityRegistrationRequired');
