@@ -2360,12 +2360,12 @@ function petPosition(heroX,heroY){
  petVisual={owner:state.pet,key,facing};
  return {x:pose.x,y:pose.y,facing,walking:!!step&&progress>0};
 }
+function rewardPetGrowth(pet){return pet?.crawler&&pet.rewardPet?Math.min(1.2,.7+.1*((pet.level||1)-1)):1}
 function drawAnimal(species,x,y,crawler,walking=false,g=ctx,facing=1){
   const px=Math.round(x*TILE+16),py=Math.round(y*TILE+24);
   const fur={cat:'#bcb6ba',dog:'#bc845a',rabbit:'#e4cfaa'}[species];
   const phase=walking&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches?Math.sin(performance.now()/65):0,bob=Math.round(Math.abs(phase)*(species==='rabbit'?-3:-1));
-  const growth=crawler&&state.pet?.rewardPet&&state.pet.species===species?
-    Math.min(1.2,.7+.1*(state.pet.level-1)):1;
+  const growth=crawler&&state.pet?.species===species?rewardPetGrowth(state.pet):1;
   g.save();g.translate(px,py+bob);g.scale(facing*growth,growth);
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
   rect(-8,0,15,2,'#141b20');rect(-6,-8,11,7,fur);rect(1,-12,8,8,fur);
