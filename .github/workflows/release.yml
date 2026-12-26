@@ -1,0 +1,42 @@
+name: Tagged preview release
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install relay dependency
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run complete regression suite
+        run: npm test
+      - name: Build isolated static preview
+        run: |
+          node scripts/package-preview.cjs "$RUNNER_TEMP/dck-preview" "$(git rev-parse HEAD)"
+          cd "$RUNNER_TEMP"
+          zip -qr "dungeon-crawler-kyle-${GITHUB_REF_NAME}.zip" dck-preview
+      - name: Upload versioned preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dungeon-crawler-kyle-${{ github.ref_name }}
+          path: ${{ runner.temp }}/dungeon-crawler-kyle-${{ github.ref_name }}.zip
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/dungeon-crawler-kyle-$GITHUB_REF_NAME.zip" \
+            --title "Dungeon Crawler Kyle $GITHUB_REF_NAME" \
+            --generate-notes
