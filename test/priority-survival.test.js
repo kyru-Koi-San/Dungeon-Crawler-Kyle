@@ -612,8 +612,9 @@ test('attacking a city resident or warden records hostility and summons a high-l
  assert.equal(entities[0].xp,0);
  assert.equal(begun[0],entities[0]);
  assert.ok(notices.some(v=>v.includes('CITY ASSAULT')));
- assert.match(source,/const cityTarget=cityAssaultTarget\(\);if\(cityTarget\).*provokeCityProtector\(cityTarget\)/);
+ assert.match(source,/const cityTarget=cityAssaultTarget\(\);if\(cityTarget\).*cityAssaultWarning\(cityTarget\)/);
  assert.match(source,/CITY SERVICES DENIED · You are hostile to this settlement/);
+ assert.match(source,/Wardens will retaliate with overwhelming force[\s\S]*reputation will fall by 10[\s\S]*city services on this floor will be denied/);
  assert.match(source,/if\(!e\.cityProtector\)\{state\.xp\+=e\.xp/);
  assert.match(source,/if\(!e\.cityProtector&&Math\.random\(\)<\.4\)/);
 });
