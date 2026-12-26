@@ -1261,7 +1261,7 @@ for (const landscape of [false,true]) {
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
   for(const back of [arrow,page.locator('#inspectBack')]){
-   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('background-color','rgb(8, 8, 8)');
    await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
    const bounds=await back.boundingBox();
    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
@@ -3959,7 +3959,7 @@ test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and rep
  const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
  await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
  await expect(move('punch')).not.toContainText('CRIT');
- await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await expect(page.locator('.mob-speech')).toContainText('easy shift');
  await use('kick',2);
  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
  await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
