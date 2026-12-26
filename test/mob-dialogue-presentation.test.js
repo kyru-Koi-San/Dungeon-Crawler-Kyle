@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const game=fs.readFileSync('game.js','utf8'),css=fs.readFileSync('style.css','utf8');
+test('06.15 ordinary mob dialogue floats above the selected creature, not in the battle menu',()=>{
+ const start=game.indexOf('function encounterScreen('),end=game.indexOf('function ',start+12);
+ assert.ok(start>=0&&end>start);
+ const encounter=game.slice(start,end);
+ assert.match(encounter,/<div class="fighter opponent[^"]*">'+(battle.speech?/);
+ assert.match(encounter,/<div class="mob-speech" role="status" aria-live="polite">/);
+ assert.doesNotMatch(encounter,/boss-speech/);
+ assert.match(css,/\.mob-speech\{position:absolute;left:50%;bottom:calc\(100% - 4px\)/);
+ assert.match(css,/\.mob-speech::after/);
+});
