@@ -119,3 +119,33 @@ test('09.15 only the party host may claim the shared reward room',()=>{
  assert.equal(room.claimed,false);
  assert.equal(state.inventory.length,0);
 });
+
+test('09.15 accepting a reward-room pet recruits it at level 1 and saves the claim once',()=>{
+ const room={kind:'reward',opened:true,claimed:false,cx:20,cy:10,gear:'storm-glass-3',species:'rabbit'};
+ const state={chapter:'mine',hall:null,cityInterior:null,secretFloor:4,floor:4,x:20,y:10,secrets:[room],inventory:[]};
+ const nodes={};let tile=null,gearClaims=0,saves=0,broadcasts=0,closes=0,renders=0;
+ vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+
+  ';rewardRoomMenu(room)',{
+   state,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
+   atRewardRoom:p=>p===room&&!p.claimed,partyGuest:()=>false,
+   canonicalDrop:id=>({id,name:'Stormglass pendant',slot:'charm',rank:3}),
+   safeAttr:x=>String(x),gearComparison:()=>'',button:(id,label)=>'<button id="'+id+'">'+label+'</button>',
+   showModal(html){nodes.html=html},$:id=>nodes[id]||(nodes[id]={onclick:null}),
+   recoverRankedGear(){gearClaims++;state.inventory.push({id:'storm-glass-3'});return true},
+   persistCampaign(){saves++},sendPartyWorld(){broadcasts++},
+   closeModal(){closes++},render(){renders++},notify(){},
+   petStats:()=>({maxHp:42}),setPetTile(value){tile=value},
+   window:{DCKNet:null},bossFight:null
+  });
+ assert.match(nodes.html,/Take gear and recruit cottontail/);
+ nodes['#rewardAdopt'].onclick();
+ assert.deepEqual(JSON.parse(JSON.stringify(state.pet)),{species:'rabbit',crawler:true,rewardPet:true,level:1,wins:0,hp:42});
+ assert.deepEqual(tile,{x:20,y:10});
+ assert.equal(room.claimed,true);
+ assert.equal(gearClaims,1);
+ assert.equal(state.inventory.length,1);
+ assert.equal(saves,1);
+ assert.equal(broadcasts,1);
+ assert.equal(closes,1);
+ assert.equal(renders,1);
+});
