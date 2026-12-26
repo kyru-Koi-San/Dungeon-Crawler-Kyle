@@ -707,6 +707,8 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
  assert.equal(state.hiddenSocietyResidents.length,3);
  assert.equal(state.hiddenSocietyStructures.length,3);
  assert.ok(state.hiddenSocietyStructures.every(p=>p.blocked.length===5&&p.style));
+ assert.ok(state.hiddenSocietyStructures.every(p=>p.grounds&&p.grounds.w===7&&p.grounds.h===6),'each faction estate has a walkable courtyard footprint');
+ assert.match(source,/const g=p\.grounds\|\|\{x:p\.x-2,y:p\.y-2,w:7,h:5\}/);
  assert.deepEqual(state.hiddenSocietyResidents.map(p=>p.faction),['The Gilded Court','The Continuity Trust','The Quiet House']);
  assert.ok(state.hiddenSocietyResidents.every(p=>Math.hypot(p.x-state.x,p.y-state.y)>=7&&Math.hypot(p.x-state.x,p.y-state.y)<=15));
  const saved=JSON.parse(JSON.stringify(state));
