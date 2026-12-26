@@ -618,3 +618,12 @@ test('attacking a city resident or warden records hostility and summons a high-l
  assert.match(source,/if\(!e\.cityProtector\)\{state\.xp\+=e\.xp/);
  assert.match(source,/if\(!e\.cityProtector&&Math\.random\(\)<\.4\)/);
 });
+
+
+test('city service attendants are attackable only at their actual indoor counter',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/if\(state\.cityInterior\)\{const site=interiorSite\(\),h=state\.cityInterior/);
+ assert.match(source,/if\(state\.cityInterior\)\{const cityTarget=cityAssaultTarget\(\);if\(cityTarget\)\{cityAssaultWarning\(cityTarget\)/);
+ assert.match(source,/return \[\.\.\.wardens,\.\.\.residents\]\.sort/);
+ assert.doesNotMatch(source,/const services=\(state\.cityServices\|\|\[\]\)\.filter\(p=>Math\.hypot\(p\.x-state\.x/);
+});
