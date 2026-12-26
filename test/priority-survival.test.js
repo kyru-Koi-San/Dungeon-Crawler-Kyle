@@ -586,3 +586,34 @@ test('daytime city protectors are visible beside active city services and disapp
  assert.match(source,/drawCityServices\(visible\);drawCityResidents\(visible\);drawCityProtectors\(visible\);/);
  assert.match(source,/function enemyTick\(dt\)\{[^}]*purgeCityInvaders\(\)/);
 });
+
+
+test('attacking a city resident or warden records hostility and summons a high-level protector',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function cityAssaultTarget(){'),end=source.indexOf('function citySupplyPrice',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:3,x:10,y:11,facing:'down',maxHp:100,cityServices:[{id:'guild',x:10,y:10}],cityResidents:[{x:10,y:11,i:0}]};
+ const entities=[],rep=[],feed=[],notices=[],begun=[];
+ const api=vm.runInNewContext(source.slice(start,end)+';({cityAssaultTarget,provokeCityProtector})',{
+  state,entities,cityResidents:[{name:'Mara'}],cityServices:{guild:{npc:'Guild attendant'}},
+  isCityFloor:f=>[3,6,9,11,13,15,17].includes(f),cityDaylight:()=>true,
+  crawlerLineClear:()=>true,Math,Date,bossFight:null,partyGuest:()=>false,sanctuaryAt:()=>false,
+  recordReputation:(id,delta,reason)=>rep.push({id,delta,reason}),notify:v=>notices.push(v),
+  feed:v=>feed.push(v),ai:v=>feed.push(v),persistCampaign:()=>{},beginBoss:e=>begun.push(e)
+ });
+ const target=api.cityAssaultTarget();
+ assert.ok(target,'nearby city resident or protector must be attackable');
+ assert.equal(api.provokeCityProtector(target),true);
+ assert.equal(state.cityHostility[3].attacks,1);
+ assert.equal(rep[0].delta,-10);
+ assert.equal(entities.length,1);
+ assert.equal(entities[0].cityProtector,true);
+ assert.ok(entities[0].hp>=650&&entities[0].atk>=55&&entities[0].armor>=22);
+ assert.equal(entities[0].xp,0);
+ assert.equal(begun[0],entities[0]);
+ assert.ok(notices.some(v=>v.includes('CITY ASSAULT')));
+ assert.match(source,/const cityTarget=cityAssaultTarget\(\);if\(cityTarget\).*provokeCityProtector\(cityTarget\)/);
+ assert.match(source,/CITY SERVICES DENIED · You are hostile to this settlement/);
+ assert.match(source,/if\(!e\.cityProtector\)\{state\.xp\+=e\.xp/);
+ assert.match(source,/if\(!e\.cityProtector&&Math\.random\(\)<\.4\)/);
+});
