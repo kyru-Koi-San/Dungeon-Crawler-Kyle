@@ -4131,7 +4131,7 @@ function populateHiddenSociety(){
   state.hiddenSocietyStructures=[];
   for(const [i,p] of (state.hiddenSocietyResidents||[]).entries()){
    const blocked=[{x:p.x-1,y:p.y-2},{x:p.x,y:p.y-2},{x:p.x+1,y:p.y-2},{x:p.x-1,y:p.y-1},{x:p.x+1,y:p.y-1}];
-   state.hiddenSocietyStructures.push({id:'estate-'+state.floor+'-'+i,x:p.x-1,y:p.y-2,blocked,faction:p.faction,style:['court','archive','quiet'][i]||'court',name:p.faction});
+   state.hiddenSocietyStructures.push({id:'estate-'+state.floor+'-'+i,x:p.x-1,y:p.y-2,blocked,grounds:{x:p.x-3,y:p.y-4,w:7,h:6},faction:p.faction,style:['court','archive','quiet'][i]||'court',name:p.faction});
   }
   return;
  }
@@ -4147,7 +4147,7 @@ function populateHiddenSociety(){
  candidates.sort((a,b)=>a.distance-b.distance);
  for(let i=0;i<Math.min(3,candidates.length);i++){
   const spot=candidates[i],person=hiddenSocietyPeople[i],profile={...crawlerProfile(state.floor,310+i),name:person.name,job:person.role,race:'Human',shirt:'Formal coat',shirtColor:['#b69a55','#536b82','#5b4a68'][i],pants:'Tailored trousers',pantsColor:'#25222b',shoes:'Polished shoes',shoeColor:'#b69a55'};
-  const estate={id:'estate-'+state.floor+'-'+i,x:spot.x-1,y:spot.y-2,blocked:spot.blocked,faction:person.faction,style:['court','archive','quiet'][i],name:person.faction};
+  const estate={id:'estate-'+state.floor+'-'+i,x:spot.x-1,y:spot.y-2,blocked:spot.blocked,grounds:{x:spot.x-3,y:spot.y-4,w:7,h:6},faction:person.faction,style:['court','archive','quiet'][i],name:person.faction};
   state.hiddenSocietyStructures.push(estate);
   state.hiddenSocietyResidents.push({...spot,wait:0,dir:'down',...person,profile,estateId:estate.id});
  }
@@ -4155,6 +4155,13 @@ function populateHiddenSociety(){
 function drawHiddenSocietyEstates(visible){
  if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor!==state.floor)return;
  for(const p of state.hiddenSocietyStructures||[]){
+  const g=p.grounds||{x:p.x-2,y:p.y-2,w:7,h:5};
+  for(let gy=g.y;gy<g.y+g.h;gy++)for(let gx=g.x;gx<g.x+g.w;gx++)if(visible(gx,gy)&&seen[gy]?.[gx]){
+   const px=gx*TILE,py=gy*TILE,edge=gx===g.x||gy===g.y||gx===g.x+g.w-1||gy===g.y+g.h-1;
+   ctx.fillStyle=edge?'#514b48':'#625b55';ctx.fillRect(px,py,TILE,TILE);
+   ctx.fillStyle=edge?'#88745d':'#756b61';ctx.fillRect(px+2,py+2,TILE-4,TILE-4);
+   if((gx+gy)%2===0){ctx.fillStyle='rgba(218,190,143,.16)';ctx.fillRect(px+7,py+7,3,3)}
+  }
   if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
   const x=p.x*TILE,y=p.y*TILE,colors=p.style==='court'?['#6b5336','#d6b66b','#ead9a7']:p.style==='archive'?['#354b60','#8299a9','#c4d0d0']:['#383344','#82718c','#b9a9c3'];
   ctx.save();
