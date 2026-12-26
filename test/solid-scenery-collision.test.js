@@ -21,24 +21,24 @@ function fixture({scenery=[],breakables=[]}={}){
 test('03.07 intact scenery occupies its tile and blocks crawler movement',()=>{
  const api=fixture({scenery:[{x:5,y:4,art:1}]});
  assert.equal(api.solid(5,4),true);
- api.move(1,0);
+ api.move(1,0,0);
  assert.equal(api.solid(5,4),true);
  assert.equal(api.step,null);
 });
 test('03.07 scenery outside the solid prop art set remains traversable',()=>{
  const api=fixture({scenery:[{x:5,y:4,art:6}]});
  assert.equal(api.solid(5,4),false);
- api.move(1,0);
+ api.move(1,0,0);
  assert.notEqual(api.step,null);
 });
 test('03.07 intact breakables block movement and broken breakables release the tile',()=>{
  const prop={x:5,y:4,solid:true,broken:false};
  const api=fixture({breakables:[prop]});
  assert.equal(api.solid(5,4),true);
- api.move(1,0);
+ api.move(1,0,0);
  assert.equal(api.solid(5,4),true);
  prop.broken=true;
  assert.equal(api.solid(5,4),false);
- api.move(1,0);
+ api.move(1,0,0);
  assert.notEqual(api.step,null);
 });
