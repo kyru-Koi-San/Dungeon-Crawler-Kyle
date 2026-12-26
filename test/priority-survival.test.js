@@ -729,7 +729,7 @@ test('13.12 hidden-society house contracts are accepted and rewarded once per fl
  const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{}};
  const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
   state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,
-  campaignRecord:()=>record,showModal:()=>{},safeAttr:x=>x,
+  campaignRecord:()=>record,showModal:()=>{},closeModal:()=>{},safeAttr:x=>x,
   $:id=>({set onclick(fn){handlers[id]=fn}}),
   persistCampaign:()=>{},notify:()=>{},feed:()=>{},
   changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing+=delta;return true}
