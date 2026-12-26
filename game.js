@@ -1305,7 +1305,7 @@ function guildMaster(){
   if(identityRegistrationRequired(state.floor,state.identityLocked)){dialogueFrame('Guild Master Rowan','Welcome to the Guild of Ascension. It is time to choose your permanent race and class.',rowanProfile(),[{label:'Begin identity registration',run:guildIdentity}],'GUILD OF ASCENSION');return}
   if(personalMenusLocked()){hallTutorial();return}
   const choices=[{label:'Tell me about your old crawl',run:()=>rowanIntroduction(0,true)},{label:'Review defeated guardians',run:guildReview},{label:'Revisit the tutorial',run:()=>hallTutorial(0,true)},{label:'Guild services',run:()=>sanctuaryMenu(state.sanctuaries[state.hall.index])},{label:'Audience terminal',run:onAir},{label:'Field manual',run:fieldManual}];
-  if(state.floor%6===0)choices.push({label:'City exchange',run:cityMarket});
+  if(isCityFloor(state.floor))choices.push({label:'City exchange',run:cityMarket});
   if(state.chapter==='mine'&&!partyGuest())choices.push({label:'Faction contracts',run:factionBoard});
   choices.push({label:'End conversation',run:closeModal});
   const visited=state.rowanTopics??={};
@@ -4059,9 +4059,10 @@ function merchantStanding(){return state.chapter==='mine'&&state.guildTrained===
 function merchantTerms(){const score=merchantStanding(),factor=reputationPriceFactor(score);return reputationLabel(score)+' · '+(factor<1?Math.round((1-factor)*100)+'% discount':factor>1?Math.round((factor-1)*100)+'% surcharge':'Standard prices')}
 
 const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'},forge:{name:'Iron Lantern Forge',color:'#b66f49',npc:'Brann'},shadow:{name:'Veiled Exchange',color:'#6c6080',npc:'Vale'},pit:{name:'The Iron Pit',color:'#a34f45',npc:'Dax'}};
+function isCityFloor(floor){return [3,6,9,11,13,15,17].includes(floor)}
 function populateCityServices(){
  if(state.chapter!=='mine'||(state.cityServiceFloor===state.floor&&state.cityServiceVersion===3))return;
- if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=3;state.cityServices??=[];if(state.floor%6!==0)return;
+ if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=3;state.cityServices??=[];if(!isCityFloor(state.floor))return;
  const start=state.hall?{x:state.hall.returnX,y:state.hall.returnY}:state,queue=[[start.x,start.y]],visited=new Set([start.x+','+start.y]),spots=[];
  const blocked=[state.relay,state.npc,state.wildAnimal,...(state.factionCamps||[]),...(state.worksites||[]),...(state.discoveries||[]),...(state.secrets||[]),...(state.scenery||[]),...(state.rivals||[]),...(state.sanctuaries||[]).map(q=>q.door||q)].filter(Boolean);
  for(let i=0;i<queue.length&&i<5000;i++){const [x,y]=queue[i],dist=Math.abs(x-start.x)+Math.abs(y-start.y);
