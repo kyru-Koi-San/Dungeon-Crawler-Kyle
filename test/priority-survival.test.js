@@ -714,3 +714,19 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
  const noSociety=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state:locked,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:()=>({})});
  noSociety();assert.equal(locked.hiddenSocietyResidents.length,0);
 });
+
+
+test('13.12 hidden-society faction pledges persist and award standing only once',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function hiddenSocietyPledge('),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const resident={faction:'The Gilded Court'};
+ const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],factions:{},hiddenSocietyPledges:{}};
+ const api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyPledge',{state,partyGuest:()=>false,changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing+=delta;return true},crawlerFactions:{lantern:{name:'Lantern Pact'}},feed:()=>{},persistCampaign:()=>{},notify:()=>{},bossFight:false});
+ assert.equal(api(resident),true);
+ assert.equal(state.factions.lantern.standing,2);
+ assert.equal(api(resident),false);
+ assert.equal(state.factions.lantern.standing,2);
+ const saved=JSON.parse(JSON.stringify(state));
+ assert.equal(saved.hiddenSocietyPledges.lantern,true);
+});
