@@ -15,7 +15,7 @@ test('03.07 intact breakables render raised top planes and shaded side returns b
  const calls=[];
  const ctx={fillStyle:'',save(){},restore(){},fillRect(x,y,w,h){calls.push({x,y,w,h,color:this.fillStyle})}};
  const paint=vm.runInNewContext(
-  extract('function paintBreakable(p)','const guardianArenaSizes=')+'\\npaintBreakable',
+  extract('function paintBreakable(p)','const guardianArenaSizes=')+'\npaintBreakable',
   {ctx,TILE:32,state:{floor:2},ambientMotion:{matches:true},performance:{now:()=>1000}}
  );
  const profiles={
@@ -41,7 +41,7 @@ test('03.07 intact breakables render raised top planes and shaded side returns b
 
 test('03.07 contact shadows are layered, directional-footprint-sized ground pixels',()=>{
  const shadow=vm.runInNewContext(
-  extract('const sceneryShadowFootprints=','function wallCapProfile(')+'\\n({paintSceneryContactShadow,sceneryShadowFootprints})',
+  extract('const sceneryShadowFootprints=','function wallCapProfile(')+'\n({paintSceneryContactShadow,sceneryShadowFootprints})',
   {}
  );
  for(let art=0;art<shadow.sceneryShadowFootprints.length;art++){
@@ -58,7 +58,7 @@ test('03.07 intact props block their tile, broken props release it, and placemen
  const tiles=Array.from({length:48},()=>Array(72).fill(1));
  const state={breakables:[{x:2,y:3,solid:true,broken:false}],scenery:[]};
  const world=vm.runInNewContext(
-  extract('function tile(x,y){','let mapRevealRevision=')+'\\n({tile,solid})',
+  extract('function tile(x,y){','let mapRevealRevision=')+'\n({tile,solid})',
   {state,tiles,bossFight:false}
  );
  assert.equal(world.tile(2,3),1);
@@ -68,7 +68,7 @@ test('03.07 intact props block their tile, broken props release it, and placemen
  assert.equal(world.solid(2,3),false,'broken prop must release its tile');
 
  const ring=vm.runInNewContext(
-  extract('function clearPropRing(x,y){','function populateSecrets()')+'\\nclearPropRing',
+  extract('function clearPropRing(x,y){','function populateSecrets()')+'\nclearPropRing',
   {tile:world.tile,solid:world.solid,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false}
  );
  assert.equal(ring(5,5),true,'candidate placement has a clear 3x3 walkable ring');
