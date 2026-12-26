@@ -5969,13 +5969,10 @@ function nextFloor(){
   if(state.floor>=FINAL_FLOOR){
    state.campaignWon=true;
    writeCampaign();
-   feed('The last bell rings. Seattle hears the all-clear.');
-   sendPartyWorld();
-   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
-   $('#campaignDone').onclick=closeModal;return;
+   campaignComplete=true;
   }
   const fromFloor=state.floor,arrivalHold={fromFloor,endsAt:Date.now()+state.collapseLeft*1000};
-  if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved')s.crew='lost'}
+  if(state.floor===2){const s=season();if(s.crew==='following'){s.crew='saved';s.medical=true;crewSavedOnDescent=true}else if(s.crew!=='saved')s.crew='lost'}
   safeCheckpoint=null;state.floor++;
   if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}
   state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;
@@ -5994,16 +5991,28 @@ function nextFloor(){
   if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
   delete state.pendingRivalRecap;
   if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+  allyReaction('descent');
+  state.achievements??=[];
+  elevatorAchievementNew=!state.achievements.includes('Elevator Out of Service');
+  if(elevatorAchievementNew){state.achievements.push('Elevator Out of Service');(state.achievementPrizes??={})['Elevator Out of Service']='Silver';awardBox('Silver',false)}
+  deeperAchievementNew=!state.achievements.includes('Deeper down');
+  if(deeperAchievementNew)state.achievements.push('Deeper down');
   writeCampaign();
  }catch(error){
   restore();
   notify('Descent could not be saved. You remain on this floor; try the stairs again.');
   return;
  }
- allyReaction('descent');
+ if(campaignComplete){
+  feed('The last bell rings. Seattle hears the all-clear.');
+  sendPartyWorld();
+  showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
+  $('#campaignDone').onclick=closeModal;return;
+ }
+ if(crewSavedOnDescent){recordReputation('rescue-tess',4,'Helped rescue Tess');changeFaction('salvage','tess',3);highlight('Sound Salvage brought both crew members out alive.',80);caption('Nell','Tess is clear. Use our call sign at the Capitol Hill lift.',true)}
+ if(elevatorAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Elevator Out of Service','Silver');feed('Achievement unlocked: <b>Elevator Out of Service</b>.')}
+ if(deeperAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Deeper down',null);feed('Achievement unlocked: <b>Deeper down</b>.')}
  if(state.floor===2&&state.season?.crew==='lost')highlight('Nell reached the cage alone. Tess missed the last boat.',8);
- ridiculous('Elevator Out of Service','Silver');
- unlock('Deeper down');
  feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');
  if(state.floor===2&&state.relay)caption('Iven’s radio','Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.',true);
  else if(state.floor===2)caption('Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.',true);
