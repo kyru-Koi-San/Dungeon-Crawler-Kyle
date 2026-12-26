@@ -578,3 +578,11 @@ test('daytime city protectors eliminate ordinary invading mobs, while night rema
  state.floor=4;state.collapseLeft=900;
  assert.equal(api.cityDaylight(),false,'non-city floors do not gain a city protection zone');
 });
+
+
+test('daytime city protectors are visible beside active city services and disappear at night',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function drawCityProtectors\(visible\)\{\s*if\(!cityDaylight\(\)\|\|state\.cityServiceFloor!==state\.floor\)return/);
+ assert.match(source,/drawCityServices\(visible\);drawCityResidents\(visible\);drawCityProtectors\(visible\);/);
+ assert.match(source,/function enemyTick\(dt\)\{[^}]*purgeCityInvaders\(\)/);
+});
