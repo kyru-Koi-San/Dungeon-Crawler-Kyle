@@ -9,13 +9,13 @@ function section(first,last){
 const transition=section('function settleCampaignFloor(){','function expeditionGoal(')+
  section('function nextFloor(){','function checkpointHasPartyTransactions(');
 const clone=x=>JSON.parse(JSON.stringify(x));
-function fixture(failMode=null,floor=1){
+function fixture(failMode=null,floor=1,withTask=false){
  const state={chapter:'mine',floor,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
   state,FINAL_FLOOR:18,bossFight:null,entities:[],tiles:[[1,1],[1,1]],seen:[[true,false],[false,true]],W:2,H:2,spawnedFloor:1,safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
-  campaignTasks:()=>[],campaignRecord:()=>state.campaignObjectives[state.floor],
+  campaignTasks:()=>withTask?[{id:'hunt',label:'Defeat hostile mobs',value:1,need:1}]:[],campaignRecord:()=>state.campaignObjectives[state.floor],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
   awardBox(tier,announce=true){const id='box-'+tier,item=state.inventory.find(i=>i.id===id);if(item)item.qty++;else state.inventory.push({id,qty:1});if(announce)announcements.push(tier+' loot box awarded')},
   achievementBanner(name,tier){announcements.push(name+(tier?' '+tier:''))},
@@ -96,4 +96,17 @@ test('failed destination generation restores map geometry, fog, entities and dim
  assert.deepEqual(f.dimensions,[2,2,1]);
  assert.equal(f.state.floor,1);
  assert.equal(f.attempts,1);
+});
+
+
+test('descent claims completed floor tasks in the same single campaign write',()=>{
+ const f=fixture(null,1,true);
+ assert.equal(f.state.floor,2);
+ assert.equal(f.attempts,1);
+ assert.equal(f.stored.floor,2);
+ assert.equal(f.stored.campaignObjectives[1].claimed.hunt,true);
+ assert.equal(f.stored.gold,63);
+ assert.equal(f.stored.xp,52);
+ assert.equal(f.stored.inventory.filter(i=>i.id==='box-Bronze').reduce((n,i)=>n+i.qty,0),1);
+ assert.equal(f.announcements.some(x=>/objective complete|loot box awarded/i.test(x)),false);
 });
