@@ -8,7 +8,7 @@ function controls(){
  const state={chapter:'mine',floor:2,x:5,y:5,hall:null,sanctuaries:[]};
  const api=vm.runInNewContext(source.slice(begin,end)+';({interactionTarget,interactionButtonLabel,interact})',{
   state,tile:()=>1,near:()=>false,recruitedCrawlers:()=>[],activeCourier:()=>null,courierHideout:()=>null,
-  basicRefuge:q=>q?.refugeKind==='basic',window:{},bossFight:null,modalOpen:()=>false,activeLoot:null,remoteLoot:null,pauseStarted:null,
+  basicRefuge:q=>q?.refugeKind==='basic',atRewardRoom:()=>false,window:{},bossFight:null,modalOpen:()=>false,activeLoot:null,remoteLoot:null,pauseStarted:null,
   document:{body:{classList:{contains:()=>false}},querySelector:()=>mode.dialog},notify:s=>notices.push(s),enterHall:q=>opened.push(q)
  });
  return {state,mode,opened,notices,...api};
