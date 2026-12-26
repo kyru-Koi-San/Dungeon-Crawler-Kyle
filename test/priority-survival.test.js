@@ -435,7 +435,7 @@ test('field interaction prompts respect masonry even when Wallglass is active',(
  const entities=[],blocked=new Set(['6/5','6/4']);
  const context={state,entities,window:{DCKNet:{inRoom:true}},tile:()=>1,
   recruitedCrawlers:()=>[],activeCourier:()=>null,courierHideout:()=>null,
-  animalNames:{cat:'Cat'},sanctuaryAt:()=>false,inArena:()=>false,
+  animalNames:{cat:'Cat'},atRewardRoom:()=>false,sanctuaryAt:()=>false,inArena:()=>false,
   sightOpaque:(x,y)=>blocked.has(x+'/'+y)};
  const target=vm.runInNewContext(
   section('function enemyLineOfSight(','function enemyTracking(')+
