@@ -32,7 +32,7 @@ function fixture(failMode=null,floor=1,withTask=false){
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
   Date,Math,FINAL_FLOOR:18
  };
- vm.runInNewContext("'use strict';\\n"+transition+';nextFloor()',context);
+ vm.runInNewContext("'use strict';\n"+transition+';nextFloor()',context);
  return {get state(){return context.state},attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},get tiles(){return context.tiles},get seen(){return context.seen},get entities(){return context.entities},get dimensions(){return [context.W,context.H,context.spawnedFloor]},get particles(){return context.particles},get last(){return context.last},get acc(){return context.acc},get walkUntil(){return context.walkUntil},get attackStarted(){return context.attackStarted},get hurtAt(){return context.hurtAt},get visualFloor(){return context.visualFloor},get attackCooldown(){return context.attackCooldown},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
