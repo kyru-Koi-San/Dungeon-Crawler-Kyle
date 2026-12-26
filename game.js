@@ -4884,8 +4884,8 @@ function encounterScreen(spellMenu=false){
   const enemy=battle.e;
   battle.roundId??=crypto.randomUUID().replace(/-/g,'');battle.partyActions??={};
   const allies=encounterAllies(battle);
-  if(battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
-   battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
+  if(battle.speechEnemy!==enemy||battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
+   battle.speechEnemy=enemy;battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
    battle.speech=(!enemy.boss&&!enemy.optionalMiniboss)?mobRemark(enemy,battle.turn,battle.lastCritical):null;
   }
   const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
