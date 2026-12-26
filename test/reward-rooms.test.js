@@ -187,7 +187,7 @@ test('20.09 reward companion sprite grows through level 6 and caps while trainin
 test('09.15 wild companion recruitment remains outside safe rooms',()=>{
  const state={floor:1,x:8,y:8,wildAnimal:null,scenery:[]};
  const place=vm.runInNewContext(section('function placeAnimal(){','function meetAnimal(')+';placeAnimal',{
-  state,W:24,H:24,Math:{random:()=>0},
+  state,W:24,H:24,Math:{abs:Math.abs,floor:Math.floor,random:()=>0},
   sanctuaryAt:(x,y)=>x>=5&&x<=10&&y>=5&&y<=10,
   inArena:()=>false,entities:[],solid:()=>false,tile:()=>1
  });
