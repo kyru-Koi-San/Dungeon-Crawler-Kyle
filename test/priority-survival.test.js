@@ -544,3 +544,37 @@ test('planned city floors expose services, residents and exchange access',()=>{
  assert.match(source,/function courierAccess\(site\)\{return state\.chapter==='mine'&&isCityFloor\(state\.floor\)/);
  assert.match(source,/if\(isCityFloor\(state\.floor\)\)choices\.push\(\{label:'City exchange'/);
 });
+
+
+test('daytime city protectors eliminate ordinary invading mobs, while night remains dangerous',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function isCityFloor('),end=source.indexOf('function populateCityServices()',start);
+ assert.ok(start>=0&&end>start);
+ const state={chapter:'mine',floor:3,collapseLeft:600,cityServices:[{x:10,y:10}]};
+ const entities=[
+  {type:'enemy',alive:true,hp:20,x:12,y:10},
+  {type:'enemy',alive:true,hp:30,x:16,y:10},
+  {type:'enemy',alive:true,hp:40,x:11,y:11,localBoss:true},
+  {type:'enemy',alive:true,hp:50,x:10,y:10,hostileCrawler:true},
+  {type:'enemy',alive:true,hp:60,x:10,y:10,paidHunter:true}
+ ];
+ const notices=[];
+ const api=vm.runInNewContext(source.slice(start,end)+';({isCityFloor,cityDaylight,cityProtectionAt,purgeCityInvaders})',{state,entities,notify:s=>notices.push(s),Math});
+ assert.equal(api.cityDaylight(),true);
+ assert.equal(api.cityProtectionAt(15,10),true);
+ assert.equal(api.cityProtectionAt(16,10),false);
+ assert.equal(api.purgeCityInvaders(),2);
+ assert.equal(entities[0].alive,false);assert.equal(entities[0].cityPurged,true);
+ assert.equal(entities[1].alive,true);
+ assert.equal(entities[2].alive,true,'local bosses are not silently removed');
+ assert.equal(entities[3].alive,true,'hostile crawlers are not treated as ordinary mobs');
+ assert.equal(entities[4].alive,true,'paid off-world hunters remain a separate encounter type');
+ assert.equal(notices.length,1);
+ state.collapseLeft=300;
+ assert.equal(api.cityDaylight(),false);
+ assert.equal(api.cityProtectionAt(10,10),false);
+ assert.equal(api.purgeCityInvaders(),0);
+ assert.equal(entities[1].alive,true,'night permits ordinary mobs to enter the city');
+ state.floor=4;state.collapseLeft=900;
+ assert.equal(api.cityDaylight(),false,'non-city floors do not gain a city protection zone');
+});
