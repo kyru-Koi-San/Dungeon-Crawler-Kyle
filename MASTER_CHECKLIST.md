@@ -35,8 +35,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 
 ## Candidate counts (reconciled checklist, December 25)
 - 🔵 Implemented — verification outstanding: 86
-- 🟡 In development: 40
-- ⚪ Pending / not confirmed: 51
+- 🟡 In development: 42
+- ⚪ Pending / not confirmed: 49
 - 🟠 Testing required: 40
 - 🔴 Bug or blocker: 2
 - 🟢 Tested and verified: 41
@@ -268,8 +268,8 @@ For each build, the integration lead records the exact candidate commit, runs No
 - [ ] 13.09 ⚪ Pending / not confirmed — Multi-floor treasure hunts and hidden questlines: gather fragments, cryptic clues, keys and odd items across several floors to unlock rare vaults, lore, recipes or extraordinary rewards. Telegraph missed opportunities, support alternative clues when needed and respect no-return rule; optional missed rewards may remain permanently missed.
 - [ ] 13.10 ⚪ Pending / not confirmed — Multiple campaign endings: escape, negotiate with operator or challenge/dismantle the system, based on alliances, evidence, decisions and survival; original epilogues, credits, recap of consequences and rewards. Preserve viable conclusion for ordinary first-time runs, no mandatory secret completion.
 
-- [ ] 13.11 ⚪ Pending / not confirmed — Rare off-world paid hunter encounters: a small chance exists for powerful creatures from another planet that watch the broadcast to pay for entry into the dungeon specifically to hunt crawlers. They have a meaningful strength/ability advantage and should feel dangerous, but remain genuinely rare and unpredictable. Telegraph the exceptional threat fairly, keep encounters optional/escapable where appropriate outside boss rules, prevent routine spawn farming, and persist encounter resolution so reloads cannot reroll or duplicate rewards. Integrate the hunters into the show's audience, sponsorship and corporate-entry rules without making them ordinary floor mobs.
-- [ ] 13.12 ⚪ Pending / not confirmed — Reveal that no crawler in the show's entire multi-planet history has ever made it beyond Floor 13. Floors beyond that point are fundamentally different: hidden factions and a wealthy population live in luxury under the AI, believing crawlers never reach them and that the dungeon's deeper levels are effectively beyond discovery. Build this into late-floor environmental storytelling, faction politics, NPC dialogue, broadcasts and the reveal of the society's assumptions; preserve the mystery before the appropriate progression point and do not contradict Rowan's Floor 13 history or earlier campaign continuity.
+- [ ] 13.11 🟡 In development — Rare off-world paid hunter encounters: a small chance exists for powerful creatures from another planet that watch the broadcast to pay for entry into the dungeon specifically to hunt crawlers. They have a meaningful strength/ability advantage and should feel dangerous, but remain genuinely rare and unpredictable. Telegraph the exceptional threat fairly, keep encounters optional/escapable where appropriate outside boss rules, prevent routine spawn farming, and persist encounter resolution so reloads cannot reroll or duplicate rewards. Integrate the hunters into the show's audience, sponsorship and corporate-entry rules without making them ordinary floor mobs.
+- [ ] 13.12 🟡 In development — Reveal that no crawler in the show's entire multi-planet history has ever made it beyond Floor 13. Floors beyond that point are fundamentally different: hidden factions and a wealthy population live in luxury under the AI, believing crawlers never reach them and that the dungeon's deeper levels are effectively beyond discovery. Build this into late-floor environmental storytelling, faction politics, NPC dialogue, broadcasts and the reveal of the society's assumptions; preserve the mystery before the appropriate progression point and do not contradict Rowan's Floor 13 history or earlier campaign continuity.
 
 ## 14. NPC dialogue and personalities
 
