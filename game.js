@@ -2032,12 +2032,12 @@ const campaignStories=[
  ['The furnace rebellion','Vent the kiln and fight the dungeon’s enforcers.'],
  ['The evacuation line','Sound the platform chime and search the abandoned stations.'],
  ['The court of fire','Use the cinder cistern and defeat the Inquisitor.'],
- ['Rowan’s last floor','Uncover the brine map where Rowan’s expedition ended.'],
- ['The surviving signal','Light the beacon and seek the remaining crawlers.'],
- ['The iron contract','Stamp the emergency stay and defeat the Magistrate.'],
- ['The last supply line','Drain the turbine and secure resources for the final push.'],
- ['Names in the crypt','Light the crypt lantern and uncover a final secret.'],
- ['The final transmission','Sound the last bell and defeat the final guardian.']
+ ['The last known floor','Uncover the brine map where Rowan’s expedition ended. The broadcast archive confirms that no crawler in the show’s history has ever survived beyond Floor 13. The producers call it the natural limit.'],
+ ['Beyond the broadcast','The stairs open onto a world the audience was never meant to see: hidden districts, guarded estates and factions living in comfort beneath the Underfloor AI. Their residents believe Floor 13 is the end of every crawler story.'],
+ ['The iron contract','The hidden society is real. Its wealthy patrons trade favors and contracts beneath the dungeon, certain the crawlers will never reach them.'],
+ ['The last supply line','The factions have begun to notice the impossible signal from below. Their old alliances are shifting as the crawler advances.'],
+ ['Names in the crypt','The crypt records the names of past expeditions—and the wealthy families who profited from their disappearance.'],
+ ['The final transmission','The last bell carries the broadcast into the hidden city. The people who thought the crawl was over must finally watch.']
 ];
 function campaignRecord(){
  const records=state.campaignObjectives??={};
