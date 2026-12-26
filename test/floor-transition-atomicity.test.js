@@ -25,7 +25,7 @@ function fixture(failMode=null,floor=1,withTask=false){
   partyGuest:()=>false,partyGuestState:null,dead:false,
   evacuationOpen:()=>true,tile:()=>3,recruitedCrawlers:()=>[],allyCaptive:()=>false,
   showModal(){},button(){},closeModal(){},allyReaction(){},ridiculous(label,tier){announcements.push(label+' '+tier)},
-  season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(){context.tiles=[[9]];context.seen=[[false]];context.entities.push({id:'destination-only'});context.W=1;context.H=1;context.spawnedFloor=2},caption(){},
+  season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(layoutVersion,options={}){context.generateOptions=options;context.tiles=[[9]];context.seen=[[false]];context.entities.push({id:'destination-only'});context.W=1;context.H=1;context.spawnedFloor=2;if(options.effects!==false)announcements.push('premature floor announcement');if(options.render!==false)renders++;return {quipp:'floor quip'}},ai(message){announcements.push('AI: '+message)},caption(){},
   holdForArrivalRecap:()=>false,sendPartyWorld(){broadcasts++},feed(message){announcements.push(message)},render(){renders++},
   unlock(message){announcements.push(message)},notify(message){announcements.push(message)},
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
@@ -47,6 +47,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.renders,1);
  assert.equal(f.attempts,1);
  assert.deepEqual(f.checkpoint,{marker:'old'});
+ assert.equal(f.announcements.some(x=>/premature floor announcement|AI: floor quip/.test(x)),false);
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
  const f=fixture('destination');
@@ -73,6 +74,8 @@ test('successful descent commits exactly one Silver reward with the destination 
  assert.deepEqual(f.stored.achievements,['Elevator Out of Service','Deeper down']);
  assert.equal(f.broadcasts,1);
  assert.equal(f.announcements.some(x=>/descend to floor 2/i.test(x)),true);
+ assert.equal(f.announcements.some(x=>/premature floor announcement/.test(x)),false);
+ assert.equal(f.announcements.some(x=>/AI: floor quip/.test(x)),true);
 });
 
 test('failed final-floor completion restores the run and does not announce victory',()=>{
