@@ -5970,7 +5970,7 @@ function nextFloor(){
    state.campaignWon=true;
    writeCampaign();
    campaignComplete=true;
-  }
+  }else{
   const fromFloor=state.floor,arrivalHold={fromFloor,endsAt:Date.now()+state.collapseLeft*1000};
   if(state.floor===2){const s=season();if(s.crew==='following'){s.crew='saved';s.medical=true;crewSavedOnDescent=true}else if(s.crew!=='saved')s.crew='lost'}
   safeCheckpoint=null;state.floor++;
@@ -5998,6 +5998,7 @@ function nextFloor(){
   deeperAchievementNew=!state.achievements.includes('Deeper down');
   if(deeperAchievementNew)state.achievements.push('Deeper down');
   writeCampaign();
+  }
  }catch(error){
   restore();
   notify('Descent could not be saved. You remain on this floor; try the stairs again.');
