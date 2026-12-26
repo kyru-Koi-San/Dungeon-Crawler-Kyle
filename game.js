@@ -4139,9 +4139,21 @@ function populateHiddenSociety(){
   state.hiddenSocietyResidents.push({...spot,wait:0,dir:'down',...person,profile});
  }
 }
+function hiddenSocietyPledge(p){
+ if(!p||!state.hiddenSocietyResidents?.includes(p)||state.floor<14||partyGuest()||state.dead||bossFight)return false;
+ const group=({ 'The Gilded Court':'lantern','The Continuity Trust':'salvage','The Quiet House':'night'})[p.faction];
+ if(!group)return false;
+ const pledges=state.hiddenSocietyPledges??={};
+ if(pledges[group]){notify('You have already pledged support to this house.');return false}
+ pledges[group]=true;
+ changeFaction(group,'hidden-society-pledge-'+group,2);
+ feed('Hidden society · You pledged support to '+p.faction+'. Standing with '+crawlerFactions[group].name+' increased.');
+ persistCampaign();notify('Pledge recorded · '+crawlerFactions[group].name+' standing +2');return true;
+}
 function hiddenSocietyTalk(p){
  if(!p||!state.hiddenSocietyResidents?.includes(p)||state.floor<14)return;
- dialogueFrame(p.name,p.line,p.profile,[{label:'Ask about the factions',run:()=>dialogueFrame(p.faction,'The old houses divided the protected districts between them. Their contracts, estates and comforts were built on the assumption that Floor Thirteen was the end of the crawl.',p.profile,[{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],p.faction.toUpperCase());
+ const group=({'The Gilded Court':'lantern','The Continuity Trust':'salvage','The Quiet House':'night'})[p.faction],pledged=!!state.hiddenSocietyPledges?.[group];
+ dialogueFrame(p.name,p.line,p.profile,[{label:'Ask about the factions',run:()=>dialogueFrame(p.faction,'The old houses divided the protected districts between them. Their contracts, estates and comforts were built on the assumption that Floor Thirteen was the end of the crawl. Each house watches the others closely; a public pledge is remembered.',p.profile,[{label:pledged?'Pledge already recorded':'Pledge your support',disabled:pledged||partyGuest(),run:()=>{if(hiddenSocietyPledge(p))hiddenSocietyTalk(p);else closeModal()}},{label:'Leave',run:closeModal}])},{label:'Leave',run:closeModal}],p.faction.toUpperCase());
 }
 function drawHiddenSociety(visible){
  if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor!==state.floor)return;
