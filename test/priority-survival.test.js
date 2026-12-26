@@ -694,7 +694,7 @@ test('13.12 Floors 14–18 populate an explorable hidden society with faction re
  assert.match(source,/kind:'hiddenSociety'/);
  assert.match(source,/hiddenSocietyTalk\(target\.site\)/);
  assert.match(source,/populateCityResidents\(\);populateHiddenSociety\(\)/);
- assert.match(source,/drawCityResidents\(visible\);drawHiddenSociety\(visible\)/);
+ assert.match(source,/drawCityResidents\(visible\);drawHiddenSocietyEstates\(visible\);drawHiddenSociety\(visible\)/);
 });
 
 test('13.12 hidden society generation is limited to Floors 14–18 and persists three distinct residents',()=>{
@@ -705,6 +705,8 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
  const api=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:(floor,index)=>({name:'Resident '+index})});
  api();
  assert.equal(state.hiddenSocietyResidents.length,3);
+ assert.equal(state.hiddenSocietyStructures.length,3);
+ assert.ok(state.hiddenSocietyStructures.every(p=>p.blocked.length===5&&p.style));
  assert.deepEqual(state.hiddenSocietyResidents.map(p=>p.faction),['The Gilded Court','The Continuity Trust','The Quiet House']);
  assert.ok(state.hiddenSocietyResidents.every(p=>Math.hypot(p.x-state.x,p.y-state.y)>=7&&Math.hypot(p.x-state.x,p.y-state.y)<=15));
  const saved=JSON.parse(JSON.stringify(state));
@@ -729,4 +731,16 @@ test('13.12 hidden-society faction pledges persist and award standing only once'
  assert.equal(state.factions.lantern.standing,2);
  const saved=JSON.parse(JSON.stringify(state));
  assert.equal(saved.hiddenSocietyPledges.lantern,true);
+});
+
+
+test('13.12 hidden-society estates render as faction-specific architecture and block their footprint',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function drawHiddenSocietyEstates\(visible\)/);
+ const start=source.indexOf('function solid(x,y){'),end=source.indexOf('let mapRevealRevision=',start);
+ assert.ok(start>=0&&end>start);
+ const state={hiddenSocietyStructures:[{blocked:[{x:9,y:8},{x:10,y:8},{x:11,y:8},{x:9,y:9},{x:11,y:9}]}],scenery:[],breakables:[]};
+ const api=vm.runInNewContext(source.slice(start,end)+';solid',{state,tile:()=>1,bossFight:null});
+ assert.equal(api(10,8),true,'estate facade blocks traversal');
+ assert.equal(api(10,9),false,'estate doorway remains open');
 });
