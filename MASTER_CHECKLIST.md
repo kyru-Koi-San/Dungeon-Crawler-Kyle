@@ -33,14 +33,15 @@ The integration lead maintains this roadmap and the candidate branch. Feature ow
 
 For each build, the integration lead records the exact candidate commit, runs Node and mobile-browser tests, checks an upgrade from the prior save, and checks the version at a separate preview URL before handing over a short iPhone route. The latest accepted URL stays available while the next preview is tested. Track physical-device feedback and hosted co-op acceptance explicitly. Number later builds when their candidates are cut.
 
-## Candidate counts (0.49.10 draft, December 16)
-- 🔵 Implemented — verification outstanding: 87
-- 🟡 In development: 35
-- ⚪ Pending / not confirmed: 46
-- 🟠 Testing required: 40
+## Candidate counts (reconciled checklist, December 25)
+- 🔵 Implemented — verification outstanding: 86
+- 🟡 In development: 36
+- ⚪ Pending / not confirmed: 54
+- 🟠 Testing required: 41
 - 🔴 Bug or blocker: 2
-- 🟢 Tested and verified: 42
-- Total tracked requirements: 252
+- 🟢 Tested and verified: 41
+- Total tracked requirements: 260
+- Floor 3 identity, guide, city and story additions are design-only; none is marked implemented or verified.
 
 
 ## December 16 request index
@@ -53,6 +54,10 @@ For each build, the integration lead records the exact candidate commit, runs No
 | Rare reward rooms and level 1 pets that grow through training and help in fights | 09.15, 20.09 |
 | Loot boxes, reward persistence, direct gear comparisons and item actions | 17.03, 17.07, 17.09, 17.13 |
 | Reliable Back navigation and black arrow buttons | 23.07, 23.10 |
+| Floor 3 race/class selection and transformation | 15.01, 15.09, 15.10 |
+| Personal guide whose mob appearance changes by floor | 10.13 |
+| City placements, protectors, day/night safety and hostility | 22.08–22.10 |
+| Rare off-world paid hunters and post-Floor-13 society reveal | 13.11–13.12 |
 
 ### Current verification by category
 
@@ -67,19 +72,19 @@ For each build, the integration lead records the exact candidate commit, runs No
 | 07 Boss encounters and guardians | 3/12 |
 | 08 All 18 dungeon floors | 2/6 |
 | 09 Environmental diversity and exploration | 6/15 |
-| 10 Safe rooms and sanctuaries | 0/12 |
+| 10 Safe rooms and sanctuaries | 0/13 |
 | 11 Collapse timers and dungeon rules | 4/8 |
 | 12 Television recaps and broadcasts | 4/6 |
-| 13 Campaign and story progression | 0/10 |
+| 13 Campaign and story progression | 0/12 |
 | 14 NPC dialogue and personalities | 0/8 |
-| 15 Race, class and skill progression | 1/8 |
+| 15 Race, class and skill progression | 0/10 |
 | 16 Weapons, armor and enchantments | 1/13 |
 | 17 Inventory, looting and equipment management | 8/14 |
 | 18 Crafting and resource gathering | 0/4 |
 | 19 Vehicles and transportation | 0/4 |
 | 20 Companions and pets | 0/9 |
 | 21 Achievements and dungeon AI commentary | 0/14 |
-| 22 Cities, merchants, factions and economy | 0/7 |
+| 22 Cities, merchants, factions and economy | 0/10 |
 | 23 User interface, controls and audio | 0/14 |
 | 24 Private multiplayer and save management | 0/13 |
 | 25 Performance, testing and commercial release readiness | 3/8 |
@@ -962,19 +967,19 @@ The 42/246 verified count remains unchanged. [#264](https://github.com/kyru-Koi-
 | 07 Boss encounters and guardians | 3/12 |
 | 08 All 18 dungeon floors | 2/6 |
 | 09 Environmental diversity and exploration | 6/14 |
-| 10 Safe rooms and sanctuaries | 0/12 |
+| 10 Safe rooms and sanctuaries | 0/13 |
 | 11 Collapse timers and dungeon rules | 4/8 |
 | 12 Television recaps and broadcasts | 4/6 |
-| 13 Campaign and story progression | 0/10 |
+| 13 Campaign and story progression | 0/12 |
 | 14 NPC dialogue and personalities | 0/8 |
-| 15 Race, class and skill progression | 1/8 |
+| 15 Race, class and skill progression | 0/10 |
 | 16 Weapons, armor and enchantments | 1/13 |
 | 17 Inventory, looting and equipment management | 8/14 |
 | 18 Crafting and resource gathering | 0/4 |
 | 19 Vehicles and transportation | 0/4 |
 | 20 Companions and pets | 0/8 |
 | 21 Achievements and dungeon AI commentary | 0/14 |
-| 22 Cities, merchants, factions and economy | 0/7 |
+| 22 Cities, merchants, factions and economy | 0/10 |
 | 23 User interface, controls and audio | 0/14 |
 | 24 Private multiplayer and save management | 0/13 |
 | 25 Performance, testing and commercial release readiness | 3/8 |
