@@ -4886,7 +4886,7 @@ function encounterScreen(spellMenu=false){
   const allies=encounterAllies(battle);
   if(battle.speakerIndex!==entities.indexOf(enemy)||battle.speechTurn!==battle.turn){
    battle.speakerIndex=entities.indexOf(enemy);battle.speechTurn=battle.turn;
-   if(!enemy.boss&&!enemy.optionalMiniboss)battle.speech=mobRemark(enemy,battle.turn,battle.lastCritical);
+   battle.speech=(!enemy.boss&&!enemy.optionalMiniboss)?mobRemark(enemy,battle.turn,battle.lastCritical):null;
   }
   const moves=[...physicalAttackChoices(),['guard','Guard'],['heal','Health potion'],['minorheal',minorHealLabel()]];
   if(state.maxMp>0)moves.push(['focus','Focus · restore MP']);if(!enemy.boss)moves.push(['retreat','Run away']);
