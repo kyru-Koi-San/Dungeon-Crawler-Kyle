@@ -744,3 +744,17 @@ test('13.12 hidden-society estates render as faction-specific architecture and b
  assert.equal(api(10,8),true,'estate facade blocks traversal');
  assert.equal(api(10,9),false,'estate doorway remains open');
 });
+
+
+test('13.12 existing Floor 14 saves gain estate facades without rerolling residents',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function populateHiddenSociety(){'),end=source.indexOf('function hiddenSocietyPledge(',start);
+ assert.ok(start>=0&&end>start);
+ const residents=[{x:20,y:20,faction:'The Gilded Court'},{x:28,y:20,faction:'The Continuity Trust'}];
+ const state={chapter:'mine',floor:14,hiddenSocietyFloor:14,hiddenSocietyResidents:residents};
+ const api=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state});
+ api();
+ assert.equal(state.hiddenSocietyResidents,residents,'migration preserves existing NPC identities and positions');
+ assert.equal(state.hiddenSocietyStructures.length,2);
+ assert.deepEqual(JSON.parse(JSON.stringify(state.hiddenSocietyStructures.map(p=>p.style))),['court','archive']);
+});
