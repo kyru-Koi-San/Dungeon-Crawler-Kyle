@@ -15,7 +15,7 @@ function fixture({scenery=[],breakables=[]}={}){
   inArena:()=>false,hazardAt:()=>false};
  const sourceCode=extract('function solid(x,y){','let mapRevealRevision=')+
   extract('function move(dx,dy,start=performance.now()){','function finishStep(')+
-  ';({solid,move})';
+  ';({solid,move,get step(){return step}})';
  return vm.runInNewContext(sourceCode,context);
 }
 test('03.07 intact scenery occupies its tile and blocks crawler movement',()=>{
@@ -23,12 +23,15 @@ test('03.07 intact scenery occupies its tile and blocks crawler movement',()=>{
  assert.equal(api.solid(5,4),true);
  api.move(1,0);
  assert.equal(api.solid(5,4),true);
+ assert.equal(api.step,null);
 });
 test('03.07 scenery outside the solid prop art set remains traversable',()=>{
  const api=fixture({scenery:[{x:5,y:4,art:6}]});
  assert.equal(api.solid(5,4),false);
+ assert.notEqual(api.step,null);
  api.move(1,0);
  assert.equal(api.solid(5,4),false);
+ assert.notEqual(api.step,null);
 });
 test('03.07 intact breakables block movement and broken breakables release the tile',()=>{
  const prop={x:5,y:4,solid:true,broken:false};
