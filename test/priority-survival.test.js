@@ -671,3 +671,10 @@ test('13.11 paid Veyr hunters use a dedicated alien bounty-hunter sprite',()=>{
  assert.match(source,/if\(e\.paidHunter\)return paidHunterArt\(e,frame\)/);
  assert.match(source,/PAID ENTRY · OFF-WORLD/);
 });
+
+test('13.11 off-world hunter entry is announced as a paid audience intrusion',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/OFF-WORLD ENTRY · '\+hunter\.name\+' has purchased a crawler-hunting license/);
+ assert.match(source,/A paid hunter from another planet has entered the dungeon/);
+ assert.match(source,/A licensed off-world hunter has paid to enter the show/);
+});
