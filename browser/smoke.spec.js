@@ -1260,6 +1260,12 @@ for (const landscape of [false,true]) {
   expect(hitBox.height).toBeGreaterThanOrEqual(44);
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
+  for(const back of [arrow,page.locator('#inspectBack')]){
+   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
+   const bounds=await back.boundingBox();
+   expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
+  }
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
@@ -3915,4 +3921,75 @@ test('09.15 an unoccupied reward room gives its rare item without spawning a pet
  const s=(await readRunEndingSave(page)).state;
  expect(s.pet).toBeFalsy();
  expect(s.inventory).toMatchObject([{id:'rail-hammer-4',rank:4,qty:1}]);
+});
+
+test('Back from nested loot inspection returns to the reveal then boxes without duplicating gear',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,inventory:[{id:'box-Legendary',name:'Legendary loot box',qty:2}],equipment:{}}});
+ await page.locator('#packBtn').tap();
+ await page.locator('[data-bag-section="boxes"]').tap();
+ await page.locator('.bag-slot[data-slot]').filter({hasText:'Legendary loot box'}).tap();
+ await page.getByRole('button',{name:'Open',exact:true}).evaluate(button=>{
+  const random=Math.random;Math.random=()=>.07;
+  try{button.click()}finally{Math.random=random}
+ });
+ const gear=(await readRunEndingSave(page)).state.inventory.filter(i=>i.slot);
+ expect(gear).toMatchObject([{qty:1}]);
+ await page.locator('#inspectReward').tap();
+ await page.locator('#inspectBack').tap();
+ await expect(page.locator('#rewardComparison')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('.bag-layout[data-section="boxes"]')).toBeVisible();
+ await page.locator('#modalClose').tap();
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.reload({waitUntil:'domcontentloaded'});
+ const {state}=await readRunEndingSave(page);
+ expect(state.inventory.filter(i=>i.slot)).toEqual(gear);
+ expect(state.inventory.find(i=>i.id==='box-Legendary').qty).toBe(1);
+ expect(state.equipment.weapon).toBeUndefined();
+});
+
+test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+  identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
+  enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
+ await page.keyboard.press('j');
+ const move=id=>page.locator('[data-boss="'+id+'"]');
+ const turn=page.locator('.duel small').first();
+ const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
+ await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
+ await expect(move('punch')).not.toContainText('CRIT');
+ await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await use('kick',2);
+ await expect(page.locator('.duel')).toContainText('Critical ×1.5');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
+ await use('stomp',3);await use('stomp',4);
+ await expect(move('kick')).toBeDisabled();
+ await expect(move('punch')).toBeEnabled();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('.combat-pools')).toContainText('Strength 12/100');
+ await use('guard',5);
+ await expect(page.locator('.combat-pools')).toContainText('Strength 57/100');
+ await move('spells').tap();await use('bell',6);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 0/35');
+ await move('spells').tap();await expect(move('bell')).toBeDisabled();
+ await move('back').tap();await use('focus',7);
+ await expect(page.locator('.combat-pools')).toContainText('Mana 7/35');
+ await expect(page.locator('.combat-pools')).toContainText('Strength 77/100');
+});
+
+test('03.07 intact scenery blocks walking until it breaks',async({page})=>{
+ await startRunEndingFixture(page,{floor:2,player:{collapseLeft:850,breakables:[
+  {x:6,y:5,kind:'crate',solid:true,broken:false,hp:1,maxHp:1}
+ ]}});
+ const coords=page.locator('#coords');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.down('ArrowRight');
+ await page.waitForTimeout(450);
+ await page.keyboard.up('ArrowRight');
+ await expect(coords).toHaveText('X: 05 / Y: 05');
+ await page.keyboard.press('j');
+ await expect.poll(async()=> (await readRunEndingSave(page)).state.breakables[0].broken).toBe(true);
+ await page.keyboard.press('ArrowRight');
+ await expect(coords).toHaveText('X: 06 / Y: 05');
 });
