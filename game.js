@@ -4126,17 +4126,38 @@ const hiddenSocietyPeople=[
 ];
 function populateHiddenSociety(){
  if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor===state.floor)return;
- state.hiddenSocietyFloor=state.floor;state.hiddenSocietyResidents=[];
+ state.hiddenSocietyFloor=state.floor;state.hiddenSocietyResidents=[];state.hiddenSocietyStructures=[];
  const candidates=[];
- for(let y=3;y<H-3;y++)for(let x=3;x<W-3;x++){
+ for(let y=5;y<H-4;y++)for(let x=4;x<W-4;x++){
   const distance=Math.hypot(x-state.x,y-state.y);
-  if(distance<7||distance>15||tile(x,y)!==1||solid(x,y)||sanctuaryAt(x,y)||inArena(x,y)||hazardAt(x,y)||submerged(x,y)||entities.some(e=>e.alive&&e.x===x&&e.y===y)||candidates.some(p=>Math.hypot(p.x-x,p.y-y)<3))continue;
-  candidates.push({x,y,distance});
+  if(distance<8||distance>15||tile(x,y)!==1||solid(x,y)||sanctuaryAt(x,y)||inArena(x,y)||hazardAt(x,y)||submerged(x,y)||entities.some(e=>e.alive&&e.x===x&&e.y===y)||candidates.some(p=>Math.hypot(p.x-x,p.y-y)<5))continue;
+  const blocked=[{x:x-1,y:y-2},{x,y:y-2},{x:x+1,y:y-2},{x:x-1,y:y-1},{x:x+1,y:y-1}];
+  if(blocked.some(q=>tile(q.x,q.y)!==1||solid(q.x,q.y)||sanctuaryAt(q.x,q.y)||inArena(q.x,q.y)||hazardAt(q.x,q.y)||submerged(q.x,q.y)||entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y)))continue;
+  candidates.push({x,y,distance,blocked});
  }
  candidates.sort((a,b)=>a.distance-b.distance);
  for(let i=0;i<Math.min(3,candidates.length);i++){
   const spot=candidates[i],person=hiddenSocietyPeople[i],profile={...crawlerProfile(state.floor,310+i),name:person.name,job:person.role,race:'Human',shirt:'Formal coat',shirtColor:['#b69a55','#536b82','#5b4a68'][i],pants:'Tailored trousers',pantsColor:'#25222b',shoes:'Polished shoes',shoeColor:'#b69a55'};
-  state.hiddenSocietyResidents.push({...spot,wait:0,dir:'down',...person,profile});
+  const estate={id:'estate-'+state.floor+'-'+i,x:spot.x-1,y:spot.y-2,blocked:spot.blocked,faction:person.faction,style:['court','archive','quiet'][i],name:person.faction};
+  state.hiddenSocietyStructures.push(estate);
+  state.hiddenSocietyResidents.push({...spot,wait:0,dir:'down',...person,profile,estateId:estate.id});
+ }
+}
+function drawHiddenSocietyEstates(visible){
+ if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor!==state.floor)return;
+ for(const p of state.hiddenSocietyStructures||[]){
+  if(!visible(p.x,p.y)||!seen[p.y]?.[p.x])continue;
+  const x=p.x*TILE,y=p.y*TILE,colors=p.style==='court'?['#6b5336','#d6b66b','#ead9a7']:p.style==='archive'?['#354b60','#8299a9','#c4d0d0']:['#383344','#82718c','#b9a9c3'];
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(x-5,y+45,TILE*3+10,8);
+  ctx.fillStyle=colors[0];ctx.fillRect(x-4,y-5,TILE*3+8,TILE*2+8);
+  ctx.fillStyle=colors[1];ctx.fillRect(x-2,y-8,TILE*3+4,8);ctx.fillRect(x+3,y+2,TILE*3-6,4);
+  ctx.fillStyle=colors[2];ctx.fillRect(x+5,y+10,TILE*3-10,3);
+  for(let n=0;n<3;n++){ctx.fillStyle='#171b25';ctx.fillRect(x+7+n*28,y+18,12,20);ctx.fillStyle=colors[2];ctx.fillRect(x+10+n*28,y+21,3,13)}
+  ctx.fillStyle=colors[1];ctx.fillRect(x+TILE+7,y+TILE+1,18,6);
+  ctx.fillStyle='#17131d';ctx.fillRect(x+TILE+12,y+TILE+7,8,13);
+  ctx.fillStyle=colors[2];ctx.font='7px monospace';ctx.textAlign='center';ctx.fillText(p.faction.toUpperCase(),x+TILE*1.5,y-11);
+  ctx.restore();
  }
 }
 function hiddenSocietyPledge(p){
@@ -4593,7 +4614,7 @@ function cityMarket(){
 function spawnBoss(x,y){let brood=state.floor%9===6,phantom=state.floor%9===0,hp=brood?155+state.floor*22:phantom?145+state.floor*24:130+state.floor*20;let b={type:'enemy',name:brood?'The Brood Matriarch':phantom?'The Hollow Regent':'The Ossuary Warden',sprite:brood?'spider-boss':phantom?'wraith':'bone-champion',x,y,hp,max:hp,atk:14+state.floor*2,xp:100+state.floor*10,icon:'♛',cool:0,alive:true,boss:true};if(state.floor===3)Object.assign(b,{name:'Pip, Keeper of the Cage',sprite:'goblin',small:true,hp:48,max:48,atk:5});
 if(state.floor===12)Object.assign(b,{name:'The Cinder Inquisitor',sprite:'shaman'});if(state.floor===15)Object.assign(b,{name:'The Iron Magistrate',sprite:'bone-champion'});if(state.floor===FINAL_FLOOR)b.name='The Last Bellkeeper';
 const balance=guardianBalance(state.floor);Object.assign(b,{hp:balance.hp,max:balance.hp,atk:balance.atk,armor:balance.armor,xp:balance.xp,balanceVersion:1});entities.push(b);state.boss=entities.length-1;$('#bossbar').classList.add('hidden');$('#bossName').textContent=b.name;}
-function tile(x,y){return tiles[y]?.[x]??0}function solid(x,y){return !!state.breakables?.some(p=>p.x===x&&p.y===y&&p.solid&&!p.broken)||!!state.scenery?.some(p=>p.art<3&&p.x===x&&p.y===y)||(tile(x,y)!==1&&tile(x,y)!==3)||!!(bossFight&&state.arena?.gates?.some(g=>g.x===x&&g.y===y))}
+function tile(x,y){return tiles[y]?.[x]??0}function solid(x,y){return !!state.hiddenSocietyStructures?.some(p=>p.blocked?.some(q=>q.x===x&&q.y===y))||!!state.breakables?.some(p=>p.x===x&&p.y===y&&p.solid&&!p.broken)||!!state.scenery?.some(p=>p.art<3&&p.x===x&&p.y===y)||(tile(x,y)!==1&&tile(x,y)!==3)||!!(bossFight&&state.arena?.gates?.some(g=>g.x===x&&g.y===y))}
 let mapRevealRevision=0;function markMapSeen(x,y){if(!seen[y][x]){seen[y][x]=true;mapRevealRevision++}}
 function crawlerSight(from,to,radius,wallglass,opaque){
  if(Math.hypot(to.x-from.x,to.y-from.y)>radius)return false;
@@ -8433,7 +8454,7 @@ for(const p of state.secrets||[])if(visible(p.x,p.y)&&seen[p.y]?.[p.x])paintSecr
 }
 for(const d of state.discoveries||[])if(visible(d.x,d.y)&&seen[d.y]?.[d.x])paintDiscovery(d);
 for(let e of entities){if(!visible(e.x,e.y)||!seen[e.y]?.[e.x]){if(e.type==='enemy')enemyMotion.delete(e);continue}const prepared=e.type==='enemy'&&e.alive?prepareEnemyPose(e,now):null;enqueue((prepared?.pose.y??e.y)+.84,()=>{if(e.type==='loot'&&e.alive)drawFieldLoot(e);else if(e.type==='enemy'&&e.alive)drawEnemy(e,prepared);else if(e.type==='enemy'&&!e.alive&&!e.looted)drawRemains(e)})}for(const q of state.sanctuaries||[state.safe].filter(Boolean))if(visible((q.door||q).x,(q.door||q).y))drawGuildEntrance(q);if(state.npc&&visible(state.npc.x,state.npc.y)&&seen[state.npc.y]?.[state.npc.x]){const n=state.npc,t=Math.min(1,Math.max(0,(performance.now()-(n.walkAt??-1000))/320)),px=(n.fromX??n.x)*(1-t)+n.x*t,py=(n.fromY??n.y)*(1-t)+n.y*t;
- enqueue(py+.84,()=>{const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)})}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;enqueue(n.y+.84,()=>{ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)})}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])enqueue(state.wildAnimal.y+.84,()=>drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false));drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawHiddenSociety(visible);drawCityProtectors(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoomY)%(canvas.height/zoomY));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawCrawlerFollowers(visualX,visualY,enqueue);if(state.pet&&!orphanedPet()){const pet=petPosition(visualX,visualY);if(pet&&fieldSight(Math.round(pet.x),Math.round(pet.y)))enqueue(pet.y+.75,()=>drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing))}enqueue(visualY+.84,()=>drawHero(visualX,visualY,false));for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;enqueue(p.y+.84,()=>{const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();})}
+ enqueue(py+.84,()=>{const profile=n.profile??=crawlerProfile(state.floor);const pose=crawlerPose(n.facing==='side'?'side':n.facing==='back'?'up':'down',t<1?Math.floor(t*16)%16:0,profile,profile.gear);ctx.drawImage(pose,px*TILE+4,py*TILE-8-Math.sin(t*Math.PI)*2,24,32);ctx.fillStyle='#7ce4df';ctx.font='10px monospace';ctx.fillText(state.floor===1?'ROPE KEEPER':profile.name.split(' ')[0].toUpperCase(),state.npc.x*TILE-8,state.npc.y*TILE-24)})}for(const n of state.rivals||[]){if(n.gone||!visible(n.x,n.y)||!seen[n.y]?.[n.x])continue;enqueue(n.y+.84,()=>{ctx.drawImage(crawlerPose('down',0,n.profile,n.profile.gear),n.x*TILE+4,n.y*TILE-5,24,32);ctx.fillStyle=n.profile.temper==='hostile'?'#e07a65':'#bcdcc4';ctx.font='9px monospace';ctx.fillText(n.profile.name.split(' ')[0],n.x*TILE,n.y*TILE-8)})}if(state.wildAnimal&&visible(state.wildAnimal.x,state.wildAnimal.y)&&seen[state.wildAnimal.y]?.[state.wildAnimal.x])enqueue(state.wildAnimal.y+.84,()=>drawAnimal(state.wildAnimal.species,state.wildAnimal.x,state.wildAnimal.y,false));drawWorksites(visible);drawFactionCamps(visible);drawFactionPatrols(visible);drawCityServices(visible);drawCityResidents(visible);drawHiddenSocietyEstates(visible);drawHiddenSociety(visible);drawCityProtectors(visible);drawCourierHideout(visible);drawCourierEscort(visible);drawAllyCaptives(visible);paintCreatureNests(visible);drawSurfaceEvidence(visible);drawSurfaceEncounters(visible);surfaceAtmosphere(now,visible);if(state.chapter==='surface'&&!ambientMotion.matches){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#aaa092';for(let i=0;i<14;i++){const x=camX+((i*97+now/100)%(canvas.width/zoom)),y=camY+((i*53+Math.sin(now/1800+i)*12+canvas.height/zoomY)%(canvas.height/zoomY));ctx.fillRect(x,y,18+i%4*5,4+i%3)}ctx.restore()}drawCrawlerFollowers(visualX,visualY,enqueue);if(state.pet&&!orphanedPet()){const pet=petPosition(visualX,visualY);if(pet&&fieldSight(Math.round(pet.x),Math.round(pet.y)))enqueue(pet.y+.75,()=>drawAnimal(state.pet.species,pet.x,pet.y,state.pet.crawler,pet.walking,ctx,pet.facing))}enqueue(visualY+.84,()=>drawHero(visualX,visualY,false));for(const [id,p] of Object.entries(netPlayers)){if(p.floor!==state.floor||p.hall||!visible(p.x,p.y))continue;enqueue(p.y+.84,()=>{const px=p.x*TILE+16,py=p.y*TILE+25;ctx.save();ctx.globalAlpha=.82;ctx.strokeStyle='#65c9d5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py-18,15,0,Math.PI*2);ctx.stroke();ctx.drawImage(crawlerPose('down',0,p.character||{},p.gear||{}),px-12,py-30,24,32);ctx.fillStyle='#a7e6ee';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText((p.name||'ALLY').slice(0,10),px,py-51);ctx.restore();})}
 if(state.chapter==='mine')for(let y=Math.max(1,viewTop);y<Math.min(H,viewBottom+1);y++)for(let x=Math.max(0,viewLeft);x<Math.min(W,viewRight+1);x++)if(tile(x,y)===2&&[1,3].includes(tile(x,y-1))&&seen[y]?.[x])enqueue(y+.08,()=>paintForegroundWall(x,y));
 paintDepthQueue(depthQueue);
 for(const p of particles){
