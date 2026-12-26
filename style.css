@@ -357,6 +357,6 @@ body:has(#modal:not(.hidden)){overflow:hidden}.modal,.modal-card{overscroll-beha
 .command-fan .weak-hit em,.duel-stage .resolved-hit.critical-hit{color:#ffd276}
 .duel-stage .resolved-hit.critical-hit:before{content:'CRIT ';font:bold 12px system-ui}
 
-/* 23.10: keep every nested Back action visually distinct from ordinary menu actions. */
-button[id$="Back"],button[id$="back"]{background:#080808!important;color:#f5eee2!important;border:1px solid #aaa!important;min-height:44px}
-button[id$="Back"]:focus-visible,button[id$="back"]:focus-visible{outline:3px solid #f0c879;outline-offset:2px}
+/* 23.10: keep every nested and combat Back action visually distinct. */
+button[id$="Back"],button[id$="back"],button[data-boss="back"]{background:#080808!important;color:#f5eee2!important;border:1px solid #aaa!important;min-height:44px}
+button[id$="Back"]:focus-visible,button[id$="back"]:focus-visible,button[data-boss="back"]:focus-visible{outline:3px solid #f0c879;outline-offset:2px}
