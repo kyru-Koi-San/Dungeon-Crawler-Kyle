@@ -1256,7 +1256,7 @@ function guildReview(){
   $('#guildBack').onclick=guildMaster;
 }
 function guildIdentity(){
- if(state.identityLocked||state.floor<4)return;
+ if(state.identityLocked||state.floor<3)return;
  const races=ancestries,classes=Object.keys(skillPaths);
  showModal('<small>FLOOR 4 · GUILD OF ASCENSION</small><h2>Choose your new identity</h2><p>Rowan: Your race determines your innate gifts. Your class determines your combat techniques and skill tree. Both are permanent for this campaign.</p><label>Race<select id="ascRace">'+races.map(r=>'<option>'+r+'</option>').join('')+'</select></label><canvas id="ascPreview" width="96" height="128" aria-label="Race preview"></canvas><p id="ascPerks"></p><label>Class<select id="ascClass">'+classes.map(c=>'<option>'+c+'</option>').join('')+'</select></label><p id="ascClassInfo"></p><button class="widebtn" id="ascConfirm">Review selection</button>');
  const preview=()=>{const r=$('#ascRace').value,c=$('#ascClass').value,g=$('#ascPreview').getContext('2d');g.clearRect(0,0,96,128);g.imageSmoothingEnabled=false;g.drawImage(crawlerPose('down',0,{...state.character,race:r}),0,0,96,128);$('#ascPerks').textContent=perkText(r);$('#ascClassInfo').textContent=skillPaths[c].bonus+' · '+skillPaths[c].nodes.map(n=>n[0]).join(', ')};
@@ -1302,7 +1302,7 @@ function rowanIntroduction(page=0,review=false){
 function guildMaster(){
   if(!state.hall)return;
   if(!state.rowanIntroduced){rowanIntroduction(state.rowanIntroPage??0);return}
-  if(state.floor>=4&&!state.identityLocked){dialogueFrame('Guild Master Rowan','Welcome to the Guild of Ascension. It is time to choose your permanent race and class.',rowanProfile(),[{label:'Begin identity registration',run:guildIdentity}],'GUILD OF ASCENSION');return}
+  if(identityRegistrationRequired(state.floor,state.identityLocked)){dialogueFrame('Guild Master Rowan','Welcome to the Guild of Ascension. It is time to choose your permanent race and class.',rowanProfile(),[{label:'Begin identity registration',run:guildIdentity}],'GUILD OF ASCENSION');return}
   if(personalMenusLocked()){hallTutorial();return}
   const choices=[{label:'Tell me about your old crawl',run:()=>rowanIntroduction(0,true)},{label:'Review defeated guardians',run:guildReview},{label:'Revisit the tutorial',run:()=>hallTutorial(0,true)},{label:'Guild services',run:()=>sanctuaryMenu(state.sanctuaries[state.hall.index])},{label:'Audience terminal',run:onAir},{label:'Field manual',run:fieldManual}];
   if(state.floor%6===0)choices.push({label:'City exchange',run:cityMarket});
@@ -5845,8 +5845,8 @@ if(it.effect==='boon'&&state.floor<4){notify('Spell boons unlock on Floor 4.');r
 if(it.effect==='buff'){state.power-=state.teaPower||0;state.teaPower=2+it.rank;state.power+=state.teaPower;it.qty--;notify('Ember tea active on this floor.')}
 else if(it.effect==='boon'){if(state.mp<5){notify('Requires 5 MP.');return}state.mp-=5;state.spellBonus=(state.spellBonus||0)+it.rank;it.qty--;notify('Spell boon learned.')}
 else if(id.startsWith('box-')){const before=new Map(state.inventory.map(i=>[i.id,i.qty]));it.qty--;const tier=id.slice(4),reward=rollReward(tier);revealBoxReward(tier,reward,reward.qty-(before.get(reward.id)||0));}else if(id==='tonic'){let v=Math.min(tonicHealing(),state.maxHp-state.hp);if(!v&&!conditionText()){notify('Health already full.');return}restoreHealth(v);it.qty--;feed('Health potion restores '+v+' HP and treats injuries.')}else if(id==='shard'){let v=Math.min(20,state.maxMp-state.mp);if(!v){notify('Mana already full.');return}state.mp+=v;it.qty--;feed('Mana shard restores '+v+' MP.')}else if(id==='torch'){state.torchTurns=40;it.qty--;reveal();feed('You light a torch. The shadows retreat.')}save();render();if(!quick&&!id.startsWith('box-'))openTab('inventory')}
-function nextFloor(){if(state.chapter==='surface'){buildEntranceHallway();return}
-if(partyGuest()){notify('Wait for the party host to descend.');return}if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}if(state.floor>=4&&!state.identityLocked){notify('Register your race and class at the guild before descending.');return}if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
+function identityRegistrationRequired(floor,locked){return floor>=3&&!locked}\nfunction nextFloor(){if(state.chapter==='surface'){buildEntranceHallway();return}
+if(partyGuest()){notify('Wait for the party host to descend.');return}if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}if(identityRegistrationRequired(state.floor,state.identityLocked)){notify('Register your race and class at the guild before descending.');return}if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
 if(!evacuationOpen(state.collapseLeft)){notify('Stairs sealed until five minutes remain.');return}
 const captives=recruitedCrawlers().filter(allyCaptive);if(captives.length&&state.rescueAbandonFloor!==state.floor){showModal('<h2>Leave a companion behind?</h2><p>A captured companion is still on this floor. You cannot return after descending.</p>'+button('rescueAbandon','Descend without them')+button('rescueReturn','Return to rescue'));$('#rescueAbandon').onclick=()=>{state.rescueAbandonFloor=state.floor;closeModal();nextFloor()};$('#rescueReturn').onclick=closeModal;return}for(const a of captives){a.rescue.status='abandoned';(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Left behind'});state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)}
 settleCampaignFloor();
@@ -5867,9 +5867,9 @@ const reports={
 };
 if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.';
 if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
-if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
+if(state.floor===3)reports[3][1]+=' Rowan is waiting in the safe room to register your new identity before the city.';if(state.floor===4)reports[4][1]+=' Rowan can still help migrated crawlers complete identity registration.';
 if(reports[state.floor])caption(...reports[state.floor],true);
-if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+holdForArrivalRecap(arrivalHold);if((state.floor===3||state.floor===4)&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
 delete state.pendingRivalRecap;save();persistCampaign();sendPartyWorld()}
 function checkpointHasPartyTransactions(s){return !!(s?.pendingTrade||s?.pendingPartyDrop||Object.keys(s?.pendingLootDeliveries||{}).length||Object.keys(s?.pendingPartyRounds||{}).length)}
 function checkpointEligible(checkpoint,current){
@@ -8606,7 +8606,7 @@ function returnToField(){document.body.classList.remove('status-open');clearMove
 function showModal(html,back=null){modalBack=back;if($('#expandedMapDialog')?.open)$('#expandedMapDialog').close();window.dungeonHostVoice?.stop();clearInterval(dialogueTimer);dialogueTimer=null;clearMovement();step=null;$('#modalBody').innerHTML=html;$('#modal').classList.remove('hidden');$('.modal-card').scrollTop=0}function closeModal(navigateBack=false){
 if(activeLoot){if(!activeLoot.owner)finishLoot();return}
 if(remoteLoot){if(remoteLoot.owner===window.DCKNet.playerId)window.DCKNet.sendIntent('loot_close');return}
-if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(state.floor>=4&&state.hall&&!state.identityLocked&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;
+if(state.chapter==='create')return;if(state.chapter==='surface'&&state.introPage!==undefined&&!state.introComplete)return;if(identityRegistrationRequired(state.floor,state.identityLocked)&&state.hall&&!state.dead){guildIdentity();return}if(bossFight&&!state.dead)return;
  const previous=modalBack;modalBack=null;
  if(navigateBack===true&&typeof previous==='function'){previous();return}
  clearInterval(dialogueTimer);dialogueTimer=null;
