@@ -128,7 +128,7 @@ test('09.15 accepting a reward-room pet recruits it at level 1 and saves the cla
  const nodes={};let tile=null,gearClaims=0,saves=0,broadcasts=0,closes=0,renders=0;
  vm.runInNewContext(section('function rewardRoomMenu(','function paintRewardRoom(')+
   ';rewardRoomMenu(room)',{
-   state,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
+   state,room,animalNames:{dog:'Lost terrier',cat:'Alley cat',rabbit:'Cottontail'},
    atRewardRoom:p=>p===room&&!p.claimed,partyGuest:()=>false,
    canonicalDrop:id=>({id,name:'Stormglass pendant',slot:'charm',rank:3}),
    safeAttr:x=>String(x),gearComparison:()=>'',button:(id,label)=>'<button id="'+id+'">'+label+'</button>',
