@@ -11,7 +11,7 @@ const transition=section('function settleCampaignFloor(){','function expeditionG
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture(failMode=null){
  const state={chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}};
- let attempts=0,stored=clone(state),broadcasts=0;
+ let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
   state,FINAL_FLOOR:18,bossFight:null,entities:[],safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
@@ -26,13 +26,13 @@ function fixture(failMode=null){
   evacuationOpen:()=>true,tile:()=>3,recruitedCrawlers:()=>[],allyCaptive:()=>false,
   showModal(){},button(){},closeModal(){},allyReaction(){},ridiculous(label,tier){announcements.push(label+' '+tier)},
   season:()=>({crew:'saved'}),saveCrew(){},highlight(){},generate(){},caption(){},
-  holdForArrivalRecap:()=>false,sendPartyWorld(){broadcasts++},feed(message){announcements.push(message)},
+  holdForArrivalRecap:()=>false,sendPartyWorld(){broadcasts++},feed(message){announcements.push(message)},render(){renders++},
   unlock(message){announcements.push(message)},notify(message){announcements.push(message)},
   $:selector=>nodes[selector]||(nodes[selector]={textContent:''}),
   Date,Math,FINAL_FLOOR:18
  };
  vm.runInNewContext(transition+';nextFloor()',context);
- return {state,attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint}};
+ return {state,attempts,announcements,get stored(){return stored},get broadcasts(){return broadcasts},get checkpoint(){return context.safeCheckpoint},get renders(){return renders},nodes};
 }
 test('all rejected campaign writes leave floor rewards and descent unchanged',()=>{
  const f=fixture('all');
@@ -42,6 +42,9 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.deepEqual(f.stored,{chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}});
  assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
  assert.equal(f.broadcasts,0);
+ assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
+ assert.equal(f.nodes['#roomName'].textContent,'ONE');
+ assert.equal(f.renders,1);
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
  const f=fixture('destination');
@@ -53,6 +56,9 @@ test('a rejected destination-floor snapshot restores the prior in-memory campaig
  assert.equal(f.stored.xp,4);
  assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
  assert.equal(f.broadcasts,0);
+ assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
+ assert.equal(f.nodes['#roomName'].textContent,'ONE');
+ assert.equal(f.renders,1);
 });
 
 test('successful descent commits exactly one Silver reward with the destination floor',()=>{
