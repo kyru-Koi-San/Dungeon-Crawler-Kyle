@@ -4060,6 +4060,21 @@ function merchantTerms(){const score=merchantStanding(),factor=reputationPriceFa
 
 const cityServices={market:{name:'Exchange market',color:'#b99b59',npc:'Merrit'},guild:{name:'Faction headquarters',color:'#8175aa',npc:'Orin'},tavern:{name:'The Last Lantern',color:'#a76c49',npc:'Jun'},supplies:{name:'Supply merchant',color:'#648f79',npc:'Tavi'},forge:{name:'Iron Lantern Forge',color:'#b66f49',npc:'Brann'},shadow:{name:'Veiled Exchange',color:'#6c6080',npc:'Vale'},pit:{name:'The Iron Pit',color:'#a34f45',npc:'Dax'}};
 function isCityFloor(floor){return [3,6,9,11,13,15,17].includes(floor)}
+// The floor clock supplies a predictable day/night cycle: the first ten minutes are
+// protected daylight; the final five minutes are night, when city streets become dangerous.
+function cityDaylight(){return state.chapter==='mine'&&isCityFloor(state.floor)&&(state.collapseLeft??900)>300}
+function cityProtectionAt(x,y){return cityDaylight()&&(state.cityServices||[]).some(site=>Math.hypot(site.x-x,site.y-y)<=5)}
+function purgeCityInvaders(){
+ if(!cityDaylight())return 0;
+ let purged=0;
+ for(const e of entities){
+  if(!e.alive||e.type!=='enemy'||e.boss||e.localBoss||e.hostileCrawler||e.paidHunter||e.courierGuard||e.courierAmbush)continue;
+  if(!cityProtectionAt(e.x,e.y))continue;
+  e.hp=0;e.alive=false;e.cityPurged=true;purged++;
+ }
+ if(purged&&!state.cityProtectionNotice){state.cityProtectionNotice=true;notify('CITY PROTECTORS · Invading mobs eliminated');}
+ return purged;
+}
 function populateCityServices(){
  if(state.chapter!=='mine'||(state.cityServiceFloor===state.floor&&state.cityServiceVersion===3))return;
  if(state.cityServiceFloor!==state.floor)state.cityServices=[];state.cityServiceFloor=state.floor;state.cityServiceVersion=3;state.cityServices??=[];if(!isCityFloor(state.floor))return;
@@ -5432,7 +5447,7 @@ function packApproachOptions(e,target,opts){
  const score=([dx,dy])=>{const x=e.x+dx,y=e.y+dy;let crowd=0;for(const [ax,ay] of [[1,0],[-1,0],[0,1],[0,-1]])crowd+=enemyOccupancy.get((y+ay)*W+x+ax)||0;return Math.abs(x-target.x)+Math.abs(y-target.y)+crowd*.75};
  return lanes.sort((a,b)=>score(a)-score(b));
 }
-function enemyTick(dt){if(state.hall||state.dead||bossFight||partyGuest()||state.chapter!=='mine')return;let guardian=entities.find(e=>e.boss&&e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=3&&crawlerLineClear(e.x,e.y));if(guardian&&!sanctuaryAt(state.x,state.y)&&(!state.arena||inArena(state.x,state.y))){beginBoss(guardian);return}moveScout(dt);if(sanctuaryAt(state.x,state.y))return;if(exposedBackpack()){const attacker=(state.rivals||[]).find(n=>!n.gone&&n.profile?.temper==='hostile'&&!(n.cooldown>0)&&Math.hypot(n.x-state.x,n.y-state.y)<=2&&crawlerLineClear(n.x,n.y));if(attacker){startRivalFight(attacker);return}}else tickRivals(dt);if(bossFight||(modalOpen()&&!exposedBackpack()))return;tickFactionPatrols(dt);tickCityResidents(dt);tickCourierEscort(dt);state.retreatGrace=Math.max(0,(state.retreatGrace||0)-dt);enemyOccupancy=new Map();for(const e of entities)if(e.alive){const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)}
+function enemyTick(dt){if(state.hall||state.dead||bossFight||partyGuest()||state.chapter!=='mine')return;purgeCityInvaders();let guardian=entities.find(e=>e.boss&&e.alive&&Math.hypot(e.x-state.x,e.y-state.y)<=3&&crawlerLineClear(e.x,e.y));if(guardian&&!sanctuaryAt(state.x,state.y)&&(!state.arena||inArena(state.x,state.y))){beginBoss(guardian);return}moveScout(dt);if(sanctuaryAt(state.x,state.y))return;if(exposedBackpack()){const attacker=(state.rivals||[]).find(n=>!n.gone&&n.profile?.temper==='hostile'&&!(n.cooldown>0)&&Math.hypot(n.x-state.x,n.y-state.y)<=2&&crawlerLineClear(n.x,n.y));if(attacker){startRivalFight(attacker);return}}else tickRivals(dt);if(bossFight||(modalOpen()&&!exposedBackpack()))return;tickFactionPatrols(dt);tickCityResidents(dt);tickCourierEscort(dt);state.retreatGrace=Math.max(0,(state.retreatGrace||0)-dt);enemyOccupancy=new Map();for(const e of entities)if(e.alive){const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)}
 ecologyTick(dt);enemyOccupancy.clear();for(const e of entities)if(e.alive){const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)}
 const release=e=>{const k=e.y*W+e.x,n=enemyOccupancy.get(k)||0;if(n<=1)enemyOccupancy.delete(k);else enemyOccupancy.set(k,n-1)};const occupy=e=>{const k=e.y*W+e.x;enemyOccupancy.set(k,(enemyOccupancy.get(k)||0)+1)};
 const chaseRadius=(state.floor===1?7:9+Math.floor(state.floor/5))+(state.season?.contract==='live'?5:0),chaseRadiusSq=chaseRadius*chaseRadius,patrolChance=1-Math.exp(-dt*(state.floor===1?.72:1+Math.min(state.floor,12)*.035));let pursuitBudget=entities.length>=350?12:32;const count=entities.length;const start=enemyScanOffset%Math.max(1,count);enemyScanOffset=(start+37)%Math.max(1,count);
