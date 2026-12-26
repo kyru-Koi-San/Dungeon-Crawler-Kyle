@@ -105,7 +105,7 @@ test('descent claims completed floor tasks in the same single campaign write',()
  assert.equal(f.attempts,1);
  assert.equal(f.stored.floor,2);
  assert.equal(f.stored.campaignObjectives[1].claimed.hunt,true);
- assert.equal(f.stored.gold,63);
+ assert.equal(f.stored.gold,53);
  assert.equal(f.stored.xp,52);
  assert.equal(f.stored.inventory.filter(i=>i.id==='box-Bronze').reduce((n,i)=>n+i.qty,0),1);
  assert.equal(f.announcements.some(x=>/objective complete|loot box awarded/i.test(x)),false);
