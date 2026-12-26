@@ -98,7 +98,7 @@ test('09.15 an existing companion is preserved when the reward-room pet offer is
   });
  assert.match(nodes.html,/Your companion greets a lost terrier/);
  assert.doesNotMatch(nodes.html,/rewardAdopt/);
- nodes.rewardTake.onclick();
+ nodes['#rewardTake'].onclick();
  assert.equal(state.pet.species,'cat');
  assert.equal(state.pet.level,7);
  assert.equal(room.claimed,true);
