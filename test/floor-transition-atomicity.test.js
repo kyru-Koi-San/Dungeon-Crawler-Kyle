@@ -45,6 +45,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
  assert.equal(f.nodes['#roomName'].textContent,'ONE');
  assert.equal(f.renders,1);
+ assert.equal(f.attempts,1);
  assert.deepEqual(f.checkpoint,{marker:'old'});
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
@@ -60,11 +61,13 @@ test('a rejected destination-floor snapshot restores the prior in-memory campaig
  assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
  assert.equal(f.nodes['#roomName'].textContent,'ONE');
  assert.equal(f.renders,1);
+ assert.equal(f.attempts,1);
 });
 
 test('successful descent commits exactly one Silver reward with the destination floor',()=>{
  const f=fixture();
  assert.equal(f.state.floor,2);
+ assert.equal(f.attempts,1);
  assert.equal(f.stored.floor,2);
  assert.equal(f.stored.inventory.filter(i=>i.id==='box-Silver').reduce((n,i)=>n+i.qty,0),1);
  assert.deepEqual(f.stored.achievements,['Elevator Out of Service','Deeper down']);
@@ -79,6 +82,7 @@ test('failed final-floor completion restores the run and does not announce victo
  assert.equal(f.stored.floor,18);
  assert.notEqual(f.stored.campaignWon,true);
  assert.equal(f.broadcasts,0);
+ assert.equal(f.attempts,1);
  assert.equal(f.announcements.some(x=>/last bell|all-clear|descend to floor/i.test(x)),false);
  assert.equal(f.renders,1);
 });
