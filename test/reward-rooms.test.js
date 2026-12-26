@@ -142,7 +142,7 @@ test('09.15 accepting a reward-room pet recruits it at level 1 and saves the cla
  assert.match(nodes.html,/Take gear and recruit cottontail/);
  nodes['#rewardAdopt'].onclick();
  assert.deepEqual(JSON.parse(JSON.stringify(state.pet)),{species:'rabbit',crawler:true,rewardPet:true,level:1,wins:0,hp:42});
- assert.deepEqual(tile,{x:20,y:10});
+ assert.deepEqual(JSON.parse(JSON.stringify(tile)),{x:20,y:10});
  assert.equal(room.claimed,true);
  assert.equal(gearClaims,1);
  assert.equal(state.inventory.length,1);
@@ -156,7 +156,7 @@ test('20.09 each reward-pet training level adds six maximum HP and survives seri
  const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:30,wins:5}};
  const api=vm.runInNewContext(section('function petStats(','function petTrailScene(')+
   section('function trainRewardPet(','function petProgressMarkup(')+
-  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false});
+  ';({petStats,trainRewardPet})',{state,bossFight:null,orphanedPet:()=>false,PET_MAX_LEVEL:30});
  assert.equal(api.petStats().maxHp,30);
  assert.equal(api.trainRewardPet(state.pet),true);
  assert.equal(state.pet.level,2);
