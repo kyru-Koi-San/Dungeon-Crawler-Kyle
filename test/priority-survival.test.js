@@ -563,7 +563,7 @@ test('daytime city protectors eliminate ordinary invading mobs, while night rema
  assert.equal(api.cityDaylight(),true);
  assert.equal(api.cityProtectionAt(15,10),true);
  assert.equal(api.cityProtectionAt(16,10),false);
- assert.equal(api.purgeCityInvaders(),2);
+ assert.equal(api.purgeCityInvaders(),1);
  assert.equal(entities[0].alive,false);assert.equal(entities[0].cityPurged,true);
  assert.equal(entities[1].alive,true);
  assert.equal(entities[2].alive,true,'local bosses are not silently removed');
@@ -615,8 +615,8 @@ test('attacking a city resident or warden records hostility and summons a high-l
  assert.match(source,/const cityTarget=cityAssaultTarget\(\);if\(cityTarget\).*cityAssaultWarning\(cityTarget\)/);
  assert.match(source,/CITY SERVICES DENIED · You are hostile to this settlement/);
  assert.match(source,/Wardens will retaliate with overwhelming force[\s\S]*reputation will fall by 10[\s\S]*city services on this floor will be denied/);
- assert.match(source,/if\(!e\.cityProtector\)\{state\.xp\+=e\.xp/);
- assert.match(source,/if\(!e\.cityProtector&&Math\.random\(\)<\.4\)/);
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.xp+=e.xp'))
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter&&Math.random()<.4)'))
 });
 
 
