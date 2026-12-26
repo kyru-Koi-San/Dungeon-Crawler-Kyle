@@ -82,6 +82,6 @@ test('03.07 renderer paints ground shadows before y-sorted obstacle sprites and 
  const section=source.slice(shadowStart,shadowEnd);
  assert.ok(section.indexOf('paintSceneryContactShadow(ctx,p.x,p.y,shadowArt)')<
            section.indexOf('enqueue(p.y+.86,()=>paintBreakable(p))'));
- assert.match(source,/queue\\.sort\\(\\(a,b\\)=>a\\.y-b\\.y\\|\\|a\\.order-b\\.order\\)/);
- assert.match(source,/function solid\\(x,y\\)\\{[^}]*state\\.breakables\\?\\./);
+ assert.match(source,/queue\.sort\\(\\(a,b\\)=>a\.y-b\.y\\|\\|a\.order-b\.order\\)/);
+ assert.match(source,/function solid\\(x,y\\)\\{[^}]*state\.breakables\\?\./);
 });
