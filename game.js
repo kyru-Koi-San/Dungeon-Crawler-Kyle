@@ -5964,6 +5964,12 @@ function nextFloor(){
   if(typeof cameraY!=='undefined')cameraY=null;
   if(typeof terrainCache!=='undefined')terrainCache.clear();
   if(typeof customEnemyArt!=='undefined')customEnemyArt.clear();
+  if(typeof $==='function'){
+   const floorNode=$('#floorTag'),roomNode=$('#roomName');
+   if(floorNode)floorNode.textContent='FLOOR '+String(state.floor).padStart(2,'0');
+   if(roomNode&&typeof names!=='undefined')roomNode.textContent=names[(state.floor-1)%names.length].toUpperCase();
+  }
+  if(typeof render==='function')render();
  };
  try{
   for(const a of captives){a.rescue.status='abandoned';(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Left behind'});state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)}
