@@ -173,3 +173,13 @@ test('20.09 each reward-pet training level adds six maximum HP and survives seri
  assert.equal(state.pet.level,3);
  assert.equal(state.pet.hp,42);
 });
+
+test('20.09 reward companion sprite grows through level 6 and caps while training continues to 30',()=>{
+ const growth=vm.runInNewContext(section('function rewardPetGrowth(','function drawAnimal(')+';rewardPetGrowth');
+ assert.equal(growth({crawler:true,rewardPet:true,level:1}),.7);
+ assert.equal(growth({crawler:true,rewardPet:true,level:4}),1);
+ assert.equal(growth({crawler:true,rewardPet:true,level:6}),1.2);
+ assert.equal(growth({crawler:true,rewardPet:true,level:30}),1.2);
+ assert.equal(growth({crawler:true,rewardPet:false,level:30}),1);
+ assert.equal(growth({crawler:false,rewardPet:true,level:30}),1);
+});
