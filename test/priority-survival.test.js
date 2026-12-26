@@ -664,3 +664,10 @@ test('13.12 the campaign journal preserves the Floor 13 historical ceiling and r
  assert.match(stories,/Their residents believe Floor 13 is the end of every crawler story/);
  assert.match(stories,/wealthy patrons trade favors and contracts beneath the dungeon/);
 });
+
+test('13.11 paid Veyr hunters use a dedicated alien bounty-hunter sprite',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function paidHunterArt\(e,frame=0\)/);
+ assert.match(source,/if\(e\.paidHunter\)return paidHunterArt\(e,frame\)/);
+ assert.match(source,/PAID ENTRY · OFF-WORLD/);
+});
