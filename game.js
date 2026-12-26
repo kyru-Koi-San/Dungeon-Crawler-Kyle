@@ -4125,7 +4125,16 @@ const hiddenSocietyPeople=[
  {name:'Merrix Vale',faction:'The Quiet House',role:'House negotiator',line:'The Quiet House has profited for generations from the certainty that no crawler reaches us. I would advise you not to repeat that fact too loudly.'}
 ];
 function populateHiddenSociety(){
- if(state.chapter!=='mine'||state.floor<14||state.hiddenSocietyFloor===state.floor)return;
+ if(state.chapter!=='mine'||state.floor<14)return;
+ if(state.hiddenSocietyFloor===state.floor){
+  if(state.hiddenSocietyStructures?.length)return;
+  state.hiddenSocietyStructures=[];
+  for(const [i,p] of (state.hiddenSocietyResidents||[]).entries()){
+   const blocked=[{x:p.x-1,y:p.y-2},{x:p.x,y:p.y-2},{x:p.x+1,y:p.y-2},{x:p.x-1,y:p.y-1},{x:p.x+1,y:p.y-1}];
+   state.hiddenSocietyStructures.push({id:'estate-'+state.floor+'-'+i,x:p.x-1,y:p.y-2,blocked,faction:p.faction,style:['court','archive','quiet'][i]||'court',name:p.faction});
+  }
+  return;
+ }
  state.hiddenSocietyFloor=state.floor;state.hiddenSocietyResidents=[];state.hiddenSocietyStructures=[];
  const candidates=[];
  for(let y=5;y<H-4;y++)for(let x=4;x<W-4;x++){
