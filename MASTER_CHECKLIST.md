@@ -1012,7 +1012,9 @@ Added eight permanent requirements (bringing the active checklist from 252 to **
 - **22.08–22.10:** Cities appear on Floors 3, 6, 9, 11, 13, 15 and 17 without reducing floor square footage. Daytime protectors kill invading mobs; crawlers are safe in cities until dark. Players may attack guards/NPCs, but protectors are exceptionally high-level and attacks have persistent consequences.
 - **13.11–13.12:** Rare powerful off-world paid hunters may enter to hunt crawlers. The show's multi-planet history has no crawler past Floor 13; deeper floors reveal factions and wealthy residents living luxuriously under the AI, assuming crawlers never reach them.
 
-All eight new requirements are pending design/implementation/acceptance. Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
+All eight new requirements are pending design/implementation/acceptance.
+- **13.11 (in development):** Rare paid off-world hunter encounter added to eligible Floor 4–18 patrol generation at a 2.5% per-floor roll, capped at one hunter per floor. Hunters use a distinct Veyr identity, bounty-hunter profile and encounter dialogue; their strong HP, attack and armor scale with floor and crawler health. They are excluded from daytime city mob purges. Defeating a hunter grants no XP, gold, loot cache, reward box, kill credit, pet/ally victory credit or First Blood credit. Spawn-rate balance, visual identity, save/reload, multiplayer synchronization, and device acceptance remain open.
+ Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
 
 
 ## December 26, 2026 • City assault consequences
