@@ -149,3 +149,27 @@ test('09.15 accepting a reward-room pet recruits it at level 1 and saves the cla
  assert.equal(closes,1);
  assert.equal(renders,1);
 });
+
+test('20.09 each reward-pet training level adds six maximum HP and survives serialization',()=>{
+ const state={pet:{species:'dog',crawler:true,rewardPet:true,level:1,hp:30,wins:5}};
+ const api=vm.runInNewContext(section('function petStats(','function petTrailScene(')+
+  section('function trainRewardPet(','function petProgressMarkup(')+
+  ';({petStats,trainRewardPet})',{state,bossFight:null,state});
+ assert.equal(api.petStats().maxHp,30);
+ assert.equal(api.trainRewardPet(state.pet),true);
+ assert.equal(state.pet.level,2);
+ assert.equal(api.petStats().maxHp,36);
+ assert.equal(state.pet.hp,36);
+ const saved=JSON.parse(JSON.stringify(state.pet));
+ state.pet=saved;
+ state.pet.wins=10;
+ assert.equal(api.trainRewardPet(state.pet),true);
+ assert.equal(state.pet.level,3);
+ assert.equal(api.petStats().maxHp,42);
+ assert.equal(state.pet.hp,42);
+ const reloaded=JSON.parse(JSON.stringify(state.pet));
+ state.pet=reloaded;
+ assert.equal(api.petStats().maxHp,42);
+ assert.equal(state.pet.level,3);
+ assert.equal(state.pet.hp,42);
+});
