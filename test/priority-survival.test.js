@@ -627,3 +627,28 @@ test('city service attendants are attackable only at their actual indoor counter
  assert.match(source,/return \[\.\.\.wardens,\.\.\.residents\]\.sort/);
  assert.doesNotMatch(source,/const services=\(state\.cityServices\|\|\[\]\)\.filter\(p=>Math\.hypot\(p\.x-state\.x/);
 });
+
+test('13.11 rare paid off-world hunters are distinct, powerful, and do not reward farming',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function offworldHunter('),end=source.indexOf('function spawnEnemy(',start);
+ assert.ok(start>=0&&end>start);
+ const state={maxHp:100};
+ const make=vm.runInNewContext(source.slice(start,end)+';offworldHunter',{state,creatureAppearanceSeed:()=>77,Math});
+ const hunter=make(8,12,14);
+ assert.equal(hunter.paidHunter,true);
+ assert.equal(hunter.offworldSpecies,'Veyr');
+ assert.equal(hunter.hunterLicense,'PAID ENTRY · OFF-WORLD');
+ assert.ok(hunter.hp>=260&&hunter.atk>=46&&hunter.armor>=18);
+ assert.equal(hunter.xp,0);
+ assert.equal(hunter.gold,0);
+ assert.deepEqual(JSON.parse(JSON.stringify(hunter.contents)),[]);
+ assert.ok(source.includes('state.floor>=4&&random()<.025&&hunterSpots.length'));
+ assert.ok(source.includes('paidHunterFloor=state.floor'));
+ assert.ok(source.includes('An off-world hunter has paid to enter the dungeon'));
+ assert.ok(source.includes('Your species has a price. I intend to collect.'));
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.kills++'));
+ assert.ok(source.includes('if(!e.cityProtector&&!e.paidHunter){state.xp+=e.xp'));
+ assert.ok(source.includes('!e.cityProtector&&!e.paidHunter&&!e.hatchling'));
+ assert.ok(source.includes('!e.cityProtector&&!e.paidHunter&&Math.random()<.4'));
+ assert.ok(source.includes("e.paidHunter?'The off-world hunter is defeated. The audience gets no bounty payout.'"));
+});
