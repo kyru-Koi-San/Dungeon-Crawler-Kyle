@@ -1000,11 +1000,11 @@ The draft tracks **248 requirements, 42 verified**. Exploration has 6 of 15 veri
 
 ## December 25, 2026 • Floor 3 identity, personal guides, cities and expanded show lore
 
-Added ten permanent requirements (bringing the active checklist from 252 to **262 requirements**). These are design requests, not implemented or verified features. No verified count changes.
+Added eight permanent requirements (bringing the active checklist from 252 to **260 requirements**). These are design requests, not implemented or verified features. No verified count changes.
 
-- **15.01 / 15.09 / 15.10 / 02.09–02.11:** Move race/class selection to the Floor 3 safe room, provide hundreds of choices, then transform and wake the crawler before city exploration. Earlier human/no-gear survival remains intact. Floor 4 is no longer the selection gate.
+- **15.01 / 15.09 / 15.10:** Move race/class selection to the Floor 3 safe room, provide hundreds of choices, then transform and wake the crawler before city exploration. Earlier human/no-gear survival remains intact. Floor 4 is no longer the selection gate.
 - **10.13:** Each crawler has a unique persistent safe-room guide whose personality and characteristics remain the same while its visible mob type changes each floor.
 - **22.08–22.10:** Cities appear on Floors 3, 6, 9, 11, 13, 15 and 17 without reducing floor square footage. Daytime protectors kill invading mobs; crawlers are safe in cities until dark. Players may attack guards/NPCs, but protectors are exceptionally high-level and attacks have persistent consequences.
 - **13.11–13.12:** Rare powerful off-world paid hunters may enter to hunt crawlers. The show's multi-planet history has no crawler past Floor 13; deeper floors reveal factions and wealthy residents living luxuriously under the AI, assuming crawlers never reach them.
 
-All ten additions are pending design/implementation/acceptance. Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
+All eight new requirements are pending design/implementation/acceptance. Existing requirements and historical evidence remain preserved; no code behavior or release status is changed by this checklist update.
