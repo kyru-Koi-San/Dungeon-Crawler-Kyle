@@ -76,6 +76,7 @@ test('successful descent commits exactly one Silver reward with the destination 
  assert.equal(f.announcements.some(x=>/descend to floor 2/i.test(x)),true);
  assert.equal(f.announcements.some(x=>/premature floor announcement/.test(x)),false);
  assert.equal(f.announcements.some(x=>/AI: floor quip/.test(x)),true);
+ assert.equal(f.renders,1);
 });
 
 test('failed final-floor completion restores the run and does not announce victory',()=>{
