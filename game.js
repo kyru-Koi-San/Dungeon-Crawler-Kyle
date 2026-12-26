@@ -2928,7 +2928,7 @@ function selectSecretRooms(candidates,floor,rand){
 // Choose the contents once, when the floor is generated. The room travels with the save.
 function addRewardRoom(candidates,rooms,floor,roll=Math.random){
  const space=candidates.find(p=>!rooms.some(q=>secretFootprintsOverlap(p,q)));
- if(!space)return;
+ if(!space||!state.guardianRecord?.length||roll()>=.2)return;
  const pool=['storm-glass','rail-hammer','echo-mail','mirror-ward','warden-plate','relay-maul'];
  const rank=Math.min(5,3+Math.floor((floor-1)/6));
  const gear=pool[Math.floor(roll()*pool.length)]+'-'+rank;
@@ -5874,7 +5874,7 @@ function companionMenu(){
   if(personalMenusLocked()){lockHint();return}
   const panel=$('#companionPanel'),body=$('#companionBody'),pet=state.pet;
   pauseInspectionClock();if(!panel.open)panel.showModal();
-  if(!pet){body.innerHTML='<p>Approach a stray and use Interact to befriend it. Look for a gold seal on dungeon walls to find a reward room. Some hold a level 1 companion.</p>';renderCrawlerAllies(body);return}
+  if(!pet){body.innerHTML='<p>You do not have a companion yet. Approach a stray in the dungeon and use Interact to befriend it.</p>';renderCrawlerAllies(body);return}
   const species=animalNames[pet.species]||'Companion',wins=pet.wins||0;
   const description=pet.crawler?'Crawler · Level '+pet.level:'Pet · Travels with you';
   body.innerHTML='<div class="companion-profile"><canvas width="32" height="32" aria-label="Companion portrait"></canvas><div><h3>'+safeAttr(pet.name||species)+'</h3><p>'+safeAttr(species)+' · '+description+'</p></div></div>'+
