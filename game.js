@@ -5938,17 +5938,30 @@ function nextFloor(){
  }
  const prior={
   state:JSON.parse(JSON.stringify(state)),
-  tiles:JSON.parse(JSON.stringify(tiles)),
-  seen:JSON.parse(JSON.stringify(seen)),
   entities:JSON.parse(JSON.stringify(entities)),
-  safeCheckpoint:safeCheckpoint?JSON.parse(JSON.stringify(safeCheckpoint)):null,
-  W,H,spawnedFloor
+  safeCheckpoint:typeof safeCheckpoint!=='undefined'&&safeCheckpoint?JSON.parse(JSON.stringify(safeCheckpoint)):null
  };
+ if(typeof tiles!=='undefined')prior.tiles=JSON.parse(JSON.stringify(tiles));
+ if(typeof seen!=='undefined')prior.seen=JSON.parse(JSON.stringify(seen));
+ if(typeof W!=='undefined')prior.W=W;
+ if(typeof H!=='undefined')prior.H=H;
+ if(typeof spawnedFloor!=='undefined')prior.spawnedFloor=spawnedFloor;
  const restore=()=>{
-  state=prior.state;tiles=prior.tiles;seen=prior.seen;entities=prior.entities;
-  safeCheckpoint=prior.safeCheckpoint;W=prior.W;H=prior.H;spawnedFloor=prior.spawnedFloor;
-  step=null;clearMovement();visualX=state.x;visualY=state.y;cameraX=null;cameraY=null;
-  terrainCache.clear();customEnemyArt.clear();
+  state=prior.state;entities=prior.entities;
+  if(Object.hasOwn(prior,'tiles'))tiles=prior.tiles;
+  if(Object.hasOwn(prior,'seen'))seen=prior.seen;
+  if(Object.hasOwn(prior,'safeCheckpoint'))safeCheckpoint=prior.safeCheckpoint;
+  if(Object.hasOwn(prior,'W'))W=prior.W;
+  if(Object.hasOwn(prior,'H'))H=prior.H;
+  if(Object.hasOwn(prior,'spawnedFloor'))spawnedFloor=prior.spawnedFloor;
+  if(typeof step!=='undefined')step=null;
+  if(typeof clearMovement==='function')clearMovement();
+  if(typeof visualX!=='undefined')visualX=state.x;
+  if(typeof visualY!=='undefined')visualY=state.y;
+  if(typeof cameraX!=='undefined')cameraX=null;
+  if(typeof cameraY!=='undefined')cameraY=null;
+  if(typeof terrainCache!=='undefined')terrainCache.clear();
+  if(typeof customEnemyArt!=='undefined')customEnemyArt.clear();
  };
  try{
   for(const a of captives){a.rescue.status='abandoned';(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Left behind'});state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)}
@@ -5963,11 +5976,9 @@ function nextFloor(){
   }
   const fromFloor=state.floor,arrivalHold={fromFloor,endsAt:Date.now()+state.collapseLeft*1000};
   if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved')s.crew='lost'}
-  allyReaction('descent');
   safeCheckpoint=null;state.floor++;
   if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}
   state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;
-  unlock('Deeper down');
   generate();
   $('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');
   $('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
@@ -5989,10 +6000,11 @@ function nextFloor(){
   notify('Descent could not be saved. You remain on this floor; try the stairs again.');
   return;
  }
- if(state.floor===2&&state.season?.crew==='lost')highlight('Nell reached the cage alone. Tess missed the last boat.',8);
  allyReaction('descent');
+ if(state.floor===2&&state.season?.crew==='lost')highlight('Nell reached the cage alone. Tess missed the last boat.',8);
  ridiculous('Elevator Out of Service','Silver');
  unlock('Deeper down');
+ persistCampaign();
  feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');
  if(state.floor===2&&state.relay)caption('Iven’s radio','Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.',true);
  else if(state.floor===2)caption('Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.',true);
