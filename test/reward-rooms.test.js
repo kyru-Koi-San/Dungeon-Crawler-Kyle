@@ -52,3 +52,19 @@ test('20.09 wins unlock training without automatically spending it, including ac
  while(state.pet.level<30)assert.equal(api.trainRewardPet(state.pet),true);
  assert.equal(api.trainRewardPet(state.pet),false);
 });
+
+test('09.15 the first recorded guardian victory persists as the reward-room unlock',()=>{
+ const state={guardianRecord:[]};
+ const record=vm.runInNewContext(section('function recordGuardian(','function guildReview(')+';recordGuardian',{state});
+ record(1,'Pip, Keeper of the Cage',8,2);
+ assert.equal(state.guardianRecord.length,1);
+ const saved=JSON.parse(JSON.stringify({state}));
+ assert.equal(saved.state.guardianRecord[0].floor,1);
+ record(1,'Duplicate record',4,0);
+ assert.equal(state.guardianRecord.length,1);
+ const add=vm.runInNewContext(section('function secretFootprintsOverlap(','function selectSecretRooms(')+
+  section('function addRewardRoom(','function atRewardRoom(')+';addRewardRoom',{state:saved.state});
+ const site={cx:20,cy:10,x:18,y:10,approachX:17,approachY:10},rooms=[];
+ add([site],rooms,2,()=>.1);
+ assert.equal(rooms.length,1);
+});
