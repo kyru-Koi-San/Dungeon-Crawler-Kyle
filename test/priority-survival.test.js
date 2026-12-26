@@ -720,6 +720,32 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
 });
 
 
+
+test('13.12 hidden-society house contracts are accepted and rewarded once per floor',()=>{
+ const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
+ const start=source.indexOf('function hiddenSocietyContract('),end=source.indexOf('function hiddenSocietyTalk(',start);
+ assert.ok(start>=0&&end>start);
+ const resident={faction:'The Gilded Court'},record={kills:0,finds:0};
+ const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{}};
+ const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
+  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,
+  campaignRecord:()=>record,showModal:()=>{},safeAttr:x=>x,
+  $:id=>({set onclick(fn){handlers[id]=fn}}),
+  persistCampaign:()=>{},notify:()=>{},feed:()=>{},
+  changeFaction:(id,event,delta)=>{const f=state.factions[id]??={standing:0,events:[]};if(f.events.includes(event))return false;f.events.push(event);f.standing+=delta;return true}
+ });
+ assert.equal(api(resident),true);
+ handlers['#acceptEstateContract']();
+ assert.equal(state.hiddenSocietyContracts['14-court'].accepted,true);
+ assert.equal(api(resident),true);
+ record.kills=3;api(resident);
+ handlers['#claimEstateContract']();
+ assert.equal(state.gold,30);assert.equal(state.xp,25);
+ assert.equal(state.factions.lantern.standing,1);
+ assert.equal(state.hiddenSocietyContracts['14-court'].claimed,true);
+ api(resident);assert.equal(state.gold,30,'claimed contract cannot pay twice');
+});
+
 test('13.12 hidden-society faction pledges persist and award standing only once',()=>{
  const vm=require('node:vm'),source=fs.readFileSync('game.js','utf8');
  const start=source.indexOf('function hiddenSocietyPledge('),end=source.indexOf('function hiddenSocietyTalk(',start);
