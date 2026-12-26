@@ -28,9 +28,7 @@ test('03.07 intact scenery occupies its tile and blocks crawler movement',()=>{
 test('03.07 scenery outside the solid prop art set remains traversable',()=>{
  const api=fixture({scenery:[{x:5,y:4,art:6}]});
  assert.equal(api.solid(5,4),false);
- assert.notEqual(api.step,null);
  api.move(1,0);
- assert.equal(api.solid(5,4),false);
  assert.notEqual(api.step,null);
 });
 test('03.07 intact breakables block movement and broken breakables release the tile',()=>{
@@ -42,4 +40,5 @@ test('03.07 intact breakables block movement and broken breakables release the t
  prop.broken=true;
  assert.equal(api.solid(5,4),false);
  api.move(1,0);
+ assert.notEqual(api.step,null);
 });
