@@ -872,12 +872,12 @@ function arrivalRecapRemaining(hold=state.recapHold,floor=state.floor,now=Date.n
  const remaining=hold.endsAt-now;
  return remaining>0&&remaining<=(EVACUATION_SECONDS+5)*1000?remaining:0;
 }
-function holdForArrivalRecap(hold){
+function holdForArrivalRecap(hold,options={}){
  if(!arrivalRecapRemaining(hold))return false;
  const q=state.sanctuaries?.[0];
  if(!q?.door)return false;
  state.recapHold={fromFloor:hold.fromFloor,endsAt:hold.endsAt};
- if(!state.hall)enterHall(q);
+ if(!state.hall)enterHall(q,options);
  return !!state.hall;
 }
 function updateArrivalRecap(){
@@ -1196,7 +1196,7 @@ function hallWalkable(x,y){
  if(activeBasicRefuge())return basicRefugeWalkable(x,y);
  const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);return !rowanBlocks(x,y)&&hallCommonWalkable(hallTheme(),x,y);
 }
-function enterHall(q){
+function enterHall(q,options={}){
   const index=state.sanctuaries.indexOf(q);
   if(index<0)return;
   if(basicRefuge(q)&&(state.chapter!=='mine'||personalMenusLocked()||!state.rowanIntroduced||(state.floor>=4&&!state.identityLocked))){notify('Visit a full-service guild sanctuary to register first.');return}
@@ -1211,9 +1211,11 @@ function enterHall(q){
   resetFollowerTrail();state.hall={index,x:6,y:7,returnX:q.legacyExit?.x??q.door.x+dx,returnY:q.legacyExit?.y??q.door.y+dy};
   state.x=q.x;state.y=q.y;state.facing='up';step=null;clearMovement();cameraX=null;
   visualX=6;visualY=7;
-  if(!q.visitedGuild){q.visitedGuild=true;ridiculous('Even Cowards Need a Break')}
-  caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
-  captureSafeCheckpoint();persistCampaign();render();
+  if(!q.visitedGuild){q.visitedGuild=true;if(options.effects!==false)ridiculous('Even Cowards Need a Break')}
+  if(options.effects!==false)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
+  if(options.checkpoint!==false)captureSafeCheckpoint({persist:options.persist!==false});
+  if(options.persist!==false)persistCampaign();
+  if(options.render!==false)render();
 }
 function leaveHall(){
   if(arrivalRecapRemaining()){
@@ -5990,7 +5992,11 @@ function nextFloor(){
   if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
   if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
   delete state.pendingRivalRecap;
-  if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
+  const arrivalSanctuary=state.sanctuaries?.[0],visitedBefore=!!arrivalSanctuary?.visitedGuild;
+  const recapHeld=holdForArrivalRecap(arrivalHold,{effects:false,checkpoint:false,persist:false,render:false});
+  if(!recapHeld&&state.floor===4&&!state.identityLocked&&arrivalSanctuary)enterHall(arrivalSanctuary,{effects:false,checkpoint:false,persist:false,render:false});
+  guildVisitNew=!!arrivalSanctuary&&!visitedBefore&&!!arrivalSanctuary.visitedGuild;
+  if(state.hall)captureSafeCheckpoint({persist:false});
   allyReaction('descent');
   state.achievements??=[];
   elevatorAchievementNew=!state.achievements.includes('Elevator Out of Service');
@@ -6010,6 +6016,7 @@ function nextFloor(){
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
   $('#campaignDone').onclick=closeModal;return;
  }
+ if(guildVisitNew){ridiculous('Even Cowards Need a Break');const q=state.sanctuaries?.[state.hall?.index];if(q)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);render()}
  if(crewSavedOnDescent){recordReputation('rescue-tess',4,'Helped rescue Tess');changeFaction('salvage','tess',3);highlight('Sound Salvage brought both crew members out alive.',80);caption('Nell','Tess is clear. Use our call sign at the Capitol Hill lift.',true)}
  if(elevatorAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Elevator Out of Service','Silver');feed('Achievement unlocked: <b>Elevator Out of Service</b>.')}
  if(deeperAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Deeper down',null);feed('Achievement unlocked: <b>Deeper down</b>.')}
@@ -6029,13 +6036,13 @@ function checkpointEligible(checkpoint,current){
  return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter&&!checkpoint.safeCheckpoint&&!checkpointHasPartyTransactions(s);
 }
 function checkpointPartyBlocked(){return !!(window.DCKNet?.inRoom||window.DCKNet?.recovering||checkpointHasPartyTransactions(state))}
-function captureSafeCheckpoint(){
+function captureSafeCheckpoint(options={}){
  if(state.chapter!=='mine'||state.dead||state.collapsed||!state.hall||bossFight||checkpointPartyBlocked())return false;
  const previous=safeCheckpoint;
  try{
   const candidate=JSON.parse(JSON.stringify({state,tiles,seen,entities,encounter:null,savedAt:Date.now()}));
   if(!checkpointEligible(candidate,state))return false;
-  safeCheckpoint=candidate;writeCampaign();return true;
+  safeCheckpoint=candidate;if(options.persist!==false)writeCampaign();return true;
  }catch{safeCheckpoint=previous;notify('Safe-room checkpoint could not be saved.');return false}
 }
 function canRestoreSafeCheckpoint(){return !!(state.dead&&!state.collapsed&&!checkpointPartyBlocked()&&checkpointEligible(safeCheckpoint,state))}
