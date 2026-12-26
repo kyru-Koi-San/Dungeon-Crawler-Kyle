@@ -680,3 +680,19 @@ test('13.11 off-world hunter entry is announced as a paid audience intrusion',()
  assert.match(source,/A paid hunter from another planet has entered the dungeon/);
  assert.match(source,/A licensed off-world hunter has paid to enter the show/);
 });
+
+test('13.12 Floors 14–18 populate an explorable hidden society with faction residents',()=>{
+ const source=fs.readFileSync('game.js','utf8');
+ assert.match(source,/function populateHiddenSociety\(\)/);
+ assert.match(source,/state\.floor<14/);
+ assert.match(source,/The Gilded Court/);
+ assert.match(source,/The Continuity Trust/);
+ assert.match(source,/The Quiet House/);
+ assert.match(source,/The broadcast always ends at Thirteen/);
+ assert.match(source,/function hiddenSocietyTalk\(p\)/);
+ assert.match(source,/function drawHiddenSociety\(visible\)/);
+ assert.match(source,/kind:'hiddenSociety'/);
+ assert.match(source,/hiddenSocietyTalk\(target\.site\)/);
+ assert.match(source,/populateCityResidents\(\);populateHiddenSociety\(\)/);
+ assert.match(source,/drawCityResidents\(visible\);drawHiddenSociety\(visible\)/);
+});
