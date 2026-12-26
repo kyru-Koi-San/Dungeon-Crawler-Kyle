@@ -642,7 +642,9 @@ test('13.11 rare paid off-world hunters are distinct, powerful, and do not rewar
  assert.equal(hunter.xp,0);
  assert.equal(hunter.gold,0);
  assert.deepEqual(JSON.parse(JSON.stringify(hunter.contents)),[]);
- assert.ok(source.includes('state.floor>=4&&random()<.025&&hunterSpots.length'));
+ assert.ok(source.includes('state.floor>=4&&state.paidHunterRollFloor!==state.floor'));
+ assert.ok(source.includes('state.paidHunterRollFloor=state.floor'));
+ assert.ok(source.includes('if(random()<.025&&hunterSpots.length)'));
  assert.ok(source.includes('paidHunterFloor=state.floor'));
  assert.ok(source.includes('An off-world hunter has paid to enter the dungeon'));
  assert.ok(source.includes('Your species has a price. I intend to collect.'));
