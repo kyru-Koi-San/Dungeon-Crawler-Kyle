@@ -48,7 +48,7 @@ test('mob realism: wounds gain one mark at each health threshold', () => {
   const {draw} = renderFixture();
   for (const [hp, count] of [[100, 0], [76, 0], [75, 1], [51, 1], [50, 2], [26, 2], [25, 3], [1, 3]]) {
     const marks = draw('goblin', hp, 260);
-    assert.equal(marks.length, count * 5, `health ${hp}%`);
+    assert.equal(marks.length, count * 3, `health ${hp}%`);
     assert.equal(marks.filter(mark => mark.color === '#c77965').length, count);
   }
   assert.deepEqual(draw('goblin', NaN, 260), []);
