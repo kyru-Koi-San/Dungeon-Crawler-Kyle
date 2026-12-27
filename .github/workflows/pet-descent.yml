@@ -1,0 +1,41 @@
+name: Pet descent browser acceptance
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pet-descent:
+    name: Pet descent (${{ matrix.engine }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: webkit
+            project: iPhone WebKit
+          - engine: chromium
+            project: Android Chromium
+    env:
+      PW_PROJECT: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts @playwright/test
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Run real descent, recap reload and exactly-once pet lesson
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/dck-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          npx playwright test browser/pet-descent.spec.js --project="$PW_PROJECT" --workers=1 --reporter=line
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pet-descent-results-${{ matrix.engine }}
+          path: |
+            test-results/
+            /tmp/dck-http.log
