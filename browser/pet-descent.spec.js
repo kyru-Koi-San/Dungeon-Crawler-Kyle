@@ -59,9 +59,10 @@ test('20.09 pet identity and an earned lesson survive actual descent, recap and 
  await page.locator('.bottom-tabs [data-tab="companions"]').tap();
  const train=page.locator('#trainRewardPet');
  await expect(train).toBeEnabled();
- await expect(page.locator('#companionBody')).toContainText('0 / 5 victories');
+ await expect(page.locator('#companionBody')).toContainText('5 / 5 victories');
  await train.tap();
  await expect(page.locator('#companionBody')).toContainText('Level 2');
+ await expect(page.locator('#companionBody')).toContainText('0 / 5 victories');
  await expect(page.locator('#trainRewardPet')).toBeDisabled();
 
  await page.reload({waitUntil:'domcontentloaded'});
