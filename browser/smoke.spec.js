@@ -4459,7 +4459,7 @@ for (const failureMode of ['every campaign write', 'destination floor 2 snapshot
    expect.soft(failedSnapshot.state.floor).toBe(1);
    expect.soft(failedSnapshot.state.campaignObjectives?.[1]?.cleared).not.toBe(true);
    expect.soft(failedSnapshot.state.achievements).not.toContain('Elevator Out of Service');
-   expect.soft(failedSnapshot.state.inventory.filter(item => item.id === 'box-silver')).toHaveLength(0);
+   expect.soft(failedSnapshot.state.inventory.filter(item => item.id === 'box-Silver')).toHaveLength(0);
    expect.soft(failedSnapshot.state.pet).toMatchObject({name: 'Fern', level: 2, wins: 10, hp: 36});
   } finally {
    await page.evaluate(() => {
@@ -4480,7 +4480,7 @@ for (const failureMode of ['every campaign write', 'destination floor 2 snapshot
   const finalSave = await readRunEndingSave(page);
   expect(finalSave.state.floor).toBe(2);
   expect(finalSave.state.achievements.filter(name => name === 'Elevator Out of Service')).toHaveLength(1);
-  expect(finalSave.state.inventory.filter(item => item.id === 'box-silver').reduce((sum, item) => sum + item.qty, 0)).toBe(1);
+  expect(finalSave.state.inventory.filter(item => item.id === 'box-Silver').reduce((sum, item) => sum + item.qty, 0)).toBe(1);
   expect(finalSave.state.campaignObjectives?.[1]?.cleared).toBe(true);
   expect(finalSave.state.pet).toMatchObject({name: 'Fern', level: 2, wins: 10, hp: 36});
  });
