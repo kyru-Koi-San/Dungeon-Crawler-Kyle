@@ -13,7 +13,7 @@ function extract(name){
  let depth=0,quote=null,escape=false;
  for(let i=open;i<source.length;i++){
   const c=source[i];
-  if(quote){if(escape)escape=false;else if(c==='\\\\')escape=true;else if(c===quote)quote=null;continue}
+  if(quote){if(escape)escape=false;else if(c==='\\')escape=true;else if(c===quote)quote=null;continue}
   if(c==='"'||c==="'"||c==='\x60'){quote=c;continue}
   if(c==='{')depth++;
   if(c==='}'&&--depth===0)return source.slice(start,i+1);
