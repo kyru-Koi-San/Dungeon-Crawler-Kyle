@@ -68,7 +68,7 @@ const makeScene=()=>{
  return scene;
 };
 const updateOcclusion=()=>{
- if(!camera||!player)return;
+ if(!camera||!player||performance.now()-lastOcclusion<90)return;lastOcclusion=performance.now();
  const origin=camera.position.clone();const target=player.position.add(new B.Vector3(0,.8,0));const delta=target.subtract(origin);const ray=new B.Ray(origin,delta.normalize(),delta.length());
  const hit=scene.pickWithRay(ray,m=>occluders.includes(m));
  for(const m of occluders){const hidden=hit.hit&&hit.pickedMesh===m;m.visibility=hidden?.28:1;}
