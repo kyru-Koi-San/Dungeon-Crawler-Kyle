@@ -1060,3 +1060,13 @@ All eight new requirements are pending design/implementation/acceptance.
 - **Unreal route-2 PR #306:** paused by user direction, remains unmerged and documentation-only. No Unreal project implementation is authorized under the mobile-only/no-new-PC constraint.
 
 The existing 260 requirement count and all prior category evidence remain unchanged.
+
+
+## Mobile graphics prototype implementation • December 27, 2026
+
+- **Babylon.js Floor 1 isolated visual test created:** `prototype/mobile-floor1/` on branch `prototype/mobile-babylon-floor1`.
+- Includes a responsive standalone page, safe-room graybox, open doorway, dungeon corridor, tall walls, three-quarter follow camera, wall-occlusion fade, solid collision props, placeholder guide/enemy, keyboard controls and touch joystick/run/interact controls.
+- The page is isolated from the campaign runtime and never reads or writes campaign saves. The current game is reachable through its back link.
+- Babylon.js is loaded from its official CDN for this initial experiment; no dependency was added to the production package. WebGL2/mobile device performance has not yet been verified.
+- JavaScript syntax was checked successfully through the repository file content. This does **not** constitute browser, gameplay, iPhone or Android testing.
+- **Next acceptance work:** open the page in desktop browser for functional smoke test, then real iPhone Safari and Android Chrome tests; verify camera feel, wall fade, collision, touch response, FPS, startup, memory and sustained thermal behavior. Keep current Canvas renderer as the production baseline until all gates pass.
