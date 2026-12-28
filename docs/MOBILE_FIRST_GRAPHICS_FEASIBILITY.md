@@ -71,4 +71,4 @@ The Unreal Engine route-2 planning PR #306 is paused and remains unmerged. No Un
 
 ## Status
 
-Research and codebase inspection complete. No renderer implementation or device performance test has been completed yet. Do not mark graphics requirements verified based on this document.
+Research and codebase inspection complete. An isolated Babylon.js graybox visual/movement test now exists at `prototype/mobile-floor1/` on the separate prototype branch. It includes a safe room, corridor, follow camera, WebGL2-only startup gate, wall fade, collision props and touch controls. It is not integrated with campaign state and is not a production renderer. No real-device performance test has been completed. Desktop browser behavior, iPhone Safari, Android Chrome, frame pacing, memory, thermal behavior and touch response remain unverified. Do not mark graphics requirements verified based on this prototype.
