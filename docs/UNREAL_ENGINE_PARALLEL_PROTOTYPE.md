@@ -5,6 +5,7 @@
 **Relationship to current game:** Independent prototype. The existing browser/iOS/Android game remains the active playable version and is not being migrated, replaced, or modified by this track.
 
 ## Goal
+
 Prove whether Unreal Engine can deliver the deeper 3D presentation, stronger environmental depth, animation and tactile exploration desired for Dungeon Crawler Kyle without putting the current game at risk. Build one high-quality, mobile-oriented Floor 1 vertical slice before making a full-migration decision.
 
 ## First playable milestone: Floor 1 vertical slice
@@ -32,6 +33,19 @@ Prove whether Unreal Engine can deliver the deeper 3D presentation, stronger env
 
 Unreal development requires a suitable desktop-class development environment; an iPhone alone is not a practical Unreal Editor workstation. Android packaging can be developed from a supported desktop toolchain. iOS packaging/signing has Apple toolchain requirements and will need access to a compatible Mac/Xcode environment or an appropriate remote build service. The prototype can be developed and reviewed before that pipeline is arranged, but iPhone acceptance cannot be claimed until a real signed build is installed and tested.
 
+## Confirmed development hardware — original ROG Ally (Ryzen Z1)
+
+The user confirmed the **original ASUS ROG Ally with the Ryzen Z1 (non-Extreme)**, not the Z1 Extreme or Ally X. Use this as the candidate local Unreal workstation and first controller-playtest device, subject to checking free SSD space. The original Ally has Windows 11 and 16 GB onboard shared memory. Its Z1 graphics configuration is the lower-powered original model; the shared memory and integrated graphics are the main constraints for Unreal Editor work.
+
+- Treat the Ally as a **small-prototype workstation**, not a full-scale UE5 workstation. Epic's recommended development memory target is higher (32 GB), so editor memory pressure is expected.
+- Start with a small Blueprint-first project and a compact test map. Avoid large source builds and unnecessary editor tabs or background apps.
+- Begin with scalable rendering settings. Disable Lumen and Nanite for the first pass; use baked/simple lighting, modest texture sizes, limited material complexity and optimized meshes.
+- Keep editor quality low and target runtime quality separate. Do not assume the Ally's editor frame rate represents mobile runtime performance.
+- Use the built-in controls for gamepad testing. An external monitor, keyboard/mouse and powered USB-C dock would improve editor ergonomics if already available, but are not prerequisites for planning.
+- Verify free SSD space before installing the Epic Games Launcher and Unreal Engine. Install only the engine components needed for the prototype; avoid optional platform toolchains until the first project opens.
+- The Ally can help prove controller gameplay and a constrained scene, but it is not a substitute for testing touch controls and performance on the target iPhone.
+- Reassess feasibility after the project-open test and a short editor session. If the editor is unstable or memory-constrained, keep the Ally as a controller/playtest device and move editor work to a stronger Windows PC or cloud workstation.
+
 ## Milestones and acceptance
 
 | Milestone | Deliverable | Acceptance evidence |
@@ -54,14 +68,3 @@ Unreal development requires a suitable desktop-class development environment; an
 ## Master checklist
 
 The permanent checklist tracks this work under UE.01–UE.10. Preserve those IDs and update status only with commit-linked evidence. See MASTER_CHECKLIST.md for the full cross-project backlog and existing release gates.
-
-
-## Confirmed development hardware — ROG Ally
-
-The user has an ASUS ROG Ally. Treat it as the candidate local Unreal workstation and first controller-playtest device, subject to identifying the exact model (Z1 or Z1 Extreme) and checking free SSD space. The original Ally family uses Windows 11 and 16 GB onboard shared memory; this is below Epic's current 32 GB recommended development memory. Therefore:
-
-- Start with a small Blueprint-first project and a compact test map; avoid heavy editor workloads and large source builds.
-- Begin with scalable rendering settings and disable Lumen/Nanite unless a measured test shows they are viable; use baked/simple lighting and optimized meshes/materials.
-- Keep the prototype's target runtime quality separate from editor quality. The Ally can help prove controller gameplay and a constrained mobile-style scene, but it is not a substitute for testing on the target iPhone.
-- Prefer external monitor, keyboard/mouse and powered USB-C dock if available for editor usability; the Ally's built-in controls remain useful for gamepad testing.
-- Reassess feasibility after the exact model, SSD capacity/free space and a small project-open/build test are known. Do not promise comfortable full-scale UE5 development on this device.
