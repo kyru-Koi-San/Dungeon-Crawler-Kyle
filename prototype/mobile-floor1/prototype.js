@@ -58,7 +58,7 @@ const makeScene=()=>{
  // Crawler mesh and collision capsule.
  player=B.MeshBuilder.CreateCapsule('crawler',{height:1.8,radius:.38},scene);player.position.set(0,.92,-1.2);player.material=mat('crawler silhouette','#68aeb0');player.ellipsoid=new B.Vector3(.42,.9,.42);player.ellipsoidOffset=B.Vector3.Zero();player.checkCollisions=true;
  const belt=box('crawler-belt',[0,0,0],[.68,.12,.48],trim,false);belt.parent=player;belt.position.y=-.12;
- camera=new B.UniversalCamera('follow-camera',new B.Vector3(7,8,-10),scene);camera.minZ=.1;camera.maxZ=90;camera.fov=.78;camera.checkCollisions=true;camera.applyGravity=false;camera.setTarget(player.position);
+ camera=new B.UniversalCamera('follow-camera',player.position.add(new B.Vector3(2.8,6.2,-8.4)),scene);camera.minZ=.1;camera.maxZ=90;camera.fov=.78;camera.checkCollisions=true;camera.applyGravity=false;camera.setTarget(player.position);
  doorTrigger=new B.Vector3(0,0,5.1);
  // Soft fog keeps the corridor atmospheric without expensive post-processing.
  scene.fogMode=B.Scene.FOGMODE_EXP;scene.fogDensity=.012;scene.fogColor=new B.Color3(.025,.035,.047);
@@ -84,7 +84,7 @@ const update=()=>{
  const dir=right.scale(x).add(forward.scale(z));const speed=running||keys.has('shift')?5.1:2.8;
  if(len>.05){player.moveWithCollisions(dir.scale(speed*engine.getDeltaTime()/1000));const yaw=Math.atan2(dir.x,dir.z);player.rotation.y=yaw;}
  // Camera follows from behind with a high three-quarter angle.
- const desired=player.position.add(new B.Vector3(7.2,7.4,-9.6));camera.position=B.Vector3.Lerp(camera.position,desired,.09);camera.setTarget(player.position.add(new B.Vector3(0,.6,0)));
+ const desired=player.position.add(new B.Vector3(2.8,6.2,-8.4));camera.position=B.Vector3.Lerp(camera.position,desired,.09);camera.setTarget(player.position.add(new B.Vector3(0,.6,0)));
  guide.rotation.y=Math.sin(performance.now()/1300)*.08;
  enemy.position.y=.58+Math.sin(performance.now()/330)*.08;
  const next=player.position.z>7?'DUNGEON CORRIDOR':'SAFE ROOM';setZone(next);
@@ -94,7 +94,7 @@ const resize=()=>engine&&engine.resize();
 try{
  const webgl2=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
  if(!webgl2){say('WebGL2 is unavailable in this browser. The current game is unchanged.');return;}
- engine=new B.Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:false,powerPreference:'low-power',adaptToDeviceRatio:true});
+ engine=new B.Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:false,powerPreference:'low-power'},false);\n engine.setHardwareScalingLevel(Math.max(1,(window.devicePixelRatio||1)/1.5));
  makeScene();
  engine.runRenderLoop(()=>{if(!scene)return;update();scene.render();const now=performance.now();if(now-lastFps>900){fpsLabel.textContent=Math.round(engine.getFps())+' FPS';lastFps=now;}});
  window.addEventListener('resize',resize,{passive:true});
