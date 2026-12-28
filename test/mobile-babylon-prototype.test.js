@@ -20,12 +20,13 @@ test('mobile Babylon prototype is isolated from the campaign runtime', () => {
   assert.doesNotMatch(html, /<script[^>]+multiplayer\.js/);
 });
 
-test('mobile Babylon prototype provides WebGL2, touch and rollback messaging', () => {
+test('mobile Babylon prototype provides WebGL2, touch, shadows and rollback messaging', () => {
   const js = fs.readFileSync(scriptPath, 'utf8');
   const css = fs.readFileSync(stylePath, 'utf8');
   assert.match(js, /getContext\('webgl2'/);
   assert.match(js, /moveWithCollisions/);
   assert.match(js, /updateOcclusion/);
+  assert.match(js, /ground\.receiveShadows\s*=\s*true/);
   assert.match(js, /pointerdown/);
   assert.match(js, /pointermove/);
   assert.match(js, /current game is unchanged/);
