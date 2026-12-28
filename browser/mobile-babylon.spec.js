@@ -37,7 +37,7 @@ test('interact control responds and the back link remains available',async({page
  await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
  await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  await page.locator('#interact').tap();
- await expect(page.locator('#notice')).toContainText('Nothing nearby responds.');
+ await expect(page.locator('#notice')).toContainText('Stay close to the walls. The dungeon is listening.');
  await expect(page.locator('a.back')).toHaveAttribute('href','../../index.html');
 });
 
