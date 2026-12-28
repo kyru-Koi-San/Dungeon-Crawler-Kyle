@@ -4,7 +4,7 @@ const {test,expect}=require('@playwright/test');
 test('mobile Floor 1 Babylon scene starts without touching campaign state',async({page})=>{
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- await page.goto('/prototype/mobile-floor1/');
+ await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
  await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  await expect(page.locator('#zoneName')).toHaveText('SAFE ROOM');
  await expect(page.locator('#notice')).not.toHaveClass(/show/);
@@ -17,7 +17,7 @@ test('mobile Floor 1 Babylon scene starts without touching campaign state',async
 });
 
 test('mobile movement and run controls move the crawler into the corridor',async({page})=>{
- await page.goto('/prototype/mobile-floor1/');
+ await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
  await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  const run=page.locator('#run');
  await run.scrollIntoViewIfNeeded();
@@ -34,7 +34,7 @@ test('mobile movement and run controls move the crawler into the corridor',async
 });
 
 test('interact control responds and the back link remains available',async({page})=>{
- await page.goto('/prototype/mobile-floor1/');
+ await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
  await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  await page.locator('#interact').tap();
  await expect(page.locator('#notice')).toContainText('Nothing nearby responds.');
