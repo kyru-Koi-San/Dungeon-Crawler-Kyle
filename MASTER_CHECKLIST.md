@@ -1045,3 +1045,18 @@ All eight new requirements are pending design/implementation/acceptance.
 ## December 26, 2026 • Hidden-society faction rivalry slice
 
 - **13.12 (in development):** Claiming a Continuity Trust commission (Sound Salvage) now costs 1 standing with rival Night Shift; claiming a Quiet House commission (Night Shift) costs 1 standing with rival Sound Salvage. Gilded Court/Lantern Pact remains neutral in the existing two-faction rivalry model. The rival penalty is separately event-keyed per floor and persists through the campaign faction records; contract acceptance/claim UI discloses the consequence before acceptance and reward claim. Hidden-society resident dialogue now reacts to a rival faction's standing, distinguishing a rival house closing ranks from a merely displeased rival. Added a focused regression test for one-time rival penalty, persistence and reaction text. Full Node/browser CI and iPhone/co-op acceptance remain pending.
+
+
+## December 27, 2026 • Mobile-only graphics direction and engine feasibility
+
+**Permanent constraint confirmed by user:** Dungeon Crawler Kyle must remain a mobile game (iPhone and Android). Do not pursue a desktop-first engine path that requires buying a powerful PC. No full engine migration or hardware purchase is authorized by this evaluation.
+
+- **Current baseline inspected:** On the active feature branch at `1103ba35485d260bfcc6d614bb52b7815f7d30de`, the game is a mobile-first browser game with an HTML UI/touch controls and a Canvas 2D exploration renderer. `game.js` is approximately 916 KB and contains existing campaign/gameplay logic. Existing depth, raised scenery, shadows and collision are a 2.5D presentation layer. Preserve this work and the current playable game.
+- **Recommended experiment:** Keep current HTML UI, game state, campaign rules, saves, combat and co-op authoritative. Prototype an optional Babylon.js WebGL2 scene only for a disposable Floor 1 visual slice. Use an isolated route/feature flag and retain the Canvas 2D renderer as immediate fallback. Babylon is the first candidate because it supplies a fuller scene/rendering/game framework; Three.js remains a lower-level alternative. Do not require WebGPU for mobile compatibility.
+- **Godot:** technically viable for native iOS/Android and its editor may be usable on the existing ROG Ally, but migrating current gameplay/UI/save/network systems is a substantial rewrite. iOS export still requires macOS/Xcode or an appropriate remote build service. Do not migrate at this stage.
+- **Unity:** not shortlisted for this cost-constrained test; it would introduce a full engine migration without first proving that a browser renderer cannot meet the visual goal.
+- **Acceptance gates:** actual iPhone Safari and Android Chrome; WebGL2 baseline; stable 30 FPS minimum on agreed supported devices (60 FPS stretch); no sustained thermal/memory/touch problems; visible improvement in camera depth, wall occlusion and solid props; no campaign/save/combat/co-op regression; instant Canvas 2D rollback; no powerful-PC purchase.
+- **Status:** research and codebase inspection complete; no Babylon/Godot/Three implementation and no device performance results yet. Do not promote graphics checklist items to verified based on this evaluation. See `docs/MOBILE_FIRST_GRAPHICS_FEASIBILITY.md` for the options matrix, proof-of-value slice, hard gates and work sequence.
+- **Unreal route-2 PR #306:** paused by user direction, remains unmerged and documentation-only. No Unreal project implementation is authorized under the mobile-only/no-new-PC constraint.
+
+The existing 260 requirement count and all prior category evidence remain unchanged.
