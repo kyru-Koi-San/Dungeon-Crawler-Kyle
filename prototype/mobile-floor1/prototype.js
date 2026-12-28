@@ -10,7 +10,7 @@ const interactButton=document.getElementById('interact');
 const say=(message)=>{notice.textContent=message;notice.classList.add('show');};
 if(!window.BABYLON){say('The 3D engine could not load. Check your connection, or return to the current game.');return;}
 const B=window.BABYLON;
-let engine,scene,camera,player,guide,doorTrigger,enemy,walkAxis={x:0,z:0},running=false,zone='SAFE ROOM',lastFps=0;
+let engine,scene,camera,player,guide,doorTrigger,enemy,walkAxis={x:0,z:0},running=false,zone='SAFE ROOM',lastFps=0,lastOcclusion=0;
 const keys=new Set();
 const colliders=[];
 const occluders=[];
@@ -56,7 +56,7 @@ const makeScene=()=>{
  enemy=B.MeshBuilder.CreateSphere('floor-one-enemy',{diameter:1.05,segments:8},scene);enemy.position.set(.9,.58,31);enemy.scaling.y=.8;enemy.material=enemyMat;
  const eyeMat=mat('enemy eyes','#d9ad62');for(const x of [-.22,.22]){const eye=B.MeshBuilder.CreateSphere('enemy-eye',{diameter:.12,segments:6},scene);eye.position.set(.9+x,.68,30.55);eye.material=eyeMat;}
  // Crawler mesh and collision capsule.
- player=B.MeshBuilder.CreateCapsule('crawler',{height:1.8,radius:.38},scene);player.position.set(0,.92,-1.2);player.material=mat('crawler silhouette','#68aeb0');player.ellipsoid=new B.Vector3(.42,.9,.42);player.ellipsoidOffset=new B.Vector3(0,.9,0);player.checkCollisions=true;
+ player=B.MeshBuilder.CreateCapsule('crawler',{height:1.8,radius:.38},scene);player.position.set(0,.92,-1.2);player.material=mat('crawler silhouette','#68aeb0');player.ellipsoid=new B.Vector3(.42,.9,.42);player.ellipsoidOffset=B.Vector3.Zero();player.checkCollisions=true;
  const belt=box('crawler-belt',[0,0,0],[.68,.12,.48],trim,false);belt.parent=player;belt.position.y=-.12;
  camera=new B.UniversalCamera('follow-camera',new B.Vector3(7,8,-10),scene);camera.minZ=.1;camera.maxZ=90;camera.fov=.78;camera.checkCollisions=true;camera.applyGravity=false;camera.setTarget(player.position);
  doorTrigger=new B.Vector3(0,0,5.1);
@@ -71,7 +71,7 @@ const updateOcclusion=()=>{
  if(!camera||!player)return;
  const origin=camera.position.clone();const target=player.position.add(new B.Vector3(0,.8,0));const delta=target.subtract(origin);const ray=new B.Ray(origin,delta.normalize(),delta.length());
  const hit=scene.pickWithRay(ray,m=>occluders.includes(m));
- for(const m of occluders){const hidden=hit.hit&&hit.pickedMesh===m;m.visibility=hidden?.28:1;if(m.material)m.material.alpha=hidden?.32:1;}
+ for(const m of occluders){const hidden=hit.hit&&hit.pickedMesh===m;m.visibility=hidden?.28:1;}
 };
 const setZone=next=>{if(zone===next)return;zone=next;zoneLabel.textContent=next;say(next==='DUNGEON CORRIDOR'?'You leave the safe room. The gallery stretches ahead.':'You are back in the safe room.');};
 const interact=()=>{if(B.Vector3.Distance(player.position,guide.position)<2.4){say('Guide: “Stay close to the walls. The dungeon is listening.”');return;}if(B.Vector3.Distance(player.position,doorTrigger)<2.2){say('The safe-room threshold opens into the Sunken Gallery.');return;}say('Nothing nearby responds.');};
@@ -87,7 +87,7 @@ const update=()=>{
  const desired=player.position.add(new B.Vector3(7.2,7.4,-9.6));camera.position=B.Vector3.Lerp(camera.position,desired,.09);camera.setTarget(player.position.add(new B.Vector3(0,.6,0)));
  guide.rotation.y=Math.sin(performance.now()/1300)*.08;
  enemy.position.y=.58+Math.sin(performance.now()/330)*.08;
- const next=B.Vector3.Distance(player.position,doorTrigger)<5?'DUNGEON CORRIDOR':'SAFE ROOM';setZone(next);
+ const next=player.position.z>7?'DUNGEON CORRIDOR':'SAFE ROOM';setZone(next);
  updateOcclusion();
 };
 const resize=()=>engine&&engine.resize();
