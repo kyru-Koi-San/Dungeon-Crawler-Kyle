@@ -1045,3 +1045,21 @@ All eight new requirements are pending design/implementation/acceptance.
 ## December 26, 2026 • Hidden-society faction rivalry slice
 
 - **13.12 (in development):** Claiming a Continuity Trust commission (Sound Salvage) now costs 1 standing with rival Night Shift; claiming a Quiet House commission (Night Shift) costs 1 standing with rival Sound Salvage. Gilded Court/Lantern Pact remains neutral in the existing two-faction rivalry model. The rival penalty is separately event-keyed per floor and persists through the campaign faction records; contract acceptance/claim UI discloses the consequence before acceptance and reward claim. Hidden-society resident dialogue now reacts to a rival faction's standing, distinguishing a rival house closing ranks from a merely displeased rival. Added a focused regression test for one-time rival penalty, persistence and reaction text. Full Node/browser CI and iPhone/co-op acceptance remain pending.
+
+
+## Unreal Engine parallel prototype (Route 2 — approved December 27, 2026)
+
+**Decision:** Preserve the current browser/mobile game and develop a separate Unreal Engine prototype in parallel. This is a visual/gameplay feasibility track, not a migration or replacement. No existing release branch, save format, GitHub Pages deployment or playable build is to be overwritten by prototype work.
+
+- [ ] UE.01 Establish a separate Unreal project/repository or isolated project directory; document engine version, source control and build prerequisites.
+- [ ] UE.02 Produce an original 3D Floor 1 environment with a three-quarter follow camera, readable depth, tall walls, wall occlusion, broad corridors and solid walk-around props.
+- [ ] UE.03 Implement mobile-oriented crawler movement, camera follow, collision, run/jump, touch joystick and responsive action controls.
+- [ ] UE.04 Implement three distinct animated enemy archetypes and exploration-to-encounter transitions.
+- [ ] UE.05 Implement turn-based combat UI: target selection, attack/move choices, Strength/mana costs, enemy weaknesses and clear feedback.
+- [ ] UE.06 Build one physical safe room with one personalized floor guide and a clear exit into exploration.
+- [ ] UE.07 Build one Floor 1 guardian/boss encounter and reward/progression handoff.
+- [ ] UE.08 Add save/load for prototype character, room/floor state and progression; test reload at safe-room and post-fight checkpoints.
+- [ ] UE.09 Profile on target mobile-class hardware; record frame time, memory, thermal behavior, load time and touch usability.
+- [ ] UE.10 Compare the playable prototype against current-game screenshots and user acceptance criteria; decide whether to continue, revise or stop before any migration proposal.
+
+**Prototype exit gate:** A complete, playable Floor 1 slice (safe room → exploration → three enemy types → turn-based combat → guardian → reward → save/reload), with stable mobile controls and measured performance. The current game remains the fallback and active playable build throughout. UE prototype work is not complete or verified until a build is actually run and accepted on target hardware.
