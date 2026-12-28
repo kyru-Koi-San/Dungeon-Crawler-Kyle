@@ -94,7 +94,8 @@ const resize=()=>engine&&engine.resize();
 try{
  const webgl2=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
  if(!webgl2){say('WebGL2 is unavailable in this browser. The current game is unchanged.');return;}
- engine=new B.Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:false,powerPreference:'low-power'},false);\n engine.setHardwareScalingLevel(Math.max(1,(window.devicePixelRatio||1)/1.5));
+ engine=new B.Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:false,powerPreference:'low-power'},false);
+ engine.setHardwareScalingLevel(Math.max(1,(window.devicePixelRatio||1)/1.5));
  makeScene();
  engine.runRenderLoop(()=>{if(!scene)return;update();scene.render();const now=performance.now();if(now-lastFps>900){fpsLabel.textContent=Math.round(engine.getFps())+' FPS';lastFps=now;}});
  window.addEventListener('resize',resize,{passive:true});
