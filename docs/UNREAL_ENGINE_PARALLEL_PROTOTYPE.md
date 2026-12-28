@@ -54,3 +54,14 @@ Unreal development requires a suitable desktop-class development environment; an
 ## Master checklist
 
 The permanent checklist tracks this work under UE.01–UE.10. Preserve those IDs and update status only with commit-linked evidence. See MASTER_CHECKLIST.md for the full cross-project backlog and existing release gates.
+
+
+## Confirmed development hardware — ROG Ally
+
+The user has an ASUS ROG Ally. Treat it as the candidate local Unreal workstation and first controller-playtest device, subject to identifying the exact model (Z1 or Z1 Extreme) and checking free SSD space. The original Ally family uses Windows 11 and 16 GB onboard shared memory; this is below Epic's current 32 GB recommended development memory. Therefore:
+
+- Start with a small Blueprint-first project and a compact test map; avoid heavy editor workloads and large source builds.
+- Begin with scalable rendering settings and disable Lumen/Nanite unless a measured test shows they are viable; use baked/simple lighting and optimized meshes/materials.
+- Keep the prototype's target runtime quality separate from editor quality. The Ally can help prove controller gameplay and a constrained mobile-style scene, but it is not a substitute for testing on the target iPhone.
+- Prefer external monitor, keyboard/mouse and powered USB-C dock if available for editor usability; the Ally's built-in controls remain useful for gamepad testing.
+- Reassess feasibility after the exact model, SSD capacity/free space and a small project-open/build test are known. Do not promise comfortable full-scale UE5 development on this device.
