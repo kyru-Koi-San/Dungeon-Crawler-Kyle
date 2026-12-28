@@ -49,7 +49,7 @@ test('synthetic touch pointers drive the virtual joystick and release cleanly',a
   HTMLElement.prototype.setPointerCapture=function(){};
  });
  await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
- await expect(page.locator('#fps')).toHaveText(/\\d+ FPS/,{timeout:25000});
+ await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  const result=await page.evaluate(()=>{
   const stick=document.querySelector('#stick');
   const run=document.querySelector('#run');
