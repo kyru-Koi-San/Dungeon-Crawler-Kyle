@@ -30,7 +30,7 @@ function api(){
 test('hunger advances deterministically by one point per sixty active seconds',()=>{
  const a=api(),s={hunger:100};
  for(let i=0;i<60;i++)a.advanceHunger(s,1);
- assert.equal(s.hunger,99);
+ assert.ok(Math.abs(s.hunger-99)<1e-9,`hunger was ${s.hunger}`);
  assert.equal(a.advanceHunger(s,1),false);
 });
 test('hunger clamps at zero and ignores negative, non-finite or oversized frame deltas safely',()=>{
@@ -54,14 +54,14 @@ test('ration cannot be consumed when dead, missing or fully fed and healed',()=>
 test('sprinting drains stamina and walking restores it without exceeding bounds',()=>{
  const a=api(),s={stamina:50};
  a.updateStamina(s,true,.1);assert.equal(s.stamina,48.2);
- a.updateStamina(s,false,.1);assert.equal(s.stamina,49.4);
+ a.updateStamina(s,false,.1);assert.ok(Math.abs(s.stamina-49.4)<1e-9,`stamina was ${s.stamina}`);
  s.stamina=99.5;a.updateStamina(s,false,.1);assert.equal(s.stamina,100);
 });
 test('exhaustion persists until the recovery threshold is reached',()=>{
  const a=api(),s={stamina:1,runExhausted:false};
  a.updateStamina(s,true,.1);assert.equal(s.stamina,0);assert.equal(s.runExhausted,true);assert.equal(a.canSprint(s),false);
- s.stamina=24;a.updateStamina(s,false,.1);assert.equal(s.runExhausted,true);
- s.stamina=24;a.updateStamina(s,false,.1);assert.equal(s.stamina,25.2);assert.equal(s.runExhausted,false);assert.equal(a.canSprint(s),true);
+ s.stamina=23.7;a.updateStamina(s,false,.1);assert.ok(Math.abs(s.stamina-24.9)<1e-9);assert.equal(s.runExhausted,true);
+ a.updateStamina(s,false,.1);assert.ok(Math.abs(s.stamina-26.1)<1e-9);assert.equal(s.runExhausted,false);assert.equal(a.canSprint(s),true);
 });
 test('Minor Heal applies once and blocks reuse until the full three-minute deadline',()=>{
  const a=api(),s={chapter:'mine',guildTrained:true,dead:false,campaignWon:false,hp:50,maxHp:100,wounds:{bleed:true}};
