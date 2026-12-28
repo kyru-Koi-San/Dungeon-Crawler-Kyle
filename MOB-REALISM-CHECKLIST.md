@@ -102,3 +102,10 @@ Anatomical variation candidate: PR #5, ec57794cb246948b95291dd7fa239086efbd38f6.
 Three stable appearances per floor-specific creature now cover all 18 species in the newSpecies roster. The six machines retain their individual details in the field and gain more visible fins, armor, gears and lamps. The other twelve use markings, wing shapes, spurs, horns and equipment. Field movement, counterattacks and the corpse renderer use the same existing appearance seed. No new save field or per-enemy canvas cache.
 
 Local iPhone WebKit and Pixel 7 Chromium checks compared three idle and attack variants per species, all twelve field phases against duel artwork, and a serialized enemy after cache eviction. Both profiles passed. These tests do not assess legibility on a physical iPhone, frame rate in dense rooms or every death sequence. Those checks remain open.
+
+
+### 06.03 automated wound and hit-feedback regression — December 28, 2026
+
+Forward-port PR [#301](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/pull/301) exercises the current public 0.49.10 production drawing helpers on main base `301984e15acd5dce2e1528dd5f868053ffd2fbd2`. Exact PR head `2753ad9e8b895d93cc2cae0fa069cbfd6152471a` passed Node 22/24 regression workflow [52176266246](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/52176266246) and Chromium/iPhone-profile WebKit smoke plus save-upgrade workflow [52176266233](https://github.com/kyru-Koi-San/Dungeon-Crawler-Kyle/actions/runs/52176266233). The focused assertions cover three HP-dependent wound thresholds, six distinct creature-group palettes, transient hit-particle fade, canvas-state restoration, invalid health inputs and reduced-motion behavior.
+
+This is automated regression evidence only. It does not establish that wounds are correctly placed or legible on physical iPhone artwork, nor does it close species anatomy, death animation, corpses, lighting or the full mob-realism supplement. Keep physical iPhone visual acceptance open; no requirement is marked complete by this note. No runtime, art, save or release changes.
