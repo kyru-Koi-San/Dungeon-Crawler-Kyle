@@ -23,7 +23,7 @@ const makeScene=()=>{
  const key=new B.DirectionalLight('vault-light',new B.Vector3(-.45,-1,.35),scene);key.position.set(-8,16,-5);key.intensity=1.05;
  const floor=mat('wet slate','#29343a');const wall=mat('basalt','#465057');const trim=mat('aged bronze','#a27b48');const dark=mat('deep shadow','#111a20');const prop=mat('weathered crate','#71563d');const teal=mat('lantern glass','#3f9ca0');const guideMat=mat('guide coat','#8c6542');const skin=mat('guide face','#c69b72');const enemyMat=mat('crawler vermin','#8b4e46');
  // Continuous walkable floor: safe room and long corridor.
- const ground=B.MeshBuilder.CreateGround('stone floor',{width:16,height:54,subdivisions:18},scene);ground.position.set(0,0,17);ground.material=floor;ground.checkCollisions=true;
+ const ground=B.MeshBuilder.CreateGround('stone floor',{width:16,height:54,subdivisions:18},scene);ground.position.set(0,0,17);ground.material=floor;ground.checkCollisions=true;ground.receiveShadows=true;
  // Safe-room enclosure, with a wide open doorway leading north (+Z).
  box('wall-back',[0,2,-6.2],[16,4,.65],wall);
  box('wall-left-safe',[-7.7,2,0],[.65,4,12],wall);
