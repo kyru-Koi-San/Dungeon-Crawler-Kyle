@@ -118,7 +118,7 @@ test('campaign descent, guardian gates, class training and victory survive all 1
  const a=engine();a.setup(1);a.generate();Object.assign(a.snapshot().state,{guildTrained:true,rowanIntroduced:true,character:{race:'Human'},skillPoints:30});
  for(let f=1;f<=18;f++){
   const q=a.snapshot();assert.equal(q.state.floor,f);
-  if(f>1&&q.state.hall){assert.ok(q.state.hall,'arrive inside a sanctuary');a.setNow(q.state.recapHold.endsAt);if(f===3){q.state.identityLocked=true;a.leaveHall();assert.equal(q.state.hall,null)}else if(f!==4){a.leaveHall();assert.equal(q.state.hall,null)}}
+  if(f>1&&q.state.hall){assert.ok(q.state.hall,'arrive inside a sanctuary');a.setNow(q.state.recapHold.endsAt);if(f===3)q.state.identityLocked=true;a.leaveHall();assert.equal(q.state.hall,null)}
   const y=q.tiles.findIndex(row=>row.includes(3)),x=q.tiles[y].indexOf(3);q.state.x=x;q.state.y=y;
   if(f===1){q.state.collapseLeft=301;a.nextFloor();assert.equal(q.state.floor,1)}
   q.state.collapseLeft=300;
