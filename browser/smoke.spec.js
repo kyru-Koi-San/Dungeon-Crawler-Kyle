@@ -1439,6 +1439,28 @@ test('minor heal spends one combat turn, reports healing, and stays unavailable 
  expect(reloaded.state.hp).toBe(after.state.hp);
 });
 
+test('combat Minor Heal works through a mobile touch tap and commits exactly one turn',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:60,maxHp:100,mp:0,maxMp:0,wounds:{bleed:true,sick:true},inventory:[],equipment:{}},enemy:{name:'Drain rat',sprite:'sewer-rat',small:true,hp:30,max:30,atk:1}});
+ await page.keyboard.press('j');
+ const heal=page.locator('[data-boss="minorheal"]'),duel=page.locator('.duel');
+ await expect(heal).toBeEnabled();
+ await heal.tap();
+ await expect(heal).toBeDisabled();
+ await expect.poll(async()=> (await readRunEndingSave(page)).encounter?.turn).toBe(2);
+ await expect(duel).toContainText('Minor heal · +10 HP · Bleeding cleared');
+ const after=await readRunEndingSave(page);
+ expect(after.state.hp).toBe(65);
+ expect(after.state.wounds).toEqual({sick:true});
+ expect(after.entities[0].hp).toBe(30);
+ await page.reload({waitUntil:'domcontentloaded'});
+ await expect(page.locator('[data-boss="minorheal"]')).toBeDisabled();
+ const restored=await readRunEndingSave(page);
+ expect(restored.encounter.turn).toBe(2);
+ expect(restored.state.hp).toBe(65);
+ expect(restored.state.minorHealUntil).toBe(after.state.minorHealUntil);
+});
+
 test('inventory assigns and swaps Hot List items without consuming stock and persists across reload',async({page})=>{
  await startRunEndingFixture(page,{floor:2,player:{rowanIntroduced:true,identityLocked:true,collapseLeft:850,hp:40,maxHp:100,inventory:[{id:'torch',name:'Torch',qty:2},{id:'food',name:'Trail ration',qty:1},{id:'wallglass',name:'Cracked Wallglass Lens',qty:1},{id:'scrap',name:'Metal scrap',qty:2},{id:'dock-knife-1',name:'Dock knife',slot:'weapon',qty:1,mods:{power:3}}],equipment:{},hotItem:'torch'}});
  const read=async()=> (await readRunEndingSave(page)).state;
