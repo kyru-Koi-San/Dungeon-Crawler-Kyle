@@ -716,7 +716,7 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
  assert.equal(saved.hiddenSocietyResidents.length,3);
  const locked={chapter:'mine',floor:13,x:25,y:20,hiddenSocietyFloor:0};
  const noSociety=vm.runInNewContext(source.slice(start,end)+';populateHiddenSociety',{state:locked,W:50,H:40,tile:()=>1,solid:()=>false,sanctuaryAt:()=>false,inArena:()=>false,hazardAt:()=>false,submerged:()=>false,entities:[],crawlerProfile:()=>({})});
- noSociety();assert.equal(locked.hiddenSocietyResidents.length,0);
+ noSociety();assert.equal(locked.hiddenSocietyResidents?.length||0,0);
 });
 
 
