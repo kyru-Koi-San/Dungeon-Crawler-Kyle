@@ -1261,7 +1261,7 @@ for (const landscape of [false,true]) {
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
   for(const back of [arrow,page.locator('#inspectBack')]){
-   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('background-color','rgb(8, 8, 8)');
    await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
    const bounds=await back.boundingBox();
    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
