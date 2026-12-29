@@ -694,7 +694,7 @@ test('13.12 Floors 14–18 populate an explorable hidden society with faction re
  assert.match(source,/kind:'hiddenSociety'/);
  assert.match(source,/hiddenSocietyTalk\(target\.site\)/);
  assert.match(source,/populateCityResidents\(\);populateHiddenSociety\(\)/);
- assert.match(source,/drawCityResidents\\(visible\\);drawCityProtectors\\(visible\\);drawHiddenSocietyEstates\\(visible\\);drawHiddenSociety\\(visible\\)/);
+ assert.match(source,/drawCityResidents\(visible\);drawCityProtectors\(visible\);drawHiddenSocietyEstates\(visible\);drawHiddenSociety\(visible\)/);
 });
 
 test('13.12 hidden society generation is limited to Floors 14–18 and persists three distinct residents',()=>{
