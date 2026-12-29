@@ -15,7 +15,7 @@ function fixture(failMode=null,floor=1,withTask=false){
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
-  state,FINAL_FLOOR:18,bossFight:null,entities:[],particles:[{id:'old-particle',t:.2}],last:1234,acc:4.2,walkUntil:2345,attackStarted:3456,hurtAt:4567,visualFloor:1,attackCooldown:2.5,tiles:[[1,1],[1,1]],seen:[[true,false],[false,true]],W:2,H:2,spawnedFloor:1,safeCheckpoint:{marker:'old'},names:['ONE','TWO'],
+  state,FINAL_FLOOR:18,bossFight:null,entities:[],particles:[{id:'old-particle',t:.2}],last:1234,acc:4.2,walkUntil:2345,attackStarted:3456,hurtAt:4567,visualFloor:1,attackCooldown:2.5,tiles:[[1,1],[1,1]],seen:[[true,false],[false,true]],W:2,H:2,spawnedFloor:1,safeCheckpoint:{marker:'old'},names:['ONE','TWO'],identityLocked:true,
   campaignTasks:()=>withTask?[{id:'hunt',label:'Defeat hostile mobs',value:1,need:1}]:[],campaignRecord:()=>state.campaignObjectives[state.floor],
   checkLevel(){},persistCampaign(){try{context.writeCampaign()}catch{}},
   awardBox(tier,announce=true){const id='box-'+tier,item=state.inventory.find(i=>i.id===id);if(item)item.qty++;else state.inventory.push({id,qty:1});if(announce)announcements.push(tier+' loot box awarded')},
@@ -47,7 +47,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.nodes['#roomName'].textContent,'ONE');
  assert.equal(f.renders,1);
  assert.equal(f.attempts,1);
- assert.deepEqual(f.checkpoint,{marker:'old'});
+ assert.equal(JSON.stringify(f.checkpoint),JSON.stringify({marker:'old'}));
  assert.equal(f.announcements.some(x=>/premature floor announcement|AI: floor quip/.test(x)),false);
 });
 test('a rejected destination-floor snapshot restores the prior in-memory campaign',()=>{
@@ -134,7 +134,7 @@ test('failed descent rolls back settled objective rewards and claim flags',()=>{
 
 test('failed descent restores pre-transition particles, frame timing, movement and combat clocks',()=>{
  const f=fixture('destination');
- assert.deepEqual(f.particles,[{id:'old-particle',t:.2}]);
+ assert.equal(JSON.stringify(f.particles),JSON.stringify([{id:'old-particle',t:.2}]));
  assert.equal(f.last,1234);
  assert.equal(f.acc,4.2);
  assert.equal(f.walkUntil,2345);
