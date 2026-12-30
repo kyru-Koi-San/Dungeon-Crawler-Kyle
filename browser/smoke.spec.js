@@ -630,19 +630,32 @@ test('the generated Floor 4 guild registers an identity and returns to the path'
  expect(await readState()).toMatchObject({identityLocked: true, specialization: 'Ranger', character: {race: 'Elf'}});
 });
 
-test('offline reload retains the created crawler',async({page,context})=>{
+test('offline reload retains crawler identity, inventory and named pet',async({page,context})=>{
  await page.goto('http://127.0.0.1:8000/');
  await page.locator('[name=crawlerName]').fill('Offline Crawler');
  await page.getByRole('button',{name:'Begin on the surface'}).click();
  await page.locator('#filmSkip').click();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller),{timeout:15000}).toBe(true);
+ await page.evaluate(()=>{
+  const key='dck-final-save-v1',save=JSON.parse(localStorage.getItem(key));
+  save.state.inventory=[...(save.state.inventory||[]),{id:'box-Silver',name:'Silver box',qty:1}];
+  save.state.pet={name:'Fern',species:'dog',crawler:true,rewardPet:true,level:2,wins:10,hp:36};
+  localStorage.setItem(key,JSON.stringify(save));
+ });
+ const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ expect(before.character.name).toBe('Offline Crawler');
+ expect(before.inventory.filter(item=>item.id==='box-Silver')).toHaveLength(1);
+ expect(before.pet).toMatchObject({name:'Fern',level:2,wins:10,hp:36});
  await context.setOffline(true);
  try{
   await page.reload({waitUntil:'domcontentloaded'});
   await expect(page.locator('#game')).toBeVisible();
   await expect(page.locator('#creator')).toHaveCount(0);
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.character.name)).toBe('Offline Crawler');
+  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+  expect(after.character.name).toBe('Offline Crawler');
+  expect(after.inventory.filter(item=>item.id==='box-Silver')).toHaveLength(1);
+  expect(after.pet).toMatchObject({name:'Fern',level:2,wins:10,hp:36});
  }finally{await context.setOffline(false)}
 });
 
