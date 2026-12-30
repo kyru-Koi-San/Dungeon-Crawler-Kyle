@@ -11,7 +11,7 @@ const transition=section('function claimCampaignTask(','function campaignJournal
  section('function nextFloor(){','function checkpointHasPartyTransactions(');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fixture(failMode=null,floor=1,withTask=false){
- const state={chapter:'mine',floor,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
+ const state={chapter:'mine',floor,identityLocked:true,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{[floor]:{kills:0,finds:0,claimed:{},entered:true}}};
  let attempts=0,stored=clone(state),broadcasts=0,renders=0;
  const announcements=[],nodes={'#floorTag':{},'#roomName':{}};
  const context={
