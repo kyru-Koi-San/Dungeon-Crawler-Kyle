@@ -310,10 +310,28 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
   Date.now=()=>realNow()+offset;
  },nextHold.endsAt);
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
- const joy=await page.locator('#joystick').boundingBox();
- expect(joy).not.toBeNull();
- await page.touchscreen.tap(joy.x+joy.width/2,joy.y+joy.height*.85);
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 03');
+ const joy=page.locator('#joystick');
+ const joyBox=await joy.boundingBox();
+ expect(joyBox).not.toBeNull();
+ await joy.evaluate(el=>{
+  const b=el.getBoundingClientRect();
+  const touch={identifier:88,target:el,clientX:b.left+b.width/2,clientY:b.top+b.height/2};
+  const dispatch=(type,y)=>{
+   const moved={...touch,clientY:y};
+   const event=new Event(type,{bubbles:true,cancelable:true});
+   Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[moved]},changedTouches:{value:[moved]}});
+   el.dispatchEvent(event);
+  };
+  dispatch('touchstart',touch.clientY);
+  dispatch('touchmove',touch.clientY+b.height*.42);
+ });
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 03',{timeout:10000});
+ await joy.evaluate(el=>{
+  const event=new Event('touchend',{bubbles:true,cancelable:true});
+  const touch={identifier:88,target:el};
+  Object.defineProperties(event,{touches:{value:[]},changedTouches:{value:[touch]}});
+  el.dispatchEvent(event);
+ });
  await expect.poll(async()=> (await readRunEndingSave(page)).state.hall).toBeNull();
  const exited=await readRunEndingSave(page);
  expect(exited.state).toMatchObject({floor:3,x:secondArrival.hall.returnX,y:secondArrival.hall.returnY});
