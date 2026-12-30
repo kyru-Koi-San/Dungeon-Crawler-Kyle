@@ -8711,6 +8711,9 @@ function resetStick(){
   $('#joyKnob').style.transform='';
 }
 function clearMovement(){
+  // Clearing input must also cancel an in-flight tile interpolation. Otherwise a
+  // floor/room transition can leave the crawler visually or logically mid-step.
+  step=null;visualX=null;visualY=null;
   jumpStarted=-Infinity;resetStick();runPointer=null;keys={};updatePace();clearInterval(touchMove);
 }
 function bindMovementControls(){
