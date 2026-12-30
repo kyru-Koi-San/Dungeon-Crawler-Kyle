@@ -40,7 +40,7 @@ test('all rejected campaign writes leave floor rewards and descent unchanged',()
  assert.equal(f.state.floor,1);
  assert.equal(f.state.gold,20);
  assert.equal(f.state.xp,4);
- assert.deepEqual(f.stored,{chapter:'mine',floor:1,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}});
+ assert.deepEqual(f.stored,{chapter:'mine',floor:1,identityLocked:true,collapseLeft:120,x:3,y:3,hp:70,maxHp:100,mp:10,maxMp:30,gold:20,xp:4,inventory:[],achievements:[],campaignObjectives:{1:{kills:0,finds:0,claimed:{},entered:true}}});
  assert.equal(f.announcements.some(x=>/Silver|descend to floor/i.test(x)),false);
  assert.equal(f.broadcasts,0);
  assert.equal(f.nodes['#floorTag'].textContent,'FLOOR 01');
