@@ -381,8 +381,8 @@ function recruitedCrawlers(){return state.crawlerAllies??=[]}
 const allyPersonalities=['Loyalist','Survivor','Mercenary','Idealist'];
 function allyPersonality(a){if(!a.personality){const seed=String(a.id||a.profile.name).split('').reduce((v,c)=>(v*31+c.charCodeAt(0))>>>0,0);a.personality=allyPersonalities[seed%4]}return a.personality}
 function allyMood(a){return a.loyalty>=75?'Devoted':a.loyalty>=45?'Steady':a.loyalty>=25?'Uneasy':a.loyalty>=10?'Resentful':'Ready to leave'}
-function changeAllyLoyalty(a,delta,reason){const old=a.loyalty;a.loyalty=Math.max(0,Math.min(100,old+delta));a.lastConcern=reason;if(delta<0&&[45,25,10].some(t=>old>=t&&a.loyalty<t)){notify(a.profile.name+' · '+allyMood(a));feed(safeAttr(a.profile.name)+' warns: '+safeAttr(reason))}return a.loyalty}
-function allyReaction(event){if(event==='challenge'&&recruitedCrawlers().some(a=>allyPersonality(a)==='Idealist')&&recruitedCrawlers().some(a=>allyPersonality(a)==='Mercenary'))partyBondChange(-8,'Disagreed over attacking a non-hostile crawler');for(const a of recruitedCrawlers()){const p=allyPersonality(a);if(event==='retreat')changeAllyLoyalty(a,p==='Survivor'?3:p==='Loyalist'?-2:-4,'We need to agree when to fight and when to retreat.');if(event==='descent')changeAllyLoyalty(a,a.hp<a.maxHp*.3?-10:p==='Mercenary'?-3:2,a.hp<a.maxHp*.3?'I need treatment before we go deeper.':'We made it to the next floor.');if(event==='challenge')changeAllyLoyalty(a,p==='Idealist'?-12:p==='Mercenary'?2:-3,'I have reservations about attacking other crawlers.');}}
+function changeAllyLoyalty(a,delta,reason,options={}){const old=a.loyalty;a.loyalty=Math.max(0,Math.min(100,old+delta));a.lastConcern=reason;if(options.effects!==false&&delta<0&&[45,25,10].some(t=>old>=t&&a.loyalty<t)){notify(a.profile.name+' · '+allyMood(a));feed(safeAttr(a.profile.name)+' warns: '+safeAttr(reason))}return a.loyalty}
+function allyReaction(event,options={}){if(event==='challenge'&&recruitedCrawlers().some(a=>allyPersonality(a)==='Idealist')&&recruitedCrawlers().some(a=>allyPersonality(a)==='Mercenary'))partyBondChange(-8,'Disagreed over attacking a non-hostile crawler');for(const a of recruitedCrawlers()){const p=allyPersonality(a);if(event==='retreat')changeAllyLoyalty(a,p==='Survivor'?3:p==='Loyalist'?-2:-4,'We need to agree when to fight and when to retreat.',options);if(event==='descent')changeAllyLoyalty(a,a.hp<a.maxHp*.3?-10:p==='Mercenary'?-3:2,a.hp<a.maxHp*.3?'I need treatment before we go deeper.':'We made it to the next floor.',options);if(event==='challenge')changeAllyLoyalty(a,p==='Idealist'?-12:p==='Mercenary'?2:-3,'I have reservations about attacking other crawlers.',options);}}
 function resolveAllyDeparture(a){
  if(!recruitedCrawlers().includes(a)||a.loyalty>0)return false;
  const p=allyPersonality(a),hostile=p==='Mercenary'&&a.hp>0,spot=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:state.x+dx,y:state.y+dy})).find(q=>tile(q.x,q.y)===1&&!solid(q.x,q.y)&&!sanctuaryAt(q.x,q.y)&&!inArena(q.x,q.y)&&!hazardAt(q.x,q.y)&&!entities.some(e=>e.alive&&e.x===q.x&&e.y===q.y));
@@ -872,12 +872,12 @@ function arrivalRecapRemaining(hold=state.recapHold,floor=state.floor,now=Date.n
  const remaining=hold.endsAt-now;
  return remaining>0&&remaining<=(EVACUATION_SECONDS+5)*1000?remaining:0;
 }
-function holdForArrivalRecap(hold){
+function holdForArrivalRecap(hold,options={}){
  if(!arrivalRecapRemaining(hold))return false;
  const q=state.sanctuaries?.[0];
  if(!q?.door)return false;
  state.recapHold={fromFloor:hold.fromFloor,endsAt:hold.endsAt};
- if(!state.hall)enterHall(q);
+ if(!state.hall)enterHall(q,options);
  return !!state.hall;
 }
 function updateArrivalRecap(){
@@ -1196,7 +1196,7 @@ function hallWalkable(x,y){
  if(activeBasicRefuge())return basicRefugeWalkable(x,y);
  const wing=sanctuaryWing();if(wing)return x===6&&y===8||x>=1&&x<=11&&y>=2&&y<=7&&!wing.furniture.some(([a,b])=>a===x&&b===y)&&!sanctuaryResidents().some(p=>p.x===x&&p.y===y);return !rowanBlocks(x,y)&&hallCommonWalkable(hallTheme(),x,y);
 }
-function enterHall(q){
+function enterHall(q,options={}){
   const index=state.sanctuaries.indexOf(q);
   if(index<0)return;
   if(basicRefuge(q)&&(state.chapter!=='mine'||personalMenusLocked()||!state.rowanIntroduced||(state.floor>=4&&!state.identityLocked))){notify('Visit a full-service guild sanctuary to register first.');return}
@@ -1211,9 +1211,11 @@ function enterHall(q){
   resetFollowerTrail();state.hall={index,x:6,y:7,returnX:q.legacyExit?.x??q.door.x+dx,returnY:q.legacyExit?.y??q.door.y+dy};
   state.x=q.x;state.y=q.y;state.facing='up';step=null;clearMovement();cameraX=null;
   visualX=6;visualY=7;
-  if(!q.visitedGuild){q.visitedGuild=true;ridiculous('Even Cowards Need a Break')}
-  caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
-  captureSafeCheckpoint();persistCampaign();render();
+  if(!q.visitedGuild){q.visitedGuild=true;if(options.effects!==false)ridiculous('Even Cowards Need a Break')}
+  if(options.effects!==false)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true);
+  if(options.checkpoint!==false)captureSafeCheckpoint({persist:options.persist!==false});
+  if(options.persist!==false)persistCampaign();
+  if(options.render!==false)render();
 }
 function leaveHall(){
   if(arrivalRecapRemaining()){
@@ -2057,11 +2059,14 @@ function campaignTasks(){
  ...(f===1?[{id:'story',label:'Meet Iven',value:state.foundKeeper?1:0,need:1}]:f===2?[{id:'story',label:'Rescue Tess',value:state.season?.crew==='saved'?1:0,need:1}]:f===4?[{id:'story',label:'Register your identity',value:state.identityLocked?1:0,need:1}]:f%3===0?[{id:'story',label:'Defeat the guardian',value:state.guardianRecord?.some(v=>v.floor===f)?1:0,need:1}]:[])
  ];
 }
-function claimCampaignTask(id){
+function claimCampaignTask(id,options={}){
  if(state.chapter!=='mine'||state.dead||bossFight)return false;
  const r=campaignRecord(),task=campaignTasks().find(t=>t.id===id);
  if(!task||r.claimed[id]||task.value<task.need)return false;
- r.claimed[id]=true;const gold=15+state.floor*5;state.gold+=gold;state.xp+=20+state.floor*8;awardBox(id==='story'||state.floor>=10?'Silver':'Bronze');checkLevel();highlight('Objective complete: '+task.label,15+state.floor*3);persistCampaign();return true;
+ r.claimed[id]=true;const gold=15+state.floor*5;state.gold+=gold;state.xp+=20+state.floor*8;awardBox(id==='story'||state.floor>=10?'Silver':'Bronze',options.announce===true);checkLevel({effects:options.announce!==false});
+ if(options.announce===true)highlight('Objective complete: '+task.label,15+state.floor*3);
+ if(options.persist!==false)persistCampaign();
+ return true;
 }
 function campaignJournal(){
  if(state.chapter!=='mine'||state.dead||bossFight)return;
@@ -2071,9 +2076,11 @@ function campaignJournal(){
  $('#campaignClose').onclick=closeModal;
 }
 function settleCampaignFloor(){
- if(state.chapter!=='mine')return;
- for(const t of campaignTasks())if(t.value>=t.need)claimCampaignTask(t.id);
- const r=campaignRecord();if(!r.cleared){r.cleared=true;state.gold+=10+state.floor*3;state.xp+=15+state.floor*5;checkLevel();persistCampaign()}
+ if(state.chapter!=='mine')return false;
+ for(const t of campaignTasks())if(t.value>=t.need)claimCampaignTask(t.id,{persist:false,announce:false});
+ const r=campaignRecord();
+ if(!r.cleared){r.cleared=true;state.gold+=10+state.floor*3;state.xp+=15+state.floor*5;checkLevel({effects:false})}
+ return true;
 }
 function expeditionGoal(floor,guardianAlive,won,identityLocked){
  if(won)return 'Campaign complete · All 18 floors cleared.';
@@ -3177,7 +3184,7 @@ function carveGuardianArena(grid,a){
 }
 function corridorWidth(wide){return wide?4:3}
 function carveCorridorBand(carve,x,y,width,horizontal){for(let offset=-Math.floor((width-1)/2);offset<=Math.floor(width/2);offset++)carve(x+(horizontal?0:offset),y+(horizontal?offset:0));}
-function generate(layoutVersion=5){
+function generate(layoutVersion=5,options={}){
 // A generated floor is a new coordinate space: never carry a held input,
 // interpolated step, attack cooldown or previous camera across the boundary.
 clearMovement();step=null;last=0;cameraX=null;cameraY=null;visualX=null;visualY=null;attackCooldown=0;
@@ -3221,7 +3228,7 @@ if(state.floor%3===0){
   entities=entities.filter(e=>!inArena(e.x,e.y));spawnBoss(room.cx,room.cy);
  }
 }else state.arena=null;
-buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();populateOptionalMinibosses();feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(quips[Math.floor(r()*quips.length)]);reveal();render();}
+buildRegionStructures();buildRiskShortcuts();populatePatrols();furnishFloor();placeAnimal();initialiseRelay();populateRivals();populateHazards();installShortcutHazards();populateDiscoveries();populateSecrets();populateWorksites();populateFactionCamps();populateCityServices();populateCityResidents();populateCreatureNests();populateOptionalMinibosses();const floorQuip=quips[Math.floor(r()*quips.length)];if(options.effects!==false){feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.');ai(floorQuip)}reveal();if(options.render!==false)render();return {quipp:floorQuip};}
 const floorMobs=[
  [['Drain rat','sewer-rat'],['Tunnel goblin','goblin'],['Pack llama','pack-llama']],
  [['Flood grub','flood-grub'],['Mire leprechaun','mire-leprechaun']],
@@ -5536,7 +5543,15 @@ const chasing=!!tracking;
 const target=tracking||e.den;if(!target)continue;
 let dx=Math.sign(target.x-e.x),dy=Math.sign(target.y-e.y);let opts=Math.random()<.5?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];if(chasing)opts=packApproachOptions(e,target,opts);let moved=false;for(let [ax,ay] of opts)if((ax||ay)&&!(e.x+ax===state.x&&e.y+ay===state.y)&&!(step&&e.x+ax===step.nx&&e.y+ay===step.ny)&&!solid(e.x+ax,e.y+ay)&&!sanctuaryAt(e.x+ax,e.y+ay)&&!submerged(e.x+ax,e.y+ay)&&tile(e.x+ax,e.y+ay)!==3&&!state.sanctuaries?.some(q=>q.door?.x===e.x+ax&&q.door?.y===e.y+ay)&&!enemyOccupancy.has((e.y+ay)*W+e.x+ax)){release(e);e.x+=ax;e.y+=ay;occupy(e);moved=true;break}if(!moved&&pursuitBudget>0&&(dx||dy)){pursuitBudget--;release(e);pursueCrawler(e,target);occupy(e)}}}enemyOccupancy=null}
 let progressionNotice=null;
-function checkLevel(){
+function announceLevelUps(gained){
+ if(!gained)return;
+ const available=state.skillPoints,line='LEVEL '+state.level+' · +'+gained+' SP · '+available+' SP AVAILABLE';
+ progressionNotice={owner:state,level:state.level,gained,available,line,until:performance.now()+6500};
+ feed('<b>LEVEL UP!</b> '+line+'. Stats increased.');
+ notify(line);unlock('Getting stronger');beep(660,.2,'sine');
+ window.dungeonHostVoice?.speak('Level '+state.level+'. '+gained+' skill '+(gained===1?'point':'points')+' earned. '+available+' available.','ambient');
+}
+function checkLevel(options={}){
  let gained=0;
  while(state.xp>=state.nextXp){
   state.xp-=state.nextXp;state.level++;state.nextXp=progressionXp(state.level);
@@ -5544,14 +5559,8 @@ function checkLevel(){
   if(state.floor>=4){state.maxMp+=4;state.mp=state.maxMp}
   state.power+=2;state.skillPoints++;gained++;
  }
- if(!gained)return;
- const available=state.skillPoints;
- const line='LEVEL '+state.level+' · +'+gained+' SP · '+available+' SP AVAILABLE';
- progressionNotice={owner:state,level:state.level,gained,available,line,until:performance.now()+6500};
- feed('<b>LEVEL UP!</b> '+line+'. Stats increased.');
- notify(line);unlock('Getting stronger');beep(660,.2,'sine');
- // Ambient voice respects mute, story priority, repetition and frequency limits.
- window.dungeonHostVoice?.speak('Level '+state.level+'. '+gained+' skill '+(gained===1?'point':'points')+' earned. '+available+' available.','ambient');
+ if(options.effects!==false)announceLevelUps(gained);
+ return gained;
 }
 function updateProgressionNotice(){
  const banner=$('#levelNotice');
@@ -5918,46 +5927,150 @@ if(it.effect==='boon'&&state.floor<4){notify('Spell boons unlock on Floor 4.');r
 if(it.effect==='buff'){state.power-=state.teaPower||0;state.teaPower=2+it.rank;state.power+=state.teaPower;it.qty--;notify('Ember tea active on this floor.')}
 else if(it.effect==='boon'){if(state.mp<5){notify('Requires 5 MP.');return}state.mp-=5;state.spellBonus=(state.spellBonus||0)+it.rank;it.qty--;notify('Spell boon learned.')}
 else if(id.startsWith('box-')){const before=new Map(state.inventory.map(i=>[i.id,i.qty]));it.qty--;const tier=id.slice(4),reward=rollReward(tier);revealBoxReward(tier,reward,reward.qty-(before.get(reward.id)||0));}else if(id==='tonic'){let v=Math.min(tonicHealing(),state.maxHp-state.hp);if(!v&&!conditionText()){notify('Health already full.');return}restoreHealth(v);it.qty--;feed('Health potion restores '+v+' HP and treats injuries.')}else if(id==='shard'){let v=Math.min(20,state.maxMp-state.mp);if(!v){notify('Mana already full.');return}state.mp+=v;it.qty--;feed('Mana shard restores '+v+' MP.')}else if(id==='torch'){state.torchTurns=40;it.qty--;reveal();feed('You light a torch. The shadows retreat.')}save();render();if(!quick&&!id.startsWith('box-'))openTab('inventory')}
-function nextFloor(){if(state.chapter==='surface'){buildEntranceHallway();return}
-if(partyGuest()){notify('Wait for the party host to descend.');return}if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}if(state.floor>=4&&!state.identityLocked){notify('Register your race and class at the guild before descending.');return}if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
-if(!evacuationOpen(state.collapseLeft)){notify('Stairs sealed until five minutes remain.');return}
-const captives=recruitedCrawlers().filter(allyCaptive);if(captives.length&&state.rescueAbandonFloor!==state.floor){showModal('<h2>Leave a companion behind?</h2><p>A captured companion is still on this floor. You cannot return after descending.</p>'+button('rescueAbandon','Descend without them')+button('rescueReturn','Return to rescue'));$('#rescueAbandon').onclick=()=>{state.rescueAbandonFloor=state.floor;closeModal();nextFloor()};$('#rescueReturn').onclick=closeModal;return}for(const a of captives){a.rescue.status='abandoned';(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Left behind'});state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)}
-settleCampaignFloor();
-if(state.floor>=FINAL_FLOOR){
-  if(!state.campaignWon){state.campaignWon=true;feed('The last bell rings. Seattle hears the all-clear.');persistCampaign();sendPartyWorld()}
+function nextFloor(){
+ if(state.chapter==='surface'){buildEntranceHallway();return}
+ if(partyGuest()){notify('Wait for the party host to descend.');return}
+ if(state.dead||bossFight||state.hall||tile(state.x,state.y)!==3){notify('Reach the stairs outside combat to descend.');return}
+ if(state.floor>=4&&!state.identityLocked){notify('Register your race and class at the guild before descending.');return}
+ if(entities.some(e=>e.boss&&e.alive)){notify('Defeat the guardian before descending.');return}
+ if(!evacuationOpen(state.collapseLeft)){notify('Stairs sealed until five minutes remain.');return}
+ const captives=recruitedCrawlers().filter(allyCaptive);
+ if(captives.length&&state.rescueAbandonFloor!==state.floor){
+  showModal('<h2>Leave a companion behind?</h2><p>A captured companion is still on this floor. You cannot return after descending.</p>'+button('rescueAbandon','Descend without them')+button('rescueReturn','Return to rescue'));
+  $('#rescueAbandon').onclick=()=>{state.rescueAbandonFloor=state.floor;closeModal();nextFloor()};
+  $('#rescueReturn').onclick=closeModal;return;
+ }
+ const prior={
+  state:JSON.parse(JSON.stringify(state)),
+  entities:JSON.parse(JSON.stringify(entities)),
+  safeCheckpoint:typeof safeCheckpoint!=='undefined'&&safeCheckpoint?JSON.parse(JSON.stringify(safeCheckpoint)):null
+ };
+ if(typeof tiles!=='undefined')prior.tiles=JSON.parse(JSON.stringify(tiles));
+ if(typeof seen!=='undefined')prior.seen=JSON.parse(JSON.stringify(seen));
+ if(typeof W!=='undefined')prior.W=W;
+ if(typeof H!=='undefined')prior.H=H;
+ if(typeof spawnedFloor!=='undefined')prior.spawnedFloor=spawnedFloor;
+ if(typeof particles!=='undefined')prior.particles=JSON.parse(JSON.stringify(particles));
+ if(typeof last!=='undefined')prior.last=last;
+ if(typeof acc!=='undefined')prior.acc=acc;
+ if(typeof walkUntil!=='undefined')prior.walkUntil=walkUntil;
+ if(typeof attackStarted!=='undefined')prior.attackStarted=attackStarted;
+ if(typeof hurtAt!=='undefined')prior.hurtAt=hurtAt;
+ if(typeof visualFloor!=='undefined')prior.visualFloor=visualFloor;
+ if(typeof attackCooldown!=='undefined')prior.attackCooldown=attackCooldown;
+ let campaignComplete=false,crewSavedOnDescent=false,guildVisitNew=false,elevatorAchievementNew=false,deeperAchievementNew=false,generatedFloor=null;
+ const restore=()=>{
+  state=prior.state;entities=prior.entities;
+  if(Object.hasOwn(prior,'tiles'))tiles=prior.tiles;
+  if(Object.hasOwn(prior,'seen'))seen=prior.seen;
+  if(Object.hasOwn(prior,'safeCheckpoint'))safeCheckpoint=prior.safeCheckpoint;
+  if(Object.hasOwn(prior,'W'))W=prior.W;
+  if(Object.hasOwn(prior,'H'))H=prior.H;
+  if(Object.hasOwn(prior,'spawnedFloor'))spawnedFloor=prior.spawnedFloor;
+  if(Object.hasOwn(prior,'particles'))particles=prior.particles;
+  if(Object.hasOwn(prior,'last'))last=prior.last;
+  if(Object.hasOwn(prior,'acc'))acc=prior.acc;
+  if(Object.hasOwn(prior,'walkUntil'))walkUntil=prior.walkUntil;
+  if(Object.hasOwn(prior,'attackStarted'))attackStarted=prior.attackStarted;
+  if(Object.hasOwn(prior,'hurtAt'))hurtAt=prior.hurtAt;
+  if(Object.hasOwn(prior,'visualFloor'))visualFloor=prior.visualFloor;
+  if(Object.hasOwn(prior,'attackCooldown'))attackCooldown=prior.attackCooldown;
+  if(typeof step!=='undefined')step=null;
+  if(typeof clearMovement==='function')clearMovement();
+  if(typeof visualX!=='undefined')visualX=state.x;
+  if(typeof visualY!=='undefined')visualY=state.y;
+  if(typeof cameraX!=='undefined')cameraX=null;
+  if(typeof cameraY!=='undefined')cameraY=null;
+  if(typeof terrainCache!=='undefined')terrainCache.clear();
+  if(typeof customEnemyArt!=='undefined')customEnemyArt.clear();
+  if(typeof $==='function'){
+   const floorNode=$('#floorTag'),roomNode=$('#roomName');
+   if(floorNode)floorNode.textContent='FLOOR '+String(state.floor).padStart(2,'0');
+   if(roomNode&&typeof names!=='undefined')roomNode.textContent=names[(state.floor-1)%names.length].toUpperCase();
+  }
+  if(typeof render==='function')render();
+ };
+ try{
+  for(const a of captives){a.rescue.status='abandoned';(state.allyHistory??=[]).push({name:a.profile.name,floor:state.floor,outcome:'Left behind'});state.crawlerAllies=state.crawlerAllies.filter(v=>v!==a)}
+  if(!settleCampaignFloor())throw Error('Floor settlement unavailable');
+  if(state.floor>=FINAL_FLOOR){
+   state.campaignWon=true;
+   writeCampaign();
+   campaignComplete=true;
+  }else{
+  const fromFloor=state.floor,arrivalHold={fromFloor,endsAt:Date.now()+state.collapseLeft*1000};
+  if(state.floor===2){const s=season();if(s.crew==='following'){s.crew='saved';s.medical=true;crewSavedOnDescent=true}else if(s.crew!=='saved')s.crew='lost'}
+  safeCheckpoint=null;state.floor++;
+  if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}
+  state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;
+  generatedFloor=generate(5,{effects:false,render:false});
+  $('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');
+  $('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
+  const reports={
+   2:['Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.'],
+   3:['Rescue frequency','The SoDo lift is drawing power again. Something is holding the cage below the platform.'],
+   4:['Mara','Look up through the grate. That light over Capitol Hill is answering our bell.'],
+   5:['Mara','The Lake Union archive has the original wiring plans. Find where the signal leaves the city.'],
+   6:['Rescue frequency','Queen Anne relay online. Seattle can hear us. Keep the channel open.']
+  };
+  if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.';
+  if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
+  if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
+  delete state.pendingRivalRecap;
+  const arrivalSanctuary=state.sanctuaries?.[0],visitedBefore=!!arrivalSanctuary?.visitedGuild;
+  const recapHeld=holdForArrivalRecap(arrivalHold,{effects:false,checkpoint:false,persist:false,render:false});
+  if(!recapHeld&&state.floor===4&&!state.identityLocked&&arrivalSanctuary)enterHall(arrivalSanctuary,{effects:false,checkpoint:false,persist:false,render:false});
+  guildVisitNew=!!arrivalSanctuary&&!visitedBefore&&!!arrivalSanctuary.visitedGuild;
+  if(state.hall)captureSafeCheckpoint({persist:false,effects:false});
+  allyReaction('descent',{effects:false});
+  state.achievements??=[];
+  elevatorAchievementNew=!state.achievements.includes('Elevator Out of Service');
+  if(elevatorAchievementNew){state.achievements.push('Elevator Out of Service');(state.achievementPrizes??={})['Elevator Out of Service']='Silver';awardBox('Silver',false)}
+  deeperAchievementNew=!state.achievements.includes('Deeper down');
+  if(deeperAchievementNew)state.achievements.push('Deeper down');
+  writeCampaign();
+  }
+ }catch(error){
+  restore();
+  notify('Descent could not be saved. You remain on this floor; try the stairs again.');
+  return;
+ }
+ if(!campaignComplete){render();if(generatedFloor?.quipp)ai(generatedFloor.quipp);feed('You descend into <b>'+names[(state.floor-1)%names.length]+'</b>.')}
+ if(state.level>prior.state.level)announceLevelUps(state.level-prior.state.level);
+ if(campaignComplete){
+  feed('The last bell rings. Seattle hears the all-clear.');
+  sendPartyWorld();
   showModal('<h2>Seattle hears the last bell</h2><p>You cleared all 18 floors. Above the rescue shaft, the street lamps come back on.</p><button class="widebtn" id="campaignDone">Return to the floor</button>');
   $('#campaignDone').onclick=closeModal;return;
+ }
+ if(guildVisitNew){ridiculous('Even Cowards Need a Break');const q=state.sanctuaries?.[state.hall?.index];if(q)caption(basicRefuge(q)?'Basic refuge':'Guild sanctuary',basicRefuge(q)?'Protected shelter. Food and washroom only. Exit south.':state.chapter==='descent'||!state.guildTrained?'Approach Guild Master Rowan to speak with him.':(q.residents||[]).some(p=>!p.recruited&&p.wing!=='departed')?'The shelter is secure. Other crawlers have found their way here.':'A quiet refuge. The rooms are empty; catch your breath before going back out.',true)}
+ if(crewSavedOnDescent){recordReputation('rescue-tess',4,'Helped rescue Tess');changeFaction('salvage','tess',3);highlight('Sound Salvage brought both crew members out alive.',80);caption('Nell','Tess is clear. Use our call sign at the Capitol Hill lift.',true)}
+ if(elevatorAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Elevator Out of Service','Silver');feed('Achievement unlocked: <b>Elevator Out of Service</b>.')}
+ if(deeperAchievementNew){if(typeof achievementBanner==='function')achievementBanner('Deeper down',null);feed('Achievement unlocked: <b>Deeper down</b>.')}
+ if(state.floor===2&&state.season?.crew==='lost')highlight('Nell reached the cage alone. Tess missed the last boat.',8);
+ feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');
+ if(state.floor===2&&state.relay)caption('Iven’s radio','Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.',true);
+ else if(state.floor===2)caption('Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.',true);
+ else if(state.floor===3)caption('Rescue frequency',state.season?.crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.',true);
+ else if(state.floor===4)caption('Mara','Look up through the grate. That light over Capitol Hill is answering our bell. Rowan is waiting at the guild to register your new identity.',true);
+ else if(state.floor===5)caption('Mara','The Lake Union archive has the original wiring plans. Find where the signal leaves the city.',true);
+ else if(state.floor===6)caption('Rescue frequency','Queen Anne relay online. Seattle can hear us. Keep the channel open.',true);
+ sendPartyWorld();
 }
-const arrivalHold={fromFloor:state.floor,endsAt:Date.now()+state.collapseLeft*1000};
-if(state.floor===2){const s=season();if(s.crew==='following')saveCrew();else if(s.crew!=='saved'){s.crew='lost';highlight('Nell reached the cage alone. Tess missed the last boat.',8)}}
-allyReaction('descent');ridiculous('Elevator Out of Service','Silver');safeCheckpoint=null;state.floor++;if(state.floor===4&&state.maxMp===0){state.maxMp=35;state.mp=35}state.hp=Math.min(state.maxHp,state.hp+18);state.mp=Math.min(state.maxMp,state.mp+8);state.gold+=10;unlock('Deeper down');feed('You descend to floor '+state.floor+'. +10 gold, recovered vitality.');generate();$('#floorTag').textContent='FLOOR '+String(state.floor).padStart(2,'0');$('#roomName').textContent=names[(state.floor-1)%names.length].toUpperCase();
-const reports={
-2:['Iven’s radio','Water is leaking through the west wall. Follow the pipes to the pump on this floor.'],
-3:['Rescue frequency','The SoDo lift is drawing power again. Something is holding the cage below the platform.'],
-4:['Mara','Look up through the grate. That light over Capitol Hill is answering our bell.'],
-5:['Mara','The Lake Union archive has the original wiring plans. Find where the signal leaves the city.'],
-6:['Rescue frequency','Queen Anne relay online. Seattle can hear us. Keep the channel open.']
-};
-if(state.floor===2&&state.relay)reports[2][1]='Nell here. Tess is sick. Find us near '+state.relay.camp.x+', '+state.relay.camp.y+'. Two bells mean high water.';
-if(state.floor===3&&['saved','lost'].includes(state.season?.crew))reports[3][1]=season().crew==='saved'?'Both salvage crew members made it. Nell left you a call sign. Keep it safe.':'Nell came up alone. The second bunk is still made.';
-if(state.floor===4)reports[4][1]+=' Rowan is waiting at the guild to register your new identity.';
-if(reports[state.floor])caption(...reports[state.floor],true);
-if(!holdForArrivalRecap(arrivalHold)&&state.floor===4&&!state.identityLocked){const q=state.sanctuaries?.[0];if(q)enterHall(q)}
-delete state.pendingRivalRecap;save();persistCampaign();sendPartyWorld()}
 function checkpointHasPartyTransactions(s){return !!(s?.pendingTrade||s?.pendingPartyDrop||Object.keys(s?.pendingLootDeliveries||{}).length||Object.keys(s?.pendingPartyRounds||{}).length)}
 function checkpointEligible(checkpoint,current){
  const s=checkpoint?.state;
  return validCampaign(checkpoint)&&s.chapter==='mine'&&s.floor===current.floor&&s.hall&&Number.isInteger(s.hall.index)&&!!s.sanctuaries?.[s.hall.index]&&!s.dead&&!s.collapsed&&s.hp>0&&s.collapseLeft>0&&!checkpoint.encounter&&!checkpoint.safeCheckpoint&&!checkpointHasPartyTransactions(s);
 }
 function checkpointPartyBlocked(){return !!(window.DCKNet?.inRoom||window.DCKNet?.recovering||checkpointHasPartyTransactions(state))}
-function captureSafeCheckpoint(){
+function captureSafeCheckpoint(options={}){
  if(state.chapter!=='mine'||state.dead||state.collapsed||!state.hall||bossFight||checkpointPartyBlocked())return false;
  const previous=safeCheckpoint;
  try{
   const candidate=JSON.parse(JSON.stringify({state,tiles,seen,entities,encounter:null,savedAt:Date.now()}));
   if(!checkpointEligible(candidate,state))return false;
-  safeCheckpoint=candidate;writeCampaign();return true;
- }catch{safeCheckpoint=previous;notify('Safe-room checkpoint could not be saved.');return false}
+  safeCheckpoint=candidate;if(options.persist!==false)writeCampaign();return true;
+ }catch{safeCheckpoint=previous;if(options.effects!==false)notify('Safe-room checkpoint could not be saved.');return false}
 }
 function canRestoreSafeCheckpoint(){return !!(state.dead&&!state.collapsed&&!checkpointPartyBlocked()&&checkpointEligible(safeCheckpoint,state))}
 function restoreSafeCheckpoint(){
