@@ -127,7 +127,7 @@ test('mobile campaign completes the real guild induction and resumes on floor on
  expect(errors).toEqual([]);
 });
 
-test('mobile touch-event joystick moves the crawler',async({page})=>{
+test('mobile joystick pointer drag moves the crawler',async({page})=>{
  test.setTimeout(30000);
  await page.goto('http://127.0.0.1:8000/');
  await expect(page.locator('#creator')).toBeVisible();
@@ -136,27 +136,12 @@ test('mobile touch-event joystick moves the crawler',async({page})=>{
  await expect(page.locator('#modal')).toBeHidden();
  const joystick=page.locator('#joystick');
  await expect(joystick).toBeVisible();
- const moved=await page.evaluate(async()=>{
-  const el=document.querySelector('#joystick');
-  const rect=el.getBoundingClientRect();
-  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
-  const directions=[[36,0],[-36,0],[0,36],[0,-36]];
-  const read=()=>{const s=JSON.parse(localStorage.getItem('dck-final-save-v1')).state;return {x:s.x,y:s.y}};
-  const initial=read();
-  for(let index=0;index<directions.length;index++){
-   const [dx,dy]=directions[index],id=71+index;
-   const touch=(x,y)=>new Touch({identifier:id,target:el,clientX:x,clientY:y,screenX:x,screenY:y});
-   const start=touch(cx,cy),move=touch(cx+dx,cy+dy);
-   el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,cancelable:true,touches:[start],changedTouches:[start]}));
-   el.dispatchEvent(new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[move],changedTouches:[move]}));
-   await new Promise(resolve=>setTimeout(resolve,900));
-   const current=read();
-   el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,cancelable:true,touches:[],changedTouches:[move]}));
-   if(current.x!==initial.x||current.y!==initial.y)return {initial,current,direction:index};
-   await new Promise(resolve=>setTimeout(resolve,250));
-  }
-  return {initial,current:read(),direction:null};
- });
- expect(moved.direction).not.toBeNull();
- expect(moved.current).not.toEqual(moved.initial);
+ const initial=await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('dck-final-save-v1')).state;return {x:s.x,y:s.y}});
+ const rect=await joystick.boundingBox();
+ const cx=rect.x+rect.width/2,cy=rect.y+rect.height/2;
+ await page.mouse.move(cx,cy);
+ await page.mouse.down();
+ await page.mouse.move(cx+36,cy,{steps:4});
+ await expect.poll(async()=>page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('dck-final-save-v1')).state;return {x:s.x,y:s.y}}),{timeout:8000}).not.toEqual(initial);
+ await page.mouse.up();
 });
