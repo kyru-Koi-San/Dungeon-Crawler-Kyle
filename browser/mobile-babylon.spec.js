@@ -75,3 +75,31 @@ test('synthetic touch pointers drive the virtual joystick and release cleanly',a
  await expect(page.locator('#knob')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
  await expect(page.locator('#run')).toHaveAttribute('aria-pressed','false');
 });
+
+test('mobile controls and render canvas remain usable through orientation changes',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
+ await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
+ const assertLayout=async()=>{
+  const result=await page.evaluate(()=>{
+   const viewport=document.querySelector('.viewport').getBoundingClientRect();
+   const canvas=document.querySelector('#renderCanvas').getBoundingClientRect();
+   const stick=document.querySelector('#stick').getBoundingClientRect();
+   const interact=document.querySelector('#interact').getBoundingClientRect();
+   const run=document.querySelector('#run').getBoundingClientRect();
+   const inside=r=>r.left>=viewport.left-1&&r.right<=viewport.right+1&&r.top>=viewport.top-1&&r.bottom<=viewport.bottom+1;
+   return {canvas:{width:canvas.width,height:canvas.height},bounds:[stick,interact,run].map(inside),buttonsOverlap:interact.left<run.right&&interact.right>run.left&&interact.top<run.bottom&&interact.bottom>run.top};
+  });
+  expect(result.canvas.width).toBeGreaterThan(250);
+  expect(result.canvas.height).toBeGreaterThan(200);
+  expect(result.bounds).toEqual([true,true,true]);
+  expect(result.buttonsOverlap).toBe(false);
+ };
+ await assertLayout();
+ await page.setViewportSize({width:844,height:390});
+ await expect.poll(async()=>page.locator('#renderCanvas').evaluate(el=>el.clientWidth)).toBeGreaterThan(500);
+ await assertLayout();
+ await page.setViewportSize({width:390,height:844});
+ await expect.poll(async()=>page.locator('#renderCanvas').evaluate(el=>el.clientHeight)).toBeGreaterThan(300);
+ await assertLayout();
+});
