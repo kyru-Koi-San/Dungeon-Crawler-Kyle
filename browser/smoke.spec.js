@@ -257,7 +257,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
 test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
  test.setTimeout(90_000);
  await startRunEndingFixture(page,{floor:1,player:{
-  rowanIntroduced:true,guildTrained:true,layoutVersion:4,
+  rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:4,
   achievements:['Even Cowards Need a Break']
  }});
  const announce=({floor,hold,collapse=900})=>window.dispatchEvent(new CustomEvent('dcknet',{
