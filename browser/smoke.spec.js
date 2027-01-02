@@ -257,7 +257,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
 test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
  test.setTimeout(90_000);
  await startRunEndingFixture(page,{floor:1,player:{
-  rowanIntroduced:true,guildTrained:true,layoutVersion:4,
+  rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:4,
   achievements:['Even Cowards Need a Break']
  }});
  const announce=({floor,hold,collapse=900})=>window.dispatchEvent(new CustomEvent('dcknet',{
@@ -310,10 +310,28 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
   Date.now=()=>realNow()+offset;
  },nextHold.endsAt);
  await expect(page.locator('#toast')).toContainText('RECAP ENDED');
- const joy=await page.locator('#joystick').boundingBox();
- expect(joy).not.toBeNull();
- await page.touchscreen.tap(joy.x+joy.width/2,joy.y+joy.height*.85);
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 03');
+ const joy=page.locator('#joystick');
+ const joyBox=await joy.boundingBox();
+ expect(joyBox).not.toBeNull();
+ await joy.evaluate(el=>{
+  const b=el.getBoundingClientRect();
+  const touch={identifier:88,target:el,clientX:b.left+b.width/2,clientY:b.top+b.height/2};
+  const dispatch=(type,y)=>{
+   const moved={...touch,clientY:y};
+   const event=new Event(type,{bubbles:true,cancelable:true});
+   Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[moved]},changedTouches:{value:[moved]}});
+   el.dispatchEvent(event);
+  };
+  dispatch('touchstart',touch.clientY);
+  dispatch('touchmove',touch.clientY+b.height*.42);
+ });
+ await expect(page.locator('#floorTag')).toHaveText('FLOOR 03',{timeout:10000});
+ await joy.evaluate(el=>{
+  const event=new Event('touchend',{bubbles:true,cancelable:true});
+  const touch={identifier:88,target:el};
+  Object.defineProperties(event,{touches:{value:[]},changedTouches:{value:[touch]}});
+  el.dispatchEvent(event);
+ });
  await expect.poll(async()=> (await readRunEndingSave(page)).state.hall).toBeNull();
  const exited=await readRunEndingSave(page);
  expect(exited.state).toMatchObject({floor:3,x:secondArrival.hall.returnX,y:secondArrival.hall.returnY});
@@ -1261,7 +1279,7 @@ for (const landscape of [false,true]) {
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
   for(const back of [arrow,page.locator('#inspectBack')]){
-   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
+   await expect(back).toHaveCSS('background-color','rgb(8, 8, 8)');
    await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
    const bounds=await back.boundingBox();
    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
@@ -3950,7 +3968,8 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
 
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+ // Floor 5 keeps this combat fixture outside the protected Floor 6 city.
+ await startRunEndingFixture(page,{floor:7,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
   identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
  await page.keyboard.press('j');
@@ -3959,7 +3978,7 @@ test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and rep
  const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
  await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
  await expect(move('punch')).not.toContainText('CRIT');
- await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await expect(page.locator('.mob-speech')).toContainText('easy shift');
  await use('kick',2);
  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
  await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');

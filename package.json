@@ -6,7 +6,7 @@
   "main": "relay.js",
   "scripts": {
     "start": "node relay.js",
-    "check": "node --check game.js && node --check multiplayer.js && node --check relay.js && node --check sw.js && node --check music.js",
+    "check": "node --check game.js && node --check multiplayer.js && node --check relay.js && node --check sw.js && node --check music.js && node --check prototype/mobile-floor1/prototype.js",
     "test": "npm run check && node --test test/*.test.js"
   },
   "engines": {

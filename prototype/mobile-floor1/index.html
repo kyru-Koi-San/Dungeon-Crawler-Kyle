@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#080c11">
+<title>Dungeon Crawler Kyle — Floor 1 3D Visual Test</title>
+<link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="back" href="../../index.html">← Back to current game</a>
+  <div><strong>DUNGEON CRAWLER KYLE</strong><span>FLOOR 1 • MOBILE 3D VISUAL TEST</span></div>
+  <span class="tag">EXPERIMENT</span>
+</header>
+<main>
+  <section class="intro">
+    <p class="eyebrow">ISOLATED GRAPHICS PROTOTYPE</p>
+    <h1>The Sunken Gallery</h1>
+    <p>Explore a small 3D safe room and dungeon corridor. This test does not load or change campaign saves.</p>
+  </section>
+  <section class="viewport">
+    <canvas id="renderCanvas" aria-label="3D dungeon visual test"></canvas>
+    <div class="hud">
+      <span id="zoneName">SAFE ROOM</span>
+      <span id="fps">Starting renderer…</span>
+    </div>
+    <div id="notice" class="notice" role="status">Loading the 3D scene…</div>
+    <div class="controls" aria-label="Touch movement controls">
+      <div id="stick" class="stick" aria-label="Virtual movement joystick"><div id="knob"></div></div>
+      <div class="actions">
+        <button id="interact" type="button">INTERACT</button>
+        <button id="run" type="button" aria-pressed="false">HOLD TO RUN</button>
+      </div>
+    </div>
+  </section>
+  <section class="help">
+    <div><b>Move</b><span>WASD / arrow keys / left joystick</span></div>
+    <div><b>Run</b><span>Shift / hold Run</span></div>
+    <div><b>Interact</b><span>E / Interact near the doorway</span></div>
+    <div><b>Goal</b><span>Walk through the arch into the dungeon corridor.</span></div>
+  </section>
+  <p class="footnote">Prototype only. WebGL2 required. If the 3D renderer cannot start, the live game remains available through “Back to current game”.</p>
+</main>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="prototype.js"></script>
+</body>
+</html>
