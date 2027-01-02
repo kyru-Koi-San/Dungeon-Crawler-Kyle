@@ -583,7 +583,7 @@ test('daytime city protectors eliminate ordinary invading mobs, while night rema
 test('daytime city protectors are visible beside active city services and disappear at night',()=>{
  const source=fs.readFileSync('game.js','utf8');
  assert.match(source,/function drawCityProtectors\(visible\)\{\s*if\(!cityDaylight\(\)\|\|state\.cityServiceFloor!==state\.floor\)return/);
- assert.match(source,/drawCityServices\(visible\);drawCityResidents\(visible\);drawCityProtectors\(visible\);/);
+ assert.match(source,/drawCityServices\(visible\);drawCityResidents\(visible\);drawHiddenSocietyEstates\(visible\);drawHiddenSociety\(visible\);drawCityProtectors\(visible\);/);
  assert.match(source,/function enemyTick\(dt\)\{[^}]*purgeCityInvaders\(\)/);
 });
 
@@ -709,7 +709,7 @@ test('13.12 hidden society generation is limited to Floors 14–18 and persists 
  assert.ok(state.hiddenSocietyStructures.every(p=>p.blocked.length===5&&p.style));
  assert.ok(state.hiddenSocietyStructures.every(p=>p.grounds&&p.grounds.w===7&&p.grounds.h===6),'each faction estate has a walkable courtyard footprint');
  assert.match(source,/const g=p\.grounds\|\|\{x:p\.x-2,y:p\.y-2,w:7,h:5\}/);
- assert.deepEqual(state.hiddenSocietyResidents.map(p=>p.faction),['The Gilded Court','The Continuity Trust','The Quiet House']);
+ assert.deepEqual(JSON.parse(JSON.stringify(state.hiddenSocietyResidents.map(p=>p.faction))),['The Gilded Court','The Continuity Trust','The Quiet House']);
  assert.ok(state.hiddenSocietyResidents.every(p=>Math.hypot(p.x-state.x,p.y-state.y)>=7&&Math.hypot(p.x-state.x,p.y-state.y)<=15));
  const saved=JSON.parse(JSON.stringify(state));
  assert.equal(saved.hiddenSocietyFloor,14);
@@ -728,7 +728,7 @@ test('13.12 hidden-society house contracts are accepted and rewarded once per fl
  const resident={faction:'The Gilded Court'},record={kills:0,finds:0};
  const state={chapter:'mine',floor:14,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{}};
  const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
-  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,
+  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,closeModal:()=>{},
   campaignRecord:()=>record,showModal:()=>{},safeAttr:x=>x,
   $:id=>({set onclick(fn){handlers[id]=fn}}),
   persistCampaign:()=>{},notify:()=>{},feed:()=>{},
@@ -793,7 +793,7 @@ test('13.12 hidden-society commissions create one-time rivalry consequences and 
  const resident={faction:'The Quiet House'},record={kills:0,finds:0};
  const state={chapter:'mine',floor:15,hiddenSocietyResidents:[resident],gold:0,xp:0,factions:{salvage:{standing:2,events:[]},night:{standing:0,events:[]}},relay:{used:false}};
  const handlers={},api=vm.runInNewContext(source.slice(start,end)+';hiddenSocietyContract',{
-  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,campaignRecord:()=>record,
+  state,partyGuest:()=>false,checkLevel:()=>{},bossFight:false,closeModal:()=>{},campaignRecord:()=>record,
   showModal:()=>{},safeAttr:x=>x,$:id=>({set onclick(fn){handlers[id]=fn}}),
   persistCampaign:()=>{},notify:()=>{},feed:()=>{},
   crawlerFactions:{salvage:{name:'Sound Salvage'},night:{name:'Night Shift'},lantern:{name:'Lantern Pact'}},
