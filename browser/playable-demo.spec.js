@@ -120,3 +120,37 @@ test('mobile campaign completes the real guild induction and resumes on floor on
  expect(resumed.state.y).toBe(progressed.state.y);
  expect(errors).toEqual([]);
 });
+
+test('iPhone and Android touch joystick moves the crawler',async({page})=>{
+ test.setTimeout(30000);
+ await page.goto('http://127.0.0.1:8000/');
+ await expect(page.locator('#creator')).toBeVisible();
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await expect(page.locator('#modal')).toBeHidden();
+ const joystick=page.locator('#joystick');
+ await expect(joystick).toBeVisible();
+ const moved=await page.evaluate(async()=>{
+  const el=document.querySelector('#joystick');
+  const rect=el.getBoundingClientRect();
+  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  const directions=[[36,0],[-36,0],[0,36],[0,-36]];
+  const read=()=>{const s=JSON.parse(localStorage.getItem('dck-final-save-v1')).state;return {x:s.x,y:s.y}};
+  const initial=read();
+  for(let index=0;index<directions.length;index++){
+   const [dx,dy]=directions[index],id=71+index;
+   const touch=(x,y)=>new Touch({identifier:id,target:el,clientX:x,clientY:y,screenX:x,screenY:y});
+   const start=touch(cx,cy),move=touch(cx+dx,cy+dy);
+   el.dispatchEvent(new TouchEvent('touchstart',{bubbles:true,cancelable:true,touches:[start],changedTouches:[start]}));
+   el.dispatchEvent(new TouchEvent('touchmove',{bubbles:true,cancelable:true,touches:[move],changedTouches:[move]}));
+   await new Promise(resolve=>setTimeout(resolve,900));
+   const current=read();
+   el.dispatchEvent(new TouchEvent('touchend',{bubbles:true,cancelable:true,touches:[],changedTouches:[move]}));
+   if(current.x!==initial.x||current.y!==initial.y)return {initial,current,direction:index};
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  return {initial,current:read(),direction:null};
+ });
+ expect(moved.direction).not.toBeNull();
+ expect(moved.current).not.toEqual(moved.initial);
+});
