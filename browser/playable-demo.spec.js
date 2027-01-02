@@ -104,7 +104,10 @@ test('mobile campaign completes the real guild induction and resumes on floor on
  await expect(page.locator('#modal')).toBeHidden();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.guildTrained===true);
 
- // Leaving the guild sanctuary is the actual transition into Floor 1.
+ // The crawler is still one tile north of the south exit after approaching Rowan.
+ // Step onto the exit tile to leave the sanctuary and enter Floor 1.
+ await page.keyboard.press('ArrowDown');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.hall?.y===7,{timeout:5000});
  await page.keyboard.press('ArrowDown');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.chapter==='mine',{timeout:10000});
  const floorOne=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
@@ -124,7 +127,7 @@ test('mobile campaign completes the real guild induction and resumes on floor on
  expect(errors).toEqual([]);
 });
 
-test('iPhone and Android touch joystick moves the crawler',async({page})=>{
+test('mobile touch-event joystick moves the crawler',async({page})=>{
  test.setTimeout(30000);
  await page.goto('http://127.0.0.1:8000/');
  await expect(page.locator('#creator')).toBeVisible();
