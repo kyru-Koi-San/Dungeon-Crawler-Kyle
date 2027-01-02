@@ -79,7 +79,7 @@ test('synthetic touch pointers drive the virtual joystick and release cleanly',a
 test('mobile controls and render canvas remain usable through orientation changes',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.goto('http://127.0.0.1:8000/prototype/mobile-floor1/');
- await expect(page.locator('#fps')).toHaveText(/\\d+ FPS/,{timeout:25000});
+ await expect(page.locator('#fps')).toHaveText(/\d+ FPS/,{timeout:25000});
  const assertLayout=async()=>{
   const result=await page.evaluate(()=>{
    const viewport=document.querySelector('.viewport').getBoundingClientRect();
