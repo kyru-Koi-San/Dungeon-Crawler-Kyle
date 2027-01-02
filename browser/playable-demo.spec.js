@@ -93,13 +93,16 @@ test('mobile campaign completes the real guild induction and resumes on floor on
  // Rowan greets crawlers who approach the center of the guild room.
  await page.keyboard.press('ArrowUp');
  await expect(page.locator('#modal')).toBeVisible({timeout:10000});
- for(const label of ['Continue listening','Continue listening','Thank you, Rowan']){
-  await page.getByRole('button',{name:label,exact:true}).click();
+ const dialogueTag=page.locator('#modalBody .conversation-head small').first();
+ await expect(page.locator('#modalBody .conversation-head h2')).toHaveText('Guild Master Rowan');
+ for(let i=0;i<3;i++){
+  await expect(dialogueTag).toContainText('THE SURVIVOR');
+  await page.locator('#modalBody [data-conversation="0"]').click();
  }
- await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeVisible();
- for(let i=0;i<3;i++)await page.getByRole('button',{name:'Continue',exact:true}).click();
- await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
+ await expect(dialogueTag).toContainText('INDUCTION');
+ for(let i=0;i<4;i++)await page.locator('#modalBody [data-conversation="0"]').click();
  await expect(page.locator('#modal')).toBeHidden();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.guildTrained===true);
 
  // Leaving the guild sanctuary is the actual transition into Floor 1.
  await page.keyboard.press('ArrowDown');
