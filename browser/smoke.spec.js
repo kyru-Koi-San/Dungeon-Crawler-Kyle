@@ -3954,7 +3954,7 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
 
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await startRunEndingFixture(page,{floor:5,player:{x:6,y:5,collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+ await startRunEndingFixture(page,{floor:7,player:{x:6,y:5,collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
   identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
  await page.keyboard.press('j');
