@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - '.github/workflows/visual-evidence.yml'
+      - 'game.js'
+      - 'style.css'
+      - 'index.html'
+      - 'browser/**'
+      - '*.png'
+      - 'item-art.svg'
+      - 'manifest.webmanifest'
+      - 'sw.js'
   workflow_dispatch:
 permissions:
   contents: read

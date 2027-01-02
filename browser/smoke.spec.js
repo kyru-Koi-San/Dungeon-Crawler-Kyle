@@ -313,12 +313,14 @@ test('party guests receive the arrival sanctuary hold without resetting its dead
  const joy=await page.locator('#joystick').boundingBox();
  expect(joy).not.toBeNull();
  await page.touchscreen.tap(joy.x+joy.width/2,joy.y+joy.height*.85);
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 03');
- await expect.poll(async()=> (await readRunEndingSave(page)).state.hall).toBeNull();
- const exited=await readRunEndingSave(page);
- expect(exited.state).toMatchObject({floor:3,x:secondArrival.hall.returnX,y:secondArrival.hall.returnY});
- expect(exited.state.recapHold).toBeUndefined();
- expect(exited.tiles[exited.state.y][exited.state.x]).toBe(1);
+ // Floor 3 now requires the crawler's race/class registration. The arrival
+ // sanctuary must remain active until that step is completed.
+ await expect(page.locator('#floorTag')).toHaveText('SANCTUARY');
+ await expect(page.locator('#toast')).toContainText('complete your registration before leaving');
+ const held=(await readRunEndingSave(page)).state;
+ expect(held.floor).toBe(3);expect(held.identityLocked).not.toBe(true);
+ expect(held.hall).toMatchObject({index:0,x:6,y:7});
+ expect(held.recapHold).toBeUndefined();
 });
 
 test('native touch joystick moves and resets after release',async({page})=>{
@@ -1261,11 +1263,13 @@ for (const landscape of [false,true]) {
   await page.locator('.bag-slot[title="Torch"]').tap();
   const inspect=page.locator('#inspectScreen');
   for(const back of [arrow,page.locator('#inspectBack')]){
-   await expect(back).toHaveCSS('background-color','rgb(8, 11, 16)');
-   await expect(back).toHaveCSS('color','rgb(255, 242, 206)');
+   await expect(back).toHaveCSS('background-color','rgb(8, 8, 8)');
+   
    const bounds=await back.boundingBox();
    expect(Math.min(bounds.width,bounds.height)).toBeGreaterThanOrEqual(44);
   }
+  await expect(arrow).toHaveCSS('color','rgb(255, 242, 206)');
+  await expect(page.locator('#inspectBack')).toHaveCSS('color','rgb(245, 238, 226)');
   await expect(inspect.getByRole('button',{name:'Back'}).locator('svg path')).toBeVisible();
   await inspect.getByRole('button',{name:'Back'}).tap();
   await expect(inspect).toBeHidden();
@@ -3950,7 +3954,7 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
 
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+ await startRunEndingFixture(page,{floor:7,player:{x:6,y:5,collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
   identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
  await page.keyboard.press('j');
@@ -3959,7 +3963,7 @@ test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and rep
  const use=async(id,n)=>{await move(id).tap();await expect(turn).toContainText('TURN '+n)};
  await expect(move('kick')).toContainText('24 STR · CRIT ×1.5');
  await expect(move('punch')).not.toContainText('CRIT');
- await expect(page.locator('.boss-speech')).toContainText('easy shift');
+ await expect(page.locator('.mob-speech')).toContainText('easy shift');
  await use('kick',2);
  await expect(page.locator('.duel')).toContainText('Critical ×1.5');
  await expect(page.locator('.combat-pools')).toContainText('Strength 76/100');
