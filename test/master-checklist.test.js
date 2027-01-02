@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 test('December combat, art, companion, loot and navigation requirements stay in the master checklist',()=>{
  const text=fs.readFileSync('MASTER_CHECKLIST.md','utf8');
- const entries=[...text.matchAll(/^- \[([ x])\] (\d\d\.\d\d) (.+)$/gm)];
+ const entries=[...text.matchAll(/^- \[([ x])\] (?:- \[[ x]\] )?(\d\d\.\d\d) (.+)$/gm)];
  const byId=new Map(entries.map(([,checked,id,line])=>[id,line]));
  assert.equal(byId.size,entries.length,'duplicate requirement IDs');
  assert.equal(entries.length,Number(text.match(/Total tracked requirements: (\d+)/)[1]));
