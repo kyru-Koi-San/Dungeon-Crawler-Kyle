@@ -1,9 +1,17 @@
-# Dungeon Crawler Kyle — 0.48.5 candidate
+# Dungeon Crawler Kyle — mobile playable build (0.49.10)
 
-Mobile-first pixel-art dungeon RPG, installable as a browser app. Single-player release candidate; private co-op remains experimental and its deployment is deferred.
+Mobile-first pixel-art dungeon RPG, installable as a browser app. The existing single-player campaign is the playable baseline; private co-op remains experimental and is not required for the solo demo.
 
-## Play
-Open https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/ in Safari. The header shows the version currently served by GitHub Pages. Use Share → Add to Home Screen for standalone play. Existing campaign saves remain in browser storage; do not clear site data merely to refresh the build.
+## Play now
+
+1. Open the [Dungeon Crawler Kyle mobile build](https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/) in Safari on iPhone or Chrome on Android.
+2. Let the opening assets finish loading, then start a campaign. Use the on-screen joystick and action buttons.
+3. In iPhone Safari, use Share → Add to Home Screen to launch it like an app. On Android Chrome, use the browser menu → Install app (if offered).
+4. Launch once while online before trying offline play. The service worker caches the app shell; game saves remain in browser storage.
+
+**Protect existing progress:** campaign saves are stored locally in the browser on that device. Do not clear website data or use a private browsing session if you want to keep a run. An Add to Home Screen shortcut does not transfer saves between devices. The header shows the version currently served by GitHub Pages.
+
+The public URL is the current playable baseline, not a newly certified release. The Babylon.js Floor 1 experiment is separate and is not required to play the campaign.
 
 ## Gameplay
 - Eighteen progressively smaller dungeon floors, six guardians, distinct floor themes, roaming enemies, hidden bosses, hazards, discoveries and physical safe rooms.
@@ -14,7 +22,7 @@ Open https://kyru-koi-san.github.io/Dungeon-Crawler-Kyle/ in Safari. The header 
 - Private parties of up to four, host-synchronized world and combat, trading, shared loot, reconnect recovery and durable delivery receipts when relay persistence is configured.
 
 ## Current validation
-GitHub Actions runs npm test on Node.js 22 and 24, including syntax checks, dungeon regression tests and real local WebSocket relay integration tests. The 0.40.0 test run and Pages deployment succeeded. Additional headless checks covered progression gates, guardian rewards, combat formulas and simulated recovery. These do not replace a manual full campaign or physical iPhone test. Co-op still requires a separately hosted relay; GitHub Pages serves static files only.
+GitHub Actions runs npm test on Node.js 22 and 24, including syntax checks, dungeon regression tests and real local WebSocket relay integration tests. The 0.49.10 codebase includes automated Node regression, mobile browser smoke, upgrade and relay integration coverage. Automated browser tests do not replace a complete physical iPhone/Android playthrough. Confirm the live Pages header before reporting a deployed version; repository contents alone do not prove what Pages currently serves. Co-op still requires a separately hosted relay; GitHub Pages serves static files only.
 
 ## Local development
 ```sh
