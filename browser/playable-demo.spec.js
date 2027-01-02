@@ -31,7 +31,7 @@ test('mobile web app installs its offline shell and relaunches without network',
  expect(errors).toEqual([]);
 });
 
-test('mobile campaign resumes the saved Floor 1 run after reload',async({page})=>{
+test('mobile campaign resumes the saved Seattle surface after reload',async({page})=>{
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto('http://127.0.0.1:8000/');
@@ -43,13 +43,17 @@ test('mobile campaign resumes the saved Floor 1 run after reload',async({page})=
   const raw=localStorage.getItem('dck-final-save-v1');
   return raw?JSON.parse(raw):null;
  });
+ expect(saved?.state?.chapter).toBe('surface');
  expect(saved?.state?.floor).toBe(1);
  expect(saved?.tiles?.length).toBeGreaterThan(0);
  await page.reload();
  await expect(page.locator('#creator')).toHaveCount(0);
- await expect(page.locator('#floorTag')).toHaveText('FLOOR 01');
+ await expect(page.locator('#floorTag')).toHaveText('SURFACE');
+ const restoredState=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state);
+ expect(restoredState.chapter).toBe('surface');
  await expect(page.locator('#game')).toBeVisible();
  const resumed=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ expect(resumed.state.chapter).toBe('surface');
  expect(resumed.state.floor).toBe(1);
  expect(resumed.state.x).toBe(saved.state.x);
  expect(resumed.state.y).toBe(saved.state.y);
