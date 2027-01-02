@@ -60,3 +60,63 @@ test('mobile campaign resumes the saved Seattle surface after reload',async({pag
  expect(resumed.state.inventory).toEqual(saved.state.inventory);
  expect(errors).toEqual([]);
 });
+
+
+test('mobile campaign completes the real guild induction and resumes on floor one',async({page})=>{
+ test.setTimeout(120000);
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.goto('http://127.0.0.1:8000/');
+ await expect(page.locator('#creator')).toBeVisible();
+ await page.getByRole('button',{name:'Begin on the surface'}).click();
+ await page.locator('#filmSkip').click();
+ await expect(page.locator('#modal')).toBeHidden();
+
+ const moveToY=async(target,chapter)=>{
+  for(let y=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.y);y<target;y++){
+   await page.keyboard.press('ArrowDown');
+   await page.waitForFunction(({expected,chapter})=>{
+    const raw=localStorage.getItem('dck-final-save-v1');
+    if(!raw)return false;
+    const s=JSON.parse(raw).state;
+    return s.chapter===chapter&&s.y>=expected;
+   },{expected:y+1,chapter},{timeout:5000});
+  }
+ };
+ await moveToY(22,'surface');
+ await expect(page.locator('#modal')).toBeVisible();
+ await page.locator('#surfaceEnter').click();
+ await moveToY(39,'descent');
+ await expect(page.locator('#modal')).toBeHidden();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.hall!==null);
+
+ // Rowan greets crawlers who approach the center of the guild room.
+ await page.keyboard.press('ArrowUp');
+ await expect(page.locator('#modal')).toBeVisible({timeout:10000});
+ for(const label of ['Continue listening','Continue listening','Thank you, Rowan']){
+  await page.getByRole('button',{name:label,exact:true}).click();
+ }
+ await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeVisible();
+ for(let i=0;i<3;i++)await page.getByRole('button',{name:'Continue',exact:true}).click();
+ await page.getByRole('button',{name:'Finish induction & unlock menu'}).click();
+ await expect(page.locator('#modal')).toBeHidden();
+
+ // Leaving the guild sanctuary is the actual transition into Floor 1.
+ await page.keyboard.press('ArrowDown');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.chapter==='mine',{timeout:10000});
+ const floorOne=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ expect(floorOne.state.chapter).toBe('mine');
+ expect(floorOne.state.floor).toBe(1);
+ expect(floorOne.state.hall).toBeNull();
+ await page.keyboard.press('ArrowRight');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')).state.x!==12,{timeout:5000});
+ const progressed=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ await page.reload();
+ await expect(page.locator('#creator')).toHaveCount(0);
+ const resumed=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
+ expect(resumed.state.chapter).toBe('mine');
+ expect(resumed.state.floor).toBe(1);
+ expect(resumed.state.x).toBe(progressed.state.x);
+ expect(resumed.state.y).toBe(progressed.state.y);
+ expect(errors).toEqual([]);
+});
