@@ -257,7 +257,7 @@ test('stairs optionally descend into a sanctuary until the source recap ends', a
 test('party guests receive the arrival sanctuary hold without resetting its deadline', async ({page}) => {
  test.setTimeout(90_000);
  await startRunEndingFixture(page,{floor:1,player:{
-  rowanIntroduced:true,guildTrained:true,layoutVersion:4,
+  rowanIntroduced:true,guildTrained:true,identityLocked:true,layoutVersion:4,
   achievements:['Even Cowards Need a Break']
  }});
  const announce=({floor,hold,collapse=900})=>window.dispatchEvent(new CustomEvent('dcknet',{
@@ -3950,7 +3950,7 @@ test('Back from nested loot inspection returns to the reveal then boxes without 
 
 test('05.14 and 05.15 committed moves spend Strength, exploit weaknesses and replenish both pools',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
- await startRunEndingFixture(page,{floor:6,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
+ await startRunEndingFixture(page,{floor:7,player:{collapseLeft:850,hp:400,maxHp:400,power:8,armor:15,
   identityLocked:true,mp:6,maxMp:35,spellLoadout:['bell'],equipment:{},retreatGrace:120},
   enemy:{name:'Tunnel goblin',sprite:'goblin',hp:600,max:600,atk:1}});
  await page.keyboard.press('j');
