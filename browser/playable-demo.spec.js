@@ -51,6 +51,6 @@ test('mobile campaign resumes the saved Floor 1 run after reload',async({page})=
  await expect(page.locator('#game')).toBeVisible();
  const resumed=await page.evaluate(()=>JSON.parse(localStorage.getItem('dck-final-save-v1')));
  expect(resumed.state.floor).toBe(1);
- expect(resumed.state.name).toBe(saved.state.name);
+ expect(resumed.state.x).toBe(saved.state.x);\n expect(resumed.state.y).toBe(saved.state.y);\n expect(resumed.state.inventory).toEqual(saved.state.inventory);
  expect(errors).toEqual([]);
 });
